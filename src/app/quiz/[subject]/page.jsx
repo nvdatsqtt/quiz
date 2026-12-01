@@ -508,25 +508,36 @@ const Quiz = ({ params }) => {
     }
   }, [user, subject, questions, quizProgress]);
 
+  // Tính toán nhất quán số câu Đúng / Sai / Bỏ qua và Điểm trực tiếp từ quizProgress
+  const computeSessionStats = useCallback(
+    (progressObj) => {
+      let correct = 0;
+      let wrong = 0;
+      let unattempted = 0;
+      questions.forEach((q, idx) => {
+        const p = progressObj?.[idx];
+        if (!p || !p.isAnswered || !p.selectedOption) {
+          unattempted += 1;
+        } else if (p.selectedOption === q.answer) {
+          correct += 1;
+        } else {
+          wrong += 1;
+        }
+      });
+      return { correct, wrong, unattempted, score: correct * 4 };
+    },
+    [questions]
+  );
+
   // Chấm điểm và nộp bài toàn bộ phiên Thi thử bấm giờ
   const submitExamSession = useCallback(async () => {
     cancelAutoNext();
-    let finalCorrect = 0;
-    let finalWrong = 0;
-    let finalUnattempted = 0;
-
-    questions.forEach((q, idx) => {
-      const p = quizProgress[idx];
-      if (!p || !p.isAnswered || !p.selectedOption) {
-        finalUnattempted += 1;
-      } else if (p.selectedOption === q.answer) {
-        finalCorrect += 1;
-      } else {
-        finalWrong += 1;
-      }
-    });
-
-    const finalScore = finalCorrect * 4;
+    const {
+      correct: finalCorrect,
+      wrong: finalWrong,
+      unattempted: finalUnattempted,
+      score: finalScore,
+    } = computeSessionStats(quizProgress);
     const elapsed = Math.max(1, examTotalDuration - examTimeLeft);
 
     setCorrectAnswers(finalCorrect);
@@ -562,6 +573,12 @@ const Quiz = ({ params }) => {
   // Khai báo handleNext trước để handleAnswer có thể sử dụng (đã bọc useCallback)
   const handleNext = useCallback(async () => {
     // Nếu đang trong quá trình đếm ngược, việc bấm nút sẽ DỪNG đếm ngược
+    // Nếu người dùng đang kéo chuột bôi đen văn bản để copy thì không tự chuyển câu
+    const selection = typeof window !== "undefined" ? window.getSelection() : null;
+    if (selection && selection.toString().trim().length > 0) {
+      return;
+    }
+
     if (autoNextCountdown !== null) {
       cancelAutoNext();
       return;
@@ -594,29 +611,35 @@ const Quiz = ({ params }) => {
       return;
     }
 
-    let nextUnattempted = unattemptedQuestions;
+    let nextProgress = quizProgress;
     let nextTimeSpent = totalTimeSpent;
 
     if (!isAnswered && !quizProgress[currentQuestionIndex]?.isSkipped) {
-      nextUnattempted += 1;
       nextTimeSpent += timePerQuestion;
-      setUnattemptedQuestions(nextUnattempted);
       setTotalTimeSpent(nextTimeSpent);
 
-      const newProgress = { ...quizProgress };
-      newProgress[currentQuestionIndex] = {
-        isAnswered: false,
-        isSkipped: true,
-        timeSpent: timePerQuestion
+      nextProgress = {
+        ...quizProgress,
+        [currentQuestionIndex]: {
+          isAnswered: false,
+          isSkipped: true,
+          timeSpent: timePerQuestion
+        }
       };
-      setQuizProgress(newProgress);
+      setQuizProgress(nextProgress);
     }
+
+    const stats = computeSessionStats(nextProgress);
+    setCorrectAnswers(stats.correct);
+    setWrongAnswers(stats.wrong);
+    setUnattemptedQuestions(stats.unattempted);
+    setPoints(stats.score);
 
     const nextQuestion = currentQuestionIndex + 1;
     if (nextQuestion < questions.length) {
       setCurrentQuestionIndex(nextQuestion);
 
-      const savedState = quizProgress[nextQuestion];
+      const savedState = nextProgress[nextQuestion];
       if (savedState) {
         setSelectedOption(savedState.selectedOption);
         setIsAnswered(savedState.isAnswered);
@@ -629,12 +652,16 @@ const Quiz = ({ params }) => {
     } else {
       // Đợi lưu lịch sử và thống kê hoàn thành đồng thời để tránh race condition khi component Results render HistorySection
       await Promise.all([
-        saveResultToHistory(nextUnattempted, nextTimeSpent),
+        saveResultToHistory(stats.unattempted, nextTimeSpent, {
+          correct: stats.correct,
+          wrong: stats.wrong,
+          score: stats.score,
+        }),
         saveQuestionStats()
       ]);
       setShowResults(true);
     }
-  }, [autoNextCountdown, cancelAutoNext, studyMode, unattemptedQuestions, totalTimeSpent, isAnswered, quizProgress, currentQuestionIndex, timePerQuestion, questions.length, saveResultToHistory, saveQuestionStats, submitExamSession]);
+  }, [autoNextCountdown, cancelAutoNext, studyMode, totalTimeSpent, isAnswered, quizProgress, currentQuestionIndex, timePerQuestion, questions.length, computeSessionStats, setPoints, saveResultToHistory, saveQuestionStats, submitExamSession]);
 
   const handleAnswer = useCallback((option) => {
     if (studyMode === "flashcard") return;
@@ -674,28 +701,25 @@ const Quiz = ({ params }) => {
     };
     setQuizProgress(newProgress);
 
-    if (!isAlreadyAnswered) {
-      if (isCorrect) {
-        setPoints(points + 4);
-        setCorrectAnswers(correctAnswers + 1);
+    const stats = computeSessionStats(newProgress);
+    setPoints(stats.score);
+    setCorrectAnswers(stats.correct);
+    setWrongAnswers(stats.wrong);
+    setUnattemptedQuestions(stats.unattempted);
 
-        if (autoNextEnabled) {
-          setAutoNextCountdown(3);
+    if (!isAlreadyAnswered && isCorrect && autoNextEnabled) {
+      setAutoNextCountdown(3);
 
-          const timer = setTimeout(() => {
-            handleNext();
-          }, 3000);
-          autoNextTimerRef.current = timer;
+      const timer = setTimeout(() => {
+        handleNext();
+      }, 3000);
+      autoNextTimerRef.current = timer;
 
-          countdownIntervalRef.current = setInterval(() => {
-            setAutoNextCountdown(prev => (prev > 0 ? prev - 1 : 0));
-          }, 1000);
-        }
-      } else {
-        setWrongAnswers(wrongAnswers + 1);
-      }
+      countdownIntervalRef.current = setInterval(() => {
+        setAutoNextCountdown(prev => (prev > 0 ? prev - 1 : 0));
+      }, 1000);
     }
-  }, [studyMode, autoNextEnabled, isAnswered, totalTimeSpent, timePerQuestion, questions, currentQuestionIndex, quizProgress, points, setPoints, correctAnswers, setCorrectAnswers, wrongAnswers, setWrongAnswers, handleNext]);
+  }, [studyMode, autoNextEnabled, isAnswered, totalTimeSpent, timePerQuestion, questions, currentQuestionIndex, quizProgress, computeSessionStats, setPoints, handleNext]);
 
   const handlePrevious = useCallback(() => {
     if (currentQuestionIndex > 0) {
@@ -799,15 +823,21 @@ const Quiz = ({ params }) => {
     }
     cancelAutoNext();
 
-    const remainingCount = questions.length - currentQuestionIndex - (isAnswered ? 1 : 0);
-    const finalUnattempted = unattemptedQuestions + remainingCount;
+    const stats = computeSessionStats(quizProgress);
     const finalTime = totalTimeSpent + (isAnswered ? 0 : timePerQuestion);
-    setUnattemptedQuestions(finalUnattempted);
+    setCorrectAnswers(stats.correct);
+    setWrongAnswers(stats.wrong);
+    setUnattemptedQuestions(stats.unattempted);
+    setPoints(stats.score);
     setTotalTimeSpent(finalTime);
     
     // Đợi lưu lịch sử và thống kê hoàn thành đồng thời để tránh race condition
     await Promise.all([
-      saveResultToHistory(finalUnattempted, finalTime),
+      saveResultToHistory(stats.unattempted, finalTime, {
+        correct: stats.correct,
+        wrong: stats.wrong,
+        score: stats.score,
+      }),
       saveQuestionStats()
     ]);
     setShowResults(true);
@@ -872,7 +902,13 @@ const Quiz = ({ params }) => {
 
       if (e.code === 'Space' || e.key === ' ') {
         e.preventDefault();
-        if (autoNextCountdown !== null) {
+        // Nếu người dùng đang kéo chuột bôi đen văn bản để copy thì không tự chuyển câu
+    const selection = typeof window !== "undefined" ? window.getSelection() : null;
+    if (selection && selection.toString().trim().length > 0) {
+      return;
+    }
+
+    if (autoNextCountdown !== null) {
           cancelAutoNext();
         } else {
           handleNext();
@@ -907,6 +943,12 @@ const Quiz = ({ params }) => {
       e.target.closest("[data-image-gallery]") ||
       e.target.closest("[data-image-lightbox]")
     ) {
+      return;
+    }
+
+    // Nếu người dùng đang kéo chuột bôi đen văn bản để copy thì không tự chuyển câu
+    const selection = typeof window !== "undefined" ? window.getSelection() : null;
+    if (selection && selection.toString().trim().length > 0) {
       return;
     }
 
@@ -2030,7 +2072,7 @@ const Quiz = ({ params }) => {
           ) : (
             // KHỐI RENDER MẶC ĐỊNH KHI KHÔNG TRONG CHẾ ĐỘ CHỈNH SỬA
             <>
-              <div className="text-left p-5 sm:p-6 bg-slate-50 border border-slate-200 rounded-2xl shadow-sm leading-relaxed mb-6 select-none relative group">
+              <div className="text-left p-5 sm:p-6 bg-slate-50 border border-slate-200 rounded-2xl shadow-sm leading-relaxed mb-6 select-text relative group">
                 {user?.isAdmin && (
                   <div className="absolute top-2 right-2 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity z-10">
                     <button onClick={() => setEditingQuestion(questions[currentQuestionIndex])} className="p-2 bg-blue-100 text-blue-700 rounded hover:bg-blue-200 transition" title="Chỉnh sửa"><FaPen size={14} /></button>
