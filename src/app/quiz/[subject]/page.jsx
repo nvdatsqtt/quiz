@@ -19,8 +19,9 @@ import Results from "@/components/Results";
 import Login from "@/components/Login";
 import HistorySection from "@/components/HistorySection";
 import RichContent from "@/components/RichContent";
+import AssessmentExportModal from "@/components/AssessmentExportModal";
 import { parseHint, stripHTMLTags } from "@/lib/hintUtils";
-import { FaPen, FaCheckCircle, FaTimesCircle, FaUser, FaSlidersH, FaPlay, FaHistory, FaBookOpen, FaFilter, FaLayerGroup, FaClock, FaFlag, FaBolt, FaEye, FaEyeSlash } from "react-icons/fa";
+import { FaPen, FaCheckCircle, FaTimesCircle, FaUser, FaSlidersH, FaPlay, FaHistory, FaBookOpen, FaFilter, FaLayerGroup, FaClock, FaFlag, FaBolt, FaEye, FaEyeSlash, FaChartBar } from "react-icons/fa";
 
 // Component chỉnh sửa nội dung tối ưu hóa hiệu năng, triệt tiêu hoàn toàn re-render khi bôi đen
 // Tác giả: Nguyễn Văn Đạt | Giúp bảo toàn selection và cursor của trình duyệt
@@ -60,6 +61,7 @@ const Quiz = ({ params }) => {
   const [examTimeLeft, setExamTimeLeft] = useState(0); // Số giây còn lại của phiên thi thử
   const [examTotalDuration, setExamTotalDuration] = useState(0); // Tổng thời lượng ban đầu của phiên thi thử
   const [flashcardRevealed, setFlashcardRevealed] = useState(false); // Lật thẻ ở chế độ Flashcard
+  const [showAssessmentModal, setShowAssessmentModal] = useState(false); // Modal xuất báo cáo đánh giá cho AI Tutor
 
   // State làm bài trắc nghiệm
   const [questions, setQuestions] = useState([]);
@@ -1195,6 +1197,23 @@ const Quiz = ({ params }) => {
               </div>
             </div>
           </div>
+
+          <div className="mb-8 flex justify-end">
+            <button
+              type="button"
+              onClick={() => setShowAssessmentModal(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-black shadow transition"
+            >
+              <FaChartBar className="text-yellow-300" /> Xuất trạng thái đánh giá (.md / .json)
+            </button>
+          </div>
+
+          <AssessmentExportModal
+            isOpen={showAssessmentModal}
+            onClose={() => setShowAssessmentModal(false)}
+            username={user?.username}
+            subject={decodeURIComponent(subject || "")}
+          />
 
           <div className="flex flex-col mb-8">
             <div className="space-y-6 border-slate-100">

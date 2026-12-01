@@ -26,12 +26,14 @@ import {
   FaCalendarAlt, 
   FaUser, 
   FaBookOpen,
-  FaAward
+  FaAward,
+  FaChartBar
 } from "react-icons/fa";
 import Confetti from 'react-confetti';
 import { useWindowSize } from 'react-use';
 
 import HistorySection from "@/components/HistorySection";
+import AssessmentExportModal from "@/components/AssessmentExportModal";
 import { useAuth } from "@/context/AuthContext";
 import Image from "next/image";
 
@@ -52,6 +54,7 @@ const Results = ({
 }) => {
   // Trạng thái pháo hoa chúc mừng
   const [showConfetti, setShowConfetti] = useState(true);
+  const [showAssessmentModal, setShowAssessmentModal] = useState(false);
   const { width, height } = useWindowSize();
   const { user } = useAuth();
   
@@ -269,8 +272,8 @@ const Results = ({
         </div>
       )}
 
-      {/* Nút hành động "Làm bài thi mới" nổi bật thu hút */}
-      <div className="w-full text-center mb-12">
+      {/* Nút hành động "Làm bài thi mới" và "Xuất báo cáo đánh giá" */}
+      <div className="w-full flex flex-wrap items-center justify-center gap-4 mb-12">
         <button
           onClick={onRestart}
           className="inline-flex items-center gap-3 px-10 py-5 bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white rounded-2xl font-black text-xl shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.03] active:scale-95 transform cursor-pointer group"
@@ -278,7 +281,22 @@ const Results = ({
           <FaRedo className="text-lg group-hover:rotate-180 transition-all duration-500" />
           LÀM LƯỢT ÔN TẬP MỚI
         </button>
+        <button
+          type="button"
+          onClick={() => setShowAssessmentModal(true)}
+          className="inline-flex items-center gap-2.5 px-7 py-5 bg-slate-800 hover:bg-slate-900 text-white rounded-2xl font-black text-base sm:text-lg shadow-xl hover:shadow-2xl transition-all duration-300"
+        >
+          <FaChartBar className="text-yellow-300" />
+          XUẤT ĐÁNH GIÁ (.MD / .JSON)
+        </button>
       </div>
+
+      <AssessmentExportModal
+        isOpen={showAssessmentModal}
+        onClose={() => setShowAssessmentModal(false)}
+        username={username}
+        subject={subject}
+      />
 
       {/* Bảng Lịch sử ôn tập chi tiết */}
       <HistorySection currentUser={user} subjectFilter={subject} />
