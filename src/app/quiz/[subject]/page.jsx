@@ -22,7 +22,7 @@ import RichContent from "@/components/RichContent";
 import QuestionImageGallery from "@/components/QuestionImageGallery";
 import AssessmentExportModal from "@/components/AssessmentExportModal";
 import { parseHint, stripHTMLTags } from "@/lib/hintUtils";
-import { FaPen, FaCheckCircle, FaTimesCircle, FaUser, FaSlidersH, FaPlay, FaHistory, FaBookOpen, FaFilter, FaLayerGroup, FaClock, FaFlag, FaBolt, FaEye, FaEyeSlash, FaChartBar } from "react-icons/fa";
+import { FaPen, FaCheckCircle, FaTimesCircle, FaUser, FaSlidersH, FaPlay, FaHistory, FaBookOpen, FaFilter, FaLayerGroup, FaClock, FaFlag, FaBolt, FaEye, FaEyeSlash, FaChartBar, FaBookmark, FaRegBookmark } from "react-icons/fa";
 
 // Component chỉnh sửa nội dung tối ưu hóa hiệu năng, triệt tiêu hoàn toàn re-render khi bôi đen
 // Tác giả: Nguyễn Văn Đạt | Giúp bảo toàn selection và cursor của trình duyệt
@@ -63,6 +63,7 @@ const Quiz = ({ params }) => {
   const [examTotalDuration, setExamTotalDuration] = useState(0); // Tổng thời lượng ban đầu của phiên thi thử
   const [flashcardRevealed, setFlashcardRevealed] = useState(false); // Lật thẻ ở chế độ Flashcard
   const [showAssessmentModal, setShowAssessmentModal] = useState(false); // Modal xuất báo cáo đánh giá cho AI Tutor
+  const [deepDiveMap, setDeepDiveMap] = useState({}); // Danh sách ID câu hỏi được gắn nhãn "Cần tìm hiểu thêm"
 
   // State làm bài trắc nghiệm
   const [questions, setQuestions] = useState([]);
@@ -302,6 +303,57 @@ const Quiz = ({ params }) => {
       fetchQuestionStats();
     }
   }, [user, isConfigured, fetchQuestionStats]);
+
+  // Tải danh sách câu hỏi gắn nhãn "Cần tìm hiểu thêm" của học viên
+  const fetchDeepDiveList = useCallback(async () => {
+    if (!user?.username) return;
+    try {
+      const decodedSubjectName = decodeURIComponent(subject || "").trim();
+      const res = await fetch(
+        `/api/deep-dive?username=${encodeURIComponent(user.username)}&subject=${encodeURIComponent(decodedSubjectName)}`
+      );
+      if (!res.ok) return;
+      const data = await res.json();
+      const map = {};
+      (data.ids || []).forEach((id) => {
+        map[id] = true;
+      });
+      setDeepDiveMap(map);
+    } catch (err) {
+      console.error("Lỗi khi tải danh sách Cần tìm hiểu thêm:", err);
+    }
+  }, [user, subject]);
+
+  useEffect(() => {
+    if (user?.username) {
+      fetchDeepDiveList();
+    }
+  }, [user, fetchDeepDiveList]);
+
+  // Bật/tắt nhãn "Cần tìm hiểu thêm" cho một câu hỏi
+  const handleToggleDeepDive = async (e, questionId) => {
+    e.stopPropagation();
+    if (!user?.username || !questionId) return;
+    const prevVal = Boolean(deepDiveMap[questionId]);
+    setDeepDiveMap((prev) => ({ ...prev, [questionId]: !prevVal }));
+    try {
+      const res = await fetch("/api/deep-dive", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: user.username,
+          questionId,
+          action: "toggle",
+        }),
+      });
+      if (!res.ok) {
+        throw new Error("Không thể lưu nhãn Cần tìm hiểu thêm");
+      }
+    } catch (err) {
+      console.error(err);
+      setDeepDiveMap((prev) => ({ ...prev, [questionId]: prevVal }));
+    }
+  };
 
 
 
@@ -950,6 +1002,10 @@ const Quiz = ({ params }) => {
     }).length;
   }, [filteredQuestions, questionStatsMap]);
 
+  const deepDiveQuestionsList = useMemo(() => {
+    return filteredQuestions.filter((q) => Boolean(deepDiveMap[q.id]));
+  }, [filteredQuestions, deepDiveMap]);
+
     // Tính toán phân bố độ chính xác theo từng Chương để truyền sang Results (Topic Mastery)
   const chapterBreakdown = useMemo(() => {
     const map = new Map();
@@ -977,8 +1033,9 @@ const Quiz = ({ params }) => {
   const currentMaxSelectCount = useMemo(() => {
     if (practiceMode === "wrong") return wrongQuestionsList.length;
     if (practiceMode === "unseen") return unseenQuestionsList.length;
+    if (practiceMode === "deep_dive") return deepDiveQuestionsList.length;
     return filteredQuestions.length;
-  }, [practiceMode, wrongQuestionsList.length, unseenQuestionsList.length, filteredQuestions.length]);
+  }, [practiceMode, wrongQuestionsList.length, unseenQuestionsList.length, deepDiveQuestionsList.length, filteredQuestions.length]);
 
   // Tự động đồng bộ lại giới hạn slider khi người dùng thay đổi bộ lọc Chương/Nguồn/Chế độ
   useEffect(() => {
@@ -1039,6 +1096,10 @@ const Quiz = ({ params }) => {
       // 2. Chế độ chỉ làm các câu chưa từng gặp để phủ hết ngân hàng câu hỏi
       const limit = Math.min(selectedQuestionCount, unseenQuestionsList.length);
       selectedQuestions = shuffleQuestions(unseenQuestionsList, limit);
+    } else if (practiceMode === "deep_dive") {
+      // 4. Chế độ chỉ làm các câu được gắn nhãn "Cần tìm hiểu thêm"
+      const limit = Math.min(selectedQuestionCount, deepDiveQuestionsList.length);
+      selectedQuestions = shuffleQuestions(deepDiveQuestionsList, limit);
     } else {
       // 3. Chế độ thông thường: Ưu tiên câu ít gặp hơn để phân bổ đều
       const rawWithRandom = filteredQuestions.map((q) => ({
@@ -1332,7 +1393,7 @@ const Quiz = ({ params }) => {
                   <FaBookOpen className="text-blue-600 text-lg" />
                   Chọn chế độ làm bài:
                 </label>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   {/* Chế độ 1: Ôn luyện thông minh */}
                   <button
                     type="button"
@@ -1434,6 +1495,47 @@ const Quiz = ({ params }) => {
                         {wrongQuestionsList.length === 0
                           ? "Bạn chưa có câu hỏi nào trả lời sai trong bộ lọc."
                           : "Làm lại các câu đã trả lời sai, ưu tiên câu sai nhiều nhất."}
+                      </p>
+                    </div>
+                  </button>
+
+                  {/* Chế độ 4: Câu hỏi gắn nhãn Cần tìm hiểu thêm */}
+                  <button
+                    type="button"
+                    disabled={deepDiveQuestionsList.length === 0}
+                    onClick={() => handleModeChange("deep_dive")}
+                    className={`p-5 rounded-2xl border-2 text-left transition-all duration-300 flex gap-3 ${
+                      deepDiveQuestionsList.length === 0
+                        ? "border-slate-100 bg-slate-50 text-slate-400 cursor-not-allowed opacity-60"
+                        : practiceMode === "deep_dive"
+                        ? "border-amber-500 bg-amber-50/50 shadow-sm hover:shadow-md"
+                        : "border-slate-200 bg-white hover:border-amber-300 hover:shadow-md"
+                    }`}
+                  >
+                    <div className={`w-8 h-8 rounded-full shrink-0 flex items-center justify-center font-bold ${
+                      deepDiveQuestionsList.length === 0
+                        ? "bg-slate-200 text-slate-300"
+                        : practiceMode === "deep_dive"
+                        ? "bg-amber-500 text-white animate-pulse"
+                        : "bg-slate-100 text-slate-500"
+                    }`}>
+                      4
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <h5 className={`font-black text-sm md:text-base ${deepDiveQuestionsList.length === 0 ? "text-slate-400" : "text-slate-800"}`}>
+                          Cần tìm hiểu thêm
+                        </h5>
+                        {deepDiveQuestionsList.length > 0 && (
+                          <span className="text-[10px] bg-amber-500 text-white font-extrabold px-1.5 py-0.5 rounded-full shadow-sm">
+                            {deepDiveQuestionsList.length}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500 mt-1 font-medium leading-relaxed">
+                        {deepDiveQuestionsList.length === 0
+                          ? "Chưa có câu nào được gắn nhãn trong bộ lọc này."
+                          : "Ôn lại các câu bạn đã đánh dấu để nghiên cứu sâu."}
                       </p>
                     </div>
                   </button>
@@ -1935,22 +2037,39 @@ const Quiz = ({ params }) => {
                     <button onClick={() => handleDeleteQuestion(questions[currentQuestionIndex].id)} className="p-2 bg-red-100 text-red-700 rounded hover:bg-red-200 transition" title="Xóa"><FaTimesCircle size={14} /></button>
                   </div>
                 )}
-                {(questions[currentQuestionIndex]?.chapter || questions[currentQuestionIndex]?.topic || questions[currentQuestionIndex]?.q_type) && (
-                  <div className="flex flex-wrap items-center gap-1.5 mb-3">
-                    {questions[currentQuestionIndex]?.chapter && (
-                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
-                        {questions[currentQuestionIndex].chapter}
-                      </span>
-                    )}
-                    {questions[currentQuestionIndex]?.topic && (
-                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700">
-                        {questions[currentQuestionIndex].topic}
-                      </span>
-                    )}
-                    {questions[currentQuestionIndex]?.source_tier === "tier4" && (
-                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
-                        Bổ trợ giáo trình
-                      </span>
+                {(questions[currentQuestionIndex]?.chapter || questions[currentQuestionIndex]?.topic || questions[currentQuestionIndex]?.q_type || questions[currentQuestionIndex]?.id) && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {questions[currentQuestionIndex]?.chapter && (
+                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
+                          {questions[currentQuestionIndex].chapter}
+                        </span>
+                      )}
+                      {questions[currentQuestionIndex]?.topic && (
+                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700">
+                          {questions[currentQuestionIndex].topic}
+                        </span>
+                      )}
+                      {questions[currentQuestionIndex]?.source_tier === "tier4" && (
+                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                          Bổ trợ giáo trình
+                        </span>
+                      )}
+                    </div>
+                    {questions[currentQuestionIndex]?.id && (
+                      <button
+                        type="button"
+                        onClick={(e) => handleToggleDeepDive(e, questions[currentQuestionIndex].id)}
+                        className={`inline-flex items-center gap-1.5 text-[11px] font-extrabold px-3 py-1 rounded-full border transition shrink-0 ${
+                          deepDiveMap[questions[currentQuestionIndex].id]
+                            ? "bg-amber-100 text-amber-800 border-amber-300 shadow-sm"
+                            : "bg-white text-slate-600 border-slate-200 hover:border-amber-300 hover:text-amber-700"
+                        }`}
+                        title="Đánh dấu câu hỏi/chủ đề này để xuất báo cáo chuẩn bị lý thuyết và câu hỏi luyện tập thêm"
+                      >
+                        {deepDiveMap[questions[currentQuestionIndex].id] ? <FaBookmark /> : <FaRegBookmark />}
+                        {deepDiveMap[questions[currentQuestionIndex].id] ? "Đã gắn: Cần tìm hiểu thêm" : "Cần tìm hiểu thêm"}
+                      </button>
                     )}
                   </div>
                 )}

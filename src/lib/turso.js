@@ -45,7 +45,8 @@ export async function initDb() {
           password TEXT NOT NULL,
           role TEXT NOT NULL DEFAULT 'User',
           need_practice_questions TEXT,
-          encountered_questions TEXT
+          encountered_questions TEXT,
+          deep_dive_questions TEXT DEFAULT '[]'
         );
       `);
       console.log("[Turso Database]: Đã kiểm tra và khởi tạo bảng users thành công!");
@@ -59,6 +60,11 @@ export async function initDb() {
       try {
         await client.execute("ALTER TABLE users ADD COLUMN encountered_questions TEXT;");
         console.log("[Turso Database]: Đã thêm cột encountered_questions vào bảng users!");
+      } catch (e) {}
+
+      try {
+        await client.execute("ALTER TABLE users ADD COLUMN deep_dive_questions TEXT DEFAULT '[]';");
+        console.log("[Turso Database]: Đã thêm cột deep_dive_questions vào bảng users!");
       } catch (e) {}
 
       // Seed data cho 3 tài khoản mặc định

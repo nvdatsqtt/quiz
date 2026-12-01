@@ -150,8 +150,8 @@ export default function AssessmentExportModal({ isOpen, onClose, username, subje
             </div>
           ) : reportData ? (
             <>
-              {/* 3 Thẻ thống kê nhanh */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {/* 4 Thẻ thống kê nhanh */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-4 rounded-2xl bg-blue-50 border border-blue-100">
                   <p className="text-[11px] font-bold uppercase text-blue-600">Độ phủ ngân hàng</p>
                   <p className="text-2xl font-black text-blue-900 mt-1">
@@ -176,7 +176,16 @@ export default function AssessmentExportModal({ isOpen, onClose, username, subje
                     {reportData.overall.weak}
                   </p>
                   <p className="text-xs text-slate-600 font-medium">
-                    Top {reportData.top_weak_questions.length} câu được liệt kê chi tiết
+                    Top {reportData.top_weak_questions.length} câu liệt kê
+                  </p>
+                </div>
+                <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200">
+                  <p className="text-[11px] font-bold uppercase text-amber-700">Cần tìm hiểu thêm</p>
+                  <p className="text-2xl font-black text-amber-900 mt-1">
+                    {reportData.overall.deep_dive_count ?? 0}
+                  </p>
+                  <p className="text-xs text-slate-600 font-medium">
+                    {(reportData.deep_dive_summary || []).length} nhóm chủ đề
                   </p>
                 </div>
               </div>

@@ -59,12 +59,21 @@ export async function GET(request) {
       );
     }
 
-    // 1. Lấy thông tin thống kê câu hỏi của người dùng
-    const userRes = await client.execute({
-      sql: "SELECT question_stats FROM users WHERE username = ?",
-      args: [username],
-    });
+    // 1. Lấy thông tin thống kê câu hỏi và danh sách gắn nhãn "Cần tìm hiểu thêm" của người dùng
+    let userRes;
+    try {
+      userRes = await client.execute({
+        sql: "SELECT question_stats, deep_dive_questions FROM users WHERE username = ?",
+        args: [username],
+      });
+    } catch (e) {
+      userRes = await client.execute({
+        sql: "SELECT question_stats FROM users WHERE username = ?",
+        args: [username],
+      });
+    }
     let userStatsList = [];
+    let deepDiveRawList = [];
     if (userRes.rows.length > 0) {
       try {
         const parsed = JSON.parse(userRes.rows[0].question_stats || "[]");
@@ -72,10 +81,24 @@ export async function GET(request) {
       } catch (e) {
         userStatsList = [];
       }
+      try {
+        const parsedDD = JSON.parse(userRes.rows[0].deep_dive_questions || "[]");
+        if (Array.isArray(parsedDD)) deepDiveRawList = parsedDD;
+      } catch (e) {
+        deepDiveRawList = [];
+      }
     }
     const statsById = new Map();
     for (const item of userStatsList) {
       if (item && item.id) statsById.set(item.id, item);
+    }
+    const deepDiveById = new Map();
+    for (const item of deepDiveRawList) {
+      if (typeof item === "string") {
+        deepDiveById.set(item, { id: item, note: "", markedAt: null });
+      } else if (item && item.id) {
+        deepDiveById.set(item.id, item);
+      }
     }
 
     // 2. Lấy toàn bộ câu hỏi kèm metadata của môn học
@@ -130,6 +153,8 @@ export async function GET(request) {
     const qTypeMap = new Map();
     const diffMap = new Map();
     const weakDetails = [];
+    const deepDiveDetails = [];
+    const deepDiveGroupMap = new Map();
 
     const ensureBucket = (map, key) => {
       if (!map.has(key)) {
@@ -179,6 +204,28 @@ export async function GET(request) {
           answer_plain: toReportPlainText(q.answer),
         });
       }
+
+      const ddItem = deepDiveById.get(q.id);
+      if (ddItem) {
+        const tp = (q.topic || "Chủ đề chung").trim();
+        const groupKey = `${ch}|||${tp}|||${qt}`;
+        if (!deepDiveGroupMap.has(groupKey)) {
+          deepDiveGroupMap.set(groupKey, { chapter: ch, topic: tp, q_type: qt, count: 0 });
+        }
+        deepDiveGroupMap.get(groupKey).count += 1;
+
+        deepDiveDetails.push({
+          external_key: q.external_key || q.id.slice(0, 8),
+          chapter: ch,
+          topic: tp,
+          q_type: qt,
+          difficulty: df,
+          note: ddItem.note || "",
+          markedAt: ddItem.markedAt || null,
+          question_plain: toReportPlainText(q.question),
+          answer_plain: toReportPlainText(q.answer),
+        });
+      }
     }
 
     const totalQuestions = allQuestions.length;
@@ -216,11 +263,12 @@ export async function GET(request) {
 
     weakDetails.sort((a, b) => a.countCorrect - b.countCorrect || b.countMeet - a.countMeet);
     const topWeakQuestions = weakDetails.slice(0, topWeakLimit);
+    const deepDiveSummary = Array.from(deepDiveGroupMap.values()).sort((a, b) => b.count - a.count);
 
     // 5. Sinh Prompt ngắn gọn (khung riêng để người dùng copy gửi kèm file .md/.json)
     const shortPrompt = [
       `Đây là tệp trạng thái ôn tập môn ${subRow.name} của tôi (xuất từ ứng dụng Quiz).`,
-      `Hãy phân tích dữ liệu trong tệp đính kèm để: (1) Chỉ ra 3 lỗ hổng kiến thức trọng tâm nhất tôi đang yếu, (2) Giải thích ngắn gọn bản chất các nhóm câu tôi hay sai nhất, và (3) Đề xuất lộ trình ôn tập cụ thể (chọn Chủ đề, Dạng câu hỏi, số lượng câu) cho buổi học tiếp theo.`,
+      `Hãy phân tích dữ liệu trong tệp đính kèm để: (1) Chỉ ra 3 lỗ hổng kiến thức trọng tâm nhất tôi đang yếu, (2) Chuẩn bị tài liệu lý thuyết cô đọng và bộ câu hỏi luyện tập bổ sung cho các chủ đề/câu hỏi tôi đã gắn nhãn "Cần tìm hiểu thêm" (nếu có), và (3) Đề xuất lộ trình ôn tập cụ thể (Chủ đề, Dạng câu hỏi, số lượng câu) cho buổi học tiếp theo.`,
     ].join(" ");
 
     // 6. Sinh báo cáo Markdown hoàn chỉnh (đặt kèm khối Prompt ngắn ở cuối file)
@@ -264,7 +312,25 @@ export async function GET(request) {
           )
         : [`- Hiện chưa có câu hỏi nào có chỉ số sai ròng âm (\`countCorrect < 0\`).`]),
       ``,
-      `## 4. Lịch sử 10 Lượt Thi Gần Nhất`,
+      `## 4. Chủ đề & Câu hỏi gắn nhãn "Cần tìm hiểu thêm" (${deepDiveDetails.length} câu)`,
+      ...(deepDiveDetails.length > 0
+        ? [
+            `### Tổng hợp theo Chủ đề & Dạng câu hỏi`,
+            `| Chủ đề | Chuyên mục | Dạng câu hỏi | Số câu gắn nhãn |`,
+            `| :--- | :--- | :---: | :---: |`,
+            ...deepDiveSummary.map(
+              (g) => `| ${g.chapter} | ${g.topic} | ${g.q_type} | **${g.count}** |`
+            ),
+            ``,
+            `### Danh sách câu hỏi cần chuẩn bị lý thuyết & bài tập mở rộng`,
+            ...deepDiveDetails.map(
+              (d, idx) =>
+                `${idx + 1}. **\`[${d.external_key} | ${d.q_type} | ${d.difficulty}]\`** *(${d.chapter} — ${d.topic})*\n   - **Câu hỏi:** ${d.question_plain}\n   - **Đáp án đúng:** ${d.answer_plain}${d.note ? `\n   - **Ghi chú:** ${d.note}` : ""}`
+            ),
+          ]
+        : [`- Hiện chưa có câu hỏi nào được gắn nhãn "Cần tìm hiểu thêm".`]),
+      ``,
+      `## 5. Lịch sử 10 Lượt Thi Gần Nhất`,
       ...(recentSessions.length > 0
         ? [
             `| Thời gian | Đúng / Tổng | Tỷ lệ | Thời gian làm | Điểm |`,
@@ -278,7 +344,7 @@ export async function GET(request) {
       ``,
       `---`,
       ``,
-      `## 5. Prompt Ngắn Gọn Gửi AI Tutor (Copy gửi kèm tệp này)`,
+      `## 6. Prompt Ngắn Gọn Gửi AI Tutor (Copy gửi kèm tệp này)`,
       "```text",
       shortPrompt,
       "```",
@@ -308,11 +374,14 @@ export async function GET(request) {
         borderline,
         weak,
         mastery_pct_on_seen: masteryPctOnSeen,
+        deep_dive_count: deepDiveDetails.length,
       },
       by_chapter: byChapter,
       by_q_type: byQType,
       by_difficulty: byDifficulty,
       top_weak_questions: topWeakQuestions,
+      deep_dive_summary: deepDiveSummary,
+      deep_dive_questions: deepDiveDetails,
       recent_sessions: recentSessions,
       short_prompt: shortPrompt,
       markdown_report: markdownReport,
