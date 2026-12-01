@@ -88,21 +88,52 @@ export async function initDb() {
       `);
       console.log("[Turso Database]: Đã kiểm tra và khởi tạo bảng subjects thành công!");
 
-      // Bảng questions
+      // Bảng questions (kèm metadata phục vụ phân loại chương, độ khó, nguồn và upsert)
       await client.execute(`
         CREATE TABLE IF NOT EXISTS questions (
           id TEXT PRIMARY KEY,
           subject_id TEXT NOT NULL,
           question TEXT NOT NULL,
-          options TEXT NOT NULL,         
-          answer TEXT NOT NULL,          
-          hint_text TEXT,                
-          hint_status TEXT,              
-          hint_pending_text TEXT,        
-          hint_updated_by TEXT,          
+          options TEXT NOT NULL,
+          answer TEXT NOT NULL,
+          hint_text TEXT,
+          hint_status TEXT,
+          hint_pending_text TEXT,
+          hint_updated_by TEXT,
+          chapter TEXT DEFAULT '',
+          topic TEXT DEFAULT '',
+          difficulty TEXT DEFAULT 'medium',
+          source_tier TEXT DEFAULT 'tier1',
+          q_type TEXT DEFAULT 'theory',
+          external_key TEXT,
           FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE
         );
       `);
+
+      // Bổ sung các cột metadata mới cho các DB đã khởi tạo trước đó mà không làm mất dữ liệu
+      const metadataColumns = [
+        "ALTER TABLE questions ADD COLUMN chapter TEXT DEFAULT '';",
+        "ALTER TABLE questions ADD COLUMN topic TEXT DEFAULT '';",
+        "ALTER TABLE questions ADD COLUMN difficulty TEXT DEFAULT 'medium';",
+        "ALTER TABLE questions ADD COLUMN source_tier TEXT DEFAULT 'tier1';",
+        "ALTER TABLE questions ADD COLUMN q_type TEXT DEFAULT 'theory';",
+        "ALTER TABLE questions ADD COLUMN external_key TEXT;"
+      ];
+      for (const alterSql of metadataColumns) {
+        try {
+          await client.execute(alterSql);
+        } catch (e) {
+          // Bỏ qua lỗi khi cột đã tồn tại trong SQLite/Turso
+        }
+      }
+
+      // Tạo chỉ mục tối ưu lọc theo môn/chương và đối chiếu external_key khi upsert
+      await client.execute(
+        "CREATE INDEX IF NOT EXISTS idx_questions_subject_chapter ON questions(subject_id, chapter);"
+      );
+      await client.execute(
+        "CREATE INDEX IF NOT EXISTS idx_questions_subject_extkey ON questions(subject_id, external_key);"
+      );
       console.log("[Turso Database]: Đã kiểm tra và khởi tạo bảng questions thành công!");
 
       // Thực hiện truy vấn tạo bảng nếu chưa có (quiz_history)

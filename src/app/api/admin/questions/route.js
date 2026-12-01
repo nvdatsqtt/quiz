@@ -90,7 +90,19 @@ export async function POST(request) {
       });
     }
 
-    const { subject_id, question, options, answer, hint_text } = body.data;
+    const {
+      subject_id,
+      question,
+      options,
+      answer,
+      hint_text,
+      chapter,
+      topic,
+      difficulty,
+      source_tier,
+      q_type,
+      external_key,
+    } = body.data;
 
     if (!subject_id || !question || !options || !answer) {
       return new Response(JSON.stringify({ error: "Thiếu dữ liệu bắt buộc." }), { 
@@ -101,8 +113,10 @@ export async function POST(request) {
     const newId = crypto.randomUUID();
 
     await client.execute({
-      sql: `INSERT INTO questions (id, subject_id, question, options, answer, hint_text, hint_status) 
-            VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      sql: `INSERT INTO questions (
+              id, subject_id, question, options, answer, hint_text, hint_status,
+              chapter, topic, difficulty, source_tier, q_type, external_key
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
         newId, 
         subject_id, 
@@ -110,7 +124,13 @@ export async function POST(request) {
         JSON.stringify(options), 
         answer, 
         hint_text || "", 
-        "approved"
+        "approved",
+        chapter || "",
+        topic || "",
+        difficulty || "medium",
+        source_tier || "tier1",
+        q_type || "theory",
+        external_key || null,
       ]
     });
 

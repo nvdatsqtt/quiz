@@ -63,7 +63,7 @@ const Results = ({
 
   // Xác định thông điệp đánh giá dựa trên tỷ lệ trả lời đúng
   const getFeedbackMessage = () => {
-    if (percentage >= 90) return { text: "Xuất sắc! Bạn đã nắm rất vững kiến thức lý thuyết lý luận chính trị.", color: "text-green-600" };
+    if (percentage >= 90) return { text: "Xuất sắc! Bạn đã nắm rất vững nội dung kiến thức của chuyên đề này.", color: "text-green-600" };
     if (percentage >= 70) return { text: "Rất tốt! Hãy tiếp tục duy trì phong độ ôn luyện này nhé.", color: "text-blue-600" };
     if (percentage >= 50) return { text: "Khá ổn! Hãy rà soát lại các câu sai để ghi nhớ sâu hơn.", color: "text-indigo-600" };
     return { text: "Cần nỗ lực hơn! Hãy ôn tập lại ngân hàng câu hỏi để đạt điểm số cao hơn.", color: "text-amber-600" };

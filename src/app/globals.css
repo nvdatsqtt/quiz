@@ -17,3 +17,59 @@ body {
     text-wrap: balance;
   }
 }
+
+/* Định dạng khối mã, gói tin Wireshark, cấu hình CLI và bảng trong nội dung câu hỏi/gợi ý */
+.rich-content pre {
+  margin: 0.65rem 0;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  background-color: #0f172a;
+  color: #e2e8f0;
+  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85em;
+  line-height: 1.5;
+  overflow-x: auto;
+  white-space: pre;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.rich-content code {
+  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.9em;
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.35rem;
+  background-color: rgba(148, 163, 184, 0.2);
+}
+
+.rich-content pre code {
+  padding: 0;
+  background-color: transparent;
+  font-size: inherit;
+}
+
+.rich-content table {
+  width: 100%;
+  margin: 0.65rem 0;
+  border-collapse: collapse;
+  font-size: 0.9em;
+  display: block;
+  overflow-x: auto;
+}
+
+.rich-content th,
+.rich-content td {
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  padding: 0.45rem 0.65rem;
+  text-align: left;
+}
+
+.rich-content th {
+  background-color: rgba(59, 130, 246, 0.12);
+  font-weight: 700;
+}
+
+.rich-content .katex-display {
+  margin: 0.5rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}

@@ -12,11 +12,39 @@ export async function PUT(request, { params }) {
       });
     }
 
-    const { question, options, answer } = body.data;
+    const {
+      question,
+      options,
+      answer,
+      chapter,
+      topic,
+      difficulty,
+      source_tier,
+      q_type,
+    } = body.data;
 
     await client.execute({
-      sql: `UPDATE questions SET question = ?, options = ?, answer = ? WHERE id = ?`,
-      args: [question, JSON.stringify(options), answer, id]
+      sql: `UPDATE questions
+            SET question = ?,
+                options = ?,
+                answer = ?,
+                chapter = COALESCE(?, chapter),
+                topic = COALESCE(?, topic),
+                difficulty = COALESCE(?, difficulty),
+                source_tier = COALESCE(?, source_tier),
+                q_type = COALESCE(?, q_type)
+            WHERE id = ?`,
+      args: [
+        question,
+        JSON.stringify(options),
+        answer,
+        chapter ?? null,
+        topic ?? null,
+        difficulty ?? null,
+        source_tier ?? null,
+        q_type ?? null,
+        id,
+      ]
     });
 
     return new Response(JSON.stringify({ success: true }), { 

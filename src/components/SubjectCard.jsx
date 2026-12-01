@@ -12,6 +12,9 @@ import { useRouter } from "next/navigation";
 
 export default function SubjectCard({ subject }) {
   const router = useRouter();
+  const totalQuestions = subject.questionCount ?? subject.questions?.length ?? 0;
+  const chapterCount = Array.isArray(subject.chapters) ? subject.chapters.length : 0;
+  const imageSrc = subject.image || '/images/quiz.png';
 
   // Xử lý sự kiện nhấp vào thẻ chủ đề
   const handleClick = () => {
@@ -27,7 +30,7 @@ export default function SubjectCard({ subject }) {
       {/* Hình ảnh đại diện cho chủ đề với hiệu ứng thu phóng nhẹ */}
       <div className="overflow-hidden bg-blue-50">
         <Image
-          src={subject.image} 
+          src={imageSrc}
           alt={`${subject.name} image`}
           width={400} 
           height={300} 
@@ -41,9 +44,14 @@ export default function SubjectCard({ subject }) {
         <h2 className="text-2xl font-bold text-center text-black group-hover:text-blue-600 transition-colors duration-300">
           {subject.name}
         </h2>
-        {/* Số lượng câu hỏi của chủ đề */}
+        {/* Số lượng câu hỏi và số chương nếu môn học có phân chuyên đề */}
         <p className="text-center text-gray-700 text-lg mt-2 font-medium">
-          {subject.questions.length} Câu hỏi
+          {totalQuestions} Câu hỏi
+          {chapterCount > 0 && (
+            <span className="ml-2 inline-block text-xs font-bold bg-blue-100 text-blue-700 px-2.5 py-0.5 rounded-full align-middle">
+              {chapterCount} Chương
+            </span>
+          )}
         </p>
       </div>
 

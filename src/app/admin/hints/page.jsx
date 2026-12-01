@@ -3,25 +3,22 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
+import RichContent from '@/components/RichContent';
+import { parseHint as sharedParseHint } from '@/lib/hintUtils';
 
-// Hàm helper để phân tách hint JSON v3 có chú thích tiếng Việt
+// Hàm helper chuẩn hóa options chuỗi JSON từ API admin trước khi gọi parseHint dùng chung
 const parseHint = (hintStr, questionData) => {
-  if (!hintStr) return { question_highlight: questionData?.question || "", options: (questionData?.options ? JSON.parse(questionData.options) : []).map(o => ({ text: o, hint: "" })) };
-  try {
-    const parsed = JSON.parse(hintStr);
-    if (parsed && typeof parsed === 'object' && parsed.options) {
-      return parsed;
+  let opts = [];
+  if (Array.isArray(questionData?.options)) {
+    opts = questionData.options;
+  } else if (typeof questionData?.options === 'string') {
+    try {
+      opts = JSON.parse(questionData.options);
+    } catch (e) {
+      opts = [];
     }
-  } catch (e) {}
-  
-  // Trạng thái fallback cho dữ liệu gợi ý cũ
-  return {
-    question_highlight: questionData?.question || "",
-    options: (questionData?.options ? JSON.parse(questionData.options) : []).map((o, i) => ({
-      text: o,
-      hint: i === 0 ? hintStr : "" // Chuyển tạm vào đáp án đầu tiên
-    }))
-  };
+  }
+  return sharedParseHint(hintStr, { ...questionData, options: opts });
 };
 
 // Component xem chi tiết gợi ý dạng cũ (nếu cần)
@@ -32,9 +29,10 @@ const HintV3View = ({ hintData }) => {
     <div className="space-y-4 text-sm">
       <div className="p-3 bg-white rounded border border-gray-100 shadow-sm">
         <p className="text-[10px] font-black uppercase text-gray-400 mb-1">Câu hỏi (Định dạng):</p>
-        <div 
-          className="text-gray-800 font-medium leading-relaxed dangerously-html"
-          dangerouslySetInnerHTML={{ __html: hintData.question_highlight || 'Nội dung câu hỏi...' }} 
+        <RichContent
+          as="div"
+          content={hintData.question_highlight || 'Nội dung câu hỏi...'}
+          className="text-gray-800 font-medium leading-relaxed"
         />
       </div>
       
@@ -42,14 +40,15 @@ const HintV3View = ({ hintData }) => {
         {hintData.options?.map((opt, idx) => (
           <div key={idx} className="p-3 bg-white rounded border border-gray-100 shadow-sm">
             <p className="text-[10px] font-black uppercase text-gray-400 mb-1">Phương án {String.fromCharCode(65 + idx)}:</p>
-            <div 
-              className="text-gray-700 mb-2 dangerously-html"
-              dangerouslySetInnerHTML={{ __html: opt.text || '...' }} 
+            <RichContent
+              as="div"
+              content={opt.text || '...'}
+              className="text-gray-700 mb-2"
             />
             {opt.hint && (
               <div className="mt-2 p-2 bg-blue-50/50 rounded border-l-2 border-blue-400">
                 <p className="text-[10px] font-bold text-blue-600 uppercase mb-0.5">Giải thích:</p>
-                <p className="text-blue-900 text-xs italic">{opt.hint}</p>
+                <RichContent as="div" content={opt.hint} className="text-blue-900 text-xs italic whitespace-pre-line" />
               </div>
             )}
           </div>

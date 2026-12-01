@@ -1,50 +1,145 @@
 import client, { initDb } from "@/lib/turso";
 
-export const dynamic = 'force-dynamic'; // Ngăn chặn Next.js cache tĩnh API này để luôn lấy dữ liệu mới nhất từ Turso DB
+export const dynamic = 'force-dynamic'; // Luôn lấy dữ liệu mới nhất từ Turso DB
 
-export async function GET() {
+/**
+ * Chuẩn hóa bản ghi câu hỏi từ CSDL sang JSON trả cho client, kèm đầy đủ metadata mới.
+ */
+function formatQuestionRow(q) {
+  let parsedOptions = [];
+  try {
+    parsedOptions = JSON.parse(q.options);
+  } catch (e) {
+    parsedOptions = [];
+  }
+
+  return {
+    id: q.id,
+    question: q.question,
+    options: parsedOptions,
+    answer: q.answer,
+    hint_text: q.hint_text,
+    hint_status: q.hint_status,
+    hint_pending_text: q.hint_pending_text,
+    hint_updated_by: q.hint_updated_by,
+    chapter: q.chapter || '',
+    topic: q.topic || '',
+    difficulty: q.difficulty || 'medium',
+    source_tier: q.source_tier || 'tier1',
+    q_type: q.q_type || 'theory',
+    external_key: q.external_key || null,
+  };
+}
+
+export async function GET(request) {
   try {
     await initDb();
-    
-    // Lấy tất cả chủ đề
-    const subjectsResult = await client.execute("SELECT * FROM subjects");
-    
-    // Lấy tất cả câu hỏi
-    const questionsResult = await client.execute("SELECT * FROM questions");
 
-    // Lắp ráp lại thành cấu trúc JSON cũ để tương thích với các component client
-    const subjects = subjectsResult.rows.map(sub => {
+    const { searchParams } = new URL(request.url);
+    const isSummary = searchParams.get('summary') === '1';
+    const subjectParam = searchParams.get('subject')?.trim();
+
+    // 1. Chế độ tóm tắt cho trang chủ (/): chỉ trả danh sách môn + số câu & phân bố theo chương
+    if (isSummary) {
+      const subjectsResult = await client.execute('SELECT id, name, image FROM subjects');
+      const statsResult = await client.execute(
+        `SELECT subject_id, COALESCE(chapter, '') AS chapter, COUNT(*) AS count
+         FROM questions
+         GROUP BY subject_id, COALESCE(chapter, '')`
+      );
+
+      const summaryMap = new Map();
+      for (const row of statsResult.rows) {
+        if (!summaryMap.has(row.subject_id)) {
+          summaryMap.set(row.subject_id, { total: 0, chapters: [] });
+        }
+        const entry = summaryMap.get(row.subject_id);
+        const count = Number(row.count || 0);
+        entry.total += count;
+        if (row.chapter) {
+          entry.chapters.push({ name: row.chapter, count });
+        }
+      }
+
+      const subjects = subjectsResult.rows.map((sub) => {
+        const meta = summaryMap.get(sub.id) || { total: 0, chapters: [] };
+        meta.chapters.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+        return {
+          id: sub.id,
+          name: sub.name,
+          image: sub.image,
+          questionCount: meta.total,
+          chapters: meta.chapters,
+        };
+      });
+
+      return new Response(JSON.stringify({ subjects }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    // 2. Lọc theo tên môn học cụ thể để tránh tải dư thừa câu hỏi của các môn khác
+    if (subjectParam) {
+      const subjectResult = await client.execute({
+        sql: 'SELECT * FROM subjects WHERE LOWER(name) = LOWER(?) OR id = ? LIMIT 1',
+        args: [subjectParam, subjectParam],
+      });
+
+      if (subjectResult.rows.length === 0) {
+        return new Response(JSON.stringify({ subjects: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      const sub = subjectResult.rows[0];
+      const questionsResult = await client.execute({
+        sql: 'SELECT * FROM questions WHERE subject_id = ?',
+        args: [sub.id],
+      });
+
+      const subjects = [
+        {
+          id: sub.id,
+          name: sub.name,
+          image: sub.image,
+          questions: questionsResult.rows.map(formatQuestionRow),
+        },
+      ];
+
+      return new Response(JSON.stringify({ subjects }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    // 3. Fallback mặc định (tương thích ngược cho các script/client gọi không tham số)
+    const subjectsResult = await client.execute('SELECT * FROM subjects');
+    const questionsResult = await client.execute('SELECT * FROM questions');
+
+    const subjects = subjectsResult.rows.map((sub) => {
       const qs = questionsResult.rows
-        .filter(q => q.subject_id === sub.id)
-        .map(q => ({
-          id: q.id,
-          question: q.question,
-          options: JSON.parse(q.options),
-          answer: q.answer,
-          hint_text: q.hint_text,
-          hint_status: q.hint_status,
-          hint_pending_text: q.hint_pending_text,
-          hint_updated_by: q.hint_updated_by
-        }));
-      
+        .filter((q) => q.subject_id === sub.id)
+        .map(formatQuestionRow);
+
       return {
         id: sub.id,
         name: sub.name,
         image: sub.image,
-        questions: qs
+        questions: qs,
       };
     });
 
     return new Response(JSON.stringify({ subjects }), {
       status: 200,
-      headers: { "Content-Type": "application/json" }
+      headers: { 'Content-Type': 'application/json' },
     });
-
   } catch (error) {
-    console.error("Lỗi khi tải danh sách câu hỏi:", error);
-    return new Response(JSON.stringify({ error: "Lỗi máy chủ nội bộ." }), { 
+    console.error('Lỗi khi tải danh sách câu hỏi:', error);
+    return new Response(JSON.stringify({ error: 'Lỗi máy chủ nội bộ.' }), {
       status: 500,
-      headers: { "Content-Type": "application/json" }
+      headers: { 'Content-Type': 'application/json' },
     });
   }
 }

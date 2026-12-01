@@ -1,5 +1,6 @@
 import localFont from "next/font/local";
 import "./globals.css";
+import "katex/dist/katex.min.css";
 import { SpeedInsights } from "@vercel/speed-insights/next"
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";

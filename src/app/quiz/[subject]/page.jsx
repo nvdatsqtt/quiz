@@ -11,14 +11,16 @@
  * - Thanh tiến trình số hóa hiện số x/N ở trung tâm phần màu xanh đã làm.
  */
 
-import { useEffect, useState, useRef, useCallback, memo } from "react";
+import { useEffect, useState, useRef, useCallback, useMemo, memo } from "react";
 import { usePoints } from "@/context/PointsContext";
 import { useAuth } from "@/context/AuthContext";
 import QuestionTimer from "@/components/QuestionTimer";
 import Results from "@/components/Results";
 import Login from "@/components/Login";
 import HistorySection from "@/components/HistorySection";
-import { FaPen, FaCheckCircle, FaTimesCircle, FaUser, FaSlidersH, FaPlay, FaHistory, FaBookOpen } from "react-icons/fa";
+import RichContent from "@/components/RichContent";
+import { parseHint, stripHTMLTags } from "@/lib/hintUtils";
+import { FaPen, FaCheckCircle, FaTimesCircle, FaUser, FaSlidersH, FaPlay, FaHistory, FaBookOpen, FaFilter, FaLayerGroup } from "react-icons/fa";
 
 // Component chỉnh sửa nội dung tối ưu hóa hiệu năng, triệt tiêu hoàn toàn re-render khi bôi đen
 // Tác giả: Nguyễn Văn Đạt | Giúp bảo toàn selection và cursor của trình duyệt
@@ -45,9 +47,12 @@ const Quiz = ({ params }) => {
   const [selectedQuestionCount, setSelectedQuestionCount] = useState(10);
   const [rawQuestions, setRawQuestions] = useState([]);
   
-  // Các state mới hỗ trợ Thống kê câu hỏi & Chế độ ôn tập
-  const [questionStatsMap, setQuestionStatsMap] = useState({}); // Lưu trữ map thống kê: { question_text: { appears_count, wrong_count } }
-  const [practiceMode, setPracticeMode] = useState("normal"); // Chế độ làm bài: "normal" (thường) hoặc "wrong" (ôn câu hay sai)
+  // Các state mới hỗ trợ Thống kê câu hỏi & Bộ lọc + Chế độ ôn tập
+  const [questionStatsMap, setQuestionStatsMap] = useState({});
+  const [practiceMode, setPracticeMode] = useState("normal"); // "normal" | "unseen" | "wrong"
+  const [selectedChapters, setSelectedChapters] = useState([]); // Rỗng = tất cả chương
+  const [sourceFilter, setSourceFilter] = useState("all"); // "all" | "core" | "tier1" | "tier4"
+  const [qTypeFilter, setQTypeFilter] = useState("all"); // "all" | "theory" | "calculation" | "packet_analysis" | "scenario_cli"
   const [statsLoading, setStatsLoading] = useState(false); // Trạng thái tải thống kê từ database
 
   // State làm bài trắc nghiệm
@@ -90,102 +95,7 @@ const Quiz = ({ params }) => {
   const autoNextTimerRef = useRef(null);
   const countdownIntervalRef = useRef(null);
 
-  // Helper kiểm tra chuỗi HTML trống hoặc chỉ chứa thẻ rác (như <br>, &nbsp;, các thẻ block rỗng)
-  // Tác giả: Nguyễn Văn Đạt | Giúp ngăn ngừa việc hiển thị một dòng trống khi người dùng xóa hết chữ trong contentEditable
-  const isEmptyHTML = useCallback((html) => {
-    if (!html) return true;
-    const cleanText = html.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, "").trim();
-    return cleanText === "";
-  }, []);
-
-  // Helper cắt bỏ các thẻ HTML để hiển thị chữ thuần tuý
-  const stripHTMLTags = useCallback((html) => {
-    if (!html) return "";
-    return html.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim();
-  }, []);
-
-  // Helper an toàn phân tách text gợi ý và highlight theo kiến trúc V3 (Tương thích ngược hoàn hảo)
-  // Tác giả: Nguyễn Văn Đạt | Đảm bảo an toàn dữ liệu và giải quyết triệt để lỗi xáo trộn đáp án bằng thuật toán so khớp nội dung văn bản gốc
-  const parseHint = useCallback((hintString, q) => {
-    // Cấu trúc mặc định nếu không có dữ liệu gợi ý (DB bảng questions sử dụng trường question)
-    const defaultStructure = {
-      question_highlight: q?.question || "",
-      options: q?.options?.map(opt => ({ text: opt, hint: "" })) || []
-    };
-
-    if (!hintString) return defaultStructure;
-
-    try {
-      const parsed = JSON.parse(hintString);
-      if (parsed && typeof parsed === "object") {
-        // 1. Nếu là định dạng v3 mới (chứa question_highlight hoặc options dạng mảng)
-        if ("question_highlight" in parsed || "options" in parsed) {
-          const qHighlight = (!parsed.question_highlight || isEmptyHTML(parsed.question_highlight))
-            ? (q?.question || "")
-            : parsed.question_highlight;
-
-          // Giải quyết lỗi lệch index do xáo trộn đáp án: So khớp phương án theo text thuần
-          const mappedOptions = q?.options?.map((opt) => {
-            const optClean = stripHTMLTags(opt);
-            const foundSavedOpt = parsed.options?.find(
-              (o) => stripHTMLTags(o.text || "") === optClean
-            );
-            return {
-              text: foundSavedOpt ? foundSavedOpt.text : opt,
-              hint: foundSavedOpt ? foundSavedOpt.hint : ""
-            };
-          }) || [];
-
-          return {
-            question_highlight: qHighlight,
-            options: mappedOptions
-          };
-        }
-        
-        // 2. Nếu là định dạng v2 cũ (chứa text giải thích chung và highlight riêng lẻ)
-        if ("text" in parsed) {
-          const options = q?.options?.map((opt) => {
-            const isCorrect = opt === q?.answer;
-            const optClean = stripHTMLTags(opt);
-            // Tìm trong highlightedOptions phần tử nào có text thuần trùng khớp
-            const highlightedText = parsed.highlightedOptions?.find(
-              (hOpt) => stripHTMLTags(hOpt || "") === optClean
-            ) || opt;
-            const optText = (!highlightedText || isEmptyHTML(highlightedText)) ? opt : highlightedText;
-            return {
-              text: optText,
-              hint: isCorrect ? parsed.text : ""
-            };
-          }) || [];
-
-          const qHighlight = (!parsed.highlightedQuestion || isEmptyHTML(parsed.highlightedQuestion))
-            ? (q?.question || "")
-            : parsed.highlightedQuestion;
-
-          return {
-            question_highlight: qHighlight,
-            options: options
-          };
-        }
-      }
-    } catch (e) {
-      // Bắt lỗi cú pháp JSON và xử lý như text thuần bên dưới
-    }
-
-    // 3. Nếu hintString chỉ là text giải thích thuần tuý (v1) -> Map gợi ý đó vào đáp án đúng
-    const options = q?.options?.map((opt) => {
-      const isCorrect = opt === q?.answer;
-      return {
-        text: opt,
-        hint: isCorrect ? hintString : ""
-      };
-    }) || [];
-
-    return {
-      question_highlight: q?.question || "",
-      options: options
-    };
-  }, [isEmptyHTML, stripHTMLTags]);
+  // Helper xử lý highlight và phân tách hint đã được đưa về src/lib/hintUtils.js để dùng chung.
 
   // Áp dụng bôi đen Highlight tạm thời trên các thẻ contentEditable của V3
   const applyHighlight = useCallback((styleType) => {
@@ -328,18 +238,19 @@ const Quiz = ({ params }) => {
         // Chuyển danh sách dữ liệu từ DB thành Map Object để tra cứu cực nhanh O(1)
         const statsMap = {};
         data.forEach((item) => {
-          // Hỗ trợ tra cứu kép: dùng cả UUID câu hỏi làm key chính để đạt độ chính xác tuyệt đối
-          if (item.id) {
-            statsMap[item.id] = {
-              appears_count: item.appears_count,
-              wrong_count: item.wrong_count,
-            };
-          }
-          // Giữ lại tương thích ngược với câu hỏi thô dạng văn bản
-          statsMap[item.question_text] = {
-            appears_count: item.appears_count,
-            wrong_count: item.wrong_count,
+          const statPayload = {
+            appears_count: item.appears_count ?? item.countMeet ?? 0,
+            wrong_count: item.wrong_count ?? 0,
+            countMeet: item.countMeet ?? item.appears_count ?? 0,
+            countCorrect: item.countCorrect ?? 0,
           };
+          // Hỗ trợ tra cứu kép theo UUID câu hỏi và nội dung gốc
+          if (item.id) {
+            statsMap[item.id] = statPayload;
+          }
+          if (item.question_text) {
+            statsMap[item.question_text] = statPayload;
+          }
         });
         setQuestionStatsMap(statsMap);
       } else {
@@ -352,19 +263,18 @@ const Quiz = ({ params }) => {
     }
   }, [user, subject]);
 
-  // 2. Tải ngân hàng câu hỏi gốc khi mount
+  // 2. Tải ngân hàng câu hỏi gốc của đúng môn học hiện tại khi mount
   useEffect(() => {
     const fetchQuestions = async () => {
       try {
-        const decodedSubject = decodeURIComponent(subject || "").toLowerCase();
-        
-        const res = await fetch('/api/questions');
+        const decodedSubjectName = decodeURIComponent(subject || "").trim();
+        const res = await fetch(`/api/questions?subject=${encodeURIComponent(decodedSubjectName)}`);
         if (!res.ok) throw new Error("Lỗi mạng khi lấy câu hỏi");
         const data = await res.json();
-        
+
         const subjectData = data.subjects?.find(
-          (s) => s.name.toLowerCase() === decodedSubject
-        );
+          (s) => s.name.toLowerCase() === decodedSubjectName.toLowerCase()
+        ) || data.subjects?.[0];
 
         if (subjectData) {
           setRawQuestions(subjectData.questions || []);
@@ -452,7 +362,7 @@ const Quiz = ({ params }) => {
     // Đồng bộ hint hiện có của 4 đáp án vào mảng state hintInputs
     setHintInputs(parsed.options.map(o => o.hint || ""));
     setIsEditingHint(true);
-  }, [questions, currentQuestionIndex, parseHint, cancelAutoNext]);
+  }, [questions, currentQuestionIndex, cancelAutoNext]);
 
   const saveResultToHistory = useCallback(async (overrideUnattempted, overrideTimeSpent) => {
     if (!user) return; // Bảo vệ nếu user chưa được tải
@@ -710,7 +620,7 @@ const Quiz = ({ params }) => {
     } finally {
       setIsSubmittingHint(false);
     }
-  }, [questions, currentQuestionIndex, hintInputs, parseHint, user]);
+  }, [questions, currentQuestionIndex, hintInputs, user]);
 
 
   const handleForceFinish = async () => {
@@ -768,10 +678,10 @@ const Quiz = ({ params }) => {
       const key = e.key.toLowerCase();
 
       const options = questions[currentQuestionIndex]?.options || [];
-      if (['1', '2', '3', '4'].includes(key)) {
-        const index = parseInt(key) - 1;
+      if (['1', '2', '3', '4', '5', '6'].includes(key)) {
+        const index = parseInt(key, 10) - 1;
         if (options[index]) handleAnswer(options[index]);
-      } else if (['a', 'b', 'c', 'd'].includes(key)) {
+      } else if (['a', 'b', 'c', 'd', 'e', 'f'].includes(key)) {
         const index = key.charCodeAt(0) - 97;
         if (options[index]) handleAnswer(options[index]);
       }
@@ -830,6 +740,111 @@ const Quiz = ({ params }) => {
   const rawQuestionText = questions[currentQuestionIndex]?.question || "";
   const optionPrefixes = ["A", "B", "C", "D", "E", "F"];
 
+  // Danh sách các chương, nguồn và dạng câu hỏi hiện có trong môn học (dùng cho bộ lọc P1)
+  const availableChapters = useMemo(() => {
+    const map = new Map();
+    for (const q of rawQuestions) {
+      const ch = (q.chapter || "").trim();
+      if (!ch) continue;
+      if (!map.has(ch)) {
+        map.set(ch, { name: ch, total: 0, unseen: 0 });
+      }
+      const item = map.get(ch);
+      item.total += 1;
+      const meet = (questionStatsMap[q.id] || questionStatsMap[q.question])?.countMeet || 0;
+      if (meet === 0) item.unseen += 1;
+    }
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, "vi"));
+  }, [rawQuestions, questionStatsMap]);
+
+  const availableSourceTiers = useMemo(() => {
+    const set = new Set();
+    rawQuestions.forEach((q) => {
+      if (q.source_tier) set.add(q.source_tier);
+    });
+    return Array.from(set);
+  }, [rawQuestions]);
+
+  const availableQTypes = useMemo(() => {
+    const set = new Set();
+    rawQuestions.forEach((q) => {
+      if (q.q_type) set.add(q.q_type);
+    });
+    return Array.from(set);
+  }, [rawQuestions]);
+
+  // Lọc câu hỏi theo Chương, Tầng nguồn và Dạng câu hỏi trước khi chọn chế độ ôn tập
+  const filteredQuestions = useMemo(() => {
+    return rawQuestions.filter((q) => {
+      if (selectedChapters.length > 0 && !selectedChapters.includes((q.chapter || "").trim())) {
+        return false;
+      }
+      if (sourceFilter === "core" && q.source_tier === "tier4") {
+        return false;
+      }
+      if (sourceFilter === "tier1" && q.source_tier !== "tier1") {
+        return false;
+      }
+      if (sourceFilter === "tier4" && q.source_tier !== "tier4") {
+        return false;
+      }
+      if (qTypeFilter !== "all" && (q.q_type || "theory") !== qTypeFilter) {
+        return false;
+      }
+      return true;
+    });
+  }, [rawQuestions, selectedChapters, sourceFilter, qTypeFilter]);
+
+  const wrongQuestionsList = useMemo(() => {
+    return filteredQuestions.filter((q) => {
+      const countCorrect = (questionStatsMap[q.id] || questionStatsMap[q.question])?.countCorrect || 0;
+      return countCorrect < 0;
+    });
+  }, [filteredQuestions, questionStatsMap]);
+
+  const unseenQuestionsList = useMemo(() => {
+    return filteredQuestions.filter((q) => {
+      const countMeet = (questionStatsMap[q.id] || questionStatsMap[q.question])?.countMeet || 0;
+      return countMeet === 0;
+    });
+  }, [filteredQuestions, questionStatsMap]);
+
+  const answeredQuestionsCount = useMemo(() => {
+    return filteredQuestions.filter((q) => {
+      const countMeet = (questionStatsMap[q.id] || questionStatsMap[q.question])?.countMeet || 0;
+      return countMeet > 0;
+    }).length;
+  }, [filteredQuestions, questionStatsMap]);
+
+  const currentMaxSelectCount = useMemo(() => {
+    if (practiceMode === "wrong") return wrongQuestionsList.length;
+    if (practiceMode === "unseen") return unseenQuestionsList.length;
+    return filteredQuestions.length;
+  }, [practiceMode, wrongQuestionsList.length, unseenQuestionsList.length, filteredQuestions.length]);
+
+  // Tự động đồng bộ lại giới hạn slider khi người dùng thay đổi bộ lọc Chương/Nguồn/Chế độ
+  useEffect(() => {
+    if (currentMaxSelectCount === 0) {
+      setSelectedQuestionCount(0);
+      return;
+    }
+    const minCount = Math.min(5, currentMaxSelectCount);
+    setSelectedQuestionCount((prev) => {
+      if (prev === 0) return Math.min(20, currentMaxSelectCount);
+      if (prev > currentMaxSelectCount) return currentMaxSelectCount;
+      if (prev < minCount) return minCount;
+      return prev;
+    });
+  }, [currentMaxSelectCount]);
+
+  const handleToggleChapter = (chapterName) => {
+    setSelectedChapters((prev) =>
+      prev.includes(chapterName)
+        ? prev.filter((c) => c !== chapterName)
+        : [...prev, chapterName]
+    );
+  };
+
   // Logic xử lý Shuffle phụ trợ
   const shuffleQuestions = (array, count) => {
     const shuffled = [...array];
@@ -841,67 +856,57 @@ const Quiz = ({ params }) => {
   };
 
   const handleStartQuiz = () => {
-    if (rawQuestions.length === 0) return;
-    
+    if (filteredQuestions.length === 0) {
+      alert("Không có câu hỏi nào khớp với bộ lọc hiện tại.");
+      return;
+    }
+
     let selectedQuestions = [];
     if (practiceMode === "wrong") {
-      // 1. Chế độ ôn tập câu hay sai:
-      // Lọc ra các câu hỏi trong ngân hàng mà học viên này từng trả lời sai (countCorrect < 0)
-      const wrongQuestions = rawQuestions.filter(q => {
-        const countCorrect = (questionStatsMap[q.id] || questionStatsMap[q.question])?.countCorrect || 0;
-        return countCorrect < 0;
-      });
-      
-      // Gán trọng số ngẫu nhiên cố định để đảm bảo phép sắp xếp trong Javascript luôn nhất quán và ổn định
-      const wrongWithRandom = wrongQuestions.map(q => ({
+      // 1. Chế độ khắc phục điểm yếu: ưu tiên câu sai nhiều lần nhất
+      const wrongWithRandom = wrongQuestionsList.map((q) => ({
         q,
         correct: (questionStatsMap[q.id] || questionStatsMap[q.question])?.countCorrect || 0,
-        rand: Math.random()
+        rand: Math.random(),
       }));
 
-      // Sắp xếp theo mức độ sai (countCorrect càng âm thì càng lên trước)
-      // Nếu bằng nhau, áp dụng xáo trộn ngẫu nhiên ổn định qua trọng số rand
       wrongWithRandom.sort((a, b) => {
-        if (a.correct !== b.correct) {
-          return a.correct - b.correct; // Âm nhiều hơn sẽ nhỏ hơn, nên xếp lên trước
-        }
+        if (a.correct !== b.correct) return a.correct - b.correct;
         return a.rand - b.rand;
       });
-      
-      // Cắt lấy số lượng câu hỏi theo cấu hình slider (giới hạn bằng tổng số câu sai có sẵn)
+
       const limit = Math.min(selectedQuestionCount, wrongWithRandom.length);
-      selectedQuestions = wrongWithRandom.slice(0, limit).map(item => item.q);
+      selectedQuestions = wrongWithRandom.slice(0, limit).map((item) => item.q);
+    } else if (practiceMode === "unseen") {
+      // 2. Chế độ chỉ làm các câu chưa từng gặp để phủ hết ngân hàng câu hỏi
+      const limit = Math.min(selectedQuestionCount, unseenQuestionsList.length);
+      selectedQuestions = shuffleQuestions(unseenQuestionsList, limit);
     } else {
-      // 2. Chế độ thông thường: Ưu tiên các câu hỏi ít xuất hiện hơn để phủ khắp ngân hàng đề
-      // Gán trọng số ngẫu nhiên cố định để đảm bảo phép sắp xếp luôn nhất quán và ổn định
-      const rawWithRandom = rawQuestions.map(q => ({
+      // 3. Chế độ thông thường: Ưu tiên câu ít gặp hơn để phân bổ đều
+      const rawWithRandom = filteredQuestions.map((q) => ({
         q,
         meet: (questionStatsMap[q.id] || questionStatsMap[q.question])?.countMeet || 0,
-        rand: Math.random()
+        rand: Math.random(),
       }));
 
-      // Sắp xếp câu hỏi theo số lần xuất hiện (countMeet) tăng dần
-      // Các câu hỏi chưa gặp (meet = 0) luôn được xếp lên trước các câu hỏi đã gặp (meet >= 1)
-      // Nếu số lần xuất hiện bằng nhau, xáo trộn ngẫu nhiên ổn định qua trọng số rand
       rawWithRandom.sort((a, b) => {
-        if (a.meet !== b.meet) {
-          return a.meet - b.meet;
-        }
+        if (a.meet !== b.meet) return a.meet - b.meet;
         return a.rand - b.rand;
       });
-      
-      selectedQuestions = rawWithRandom.slice(0, selectedQuestionCount).map(item => item.q);
+
+      const limit = Math.min(selectedQuestionCount, rawWithRandom.length);
+      selectedQuestions = rawWithRandom.slice(0, limit).map((item) => item.q);
     }
 
     if (selectedQuestions.length === 0) {
-      alert("Không có câu hỏi nào thỏa mãn để ôn tập. Vui lòng chọn chế độ khác.");
+      alert("Không có câu hỏi nào thỏa mãn để ôn tập. Vui lòng chọn chế độ hoặc bộ lọc khác.");
       return;
     }
 
     // Xáo trộn ngẫu nhiên thứ tự các đáp án cho từng câu hỏi được chọn để tránh học vẹt
-    const questionsWithShuffledOptions = selectedQuestions.map(q => ({
+    const questionsWithShuffledOptions = selectedQuestions.map((q) => ({
       ...q,
-      options: shuffleQuestions(q.options, q.options.length)
+      options: shuffleQuestions(q.options, q.options.length),
     }));
 
     setQuestions(questionsWithShuffledOptions);
@@ -919,26 +924,20 @@ const Quiz = ({ params }) => {
     setIsConfigured(true);
   };
 
-  // --- TÍNH TOÁN CÁC BIẾN PHỤ TRỢ THỐNG KÊ (ĐẶT SAU TẤT CẢ CÁC HOOKS) ---
-  const wrongQuestionsList = rawQuestions.filter(q => {
-    const countCorrect = (questionStatsMap[q.id] || questionStatsMap[q.question])?.countCorrect || 0;
-    return countCorrect < 0;
-  });
-  const answeredQuestionsCount = rawQuestions.filter(q => {
-    const countMeet = (questionStatsMap[q.id] || questionStatsMap[q.question])?.countMeet || 0;
-    return countMeet > 0;
-  }).length;
-
   // Hàm chuyển đổi chế độ làm bài và điều chỉnh slider tương ứng tránh vượt quá giới hạn
   const handleModeChange = (mode) => {
     setPracticeMode(mode);
+    const poolCount =
+      mode === "wrong"
+        ? wrongQuestionsList.length
+        : mode === "unseen"
+        ? unseenQuestionsList.length
+        : filteredQuestions.length;
+
     if (mode === "wrong") {
-      const wrongCount = wrongQuestionsList.length;
-      // Nếu số câu sai lớn hơn 10, để mặc định 10 câu. Nếu nhỏ hơn 5, lấy toàn bộ câu sai.
-      setSelectedQuestionCount(wrongCount > 10 ? 10 : (wrongCount >= 5 ? 5 : wrongCount));
+      setSelectedQuestionCount(poolCount > 10 ? 10 : poolCount >= 5 ? 5 : poolCount);
     } else {
-      const totalCount = rawQuestions.length;
-      setSelectedQuestionCount(totalCount > 20 ? 20 : totalCount);
+      setSelectedQuestionCount(poolCount > 20 ? 20 : poolCount);
     }
   };
 
@@ -968,8 +967,12 @@ const Quiz = ({ params }) => {
   }
 
   if (!isConfigured) {
-    const maxSelectCount = practiceMode === "wrong" ? wrongQuestionsList.length : rawQuestions.length;
-    const progressPercentage = Math.round((answeredQuestionsCount / rawQuestions.length) * 100);
+    const maxSelectCount = currentMaxSelectCount;
+    const totalInFilter = filteredQuestions.length;
+    const progressPercentage = totalInFilter > 0 ? Math.round((answeredQuestionsCount / totalInFilter) * 100) : 0;
+    const showChapterFilter = availableChapters.length > 0;
+    const showSourceFilter = availableSourceTiers.length > 1;
+    const showTypeFilter = availableQTypes.length > 1;
 
     return (
       <div className="p-4 sm:p-6 bg-slate-50 min-h-screen flex flex-col items-center justify-start py-8">
@@ -991,12 +994,12 @@ const Quiz = ({ params }) => {
                 </div>
                 <div>
                   <p className="text-xs text-slate-400 font-bold uppercase tracking-wider">Tiến trình ôn luyện</p>
-                  <h4 className="text-lg font-black text-slate-800">Đã gặp trong đề thi</h4>
+                  <h4 className="text-lg font-black text-slate-800">Đã gặp theo bộ lọc</h4>
                 </div>
               </div>
               <div className="mt-2">
                 <div className="flex items-baseline justify-between mb-1">
-                  <span className="text-2xl font-black text-indigo-700">{answeredQuestionsCount} <span className="text-sm font-semibold text-slate-400">/ {rawQuestions.length} Câu</span></span>
+                  <span className="text-2xl font-black text-indigo-700">{answeredQuestionsCount} <span className="text-sm font-semibold text-slate-400">/ {totalInFilter} Câu</span></span>
                   <span className="text-sm font-extrabold text-indigo-600">{progressPercentage}%</span>
                 </div>
                 <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
@@ -1045,18 +1048,111 @@ const Quiz = ({ params }) => {
                 </div>
               </div>
 
+              {/* 🗂️ BỘ LỌC CHƯƠNG / NGUỒN / DẠNG CÂU HỎI (Tự hiển thị khi môn học có metadata) */}
+              {(showChapterFilter || showSourceFilter || showTypeFilter) && (
+                <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="flex items-center gap-2 text-slate-800 font-black text-sm uppercase tracking-wider">
+                      <FaFilter className="text-blue-600" />
+                      Bộ lọc chuyên đề ôn tập
+                    </label>
+                    <span className="text-xs font-bold text-blue-700 bg-blue-100 px-3 py-1 rounded-full">
+                      Khớp: {totalInFilter} / {rawQuestions.length} câu
+                    </span>
+                  </div>
+
+                  {showChapterFilter && (
+                    <div>
+                      <p className="text-xs font-bold text-slate-500 mb-2 flex items-center gap-1.5">
+                        <FaLayerGroup className="text-indigo-500" /> Chọn Chương / Chủ đề (bỏ chọn hết = Tất cả):
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedChapters([])}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                            selectedChapters.length === 0
+                              ? "bg-blue-600 text-white border-blue-600 shadow-sm"
+                              : "bg-white text-slate-600 border-slate-200 hover:border-blue-300"
+                          }`}
+                        >
+                          Tất cả ({rawQuestions.length})
+                        </button>
+                        {availableChapters.map((ch) => {
+                          const isSelected = selectedChapters.includes(ch.name);
+                          return (
+                            <button
+                              key={ch.name}
+                              type="button"
+                              onClick={() => handleToggleChapter(ch.name)}
+                              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 ${
+                                isSelected
+                                  ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
+                                  : "bg-white text-slate-700 border-slate-200 hover:border-indigo-300"
+                              }`}
+                            >
+                              <span>{ch.name}</span>
+                              <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${isSelected ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"}`}>
+                                {ch.total}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {(showSourceFilter || showTypeFilter) && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                      {showSourceFilter && (
+                        <div>
+                          <label className="block text-xs font-bold text-slate-500 mb-1.5">Phạm vi học liệu nguồn:</label>
+                          <select
+                            value={sourceFilter}
+                            onChange={(e) => setSourceFilter(e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold focus:ring-2 focus:ring-blue-400 outline-none"
+                          >
+                            <option value="all">Tất cả nguồn (Bao gồm bổ trợ giáo trình cũ)</option>
+                            <option value="core">Trọng tâm thi (Ẩn bổ trợ giáo trình cũ Tier 4)</option>
+                            <option value="tier1">Chỉ bám sát Bài giảng & Lab (Tier 1)</option>
+                            <option value="tier4">Chỉ chuyên đề bổ trợ Giáo trình cũ (Tier 4)</option>
+                          </select>
+                        </div>
+                      )}
+
+                      {showTypeFilter && (
+                        <div>
+                          <label className="block text-xs font-bold text-slate-500 mb-1.5">Dạng câu hỏi:</label>
+                          <select
+                            value={qTypeFilter}
+                            onChange={(e) => setQTypeFilter(e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold focus:ring-2 focus:ring-blue-400 outline-none"
+                          >
+                            <option value="all">Tất cả các dạng câu hỏi</option>
+                            <option value="theory">Lý thuyết & Khái niệm</option>
+                            <option value="calculation">Bài tập Tính toán (Subnet, Delay, CRC...)</option>
+                            <option value="packet_analysis">Phân tích Gói tin & Wireshark</option>
+                            <option value="scenario_cli">Tình huống & Cấu hình CLI</option>
+                          </select>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* ⚡ CHỌN CHẾ ĐỘ ÔN TẬP */}
               <div>
                 <label className="flex items-center gap-2 text-slate-700 font-bold mb-3">
                   <FaBookOpen className="text-blue-600 text-lg" />
                   Chọn chế độ làm bài:
                 </label>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   {/* Chế độ 1: Ôn luyện thông minh */}
                   <button
                     type="button"
                     onClick={() => handleModeChange("normal")}
-                    className={`p-5 rounded-2xl border-2 text-left transition-all duration-300 flex gap-4 hover:shadow-md ${
+                    className={`p-5 rounded-2xl border-2 text-left transition-all duration-300 flex gap-3 hover:shadow-md ${
                       practiceMode === "normal"
                         ? "border-blue-600 bg-blue-50/40 shadow-sm"
                         : "border-slate-200 bg-white hover:border-blue-300"
@@ -1070,17 +1166,58 @@ const Quiz = ({ params }) => {
                     <div>
                       <h5 className="font-black text-slate-800 text-sm md:text-base">Ôn tập thông minh</h5>
                       <p className="text-xs text-slate-500 mt-1 font-medium leading-relaxed">
-                        Ưu tiên hiển thị các câu hỏi ít xuất hiện hơn để bạn ghi nhớ đều đặn toàn bộ ngân hàng câu hỏi.
+                        Ưu tiên hiển thị các câu hỏi ít gặp hơn để phủ đều kiến thức.
                       </p>
                     </div>
                   </button>
 
-                  {/* Chế độ 2: Ôn tập câu hỏi hay sai */}
+                  {/* Chế độ 2: Chỉ làm câu chưa gặp */}
+                  <button
+                    type="button"
+                    disabled={unseenQuestionsList.length === 0}
+                    onClick={() => handleModeChange("unseen")}
+                    className={`p-5 rounded-2xl border-2 text-left transition-all duration-300 flex gap-3 ${
+                      unseenQuestionsList.length === 0
+                        ? "border-slate-100 bg-slate-50 text-slate-400 cursor-not-allowed opacity-60"
+                        : practiceMode === "unseen"
+                        ? "border-emerald-600 bg-emerald-50/40 shadow-sm hover:shadow-md"
+                        : "border-slate-200 bg-white hover:border-emerald-300 hover:shadow-md"
+                    }`}
+                  >
+                    <div className={`w-8 h-8 rounded-full shrink-0 flex items-center justify-center font-bold ${
+                      unseenQuestionsList.length === 0
+                        ? "bg-slate-200 text-slate-300"
+                        : practiceMode === "unseen"
+                        ? "bg-emerald-600 text-white animate-pulse"
+                        : "bg-slate-100 text-slate-500"
+                    }`}>
+                      2
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <h5 className={`font-black text-sm md:text-base ${unseenQuestionsList.length === 0 ? "text-slate-400" : "text-slate-800"}`}>
+                          Câu chưa gặp
+                        </h5>
+                        {unseenQuestionsList.length > 0 && (
+                          <span className="text-[10px] bg-emerald-600 text-white font-extrabold px-1.5 py-0.5 rounded-full shadow-sm">
+                            {unseenQuestionsList.length}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500 mt-1 font-medium leading-relaxed">
+                        {unseenQuestionsList.length === 0
+                          ? "Bạn đã gặp hết câu hỏi trong bộ lọc này."
+                          : "Chỉ chọn những câu mới chưa làm lần nào trong bộ lọc."}
+                      </p>
+                    </div>
+                  </button>
+
+                  {/* Chế độ 3: Ôn tập câu hỏi hay sai */}
                   <button
                     type="button"
                     disabled={wrongQuestionsList.length === 0}
                     onClick={() => handleModeChange("wrong")}
-                    className={`p-5 rounded-2xl border-2 text-left transition-all duration-300 flex gap-4 ${
+                    className={`p-5 rounded-2xl border-2 text-left transition-all duration-300 flex gap-3 ${
                       wrongQuestionsList.length === 0
                         ? "border-slate-100 bg-slate-50 text-slate-400 cursor-not-allowed opacity-60"
                         : practiceMode === "wrong"
@@ -1095,7 +1232,7 @@ const Quiz = ({ params }) => {
                         ? "bg-rose-500 text-white animate-pulse"
                         : "bg-slate-100 text-slate-500"
                     }`}>
-                      2
+                      3
                     </div>
                     <div className="flex-1">
                       <div className="flex items-center justify-between gap-2">
@@ -1103,15 +1240,15 @@ const Quiz = ({ params }) => {
                           Khắc phục điểm yếu
                         </h5>
                         {wrongQuestionsList.length > 0 && (
-                          <span className="text-[9px] bg-rose-600 text-white font-extrabold px-1.5 py-0.5 rounded-full shadow-sm animate-pulse">
+                          <span className="text-[10px] bg-rose-600 text-white font-extrabold px-1.5 py-0.5 rounded-full shadow-sm animate-pulse">
                             {wrongQuestionsList.length}
                           </span>
                         )}
                       </div>
                       <p className="text-xs text-slate-500 mt-1 font-medium leading-relaxed">
                         {wrongQuestionsList.length === 0
-                          ? "Bạn chưa có câu hỏi nào trả lời sai. Hãy luyện tập chế độ thường trước!"
-                          : "Chỉ làm lại các câu bạn đã trả lời sai, ưu tiên câu sai nhiều lần nhất để nhớ lâu."}
+                          ? "Bạn chưa có câu hỏi nào trả lời sai trong bộ lọc."
+                          : "Làm lại các câu đã trả lời sai, ưu tiên câu sai nhiều nhất."}
                       </p>
                     </div>
                   </button>
@@ -1152,7 +1289,12 @@ const Quiz = ({ params }) => {
                 disabled={maxSelectCount === 0}
                 className="w-full py-4 bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 disabled:from-slate-300 disabled:to-slate-400 disabled:cursor-not-allowed text-white rounded-2xl font-black text-lg shadow-lg hover:shadow-xl transition-all duration-300 flex items-center justify-center gap-2 transform active:scale-95"
               >
-                <FaPlay /> {practiceMode === "wrong" ? "BẮT ĐẦU ÔN LUYỆN ĐIỂM YẾU" : "BẮT ĐẦU ÔN LUYỆN THÔNG MINH"}
+                <FaPlay />{" "}
+                {practiceMode === "wrong"
+                  ? "BẮT ĐẦU ÔN LUYỆN ĐIỂM YẾU"
+                  : practiceMode === "unseen"
+                  ? "BẮT ĐẦU CHINH PHỤC CÂU CHƯA GẶP"
+                  : "BẮT ĐẦU ÔN LUYỆN THÔNG MINH"}
               </button>
             </div>
           </div>
@@ -1387,18 +1529,40 @@ const Quiz = ({ params }) => {
                     <button onClick={() => handleDeleteQuestion(questions[currentQuestionIndex].id)} className="p-2 bg-red-100 text-red-700 rounded hover:bg-red-200 transition" title="Xóa"><FaTimesCircle size={14} /></button>
                   </div>
                 )}
-                <p className="text-lg sm:text-xl leading-relaxed flex flex-wrap items-baseline">
-                  <span className="text-black font-black text-2xl mr-2 shrink-0 select-none">Câu {currentQuestionIndex + 1}:</span>
+                {(questions[currentQuestionIndex]?.chapter || questions[currentQuestionIndex]?.topic || questions[currentQuestionIndex]?.q_type) && (
+                  <div className="flex flex-wrap items-center gap-1.5 mb-3">
+                    {questions[currentQuestionIndex]?.chapter && (
+                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
+                        {questions[currentQuestionIndex].chapter}
+                      </span>
+                    )}
+                    {questions[currentQuestionIndex]?.topic && (
+                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700">
+                        {questions[currentQuestionIndex].topic}
+                      </span>
+                    )}
+                    {questions[currentQuestionIndex]?.source_tier === "tier4" && (
+                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                        Bổ trợ giáo trình
+                      </span>
+                    )}
+                  </div>
+                )}
+                <div className="text-lg sm:text-xl leading-relaxed">
+                  <span className="text-black font-black text-2xl mr-2 select-none">Câu {currentQuestionIndex + 1}:</span>
                   {isAnswered ? (
-                    <span 
-                      id="question-text-content"
+                    <RichContent
+                      content={parseHint(questions[currentQuestionIndex]?.hint_text, questions[currentQuestionIndex]).question_highlight}
                       className="text-blue-900 font-bold"
-                      dangerouslySetInnerHTML={{ __html: parseHint(questions[currentQuestionIndex]?.hint_text, questions[currentQuestionIndex]).question_highlight }}
                     />
                   ) : (
-                    <span id="question-text-content" className="text-blue-900 font-bold">{stripHTMLTags(questions[currentQuestionIndex]?.question_text || rawQuestionText)}</span>
+                    <RichContent
+                      content={questions[currentQuestionIndex]?.question_text || rawQuestionText}
+                      hideHighlights={true}
+                      className="text-blue-900 font-bold"
+                    />
                   )}
-                </p>
+                </div>
               </div>
 
               <div className="mt-6 space-y-4">
@@ -1424,16 +1588,12 @@ const Quiz = ({ params }) => {
                           }`}>
                           {optionPrefixes[index]}
                         </span>
-                        <span 
-                          id={`option-text-${index}`} 
-                          className="flex-1 leading-snug"
-                          dangerouslySetInnerHTML={
-                            isAnswered
-                              ? { __html: parsedHintData.options[index]?.text || option }
-                              : undefined
-                          }
-                        >
-                          {!isAnswered ? stripHTMLTags(option) : undefined}
+                        <span id={`option-text-${index}`} className="flex-1 leading-snug">
+                          {isAnswered ? (
+                            <RichContent content={parsedHintData.options[index]?.text || option} />
+                          ) : (
+                            <RichContent content={option} hideHighlights={true} />
+                          )}
                         </span>
                       </button>
 
@@ -1456,7 +1616,11 @@ const Quiz = ({ params }) => {
                           </div>
                           <div>
                             {parsedHintData.options[index]?.hint ? (
-                              <p className="text-slate-800 font-medium whitespace-pre-line leading-relaxed text-sm sm:text-base" dangerouslySetInnerHTML={{ __html: parsedHintData.options[index].hint }} />
+                              <RichContent
+                                as="div"
+                                content={parsedHintData.options[index].hint}
+                                className="text-slate-800 font-medium whitespace-pre-line leading-relaxed text-sm sm:text-base"
+                              />
                             ) : (
                               <p className="text-slate-500 italic font-bold">Chưa có gợi ý nào</p>
                             )}
@@ -1472,7 +1636,11 @@ const Quiz = ({ params }) => {
                               <FaBookOpen className="text-blue-500" /> Giải thích vì sao sai
                             </span>
                           </div>
-                          <p className="text-slate-700 font-medium whitespace-pre-line leading-relaxed text-sm sm:text-base" dangerouslySetInnerHTML={{ __html: parsedHintData.options[index].hint }} />
+                          <RichContent
+                            as="div"
+                            content={parsedHintData.options[index].hint}
+                            className="text-slate-700 font-medium whitespace-pre-line leading-relaxed text-sm sm:text-base"
+                          />
                         </div>
                       )}
                     </div>

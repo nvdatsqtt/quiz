@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
+import RichContent from '@/components/RichContent';
+import { parseHint } from '@/lib/hintUtils';
 import { 
   FaCalendarAlt, 
   FaUser, 
@@ -60,92 +62,7 @@ export default function QuizHistoryDetail({ params }) {
     }
   };
 
-  // Helper cắt bỏ các thẻ HTML để lấy chữ thuần tuý phục vụ so khớp
-  const stripHTMLTags = useCallback((html) => {
-    if (!html) return "";
-    return html.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim();
-  }, []);
-
-  // Helper kiểm tra chuỗi HTML trống
-  const isEmptyHTML = useCallback((html) => {
-    if (!html) return true;
-    const cleanText = html.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, "").trim();
-    return cleanText === "";
-  }, []);
-
-  // Helper phân tích Hint v3/v2/v1 tương tự màn hình thi (Bảo toàn xáo trộn & Highlight)
-  const parseHint = useCallback((hintString, q) => {
-    const defaultStructure = {
-      question_highlight: q?.question || "",
-      options: q?.options?.map(opt => ({ text: opt, hint: "" })) || []
-    };
-
-    if (!hintString) return defaultStructure;
-
-    try {
-      const parsed = JSON.parse(hintString);
-      if (parsed && typeof parsed === "object") {
-        if ("question_highlight" in parsed || "options" in parsed) {
-          const qHighlight = (!parsed.question_highlight || isEmptyHTML(parsed.question_highlight))
-            ? (q?.question || "")
-            : parsed.question_highlight;
-
-          const mappedOptions = q?.options?.map((opt) => {
-            const optClean = stripHTMLTags(opt);
-            const foundSavedOpt = parsed.options?.find(
-              (o) => stripHTMLTags(o.text || "") === optClean
-            );
-            return {
-              text: foundSavedOpt ? foundSavedOpt.text : opt,
-              hint: foundSavedOpt ? foundSavedOpt.hint : ""
-            };
-          }) || [];
-
-          return {
-            question_highlight: qHighlight,
-            options: mappedOptions
-          };
-        }
-        
-        if ("text" in parsed) {
-          const options = q?.options?.map((opt) => {
-            const isCorrect = opt === q?.answer;
-            const optClean = stripHTMLTags(opt);
-            const highlightedText = parsed.highlightedOptions?.find(
-              (hOpt) => stripHTMLTags(hOpt || "") === optClean
-            ) || opt;
-            const optText = (!highlightedText || isEmptyHTML(highlightedText)) ? opt : highlightedText;
-            return {
-              text: optText,
-              hint: isCorrect ? parsed.text : ""
-            };
-          }) || [];
-
-          const qHighlight = (!parsed.highlightedQuestion || isEmptyHTML(parsed.highlightedQuestion))
-            ? (q?.question || "")
-            : parsed.highlightedQuestion;
-
-          return {
-            question_highlight: qHighlight,
-            options: options
-          };
-        }
-      }
-    } catch (e) {}
-
-    const options = q?.options?.map((opt) => {
-      const isCorrect = opt === q?.answer;
-      return {
-        text: opt,
-        hint: isCorrect ? hintString : ""
-      };
-    }) || [];
-
-    return {
-      question_highlight: q?.question || "",
-      options: options
-    };
-  }, [isEmptyHTML, stripHTMLTags]);
+  // Helper phân tích Hint đã được chuyển về src/lib/hintUtils.js để dùng chung.
 
   const toggleHint = (qId) => {
     setExpandedHints(prev => ({
@@ -292,13 +209,14 @@ export default function QuizHistoryDetail({ params }) {
                   )}
                 </div>
 
-                {/* Nội dung câu hỏi (hiển thị bôi đen highlight v3 trực tiếp) */}
-                <p 
-                  className="font-bold text-slate-200 mb-5 leading-relaxed" 
-                  dangerouslySetInnerHTML={{ __html: parsed.question_highlight }}
+                {/* Nội dung câu hỏi (hiển thị bôi đen highlight v3 + KaTeX + Code) */}
+                <RichContent
+                  as="div"
+                  content={parsed.question_highlight}
+                  className="font-bold text-slate-200 mb-5 leading-relaxed"
                 />
 
-                {/* Danh sách 4 Đáp án */}
+                {/* Danh sách Đáp án */}
                 <div className="space-y-3 mb-5">
                   {parsed.options.map((opt, oIdx) => {
                     const isUserChoice = userChoiceIndex === oIdx;
@@ -329,7 +247,7 @@ export default function QuizHistoryDetail({ params }) {
                           {String.fromCharCode(65 + oIdx)}
                         </span>
                         
-                        <div className="flex-grow font-semibold" dangerouslySetInnerHTML={{ __html: opt.text }} />
+                        <RichContent as="div" content={opt.text} className="flex-grow font-semibold" />
 
                         {checkIcon}
                       </div>
@@ -356,7 +274,7 @@ export default function QuizHistoryDetail({ params }) {
                           return (
                             <div key={oIdx} className="border-l-2 border-indigo-500/50 pl-3">
                               <span className="text-xs text-indigo-400 font-bold font-mono">Giải thích đáp án {String.fromCharCode(65 + oIdx)}:</span>
-                              <p className="text-slate-300 mt-1 text-sm font-medium">{opt.hint}</p>
+                              <RichContent as="div" content={opt.hint} className="text-slate-300 mt-1 text-sm font-medium whitespace-pre-line" />
                             </div>
                           );
                         })}

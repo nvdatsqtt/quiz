@@ -19,12 +19,12 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const { user, loading: authLoading } = useAuth();
 
-  // Lấy danh sách các chủ đề từ API Turso Database
+  // Lấy danh sách tóm tắt các chủ đề từ API Turso Database (giảm tải payload trang chủ)
   const loadSubjects = async () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch('/api/questions');
+      const response = await fetch('/api/questions?summary=1');
       if (!response.ok) {
         throw new Error('Lỗi khi tải dữ liệu từ máy chủ');
       }
