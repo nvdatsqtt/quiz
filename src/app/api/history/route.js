@@ -70,9 +70,17 @@ export async function GET(request) {
 
           const questionsMap = {};
           qResult.rows.forEach(q => {
+            let parsedImages = [];
+            try {
+              parsedImages = q.images ? JSON.parse(q.images) : [];
+              if (!Array.isArray(parsedImages)) parsedImages = [];
+            } catch (e) {
+              parsedImages = [];
+            }
             questionsMap[q.id] = {
               ...q,
-              options: JSON.parse(q.options)
+              options: JSON.parse(q.options),
+              images: parsedImages,
             };
           });
 

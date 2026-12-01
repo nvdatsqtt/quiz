@@ -32,7 +32,8 @@ export default function AdminQuestionsManagement() {
     question: '',
     options: ['', '', '', ''],
     answer: '',
-    hint_text: ''
+    hint_text: '',
+    images: []
   });
 
   // Kiểm tra quyền Admin
@@ -146,7 +147,8 @@ export default function AdminQuestionsManagement() {
       question: '',
       options: ['', '', '', ''],
       answer: '',
-      hint_text: ''
+      hint_text: '',
+      images: []
     });
     setIsModalOpen(true);
   };
@@ -159,7 +161,8 @@ export default function AdminQuestionsManagement() {
       question: q.question,
       options: [...q.options],
       answer: q.answer,
-      hint_text: q.hint_text || ''
+      hint_text: q.hint_text || '',
+      images: Array.isArray(q.images) ? q.images.map(img => ({ ...img })) : []
     });
     setIsModalOpen(true);
   };
@@ -351,6 +354,11 @@ export default function AdminQuestionsManagement() {
                           {q.hint_text && (
                             <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-bold bg-emerald-500/5 px-2 py-0.5 rounded border border-emerald-500/10">
                               💡 Có gợi ý
+                            </span>
+                          )}
+                          {Array.isArray(q.images) && q.images.length > 0 && (
+                            <span className="inline-flex items-center gap-1 text-[10px] text-sky-400 font-bold bg-sky-500/10 px-2 py-0.5 rounded border border-sky-500/20">
+                              🖼️ {q.images.length} ảnh
                             </span>
                           )}
                         </div>
@@ -547,6 +555,81 @@ export default function AdminQuestionsManagement() {
                   rows={2}
                   className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500"
                 />
+              </div>
+
+              {/* Hình ảnh đính kèm câu hỏi */}
+              <div className="space-y-2 pt-2 border-t border-slate-700/70">
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-black uppercase text-slate-400">Hình ảnh đính kèm ({(formData.images || []).length})</label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFormData({
+                        ...formData,
+                        images: [
+                          ...(formData.images || []),
+                          { url: '', caption: '', alt: 'Hình minh họa câu hỏi', placement: 'question' }
+                        ]
+                      })
+                    }
+                    className="px-3 py-1 bg-sky-600/20 text-sky-300 border border-sky-500/30 rounded-lg text-xs font-bold hover:bg-sky-600/30 transition"
+                  >
+                    + Thêm ảnh
+                  </button>
+                </div>
+                {(formData.images || []).map((img, idx) => (
+                  <div key={idx} className="p-3 bg-slate-900/80 border border-slate-700 rounded-xl space-y-2">
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
+                      <input
+                        type="text"
+                        value={img.url || ''}
+                        onChange={(e) => {
+                          const next = [...(formData.images || [])];
+                          next[idx] = { ...next[idx], url: e.target.value };
+                          setFormData({ ...formData, images: next });
+                        }}
+                        placeholder="/images/questions/mmt/..."
+                        className="md:col-span-5 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200"
+                      />
+                      <input
+                        type="text"
+                        value={img.caption || ''}
+                        onChange={(e) => {
+                          const next = [...(formData.images || [])];
+                          next[idx] = { ...next[idx], caption: e.target.value, alt: e.target.value || 'Hình minh họa' };
+                          setFormData({ ...formData, images: next });
+                        }}
+                        placeholder="Chú thích ảnh"
+                        className="md:col-span-4 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200"
+                      />
+                      <select
+                        value={img.placement || 'question'}
+                        onChange={(e) => {
+                          const next = [...(formData.images || [])];
+                          next[idx] = { ...next[idx], placement: e.target.value };
+                          setFormData({ ...formData, images: next });
+                        }}
+                        className="md:col-span-2 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200"
+                      >
+                        <option value="question">Đề bài</option>
+                        <option value="hint">Gợi ý</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = (formData.images || []).filter((_, i) => i !== idx);
+                          setFormData({ ...formData, images: next });
+                        }}
+                        className="md:col-span-1 px-2 py-1.5 bg-rose-600/30 text-rose-300 rounded-lg text-xs font-bold hover:bg-rose-600/50"
+                      >
+                        Xóa
+                      </button>
+                    </div>
+                    {img.url && (
+                      <img src={img.url} alt={img.alt || 'Preview'} className="max-h-24 rounded border border-slate-700 bg-white p-1" />
+                    )}
+                  </div>
+                ))}
               </div>
 
               {/* Submit Buttons */}

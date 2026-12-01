@@ -113,6 +113,7 @@ export async function initDb() {
           source_tier TEXT DEFAULT 'tier1',
           q_type TEXT DEFAULT 'theory',
           external_key TEXT,
+          images TEXT DEFAULT '[]',
           FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE
         );
       `);
@@ -124,7 +125,8 @@ export async function initDb() {
         "ALTER TABLE questions ADD COLUMN difficulty TEXT DEFAULT 'medium';",
         "ALTER TABLE questions ADD COLUMN source_tier TEXT DEFAULT 'tier1';",
         "ALTER TABLE questions ADD COLUMN q_type TEXT DEFAULT 'theory';",
-        "ALTER TABLE questions ADD COLUMN external_key TEXT;"
+        "ALTER TABLE questions ADD COLUMN external_key TEXT;",
+        "ALTER TABLE questions ADD COLUMN images TEXT DEFAULT '[]';"
       ];
       for (const alterSql of metadataColumns) {
         try {

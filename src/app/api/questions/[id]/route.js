@@ -21,7 +21,10 @@ export async function PUT(request, { params }) {
       difficulty,
       source_tier,
       q_type,
+      images,
     } = body.data;
+
+    const imagesJson = Array.isArray(images) ? JSON.stringify(images) : null;
 
     await client.execute({
       sql: `UPDATE questions
@@ -32,7 +35,8 @@ export async function PUT(request, { params }) {
                 topic = COALESCE(?, topic),
                 difficulty = COALESCE(?, difficulty),
                 source_tier = COALESCE(?, source_tier),
-                q_type = COALESCE(?, q_type)
+                q_type = COALESCE(?, q_type),
+                images = COALESCE(?, images)
             WHERE id = ?`,
       args: [
         question,
@@ -43,6 +47,7 @@ export async function PUT(request, { params }) {
         difficulty ?? null,
         source_tier ?? null,
         q_type ?? null,
+        imagesJson,
         id,
       ]
     });

@@ -19,6 +19,7 @@ import Results from "@/components/Results";
 import Login from "@/components/Login";
 import HistorySection from "@/components/HistorySection";
 import RichContent from "@/components/RichContent";
+import QuestionImageGallery from "@/components/QuestionImageGallery";
 import AssessmentExportModal from "@/components/AssessmentExportModal";
 import { parseHint, stripHTMLTags } from "@/lib/hintUtils";
 import { FaPen, FaCheckCircle, FaTimesCircle, FaUser, FaSlidersH, FaPlay, FaHistory, FaBookOpen, FaFilter, FaLayerGroup, FaClock, FaFlag, FaBolt, FaEye, FaEyeSlash, FaChartBar } from "react-icons/fa";
@@ -791,8 +792,8 @@ const Quiz = ({ params }) => {
   // 2. Xử lý phím tắt bàn phím
   useEffect(() => {
     const handleKeyDown = (e) => {
-      // Khóa phím tắt hoàn toàn khi form sửa gợi ý đang hiển thị, chưa cấu hình, hoặc đang ở trang kết quả
-      if (showResults || !isConfigured || showHintForm || selectedOptionForEdit !== null || isEditingHint) return;
+      // Khóa phím tắt hoàn toàn khi form sửa gợi ý đang hiển thị, chưa cấu hình, đang ở trang kết quả hoặc đang mở Lightbox ảnh
+      if (showResults || !isConfigured || showHintForm || selectedOptionForEdit !== null || isEditingHint || document.querySelector('[data-image-lightbox="true"]')) return;
 
       // Khóa phím tắt khi đang nhập liệu trong bất kỳ input, textarea hoặc phần tử contenteditable nào khác
       const activeEl = document.activeElement;
@@ -845,12 +846,14 @@ const Quiz = ({ params }) => {
   ]);
 
   const handleContainerClick = (e) => {
-    // Nếu click trúng bất kỳ button, textarea, input, hoặc vùng contenteditable nào -> Bỏ qua không tự chuyển câu
+    // Nếu click trúng bất kỳ button, textarea, input, vùng contenteditable hoặc gallery ảnh -> Bỏ qua không tự chuyển câu
     if (
       e.target.closest("button") ||
       e.target.closest("textarea") ||
       e.target.closest("input") ||
-      e.target.closest("[contenteditable]")
+      e.target.closest("[contenteditable]") ||
+      e.target.closest("[data-image-gallery]") ||
+      e.target.closest("[data-image-lightbox]")
     ) {
       return;
     }
@@ -1719,6 +1722,76 @@ const Quiz = ({ params }) => {
                     />
                   </div>
                 ))}
+
+                {/* Quản lý hình ảnh đính kèm câu hỏi (Inline Admin Edit) */}
+                <div className="pt-3 border-t border-slate-200 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black uppercase text-slate-600">Hình ảnh đính kèm ({(editingQuestion.images || []).length})</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditingQuestion({
+                          ...editingQuestion,
+                          images: [
+                            ...(editingQuestion.images || []),
+                            { url: "", caption: "", alt: "Hình minh họa câu hỏi", placement: "question" },
+                          ],
+                        })
+                      }
+                      className="px-2.5 py-1 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold hover:bg-indigo-100"
+                    >
+                      + Thêm ảnh
+                    </button>
+                  </div>
+                  {(editingQuestion.images || []).map((img, imgIdx) => (
+                    <div key={imgIdx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 p-2 bg-slate-50 rounded-lg border border-slate-200 items-center">
+                      <input
+                        type="text"
+                        placeholder="/images/questions/mmt/..."
+                        value={img.url || ""}
+                        onChange={(e) => {
+                          const next = [...(editingQuestion.images || [])];
+                          next[imgIdx] = { ...next[imgIdx], url: e.target.value };
+                          setEditingQuestion({ ...editingQuestion, images: next });
+                        }}
+                        className="sm:col-span-5 p-1.5 border rounded bg-white text-xs text-black"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Chú thích ảnh"
+                        value={img.caption || ""}
+                        onChange={(e) => {
+                          const next = [...(editingQuestion.images || [])];
+                          next[imgIdx] = { ...next[imgIdx], caption: e.target.value, alt: e.target.value || "Hình minh họa" };
+                          setEditingQuestion({ ...editingQuestion, images: next });
+                        }}
+                        className="sm:col-span-4 p-1.5 border rounded bg-white text-xs text-black"
+                      />
+                      <select
+                        value={img.placement || "question"}
+                        onChange={(e) => {
+                          const next = [...(editingQuestion.images || [])];
+                          next[imgIdx] = { ...next[imgIdx], placement: e.target.value };
+                          setEditingQuestion({ ...editingQuestion, images: next });
+                        }}
+                        className="sm:col-span-2 p-1.5 border rounded bg-white text-xs text-black"
+                      >
+                        <option value="question">Đề bài</option>
+                        <option value="hint">Gợi ý</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = (editingQuestion.images || []).filter((_, i) => i !== imgIdx);
+                          setEditingQuestion({ ...editingQuestion, images: next });
+                        }}
+                        className="sm:col-span-1 p-1.5 bg-red-100 text-red-700 rounded text-xs font-bold hover:bg-red-200"
+                      >
+                        Xóa
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
               <div className="flex gap-3 mt-6">
                 <button onClick={handleSaveEdit} className="px-6 py-2 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 transition">Lưu thay đổi</button>
@@ -1896,6 +1969,10 @@ const Quiz = ({ params }) => {
                     />
                   )}
                 </div>
+                <QuestionImageGallery
+                  images={questions[currentQuestionIndex]?.images}
+                  placement="question"
+                />
               </div>
 
               {studyMode === "flashcard" && (
@@ -1976,6 +2053,10 @@ const Quiz = ({ params }) => {
                             ) : (
                               <p className="text-slate-500 italic font-bold">Chưa có gợi ý nào</p>
                             )}
+                            <QuestionImageGallery
+                              images={questions[currentQuestionIndex]?.images}
+                              placement="hint"
+                            />
                           </div>
                         </div>
                       )}

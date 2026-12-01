@@ -54,10 +54,20 @@ export async function GET(request) {
     args.push(limit, offset);
 
     const questionsResult = await client.execute({ sql: query, args });
-    const questions = questionsResult.rows.map(q => ({
-      ...q,
-      options: JSON.parse(q.options)
-    }));
+    const questions = questionsResult.rows.map(q => {
+      let parsedImages = [];
+      try {
+        parsedImages = q.images ? JSON.parse(q.images) : [];
+        if (!Array.isArray(parsedImages)) parsedImages = [];
+      } catch (e) {
+        parsedImages = [];
+      }
+      return {
+        ...q,
+        options: JSON.parse(q.options),
+        images: parsedImages,
+      };
+    });
 
     return new Response(JSON.stringify({ 
       questions, 
@@ -102,6 +112,7 @@ export async function POST(request) {
       source_tier,
       q_type,
       external_key,
+      images,
     } = body.data;
 
     if (!subject_id || !question || !options || !answer) {
@@ -111,12 +122,13 @@ export async function POST(request) {
     }
 
     const newId = crypto.randomUUID();
+    const imagesJson = Array.isArray(images) ? JSON.stringify(images) : "[]";
 
     await client.execute({
       sql: `INSERT INTO questions (
               id, subject_id, question, options, answer, hint_text, hint_status,
-              chapter, topic, difficulty, source_tier, q_type, external_key
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              chapter, topic, difficulty, source_tier, q_type, external_key, images
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
         newId, 
         subject_id, 
@@ -131,6 +143,7 @@ export async function POST(request) {
         source_tier || "tier1",
         q_type || "theory",
         external_key || null,
+        imagesJson,
       ]
     });
 

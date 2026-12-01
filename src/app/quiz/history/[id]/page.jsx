@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import RichContent from '@/components/RichContent';
+import QuestionImageGallery from '@/components/QuestionImageGallery';
 import { parseHint } from '@/lib/hintUtils';
 import { 
   FaCalendarAlt, 
@@ -215,6 +216,8 @@ export default function QuizHistoryDetail({ params }) {
                   content={parsed.question_highlight}
                   className="font-bold text-slate-200 mb-5 leading-relaxed"
                 />
+                <QuestionImageGallery images={q.images} placement="question" dark={true} />
+                <QuestionImageGallery images={q.images} placement="hint" dark={true} />
 
                 {/* Danh sách Đáp án */}
                 <div className="space-y-3 mb-5">

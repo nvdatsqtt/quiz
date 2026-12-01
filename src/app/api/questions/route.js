@@ -13,6 +13,14 @@ function formatQuestionRow(q) {
     parsedOptions = [];
   }
 
+  let parsedImages = [];
+  try {
+    parsedImages = q.images ? JSON.parse(q.images) : [];
+    if (!Array.isArray(parsedImages)) parsedImages = [];
+  } catch (e) {
+    parsedImages = [];
+  }
+
   return {
     id: q.id,
     question: q.question,
@@ -28,6 +36,7 @@ function formatQuestionRow(q) {
     source_tier: q.source_tier || 'tier1',
     q_type: q.q_type || 'theory',
     external_key: q.external_key || null,
+    images: parsedImages,
   };
 }
 

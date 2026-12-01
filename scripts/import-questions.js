@@ -118,6 +118,7 @@ async function ensureSchema(client) {
       source_tier TEXT DEFAULT 'tier1',
       q_type TEXT DEFAULT 'theory',
       external_key TEXT,
+      images TEXT DEFAULT '[]',
       FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE
     );
   `);
@@ -129,6 +130,7 @@ async function ensureSchema(client) {
     "ALTER TABLE questions ADD COLUMN source_tier TEXT DEFAULT 'tier1';",
     "ALTER TABLE questions ADD COLUMN q_type TEXT DEFAULT 'theory';",
     'ALTER TABLE questions ADD COLUMN external_key TEXT;',
+    "ALTER TABLE questions ADD COLUMN images TEXT DEFAULT '[]';",
   ];
   for (const sql of alterStatements) {
     try {
@@ -190,6 +192,35 @@ function serializeHint(q) {
     return typeof q.hint === 'string' ? q.hint : JSON.stringify(q.hint);
   }
   return null;
+}
+
+/**
+ * Chuẩn hóa danh sách hình ảnh đính kèm câu hỏi (hỗ trợ cả `images` mảng và `image` chuỗi đơn).
+ */
+function serializeImages(q) {
+  const raw = Array.isArray(q.images)
+    ? q.images
+    : q.image
+    ? [q.image]
+    : [];
+  const normalized = raw
+    .map((item) => {
+      if (typeof item === 'string') {
+        const url = item.trim();
+        return url ? { url, caption: '', alt: 'Hình minh họa câu hỏi', placement: 'question' } : null;
+      }
+      if (item && typeof item === 'object' && item.url) {
+        return {
+          url: String(item.url).trim(),
+          caption: String(item.caption || '').trim(),
+          alt: String(item.alt || item.caption || 'Hình minh họa câu hỏi').trim(),
+          placement: item.placement === 'hint' ? 'hint' : 'question',
+        };
+      }
+      return null;
+    })
+    .filter(Boolean);
+  return JSON.stringify(normalized);
 }
 
 /**
@@ -302,12 +333,13 @@ async function importData() {
         // Nếu file đợt đầu chưa có hint nhưng DB đã có hint (do user/admin chỉnh tay), giữ lại hint cũ trong DB
         const finalHintText = hintSerialized !== null ? hintSerialized : (matchedRow?.hint_text || null);
         const finalHintStatus = q.hint_status || (hintSerialized ? 'done' : (matchedRow?.hint_status || null));
+        const imagesSerialized = serializeImages(q);
 
         await client.execute({
           sql: `INSERT INTO questions (
                   id, subject_id, question, options, answer, hint_text, hint_status,
-                  chapter, topic, difficulty, source_tier, q_type, external_key
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                  chapter, topic, difficulty, source_tier, q_type, external_key, images
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
                   question = excluded.question,
                   options = excluded.options,
@@ -319,7 +351,8 @@ async function importData() {
                   difficulty = excluded.difficulty,
                   source_tier = excluded.source_tier,
                   q_type = excluded.q_type,
-                  external_key = COALESCE(excluded.external_key, questions.external_key)`,
+                  external_key = COALESCE(excluded.external_key, questions.external_key),
+                  images = excluded.images`,
           args: [
             qId,
             subjectId,
@@ -334,6 +367,7 @@ async function importData() {
             q.source_tier || 'tier1',
             q.q_type || 'theory',
             extKey,
+            imagesSerialized,
           ],
         });
       }
