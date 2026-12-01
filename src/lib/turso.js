@@ -83,10 +83,17 @@ export async function initDb() {
         CREATE TABLE IF NOT EXISTS subjects (
           id TEXT PRIMARY KEY,
           name TEXT NOT NULL UNIQUE,
-          image TEXT
+          image TEXT,
+          is_hidden INTEGER NOT NULL DEFAULT 0
         );
       `);
       console.log("[Turso Database]: Đã kiểm tra và khởi tạo bảng subjects thành công!");
+
+      // Đảm bảo cột is_hidden tồn tại trên DB cũ (mặc định 0 = hiển thị)
+      try {
+        await client.execute("ALTER TABLE subjects ADD COLUMN is_hidden INTEGER NOT NULL DEFAULT 0;");
+        console.log("[Turso Database]: Đã thêm cột is_hidden vào bảng subjects!");
+      } catch (e) {}
 
       // Bảng questions (kèm metadata phục vụ phân loại chương, độ khó, nguồn và upsert)
       await client.execute(`

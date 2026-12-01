@@ -37,11 +37,15 @@ export async function GET(request) {
 
     const { searchParams } = new URL(request.url);
     const isSummary = searchParams.get('summary') === '1';
+    const includeHidden = searchParams.get('includeHidden') === '1';
     const subjectParam = searchParams.get('subject')?.trim();
 
-    // 1. Chế độ tóm tắt cho trang chủ (/): chỉ trả danh sách môn + số câu & phân bố theo chương
+    // 1. Chế độ tóm tắt cho trang chủ (/): chỉ trả danh sách môn đang hiển thị + số câu & phân bố theo chương
     if (isSummary) {
-      const subjectsResult = await client.execute('SELECT id, name, image FROM subjects');
+      const subjectsSql = includeHidden
+        ? 'SELECT id, name, image, COALESCE(is_hidden, 0) AS is_hidden FROM subjects'
+        : 'SELECT id, name, image, COALESCE(is_hidden, 0) AS is_hidden FROM subjects WHERE COALESCE(is_hidden, 0) = 0';
+      const subjectsResult = await client.execute(subjectsSql);
       const statsResult = await client.execute(
         `SELECT subject_id, COALESCE(chapter, '') AS chapter, COUNT(*) AS count
          FROM questions
@@ -68,6 +72,7 @@ export async function GET(request) {
           id: sub.id,
           name: sub.name,
           image: sub.image,
+          is_hidden: Number(sub.is_hidden || 0),
           questionCount: meta.total,
           chapters: meta.chapters,
         };
