@@ -46,6 +46,8 @@ const Results = ({
   averageTimePerQuestion,
   username,
   subject,
+  chapterBreakdown = [],
+  onPracticeChapter,
   onRestart,
 }) => {
   // Trạng thái pháo hoa chúc mừng
@@ -208,6 +210,64 @@ const Results = ({
           &quot;{feedback.text}&quot;
         </h3>
       </div>
+
+      {/* Phân tích độ chính xác theo từng Chương (Topic Mastery) */}
+      {Array.isArray(chapterBreakdown) && chapterBreakdown.length > 0 && (
+        <div className="w-full bg-white border border-slate-100 shadow-md rounded-3xl p-6 mb-8">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+            <div>
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Phân tích theo chuyên đề</p>
+              <h3 className="text-lg sm:text-xl font-black text-slate-800">Độ thành thạo theo từng Chương (Topic Mastery)</h3>
+            </div>
+            <span className="text-xs font-bold text-slate-500 bg-slate-100 px-3 py-1 rounded-full w-fit">
+              {chapterBreakdown.length} chủ đề đã luyện
+            </span>
+          </div>
+          <div className="space-y-4">
+            {chapterBreakdown.map((item) => {
+              const barColor =
+                item.accuracy >= 80
+                  ? "bg-emerald-500"
+                  : item.accuracy >= 50
+                  ? "bg-amber-500"
+                  : "bg-red-500";
+              const badgeColor =
+                item.accuracy >= 80
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                  : item.accuracy >= 50
+                  ? "bg-amber-50 text-amber-700 border-amber-200"
+                  : "bg-red-50 text-red-700 border-red-200";
+              return (
+                <div key={item.chapter} className="p-4 rounded-2xl border border-slate-100 bg-slate-50/70">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                    <span className="font-bold text-slate-800 text-sm sm:text-base">{item.chapter}</span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className={`text-xs font-black px-2.5 py-0.5 rounded-full border ${badgeColor}`}>
+                        {item.correct}/{item.total} câu ({item.accuracy}%)
+                      </span>
+                      {onPracticeChapter && (
+                        <button
+                          type="button"
+                          onClick={() => onPracticeChapter(item.chapter)}
+                          className="text-xs font-black px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition shadow-sm"
+                        >
+                          Ôn chương này
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full ${barColor} transition-all duration-500`}
+                      style={{ width: `${item.accuracy}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Nút hành động "Làm bài thi mới" nổi bật thu hút */}
       <div className="w-full text-center mb-12">

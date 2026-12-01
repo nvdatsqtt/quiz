@@ -20,7 +20,7 @@ import Login from "@/components/Login";
 import HistorySection from "@/components/HistorySection";
 import RichContent from "@/components/RichContent";
 import { parseHint, stripHTMLTags } from "@/lib/hintUtils";
-import { FaPen, FaCheckCircle, FaTimesCircle, FaUser, FaSlidersH, FaPlay, FaHistory, FaBookOpen, FaFilter, FaLayerGroup } from "react-icons/fa";
+import { FaPen, FaCheckCircle, FaTimesCircle, FaUser, FaSlidersH, FaPlay, FaHistory, FaBookOpen, FaFilter, FaLayerGroup, FaClock, FaFlag, FaBolt, FaEye, FaEyeSlash } from "react-icons/fa";
 
 // Component chỉnh sửa nội dung tối ưu hóa hiệu năng, triệt tiêu hoàn toàn re-render khi bôi đen
 // Tác giả: Nguyễn Văn Đạt | Giúp bảo toàn selection và cursor của trình duyệt
@@ -50,10 +50,16 @@ const Quiz = ({ params }) => {
   // Các state mới hỗ trợ Thống kê câu hỏi & Bộ lọc + Chế độ ôn tập
   const [questionStatsMap, setQuestionStatsMap] = useState({});
   const [practiceMode, setPracticeMode] = useState("normal"); // "normal" | "unseen" | "wrong"
+  const [studyMode, setStudyMode] = useState("practice"); // "practice" | "exam" | "flashcard"
+  const [autoNextEnabled, setAutoNextEnabled] = useState(true); // Bật/tắt tự chuyển câu sau 3s
   const [selectedChapters, setSelectedChapters] = useState([]); // Rỗng = tất cả chương
   const [sourceFilter, setSourceFilter] = useState("all"); // "all" | "core" | "tier1" | "tier4"
   const [qTypeFilter, setQTypeFilter] = useState("all"); // "all" | "theory" | "calculation" | "packet_analysis" | "scenario_cli"
   const [statsLoading, setStatsLoading] = useState(false); // Trạng thái tải thống kê từ database
+  const [flaggedQuestions, setFlaggedQuestions] = useState({}); // Đánh dấu câu nghi ngờ khi thi thử
+  const [examTimeLeft, setExamTimeLeft] = useState(0); // Số giây còn lại của phiên thi thử
+  const [examTotalDuration, setExamTotalDuration] = useState(0); // Tổng thời lượng ban đầu của phiên thi thử
+  const [flashcardRevealed, setFlashcardRevealed] = useState(false); // Lật thẻ ở chế độ Flashcard
 
   // State làm bài trắc nghiệm
   const [questions, setQuestions] = useState([]);
@@ -364,7 +370,7 @@ const Quiz = ({ params }) => {
     setIsEditingHint(true);
   }, [questions, currentQuestionIndex, cancelAutoNext]);
 
-  const saveResultToHistory = useCallback(async (overrideUnattempted, overrideTimeSpent) => {
+  const saveResultToHistory = useCallback(async (overrideUnattempted, overrideTimeSpent, overrideSummary = null) => {
     if (!user) return; // Bảo vệ nếu user chưa được tải
 
     const list_questions = questions.map((q, idx) => {
@@ -381,10 +387,10 @@ const Quiz = ({ params }) => {
       username: user.username,
       subject: decodeURIComponent(subject || ""),
       date: new Date().toISOString(),
-      score: points,
+      score: overrideSummary ? overrideSummary.score : points,
       totalQuestions: questions.length,
-      correctAnswers: correctAnswers,
-      wrongAnswers: wrongAnswers,
+      correctAnswers: overrideSummary ? overrideSummary.correct : correctAnswers,
+      wrongAnswers: overrideSummary ? overrideSummary.wrong : wrongAnswers,
       unattemptedQuestions: overrideUnattempted !== undefined ? overrideUnattempted : unattemptedQuestions,
       timeSpent: overrideTimeSpent !== undefined ? overrideTimeSpent : totalTimeSpent,
       averageTime: ((overrideTimeSpent !== undefined ? overrideTimeSpent : totalTimeSpent) / questions.length).toFixed(1),
@@ -447,6 +453,57 @@ const Quiz = ({ params }) => {
     }
   }, [user, subject, questions, quizProgress]);
 
+  // Chấm điểm và nộp bài toàn bộ phiên Thi thử bấm giờ
+  const submitExamSession = useCallback(async () => {
+    cancelAutoNext();
+    let finalCorrect = 0;
+    let finalWrong = 0;
+    let finalUnattempted = 0;
+
+    questions.forEach((q, idx) => {
+      const p = quizProgress[idx];
+      if (!p || !p.isAnswered || !p.selectedOption) {
+        finalUnattempted += 1;
+      } else if (p.selectedOption === q.answer) {
+        finalCorrect += 1;
+      } else {
+        finalWrong += 1;
+      }
+    });
+
+    const finalScore = finalCorrect * 4;
+    const elapsed = Math.max(1, examTotalDuration - examTimeLeft);
+
+    setCorrectAnswers(finalCorrect);
+    setWrongAnswers(finalWrong);
+    setUnattemptedQuestions(finalUnattempted);
+    setPoints(finalScore);
+    setTotalTimeSpent(elapsed);
+
+    await Promise.all([
+      saveResultToHistory(finalUnattempted, elapsed, {
+        correct: finalCorrect,
+        wrong: finalWrong,
+        score: finalScore,
+      }),
+      saveQuestionStats(),
+    ]);
+    setShowResults(true);
+  }, [cancelAutoNext, questions, quizProgress, examTotalDuration, examTimeLeft, setPoints, saveResultToHistory, saveQuestionStats]);
+
+  // Bộ đếm ngược thời gian khi ở chế độ Thi thử bấm giờ
+  useEffect(() => {
+    if (!isConfigured || showResults || studyMode !== "exam") return;
+    if (examTimeLeft <= 0) {
+      submitExamSession();
+      return;
+    }
+    const timer = setInterval(() => {
+      setExamTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [isConfigured, showResults, studyMode, examTimeLeft, submitExamSession]);
+
   // Khai báo handleNext trước để handleAnswer có thể sử dụng (đã bọc useCallback)
   const handleNext = useCallback(async () => {
     // Nếu đang trong quá trình đếm ngược, việc bấm nút sẽ DỪNG đếm ngược
@@ -456,6 +513,31 @@ const Quiz = ({ params }) => {
     }
 
     cancelAutoNext();
+
+    if (studyMode === "flashcard") {
+      if (currentQuestionIndex + 1 < questions.length) {
+        setCurrentQuestionIndex(currentQuestionIndex + 1);
+        setFlashcardRevealed(false);
+        setSelectedOption(null);
+        setIsAnswered(false);
+      } else {
+        setIsConfigured(false);
+      }
+      return;
+    }
+
+    if (studyMode === "exam") {
+      if (currentQuestionIndex + 1 < questions.length) {
+        const nextIdx = currentQuestionIndex + 1;
+        setCurrentQuestionIndex(nextIdx);
+        const saved = quizProgress[nextIdx];
+        setSelectedOption(saved?.selectedOption || null);
+        setIsAnswered(false);
+      } else {
+        await submitExamSession();
+      }
+      return;
+    }
 
     let nextUnattempted = unattemptedQuestions;
     let nextTimeSpent = totalTimeSpent;
@@ -497,9 +579,28 @@ const Quiz = ({ params }) => {
       ]);
       setShowResults(true);
     }
-  }, [autoNextCountdown, cancelAutoNext, unattemptedQuestions, totalTimeSpent, isAnswered, quizProgress, currentQuestionIndex, timePerQuestion, questions.length, saveResultToHistory, saveQuestionStats]);
+  }, [autoNextCountdown, cancelAutoNext, studyMode, unattemptedQuestions, totalTimeSpent, isAnswered, quizProgress, currentQuestionIndex, timePerQuestion, questions.length, saveResultToHistory, saveQuestionStats, submitExamSession]);
 
   const handleAnswer = useCallback((option) => {
+    if (studyMode === "flashcard") return;
+
+    // Ở chế độ Thi thử bấm giờ: cho phép chọn/đổi đáp án tự do, chưa chấm đúng/sai ngay
+    if (studyMode === "exam") {
+      setSelectedOption(option);
+      const isCorrect = option === questions[currentQuestionIndex].answer;
+      setQuizProgress((prev) => ({
+        ...prev,
+        [currentQuestionIndex]: {
+          selectedOption: option,
+          isAnswered: true,
+          isCorrect,
+          timeSpent: timePerQuestion,
+          isSkipped: false,
+        },
+      }));
+      return;
+    }
+
     if (isAnswered) return;
     setSelectedOption(option);
     setIsAnswered(true);
@@ -523,21 +624,23 @@ const Quiz = ({ params }) => {
         setPoints(points + 4);
         setCorrectAnswers(correctAnswers + 1);
 
-        setAutoNextCountdown(3);
+        if (autoNextEnabled) {
+          setAutoNextCountdown(3);
 
-        const timer = setTimeout(() => {
-          handleNext();
-        }, 3000);
-        autoNextTimerRef.current = timer;
+          const timer = setTimeout(() => {
+            handleNext();
+          }, 3000);
+          autoNextTimerRef.current = timer;
 
-        countdownIntervalRef.current = setInterval(() => {
-          setAutoNextCountdown(prev => (prev > 0 ? prev - 1 : 0));
-        }, 1000);
+          countdownIntervalRef.current = setInterval(() => {
+            setAutoNextCountdown(prev => (prev > 0 ? prev - 1 : 0));
+          }, 1000);
+        }
       } else {
         setWrongAnswers(wrongAnswers + 1);
       }
     }
-  }, [isAnswered, totalTimeSpent, timePerQuestion, questions, currentQuestionIndex, quizProgress, points, setPoints, correctAnswers, setCorrectAnswers, wrongAnswers, setWrongAnswers, handleNext]);
+  }, [studyMode, autoNextEnabled, isAnswered, totalTimeSpent, timePerQuestion, questions, currentQuestionIndex, quizProgress, points, setPoints, correctAnswers, setCorrectAnswers, wrongAnswers, setWrongAnswers, handleNext]);
 
   const handlePrevious = useCallback(() => {
     if (currentQuestionIndex > 0) {
@@ -545,10 +648,17 @@ const Quiz = ({ params }) => {
       const prevIndex = currentQuestionIndex - 1;
       setCurrentQuestionIndex(prevIndex);
 
+      if (studyMode === "flashcard") {
+        setFlashcardRevealed(false);
+        setSelectedOption(null);
+        setIsAnswered(false);
+        return;
+      }
+
       const savedState = quizProgress[prevIndex];
       if (savedState) {
         setSelectedOption(savedState.selectedOption);
-        setIsAnswered(savedState.isAnswered);
+        setIsAnswered(studyMode === "exam" ? false : savedState.isAnswered);
       } else {
         setSelectedOption(null);
         setIsAnswered(false);
@@ -556,7 +666,7 @@ const Quiz = ({ params }) => {
 
       setTimePerQuestion(0);
     }
-  }, [currentQuestionIndex, cancelAutoNext, quizProgress]);
+  }, [currentQuestionIndex, cancelAutoNext, quizProgress, studyMode]);
 
   // 3. Xử lý nộp gợi ý giải thích và highlight v3 tổng hợp
   const handleSubmitHint = useCallback(async () => {
@@ -624,6 +734,14 @@ const Quiz = ({ params }) => {
 
 
   const handleForceFinish = async () => {
+    if (studyMode === "flashcard") {
+      setIsConfigured(false);
+      return;
+    }
+    if (studyMode === "exam") {
+      await submitExamSession();
+      return;
+    }
     cancelAutoNext();
 
     const remainingCount = questions.length - currentQuestionIndex - (isAnswered ? 1 : 0);
@@ -646,6 +764,10 @@ const Quiz = ({ params }) => {
     // Reset all tracking states
     setCurrentQuestionIndex(0);
     setQuizProgress({});
+    setFlaggedQuestions({});
+    setFlashcardRevealed(false);
+    setExamTimeLeft(0);
+    setExamTotalDuration(0);
     setCorrectAnswers(0);
     setWrongAnswers(0);
     setUnattemptedQuestions(0);
@@ -655,6 +777,13 @@ const Quiz = ({ params }) => {
     setIsAnswered(false);
     setTimePerQuestion(0);
     cancelAutoNext();
+  };
+
+  const handlePracticeChapter = (chapterName) => {
+    setSelectedChapters([chapterName]);
+    setPracticeMode("normal");
+    setStudyMode("practice");
+    handleRestartSetup();
   };
 
   // 2. Xử lý phím tắt bàn phím
@@ -816,6 +945,30 @@ const Quiz = ({ params }) => {
     }).length;
   }, [filteredQuestions, questionStatsMap]);
 
+    // Tính toán phân bố độ chính xác theo từng Chương để truyền sang Results (Topic Mastery)
+  const chapterBreakdown = useMemo(() => {
+    const map = new Map();
+    questions.forEach((q, idx) => {
+      const ch = (q.chapter || "").trim() || "Chủ đề chung";
+      if (!map.has(ch)) {
+        map.set(ch, { chapter: ch, total: 0, correct: 0, wrong: 0 });
+      }
+      const entry = map.get(ch);
+      entry.total += 1;
+      const p = quizProgress[idx];
+      if (p && p.isAnswered) {
+        if (p.selectedOption === q.answer) entry.correct += 1;
+        else entry.wrong += 1;
+      }
+    });
+    return Array.from(map.values())
+      .map((item) => ({
+        ...item,
+        accuracy: item.total > 0 ? Math.round((item.correct / item.total) * 100) : 0,
+      }))
+      .sort((a, b) => a.accuracy - b.accuracy || a.chapter.localeCompare(b.chapter, "vi"));
+  }, [questions, quizProgress]);
+
   const currentMaxSelectCount = useMemo(() => {
     if (practiceMode === "wrong") return wrongQuestionsList.length;
     if (practiceMode === "unseen") return unseenQuestionsList.length;
@@ -921,6 +1074,16 @@ const Quiz = ({ params }) => {
     setTimePerQuestion(0);
     setPoints(0);
     setQuizProgress({});
+    setFlaggedQuestions({});
+    setFlashcardRevealed(false);
+    if (studyMode === "exam") {
+      const totalSecs = Math.max(15, Math.ceil(questionsWithShuffledOptions.length * 1.2)) * 60;
+      setExamTotalDuration(totalSecs);
+      setExamTimeLeft(totalSecs);
+    } else {
+      setExamTotalDuration(0);
+      setExamTimeLeft(0);
+    }
     setIsConfigured(true);
   };
 
@@ -1283,6 +1446,64 @@ const Quiz = ({ params }) => {
                 </div>
               </div>
 
+              {/* 🎯 CHỌN HÌNH THỨC HỌC TẬP */}
+              <div>
+                <label className="flex items-center gap-2 text-slate-700 font-bold mb-3">
+                  <FaClock className="text-indigo-600 text-lg" />
+                  Hình thức học tập:
+                </label>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setStudyMode("practice")}
+                    className={`p-4 rounded-2xl border-2 text-left transition ${
+                      studyMode === "practice"
+                        ? "border-blue-600 bg-blue-50/50 shadow-sm"
+                        : "border-slate-200 bg-white hover:border-blue-300"
+                    }`}
+                  >
+                    <div className="font-black text-slate-800 text-sm flex items-center gap-2">
+                      <FaBolt className="text-blue-600" /> Luyện tập nhanh
+                    </div>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Chọn xong hiện ngay đáp án &amp; giải thích Hint v3 từng phương án.
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStudyMode("exam")}
+                    className={`p-4 rounded-2xl border-2 text-left transition ${
+                      studyMode === "exam"
+                        ? "border-purple-600 bg-purple-50/50 shadow-sm"
+                        : "border-slate-200 bg-white hover:border-purple-300"
+                    }`}
+                  >
+                    <div className="font-black text-slate-800 text-sm flex items-center gap-2">
+                      <FaClock className="text-purple-600" /> Thi thử bấm giờ
+                    </div>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Đếm ngược thời gian, bảng điều hướng câu, cắm cờ &amp; chấm điểm cuối giờ.
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStudyMode("flashcard")}
+                    className={`p-4 rounded-2xl border-2 text-left transition ${
+                      studyMode === "flashcard"
+                        ? "border-teal-600 bg-teal-50/50 shadow-sm"
+                        : "border-slate-200 bg-white hover:border-teal-300"
+                    }`}
+                  >
+                    <div className="font-black text-slate-800 text-sm flex items-center gap-2">
+                      <FaEye className="text-teal-600" /> Thẻ ghi nhớ (Flashcard)
+                    </div>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Lật xem đáp án &amp; giải thích nhanh để ôn trước giờ thi (không lưu điểm).
+                    </p>
+                  </button>
+                </div>
+              </div>
+
               {/* 🚀 NÚT BẮT ĐẦU */}
               <button
                 onClick={handleStartQuiz}
@@ -1290,7 +1511,11 @@ const Quiz = ({ params }) => {
                 className="w-full py-4 bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 disabled:from-slate-300 disabled:to-slate-400 disabled:cursor-not-allowed text-white rounded-2xl font-black text-lg shadow-lg hover:shadow-xl transition-all duration-300 flex items-center justify-center gap-2 transform active:scale-95"
               >
                 <FaPlay />{" "}
-                {practiceMode === "wrong"
+                {studyMode === "exam"
+                  ? "BẮT ĐẦU THI THỬ BẤM GIỜ"
+                  : studyMode === "flashcard"
+                  ? "MỞ BỘ THẺ GHI NHỚ"
+                  : practiceMode === "wrong"
                   ? "BẮT ĐẦU ÔN LUYỆN ĐIỂM YẾU"
                   : practiceMode === "unseen"
                   ? "BẮT ĐẦU CHINH PHỤC CÂU CHƯA GẶP"
@@ -1323,32 +1548,121 @@ const Quiz = ({ params }) => {
           </div>
 
           <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-6 border-b pb-4 mt-6">
-            <div className="flex gap-4">
-              <div className="group relative flex items-center justify-center w-10 h-10 bg-blue-50 rounded-full border border-blue-100 shadow-sm text-blue-700 hover:bg-blue-100 transition duration-300 select-none">
-                <FaPen className="text-blue-600 text-sm" />
-                <span className="absolute -bottom-1 -right-1 flex items-center justify-center bg-blue-600 text-white rounded-full text-[10px] w-5 h-5 font-extrabold border border-white">
-                  {correctAnswers + wrongAnswers}
+            {studyMode === "practice" ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="group relative flex items-center justify-center w-10 h-10 bg-blue-50 rounded-full border border-blue-100 shadow-sm text-blue-700 hover:bg-blue-100 transition duration-300 select-none">
+                  <FaPen className="text-blue-600 text-sm" />
+                  <span className="absolute -bottom-1 -right-1 flex items-center justify-center bg-blue-600 text-white rounded-full text-[10px] w-5 h-5 font-extrabold border border-white">
+                    {correctAnswers + wrongAnswers}
+                  </span>
+                </div>
+                <div className="group relative flex items-center justify-center w-10 h-10 bg-green-50 rounded-full border border-green-100 shadow-sm text-green-700 hover:bg-green-100 transition duration-300 select-none">
+                  <FaCheckCircle className="text-green-600 text-sm" />
+                  <span className="absolute -bottom-1 -right-1 flex items-center justify-center bg-green-600 text-white rounded-full text-[10px] w-5 h-5 font-extrabold border border-white">
+                    {correctAnswers}
+                  </span>
+                </div>
+                <div className="group relative flex items-center justify-center w-10 h-10 bg-red-50 rounded-full border border-red-100 shadow-sm text-red-700 hover:bg-red-100 transition duration-300 select-none">
+                  <FaTimesCircle className="text-red-600 text-sm" />
+                  <span className="absolute -bottom-1 -right-1 flex items-center justify-center bg-red-600 text-white rounded-full text-[10px] w-5 h-5 font-extrabold border border-white">
+                    {wrongAnswers}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAutoNextEnabled((prev) => !prev);
+                    cancelAutoNext();
+                  }}
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold border transition ${
+                    autoNextEnabled
+                      ? "bg-blue-50 text-blue-700 border-blue-200"
+                      : "bg-slate-100 text-slate-600 border-slate-200"
+                  }`}
+                  title="Tắt nếu muốn đọc kỹ giải thích Hint v3 các câu tính toán"
+                >
+                  Tự chuyển 3s: {autoNextEnabled ? "Bật" : "Tắt"}
+                </button>
+              </div>
+            ) : studyMode === "exam" ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <span className={`px-3.5 py-1.5 rounded-full text-sm font-black flex items-center gap-2 border ${
+                  examTimeLeft <= 60 ? "bg-red-50 text-red-600 border-red-200 animate-pulse" : "bg-purple-50 text-purple-700 border-purple-200"
+                }`}>
+                  <FaClock />
+                  Còn {String(Math.floor(examTimeLeft / 60)).padStart(2, "0")}:{String(examTimeLeft % 60).padStart(2, "0")}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFlaggedQuestions((prev) => ({
+                      ...prev,
+                      [currentQuestionIndex]: !prev[currentQuestionIndex],
+                    }))
+                  }
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold border flex items-center gap-1.5 transition ${
+                    flaggedQuestions[currentQuestionIndex]
+                      ? "bg-amber-100 text-amber-800 border-amber-300"
+                      : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-amber-50"
+                  }`}
+                >
+                  <FaFlag /> {flaggedQuestions[currentQuestionIndex] ? "Đã cắm cờ" : "Cắm cờ"}
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <span className="px-3.5 py-1.5 rounded-full text-xs font-black bg-teal-50 text-teal-700 border border-teal-200">
+                  Chế độ Thẻ ghi nhớ (Không tính điểm)
                 </span>
               </div>
-              <div className="group relative flex items-center justify-center w-10 h-10 bg-green-50 rounded-full border border-green-100 shadow-sm text-green-700 hover:bg-green-100 transition duration-300 select-none">
-                <FaCheckCircle className="text-green-600 text-sm" />
-                <span className="absolute -bottom-1 -right-1 flex items-center justify-center bg-green-600 text-white rounded-full text-[10px] w-5 h-5 font-extrabold border border-white">
-                  {correctAnswers}
-                </span>
+            )}
+
+            {studyMode === "practice" && (
+              <QuestionTimer
+                setTimePerQuestion={setTimePerQuestion}
+                isAnswered={isAnswered}
+                resetTimer={currentQuestionIndex}
+              />
+            )}
+          </div>
+
+          {studyMode === "exam" && !isEditingHint && (
+            <div className="mb-5 p-3 bg-slate-50 border border-slate-200 rounded-2xl">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-bold text-slate-500 uppercase">Bảng điều hướng câu hỏi ({Object.keys(quizProgress).filter((k) => quizProgress[k]?.isAnswered).length}/{questions.length} đã chọn)</span>
+                <span className="text-[11px] font-semibold text-amber-600">Vàng: Cắm cờ | Xanh: Đã chọn</span>
               </div>
-              <div className="group relative flex items-center justify-center w-10 h-10 bg-red-50 rounded-full border border-red-100 shadow-sm text-red-700 hover:bg-red-100 transition duration-300 select-none">
-                <FaTimesCircle className="text-red-600 text-sm" />
-                <span className="absolute -bottom-1 -right-1 flex items-center justify-center bg-red-600 text-white rounded-full text-[10px] w-5 h-5 font-extrabold border border-white">
-                  {wrongAnswers}
-                </span>
+              <div className="flex flex-wrap gap-1.5">
+                {questions.map((_, qIdx) => {
+                  const answered = Boolean(quizProgress[qIdx]?.isAnswered);
+                  const flagged = Boolean(flaggedQuestions[qIdx]);
+                  const isCurr = qIdx === currentQuestionIndex;
+                  return (
+                    <button
+                      key={qIdx}
+                      type="button"
+                      onClick={() => {
+                        setCurrentQuestionIndex(qIdx);
+                        setSelectedOption(quizProgress[qIdx]?.selectedOption || null);
+                        setIsAnswered(false);
+                      }}
+                      className={`w-8 h-8 rounded-lg text-xs font-black border transition ${
+                        isCurr ? "ring-2 ring-blue-500 border-blue-600" : "border-slate-200"
+                      } ${
+                        flagged
+                          ? "bg-amber-400 text-white"
+                          : answered
+                          ? "bg-emerald-500 text-white"
+                          : "bg-white text-slate-700 hover:bg-slate-100"
+                      }`}
+                    >
+                      {qIdx + 1}
+                    </button>
+                  );
+                })}
               </div>
             </div>
-            <QuestionTimer
-              setTimePerQuestion={setTimePerQuestion}
-              isAnswered={isAnswered}
-              resetTimer={currentQuestionIndex}
-            />
-          </div>
+          )}
 
           {editingQuestion && editingQuestion.id === questions[currentQuestionIndex]?.id ? (
             // KHỐI GIAO DIỆN CHỈNH SỬA CÂU HỎI TRỰC TIẾP CỦA ADMIN (Inline Edit)
@@ -1550,7 +1864,7 @@ const Quiz = ({ params }) => {
                 )}
                 <div className="text-lg sm:text-xl leading-relaxed">
                   <span className="text-black font-black text-2xl mr-2 select-none">Câu {currentQuestionIndex + 1}:</span>
-                  {isAnswered ? (
+                  {(studyMode === "practice" && isAnswered) || (studyMode === "flashcard" && flashcardRevealed) ? (
                     <RichContent
                       content={parseHint(questions[currentQuestionIndex]?.hint_text, questions[currentQuestionIndex]).question_highlight}
                       className="text-blue-900 font-bold"
@@ -1565,31 +1879,50 @@ const Quiz = ({ params }) => {
                 </div>
               </div>
 
+              {studyMode === "flashcard" && (
+                <div className="mb-4">
+                  <button
+                    type="button"
+                    onClick={() => setFlashcardRevealed((prev) => !prev)}
+                    className="w-full py-3 px-5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black text-sm sm:text-base shadow flex items-center justify-center gap-2 transition"
+                  >
+                    {flashcardRevealed ? <FaEyeSlash /> : <FaEye />}
+                    {flashcardRevealed ? "Ẩn đáp án & giải thích" : "Lật xem đáp án đúng & Giải thích Hint v3"}
+                  </button>
+                </div>
+              )}
+
               <div className="mt-6 space-y-4">
                 {questions[currentQuestionIndex]?.options?.map((option, index) => {
                   const isCorrect = option === questions[currentQuestionIndex].answer;
                   const parsedHintData = parseHint(questions[currentQuestionIndex]?.hint_text, questions[currentQuestionIndex]);
+                  const showReveal = (studyMode === "practice" && isAnswered) || (studyMode === "flashcard" && flashcardRevealed);
+                  const isExamPicked = studyMode === "exam" && (quizProgress[currentQuestionIndex]?.selectedOption === option || selectedOption === option);
                   return (
                     <div key={option} className="flex flex-col gap-2">
                       <button
-                        onClick={() => !isAnswered && handleAnswer(option)}
-                        className={`w-full py-4 px-6 rounded-2xl text-base sm:text-lg font-bold text-left transition-all duration-300 focus:outline-none flex items-center gap-3 border shadow-sm ${isAnswered && option === questions[currentQuestionIndex].answer
+                        onClick={() => (studyMode === "exam" || (studyMode === "practice" && !isAnswered)) && handleAnswer(option)}
+                        className={`w-full py-4 px-6 rounded-2xl text-base sm:text-lg font-bold text-left transition-all duration-300 focus:outline-none flex items-center gap-3 border shadow-sm ${showReveal && option === questions[currentQuestionIndex].answer
                             ? "bg-green-600 text-white border-green-600 shadow-green-100"
-                            : isAnswered && option === selectedOption
+                            : showReveal && option === selectedOption
                               ? "bg-red-600 text-white border-red-600 shadow-red-100"
-                              : "bg-slate-50 hover:bg-blue-50 hover:border-blue-300 focus:bg-blue-50 text-slate-800 border-slate-200 hover:shadow"
+                              : isExamPicked
+                                ? "bg-purple-600 text-white border-purple-600 shadow-purple-100"
+                                : "bg-slate-50 hover:bg-blue-50 hover:border-blue-300 focus:bg-blue-50 text-slate-800 border-slate-200 hover:shadow"
                           }`}
                       >
-                        <span className={`inline-flex items-center justify-center w-9 h-9 rounded-full font-black border transition-all duration-300 shrink-0 shadow-sm ${isAnswered && option === questions[currentQuestionIndex].answer
+                        <span className={`inline-flex items-center justify-center w-9 h-9 rounded-full font-black border transition-all duration-300 shrink-0 shadow-sm ${showReveal && option === questions[currentQuestionIndex].answer
                             ? "bg-white text-green-600 border-white font-extrabold"
-                            : isAnswered && option === selectedOption
+                            : showReveal && option === selectedOption
                               ? "bg-white text-red-600 border-white font-extrabold"
-                              : "bg-white text-blue-600 border-blue-100"
+                              : isExamPicked
+                                ? "bg-white text-purple-600 border-white font-extrabold"
+                                : "bg-white text-blue-600 border-blue-100"
                           }`}>
                           {optionPrefixes[index]}
                         </span>
                         <span id={`option-text-${index}`} className="flex-1 leading-snug">
-                          {isAnswered ? (
+                          {showReveal ? (
                             <RichContent content={parsedHintData.options[index]?.text || option} />
                           ) : (
                             <RichContent content={option} hideHighlights={true} />
@@ -1598,7 +1931,7 @@ const Quiz = ({ params }) => {
                       </button>
 
                       {/* Hiển thị Gợi ý giải thích của đáp án ĐÚNG tự động */}
-                      {isAnswered && isCorrect && (
+                      {showReveal && isCorrect && (
                         <div className="mt-1 mb-2 p-4 bg-emerald-50/70 border border-emerald-200/80 rounded-xl text-left text-sm relative z-10 shadow-sm leading-relaxed">
                           <div className="flex items-center justify-between mb-2">
                             <span className="font-extrabold text-emerald-800 flex items-center gap-1.5">
@@ -1629,7 +1962,7 @@ const Quiz = ({ params }) => {
                       )}
 
                       {/* Hiển thị giải thích vì sao SAI cho phương án người dùng chọn sai */}
-                      {isAnswered && !isCorrect && parsedHintData.options[index]?.hint && (
+                      {showReveal && !isCorrect && parsedHintData.options[index]?.hint && (
                         <div className="mt-1 mb-2 p-4 bg-slate-50 border border-slate-200 rounded-xl text-left text-sm relative z-10 shadow-sm leading-relaxed">
                           <div className="flex items-center justify-between mb-1.5">
                             <span className="font-bold text-slate-700 flex items-center gap-1.5">
@@ -1664,12 +1997,16 @@ const Quiz = ({ params }) => {
                 Quay lại câu trước
               </button>
               <button onClick={handleForceFinish} className="py-4 px-6 bg-gradient-to-r from-red-500 to-rose-600 hover:from-red-600 hover:to-rose-700 text-white rounded-2xl font-black text-lg shadow-md hover:shadow-lg transition-all duration-300 flex items-center justify-center gap-2 transform active:scale-95 cursor-pointer">
-                Kết thúc ôn tập
+                {studyMode === "exam" ? "Nộp bài & Chấm điểm" : studyMode === "flashcard" ? "Thoát bộ thẻ" : "Kết thúc ôn tập"}
               </button>
             </div>
             <div className="flex flex-col gap-2">
               <button onClick={handleNext} className="w-full py-4 px-6 bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white rounded-2xl font-black text-lg shadow-md hover:shadow-lg transition-all duration-300 flex items-center justify-center gap-2 transform active:scale-95 cursor-pointer">
-                {isAnswered
+                {studyMode === "flashcard"
+                  ? (currentQuestionIndex === questions.length - 1 ? "Hoàn tất bộ thẻ" : "Thẻ tiếp theo")
+                  : studyMode === "exam"
+                  ? (currentQuestionIndex === questions.length - 1 ? "Nộp bài thi" : "Câu tiếp theo")
+                  : isAnswered
                   ? (currentQuestionIndex === questions.length - 1
                     ? "Nộp bài và xem kết quả"
                     : (autoNextCountdown !== null ? `Đang chuyển câu tiếp theo (${autoNextCountdown}s)` : "Câu hỏi tiếp theo")
@@ -1747,6 +2084,8 @@ const Quiz = ({ params }) => {
           averageTimePerQuestion={averageTimePerQuestion}
           username={user.username}
           subject={decodeURIComponent(subject || "")}
+          chapterBreakdown={chapterBreakdown}
+          onPracticeChapter={handlePracticeChapter}
           onRestart={handleRestartSetup}
         />
       )}
