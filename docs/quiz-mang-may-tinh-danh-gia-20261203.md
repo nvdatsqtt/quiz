@@ -257,3 +257,28 @@ Bảng đầy đủ 599 câu, gồm điểm lộ, tỉ lệ dài, cờ dấu hi�
 - Không có dữ liệu đáp án của người học thật nên chưa tính độ khó thực nghiệm, độ phân biệt, tỷ lệ chọn từng nhiễu hay Cronbach/IRT. Điểm lộ đáp án là chỉ báo hình thức, không thay thế phân tích item từ bài làm thật.
 - Ảnh trong 23 câu chưa được kiểm chứng trực quan từ backup.
 - Đánh giá kiến thức dựa trên chuẩn/giao thức phổ biến hiện hành; nếu mục tiêu là bám một giáo trình cũ, cần ghi rõ phạm vi trong câu hỏi thay vì để người học hiểu là quy luật hiện tại.
+
+
+## Loại bỏ câu phụ thuộc bài giảng/giáo trình (03/12/2026)
+
+Bài giảng trong `docs/bai_giang` chỉ được dùng để xác định quy mô, mức độ và trình độ: tổng quan/mô hình, liên kết dữ liệu, tầng mạng, giao vận, ứng dụng, vật lý/an toàn và thực hành mạng ở mức đại học. Không sao chép nội dung bài giảng vào câu hỏi.
+
+Tiêu chí xóa: câu không trả lời được bằng kiến thức mạng máy tính phổ quát cùng dữ kiện tự chứa trong đề; phụ thuộc slide, hình, ví dụ, trace/lab, packet/số liệu cụ thể, thuật ngữ hoặc quy ước riêng của giáo trình. Câu kiến thức phổ quát tự chứa được giữ dù chủ đề xuất hiện trong bài giảng.
+
+Đã sao lưu toàn bộ CSDL trước khi xóa, kiểm tra checksum và đọc lại. Đã xóa **23** câu, còn **576** câu Mạng Máy tính. Hai môn còn lại không đổi (122 và 90 câu). API production trả 576 câu.
+
+### Số câu theo chương
+
+| Chương | Đã xóa | Còn lại |
+|---|---:|---:|
+| Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng | 2 | 91 |
+| Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ | 2 | 98 |
+| Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến | 0 | 132 |
+| Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn) | 0 | 70 |
+| Chủ đề 5: Tầng Ứng dụng & Lập trình Socket | 5 | 83 |
+| Chủ đề 6: Thực hành Wireshark, Lab Mạng & Troubleshooting | 14 | 47 |
+| Chủ đề 7: Bổ trợ Tầng Vật lý & An toàn mạng (Giáo trình) | 0 | 55 |
+
+Danh sách mã câu và lý do nằm ở `docs/quiz-mang-may-tinh-cau-da-xoa-phu-thuoc-bai-giang-20261203.csv`.
+
+Giới hạn: phân loại dựa trên nội dung đề/đáp án hiện tại; câu phổ quát nhưng từng được biên soạn từ bài giảng vẫn được giữ vì không phụ thuộc trực tiếp vào bài giảng để trả lời.
