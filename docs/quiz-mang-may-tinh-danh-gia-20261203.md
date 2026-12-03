@@ -282,3 +282,18 @@ Tiêu chí xóa: câu không trả lời được bằng kiến thức mạng m�
 Danh sách mã câu và lý do nằm ở `docs/quiz-mang-may-tinh-cau-da-xoa-phu-thuoc-bai-giang-20261203.csv`.
 
 Giới hạn: phân loại dựa trên nội dung đề/đáp án hiện tại; câu phổ quát nhưng từng được biên soạn từ bài giảng vẫn được giữ vì không phụ thuộc trực tiếp vào bài giảng để trả lời.
+
+## Trạng thái sau khi thực hiện toàn bộ đề xuất (03/12/2026)
+
+Đã thực hiện trên production sau khi Đạt ra lệnh. Trước đợt ghi đã tạo backup toàn bộ CSDL `backups/quiz-db-full-backup-2026-12-03T15-16-07-215Z.json`, kiểm tra SHA-256 và đọc lại; backup không commit.
+
+- Ngân hàng Mạng Máy tính: **576 → 610 câu** = cập nhật 568 câu, xóa 8 câu trùng ý, thêm 42 câu mới. Hai môn còn lại không đổi: 122 và 90 câu.
+- Đã sửa các lỗi P0/mơ hồ nêu trong báo cáo còn tồn tại sau khi xóa 23 câu phụ thuộc bài giảng, gồm Pure ALOHA, CRC, RTO, traceroute/gateway, DNS EDNS0, 1000BASE-T, FTP Active/Passive, TLS 1.2/1.3, IGMPv2, `/31`, Preamble/SFD và Fast Recovery theo thời điểm; hint đã sửa khớp.
+- Viết lại đáp án/nhiễu toàn ngân hàng: đáp án đúng dài nhất duy nhất giảm **71,9% (414/576) → 24,1% (147/610)**; trung vị tỉ lệ độ dài đáp án đúng/trung bình nhiễu giảm **1,846 → 1,019**; khoảng tỉ lệ cuối **0,75–1,20**, không còn câu >1,5 hay >2.
+- Dấu hiệu hình thức cuối: ngoặc ở đáp án đúng 14,1% so với trung bình nhiễu 11,3%; dấu hai chấm/chấm phẩy 31,5% so với 26,3%; chữ số 45,1% so với 46,2%.
+- Topic chuẩn hóa từ 153 nhãn vụn xuống **52 nhãn** theo chương. Chương 7 bỏ chữ “Giáo trình” khỏi tên chương.
+- 8 câu xóa do trùng ý: `mmt-b6-0070`, `mmt-b6-0018`, `mmt-b6-0068`, `mmt-b6-0013`, `mmt-c7g-0027`, `mmt-b6-0067`, `mmt-b6-0084`, `mmt-c3-0009`; mỗi câu có câu song sinh cùng kỹ năng được giữ.
+- 42 câu mới `mmt-new-20261203-001` đến `-042` bổ sung IPv6 vận hành, wireless/WPA3, TLS 1.3/DNSSEC/DoH, OSPF/BGP tình huống, SACK/CUBIC/QUIC, troubleshooting chia tầng, QoS/giám sát và cloud/SDN ở mức đại học; tự chứa, không phụ thuộc bài giảng.
+- Phân bố cuối theo chương: 96 / 103 / 143 / 75 / 86 / 52 / 55 câu.
+- Kiểm chứng độc lập hai nửa ngân hàng, tính lại câu toán/subnet, kiểm tra 4 phương án/đáp án/hint/trùng khóa; production khớp staging 610/610. Trang chủ HTTP 200; API production trả Mạng Máy tính 610 câu.
+- CSV trạng thái cuối: `docs/quiz-mang-may-tinh-trang-thai-cuoi-20261203.csv`.
