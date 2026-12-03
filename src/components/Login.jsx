@@ -21,9 +21,9 @@ export default function Login() {
   };
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-[70vh] px-4">
-      <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl p-8 border border-slate-100">
-        <div className="text-center mb-8">
+    <div className="flex flex-col items-center justify-center min-h-[70dvh] px-3 py-5 sm:px-4">
+      <div className="w-full max-w-md bg-white rounded-2xl shadow-xl p-5 sm:p-8 border border-slate-100">
+        <div className="text-center mb-6">
           <div className="inline-flex items-center justify-center w-24 h-16 bg-white border border-gray-100 rounded-lg shadow-sm mb-4 overflow-hidden relative">
             <Image
               src="/images/vietnam-flag.svg"
@@ -36,7 +36,7 @@ export default function Login() {
           <p className="text-slate-500 font-medium">Vui lòng đăng nhập để bắt đầu ôn luyện</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} className="space-y-5">
           <div>
             <label className="block text-slate-700 font-bold mb-2 ml-1">Tên đăng nhập</label>
             <div className="relative">
@@ -80,7 +80,7 @@ export default function Login() {
 
           <button
             type="submit"
-            className="w-full py-4 bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white rounded-2xl font-black text-lg shadow-lg hover:shadow-xl transition-all duration-300 flex items-center justify-center gap-2 transform active:scale-95"
+            className="min-h-12 w-full py-3 bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white rounded-2xl font-black text-lg shadow-lg hover:shadow-xl transition-all duration-300 flex items-center justify-center gap-2 transform active:scale-95"
           >
             <FaSignInAlt /> ĐĂNG NHẬP
           </button>

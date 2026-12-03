@@ -23,9 +23,10 @@ export default function SubjectCard({ subject }) {
   };
 
   return (
-    <div
+    <button
+      type="button"
       onClick={handleClick}
-      className="group relative border rounded-lg overflow-hidden shadow-lg hover:shadow-2xl transition-shadow duration-300 cursor-pointer transform hover:-translate-y-2 hover:scale-105"
+      className="group relative block min-h-11 w-full overflow-hidden rounded-2xl border bg-white text-left shadow-sm transition hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 sm:hover:-translate-y-1"
     >
       {/* Hình ảnh đại diện cho chủ đề với hiệu ứng thu phóng nhẹ */}
       <div className="overflow-hidden bg-blue-50">
@@ -34,18 +35,18 @@ export default function SubjectCard({ subject }) {
           alt={`${subject.name} image`}
           width={400} 
           height={300} 
-          className="w-full h-48 object-cover transition-transform duration-300 group-hover:scale-110"
+          className="h-32 w-full object-cover transition-transform duration-300 sm:h-48 sm:group-hover:scale-105"
         />
       </div>
 
       {/* Phần thông tin văn bản */}
-      <div className="p-4 bg-gradient-to-b from-white to-gray-50">
+      <div className="p-4">
         {/* Tên chủ đề */}
-        <h2 className="text-2xl font-bold text-center text-black group-hover:text-blue-600 transition-colors duration-300">
+        <h2 className="text-xl font-black text-slate-900 group-hover:text-blue-700 transition-colors sm:text-2xl">
           {subject.name}
         </h2>
         {/* Số lượng câu hỏi và số chương nếu môn học có phân chuyên đề */}
-        <p className="text-center text-gray-700 text-lg mt-2 font-medium">
+        <p className="mt-1.5 text-base font-semibold text-slate-600">
           {totalQuestions} Câu hỏi
           {chapterCount > 0 && (
             <span className="ml-2 inline-block text-xs font-bold bg-blue-100 text-blue-700 px-2.5 py-0.5 rounded-full align-middle">
@@ -56,7 +57,6 @@ export default function SubjectCard({ subject }) {
       </div>
 
       {/* Đường trang trí động phía dưới thẻ */}
-      <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-400 to-green-400 transform scale-x-0 group-hover:scale-x-100 transition-transform duration-300"></div>
-    </div>
+    </button>
   );
 }

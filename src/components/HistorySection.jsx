@@ -81,8 +81,8 @@ const HistorySection = ({ currentUser, subjectFilter = null }) => {
   };
 
   return (
-    <div className="w-full bg-white border border-slate-100 shadow-xl rounded-3xl p-6 sm:p-8 mt-8">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-6 mb-6">
+    <div className="w-full bg-white border border-slate-100 shadow-xl rounded-2xl p-4 sm:p-8 mt-6 sm:mt-8">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4 mb-4 sm:pb-6 sm:mb-6">
         <div className="flex items-center gap-3">
           <FaHistory className="text-indigo-600 text-2xl" />
           <h3 className="text-xl sm:text-2xl font-black text-slate-800">
@@ -95,7 +95,7 @@ const HistorySection = ({ currentUser, subjectFilter = null }) => {
 
         <div className="flex flex-wrap items-center gap-3">
           {currentUser.isAdmin && (
-            <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+            <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl min-h-11 px-3 py-2">
               <FaFilter className="text-slate-400 text-xs" />
               <select 
                 value={userFilter}
@@ -113,7 +113,7 @@ const HistorySection = ({ currentUser, subjectFilter = null }) => {
           {currentUser.isAdmin && (
             <button 
               onClick={clearHistory}
-              className="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-600 hover:bg-red-100 rounded-xl text-sm font-bold transition-all border border-red-100"
+              className="flex items-center gap-2 min-h-11 px-4 py-2 bg-red-50 text-red-600 hover:bg-red-100 rounded-xl text-sm font-bold transition-all border border-red-100"
             >
               <FaTrash className="text-xs" /> Xóa sạch
             </button>
@@ -133,7 +133,7 @@ const HistorySection = ({ currentUser, subjectFilter = null }) => {
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[800px] text-left border-collapse">
+          <table className="w-full min-w-[720px] text-left border-collapse">
             <thead>
               <tr className="bg-slate-50 text-slate-500 text-xs font-bold uppercase tracking-wider border-b border-slate-100">
                 <th className="py-4 px-5">Học viên</th>
@@ -214,7 +214,7 @@ const HistorySection = ({ currentUser, subjectFilter = null }) => {
                       {record.list_questions ? (
                         <Link 
                           href={`/quiz/history/${record.id}`}
-                          className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 rounded-xl text-xs font-bold transition-all inline-block"
+                          className="inline-flex min-h-11 items-center px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 rounded-xl text-xs font-bold transition-all inline-block"
                         >
                           Chi tiết
                         </Link>

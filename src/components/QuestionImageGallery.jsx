@@ -42,7 +42,7 @@ export default function QuestionImageGallery({
       <div
         data-image-gallery="true"
         onClick={(e) => e.stopPropagation()}
-        className={`mt-4 ${isSingle ? 'flex justify-center' : 'grid grid-cols-1 sm:grid-cols-2 gap-3'}`}
+        className={`mt-3 ${isSingle ? 'flex justify-center' : 'grid grid-cols-1 sm:grid-cols-2 gap-3'}`}
       >
         {filtered.map((img, idx) => (
           <figure
@@ -66,7 +66,7 @@ export default function QuestionImageGallery({
                 src={img.url}
                 alt={img.alt || img.caption || `Hình minh họa ${idx + 1}`}
                 loading="lazy"
-                className="max-h-[360px] w-auto max-w-full object-contain rounded select-none"
+                className="max-h-[42dvh] sm:max-h-[360px] w-auto max-w-full object-contain rounded select-none"
               />
               <span className="absolute bottom-2 right-2 px-2 py-1 rounded-md bg-slate-900/75 text-white text-[11px] font-bold flex items-center gap-1 opacity-85 group-hover:opacity-100 transition">
                 <FaExpandAlt size={10} /> Phóng to
@@ -106,7 +106,7 @@ export default function QuestionImageGallery({
             <button
               type="button"
               onClick={() => setZoomScale((s) => Math.max(1, Number((s - 0.5).toFixed(1))))}
-              className="p-1.5 hover:bg-slate-700 rounded-full transition"
+              className="flex h-11 w-11 items-center justify-center hover:bg-slate-700 rounded-full transition"
               title="Thu nhỏ"
             >
               <FaSearchMinus />
@@ -115,7 +115,7 @@ export default function QuestionImageGallery({
             <button
               type="button"
               onClick={() => setZoomScale((s) => Math.min(2.5, Number((s + 0.5).toFixed(1))))}
-              className="p-1.5 hover:bg-slate-700 rounded-full transition"
+              className="flex h-11 w-11 items-center justify-center hover:bg-slate-700 rounded-full transition"
               title="Phóng to"
             >
               <FaSearchPlus />
@@ -127,7 +127,7 @@ export default function QuestionImageGallery({
                 setLightboxImg(null);
                 setZoomScale(1);
               }}
-              className="px-2.5 py-1 bg-rose-600 hover:bg-rose-500 rounded-full flex items-center gap-1 transition"
+              className="min-h-11 px-3 py-1 bg-rose-600 hover:bg-rose-500 rounded-full flex items-center gap-1 transition"
             >
               <FaTimes /> Đóng (Esc)
             </button>

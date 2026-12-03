@@ -84,7 +84,7 @@ const Results = ({
       )}
 
       {/* Panel thông tin người thi & môn thi */}
-      <div className="w-full bg-gradient-to-r from-blue-600 to-indigo-700 text-white rounded-3xl p-6 sm:p-8 shadow-xl text-center mb-8 relative overflow-hidden">
+      <div className="w-full bg-gradient-to-r from-blue-600 to-indigo-700 text-white rounded-2xl p-5 sm:p-8 shadow-lg text-center mb-5 sm:mb-8 relative overflow-hidden">
         <div className="absolute -right-10 -bottom-10 opacity-20 w-48 h-32 rotate-12">
           <Image
             src="/images/vietnam-flag.svg"
@@ -110,87 +110,87 @@ const Results = ({
       </div>
 
       {/* Grid các chỉ số kết quả chi tiết */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 w-full mb-8">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 w-full mb-5 sm:mb-8">
         
         {/* Điểm số tích lũy */}
-        <div className="p-5 bg-white border border-slate-100 shadow-md rounded-2xl flex items-center justify-between hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5">
+        <div className="p-4 bg-white border border-slate-100 shadow-sm rounded-2xl flex items-center justify-between hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5">
           <div>
             <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Điểm tích lũy</p>
-            <p className="text-2xl font-black text-blue-600">+{correctAnswers * 4} <span className="text-xs text-slate-500 font-semibold">điểm</span></p>
+            <p className="text-xl sm:text-2xl font-black text-blue-600">+{correctAnswers * 4} <span className="text-xs text-slate-500 font-semibold">điểm</span></p>
           </div>
-          <div className="p-3 bg-blue-50 rounded-xl text-blue-500">
+          <div className="hidden p-3 sm:block bg-blue-50 rounded-xl text-blue-500">
             <FaTrophy className="text-2xl text-yellow-500" />
           </div>
         </div>
 
         {/* Số câu trả lời đúng */}
-        <div className="p-5 bg-white border border-slate-100 shadow-md rounded-2xl flex items-center justify-between hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5">
+        <div className="p-4 bg-white border border-slate-100 shadow-sm rounded-2xl flex items-center justify-between hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5">
           <div>
             <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Trả lời đúng</p>
-            <p className="text-2xl font-black text-green-600">{correctAnswers} / {totalQuestions} <span className="text-xs text-slate-500 font-semibold">câu</span></p>
+            <p className="text-xl sm:text-2xl font-black text-green-600">{correctAnswers} / {totalQuestions} <span className="text-xs text-slate-500 font-semibold">câu</span></p>
           </div>
-          <div className="p-3 bg-green-50 rounded-xl text-green-500">
+          <div className="hidden p-3 sm:block bg-green-50 rounded-xl text-green-500">
             <FaCheckCircle className="text-2xl" />
           </div>
         </div>
 
         {/* Số câu trả lời sai */}
-        <div className="p-5 bg-white border border-slate-100 shadow-md rounded-2xl flex items-center justify-between hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5">
+        <div className="p-4 bg-white border border-slate-100 shadow-sm rounded-2xl flex items-center justify-between hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5">
           <div>
             <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Trả lời sai</p>
-            <p className="text-2xl font-black text-red-600">{wrongAnswers} / {totalQuestions} <span className="text-xs text-slate-500 font-semibold">câu</span></p>
+            <p className="text-xl sm:text-2xl font-black text-red-600">{wrongAnswers} / {totalQuestions} <span className="text-xs text-slate-500 font-semibold">câu</span></p>
           </div>
-          <div className="p-3 bg-red-50 rounded-xl text-red-500">
+          <div className="hidden p-3 sm:block bg-red-50 rounded-xl text-red-500">
             <FaTimesCircle className="text-2xl" />
           </div>
         </div>
 
         {/* Chưa trả lời / Hết giờ */}
-        <div className="p-5 bg-white border border-slate-100 shadow-md rounded-2xl flex items-center justify-between hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5">
+        <div className="p-4 bg-white border border-slate-100 shadow-sm rounded-2xl flex items-center justify-between hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5">
           <div>
             <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Bỏ qua / Hết giờ</p>
-            <p className="text-2xl font-black text-amber-500">{unattemptedQuestions} / {totalQuestions} <span className="text-xs text-slate-500 font-semibold">câu</span></p>
+            <p className="text-xl sm:text-2xl font-black text-amber-500">{unattemptedQuestions} / {totalQuestions} <span className="text-xs text-slate-500 font-semibold">câu</span></p>
           </div>
-          <div className="p-3 bg-amber-50 rounded-xl text-amber-500">
+          <div className="hidden p-3 sm:block bg-amber-50 rounded-xl text-amber-500">
             <FaQuestionCircle className="text-2xl" />
           </div>
         </div>
 
         {/* Tỷ lệ chính xác */}
-        <div className="p-5 bg-white border border-slate-100 shadow-md rounded-2xl flex items-center justify-between hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5">
+        <div className="p-4 bg-white border border-slate-100 shadow-sm rounded-2xl flex items-center justify-between hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5">
           <div>
             <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Tỷ lệ chính xác</p>
-            <p className="text-2xl font-black text-indigo-600">{percentage}%</p>
+            <p className="text-xl sm:text-2xl font-black text-indigo-600">{percentage}%</p>
           </div>
-          <div className="p-3 bg-indigo-50 rounded-xl text-indigo-500">
+          <div className="hidden p-3 sm:block bg-indigo-50 rounded-xl text-indigo-500">
             <FaPercentage className="text-2xl" />
           </div>
         </div>
 
         {/* Tổng thời gian hoàn thành */}
-        <div className="p-5 bg-white border border-slate-100 shadow-md rounded-2xl flex items-center justify-between hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5">
+        <div className="p-4 bg-white border border-slate-100 shadow-sm rounded-2xl flex items-center justify-between hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5">
           <div>
             <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Tổng thời gian</p>
-            <p className="text-2xl font-black text-purple-600">{Math.round(timeSpent)} <span className="text-xs text-slate-500 font-semibold">giây</span></p>
+            <p className="text-xl sm:text-2xl font-black text-purple-600">{Math.round(timeSpent)} <span className="text-xs text-slate-500 font-semibold">giây</span></p>
           </div>
-          <div className="p-3 bg-purple-50 rounded-xl text-purple-500">
+          <div className="hidden p-3 sm:block bg-purple-50 rounded-xl text-purple-500">
             <FaClock className="text-2xl" />
           </div>
         </div>
 
         {/* Thời gian trung bình mỗi câu */}
-        <div className="p-5 bg-white border border-slate-100 shadow-md rounded-2xl flex items-center justify-between hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5">
+        <div className="p-4 bg-white border border-slate-100 shadow-sm rounded-2xl flex items-center justify-between hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5">
           <div>
             <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">T.gian TB / Câu</p>
-            <p className="text-2xl font-black text-cyan-600">{averageTimePerQuestion} <span className="text-xs text-slate-500 font-semibold">giây</span></p>
+            <p className="text-xl sm:text-2xl font-black text-cyan-600">{averageTimePerQuestion} <span className="text-xs text-slate-500 font-semibold">giây</span></p>
           </div>
-          <div className="p-3 bg-cyan-50 rounded-xl text-cyan-500">
+          <div className="hidden p-3 sm:block bg-cyan-50 rounded-xl text-cyan-500">
             <FaStopwatch className="text-2xl" />
           </div>
         </div>
 
         {/* Xếp loại/Đánh giá ôn luyện */}
-        <div className="p-5 bg-white border border-slate-100 shadow-md rounded-2xl flex items-center justify-between hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5">
+        <div className="p-4 bg-white border border-slate-100 shadow-sm rounded-2xl flex items-center justify-between hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5">
           <div>
             <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Xếp loại ôn tập</p>
             <p className={`text-xl font-black ${
@@ -199,15 +199,15 @@ const Results = ({
               {percentage >= 90 ? "XUẤT SẮC" : percentage >= 70 ? "KHÁ - GIỎI" : percentage >= 50 ? "TRUNG BÌNH" : "CẦN CỐ GẮNG"}
             </p>
           </div>
-          <div className="p-3 bg-slate-50 rounded-xl text-yellow-500">
-            <FaTrophy className="text-2xl animate-bounce" />
+          <div className="hidden p-3 sm:block bg-slate-50 rounded-xl text-yellow-500">
+            <FaTrophy className="text-2xl" />
           </div>
         </div>
 
       </div>
 
       {/* Khung nhận xét đánh giá tổng quan */}
-      <div className="w-full bg-white border border-slate-100 shadow-md rounded-3xl p-6 text-center mb-8 hover:shadow-lg transition-all duration-300">
+      <div className="w-full bg-white border border-slate-100 shadow-md rounded-2xl p-5 text-center mb-5 sm:mb-8 hover:shadow-lg transition-all duration-300">
         <p className="text-slate-500 text-sm font-bold uppercase tracking-wider mb-1">Nhận xét ôn tập</p>
         <h3 className={`text-lg sm:text-xl font-black ${feedback.color} leading-relaxed`}>
           &quot;{feedback.text}&quot;
@@ -216,7 +216,7 @@ const Results = ({
 
       {/* Phân tích độ chính xác theo từng Chương (Topic Mastery) */}
       {Array.isArray(chapterBreakdown) && chapterBreakdown.length > 0 && (
-        <div className="w-full bg-white border border-slate-100 shadow-md rounded-3xl p-6 mb-8">
+        <div className="w-full bg-white border border-slate-100 shadow-md rounded-2xl p-4 sm:p-6 mb-5 sm:mb-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
             <div>
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Phân tích theo chuyên đề</p>
@@ -241,7 +241,7 @@ const Results = ({
                   ? "bg-amber-50 text-amber-700 border-amber-200"
                   : "bg-red-50 text-red-700 border-red-200";
               return (
-                <div key={item.chapter} className="p-4 rounded-2xl border border-slate-100 bg-slate-50/70">
+                <div key={item.chapter} className="p-3 sm:p-4 rounded-xl border border-slate-100 bg-slate-50/70">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
                     <span className="font-bold text-slate-800 text-sm sm:text-base">{item.chapter}</span>
                     <div className="flex items-center gap-2 shrink-0">
@@ -252,7 +252,7 @@ const Results = ({
                         <button
                           type="button"
                           onClick={() => onPracticeChapter(item.chapter)}
-                          className="text-xs font-black px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition shadow-sm"
+                          className="min-h-11 text-xs font-black px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition shadow-sm"
                         >
                           Ôn chương này
                         </button>
@@ -273,10 +273,10 @@ const Results = ({
       )}
 
       {/* Nút hành động "Làm bài thi mới" và "Xuất báo cáo đánh giá" */}
-      <div className="w-full flex flex-wrap items-center justify-center gap-4 mb-12">
+      <div className="w-full flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 mb-8 sm:mb-12">
         <button
           onClick={onRestart}
-          className="inline-flex items-center gap-3 px-10 py-5 bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white rounded-2xl font-black text-xl shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-[1.03] active:scale-95 transform cursor-pointer group"
+          className="inline-flex items-center gap-3 min-h-12 justify-center px-6 py-3.5 sm:px-10 sm:py-5 bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white rounded-2xl font-black text-base sm:text-xl shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-[1.03] active:scale-95 transform cursor-pointer group"
         >
           <FaRedo className="text-lg group-hover:rotate-180 transition-all duration-500" />
           LÀM LƯỢT ÔN TẬP MỚI
@@ -284,7 +284,7 @@ const Results = ({
         <button
           type="button"
           onClick={() => setShowAssessmentModal(true)}
-          className="inline-flex items-center gap-2.5 px-7 py-5 bg-slate-800 hover:bg-slate-900 text-white rounded-2xl font-black text-base sm:text-lg shadow-xl hover:shadow-2xl transition-all duration-300"
+          className="inline-flex items-center gap-2.5 min-h-12 justify-center px-6 py-3.5 sm:px-7 sm:py-5 bg-slate-800 hover:bg-slate-900 text-white rounded-2xl font-black text-base sm:text-lg shadow-xl hover:shadow-2xl transition-all duration-300"
         >
           <FaChartBar className="text-yellow-300" />
           XUẤT ĐÁNH GIÁ (.MD / .JSON)

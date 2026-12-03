@@ -19,6 +19,8 @@ const geistMono = localFont({
   weight: "100 900",
 });
 
+export const viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
+
 export const metadata = {
   title: "Website trắc nghiệm",
   description: "Hệ thống ôn luyện trắc nghiệm nội bộ",
@@ -30,7 +32,7 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
+    <html lang="vi">
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >

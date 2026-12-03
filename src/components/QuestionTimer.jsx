@@ -10,9 +10,9 @@
 import { useState, useEffect } from "react";
 import { FaClock } from "react-icons/fa";
 
-const QuestionTimer = ({ onTimeUp, setTimePerQuestion, isAnswered, resetTimer }) => {
+const QuestionTimer = ({ onTimeUp, setTimePerQuestion, isAnswered, resetTimer, initialSeconds = 0 }) => {
   // Đặt thời gian bắt đầu từ 0 giây cho mỗi câu hỏi
-  const [seconds, setSeconds] = useState(0); 
+  const [seconds, setSeconds] = useState(initialSeconds);
 
   useEffect(() => {
     // Nếu chưa trả lời, tiếp tục đếm tiến
@@ -29,16 +29,16 @@ const QuestionTimer = ({ onTimeUp, setTimePerQuestion, isAnswered, resetTimer })
 
   // Đặt lại bộ đếm về 0 giây mỗi khi chuyển sang câu hỏi mới
   useEffect(() => {
-    setSeconds(0); 
-  }, [resetTimer]); // `resetTimer` thay đổi khi câu hỏi hiện tại thay đổi (currentQuestionIndex)
+    setSeconds(initialSeconds);
+  }, [resetTimer, initialSeconds]); // `resetTimer` thay đổi khi câu hỏi hiện tại thay đổi (currentQuestionIndex)
 
   // Màu sắc nhẹ nhàng cho bộ đếm thời gian (không còn áp lực đếm ngược)
   const timerColorClass = "text-blue-600 bg-blue-50 border-blue-200 font-bold";
 
   return (
-    <div className={`flex items-center gap-2 text-lg px-4 py-1.5 rounded-full border shadow-sm transition-colors duration-300 ${timerColorClass}`}>
-      <FaClock className="text-xl" />
-      <span>{seconds} giây</span>
+    <div className={`flex items-center gap-2 min-h-11 text-sm px-3 py-1.5 sm:text-base rounded-full border shadow-sm transition-colors duration-300 ${timerColorClass}`}>
+      <FaClock className="text-base" />
+      <span>{seconds}<span className="hidden sm:inline"> giây</span><span className="sm:hidden">s</span></span>
     </div>
   );
 };

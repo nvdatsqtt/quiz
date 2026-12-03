@@ -22,6 +22,14 @@ import RichContent from "@/components/RichContent";
 import QuestionImageGallery from "@/components/QuestionImageGallery";
 import AssessmentExportModal from "@/components/AssessmentExportModal";
 import { parseHint, stripHTMLTags } from "@/lib/hintUtils";
+import {
+  createQuizSessionSnapshot,
+  listQuizSessions,
+  quizSessionStorageKey,
+  removeQuizSession,
+  restoreSessionQuestions,
+  saveQuizSession,
+} from "@/lib/quizSessionStorage";
 import { FaPen, FaCheckCircle, FaTimesCircle, FaUser, FaSlidersH, FaPlay, FaHistory, FaBookOpen, FaFilter, FaLayerGroup, FaClock, FaFlag, FaBolt, FaEye, FaEyeSlash, FaChartBar, FaBookmark, FaRegBookmark } from "react-icons/fa";
 
 // Component chỉnh sửa nội dung tối ưu hóa hiệu năng, triệt tiêu hoàn toàn re-render khi bôi đen
@@ -100,6 +108,11 @@ const Quiz = ({ params }) => {
 
   // Lưu trữ trạng thái từng câu hỏi để hỗ trợ Quay lại (Back)
   const [quizProgress, setQuizProgress] = useState({});
+  const [savedSessions, setSavedSessions] = useState([]);
+  const [restoredNotice, setRestoredNotice] = useState(false);
+  const sessionHydratedRef = useRef(false);
+  const activeSessionKeyRef = useRef("");
+  const activeSessionIdRef = useRef("");
 
   // Ref quản lý timer tự nhảy câu hỏi
   const autoNextTimerRef = useRef(null);
@@ -411,6 +424,119 @@ const Quiz = ({ params }) => {
     setAutoNextCountdown(null);
   }, []);
 
+  const decodedSubject = decodeURIComponent(subject || "");
+  const clearActiveSavedSession = useCallback(() => {
+    if (typeof window !== "undefined" && activeSessionKeyRef.current) {
+      removeQuizSession(window.localStorage, activeSessionKeyRef.current);
+    }
+    activeSessionKeyRef.current = "";
+    activeSessionIdRef.current = "";
+    setRestoredNotice(false);
+  }, []);
+
+  const applySavedSession = useCallback((entry) => {
+    const restoredQuestions = restoreSessionQuestions(entry.session, rawQuestions);
+    if (!restoredQuestions) return false;
+    const saved = entry.session;
+    activeSessionKeyRef.current = entry.key;
+    activeSessionIdRef.current = saved.sessionId || `${Date.now()}`;
+    setPracticeMode(saved.practiceMode);
+    setStudyMode(saved.studyMode);
+    setSelectedQuestionCount(saved.selectedQuestionCount || restoredQuestions.length);
+    setSelectedChapters(saved.selectedChapters);
+    setSourceFilter(saved.sourceFilter);
+    setQTypeFilter(saved.qTypeFilter);
+    setAutoNextEnabled(saved.autoNextEnabled);
+    setQuestions(restoredQuestions);
+    setCurrentQuestionIndex(saved.currentQuestionIndex);
+    setSelectedOption(saved.selectedOption);
+    setIsAnswered(saved.studyMode === "exam" ? false : saved.isAnswered);
+    setQuizProgress(saved.quizProgress);
+    setFlaggedQuestions(saved.flaggedQuestions);
+    setFlashcardRevealed(saved.flashcardRevealed);
+    setCorrectAnswers(saved.correctAnswers);
+    setWrongAnswers(saved.wrongAnswers);
+    setUnattemptedQuestions(saved.unattemptedQuestions);
+    setTotalTimeSpent(saved.totalTimeSpent);
+    setTimePerQuestion(saved.timePerQuestion);
+    setPoints(saved.points);
+    setExamTotalDuration(saved.examTotalDuration);
+    setExamTimeLeft(
+      saved.studyMode === "exam" && saved.examEndsAt
+        ? Math.max(0, Math.ceil((saved.examEndsAt - Date.now()) / 1000))
+        : saved.examTimeLeft
+    );
+    setShowResults(false);
+    setIsConfigured(true);
+    setRestoredNotice(true);
+    return true;
+  }, [rawQuestions, setPoints]);
+
+  // Khôi phục phiên gần nhất sau reload/đóng mở lại trình duyệt.
+  useEffect(() => {
+    if (sessionHydratedRef.current || !user?.username || rawQuestions.length === 0) return;
+    sessionHydratedRef.current = true;
+    const entries = listQuizSessions(window.localStorage, {
+      username: user.username,
+      subject: decodedSubject,
+    });
+    const validEntries = entries.filter((entry) =>
+      restoreSessionQuestions(entry.session, rawQuestions)
+    );
+    entries
+      .filter((entry) => !validEntries.includes(entry))
+      .forEach((entry) => removeQuizSession(window.localStorage, entry.key));
+    setSavedSessions(validEntries);
+    if (validEntries[0]) applySavedSession(validEntries[0]);
+  }, [user?.username, rawQuestions, decodedSubject, applySavedSession]);
+
+  // Ghi tiến trình mỗi khi trạng thái làm bài thay đổi.
+  useEffect(() => {
+    if (!sessionHydratedRef.current || !isConfigured || showResults || questions.length === 0 || !user?.username) return;
+    const key = activeSessionKeyRef.current || quizSessionStorageKey({
+      username: user.username,
+      subject: decodedSubject,
+      studyMode,
+      practiceMode,
+    });
+    activeSessionKeyRef.current = key;
+    if (!activeSessionIdRef.current) activeSessionIdRef.current = `${Date.now()}`;
+    const snapshot = createQuizSessionSnapshot({
+      sessionId: activeSessionIdRef.current,
+      username: user.username,
+      subject: decodedSubject,
+      studyMode,
+      practiceMode,
+      selectedQuestionCount,
+      selectedChapters,
+      sourceFilter,
+      qTypeFilter,
+      autoNextEnabled,
+      questions,
+      currentQuestionIndex,
+      selectedOption,
+      isAnswered,
+      quizProgress,
+      flaggedQuestions,
+      flashcardRevealed,
+      points,
+      correctAnswers,
+      wrongAnswers,
+      unattemptedQuestions,
+      totalTimeSpent,
+      timePerQuestion,
+      examTotalDuration,
+      examTimeLeft,
+    });
+    if (snapshot) saveQuizSession(window.localStorage, key, snapshot);
+  }, [
+    isConfigured, showResults, questions, user?.username, decodedSubject, studyMode,
+    practiceMode, selectedQuestionCount, selectedChapters, sourceFilter, qTypeFilter,
+    autoNextEnabled, currentQuestionIndex, selectedOption, isAnswered, quizProgress,
+    flaggedQuestions, flashcardRevealed, points, correctAnswers, wrongAnswers,
+    unattemptedQuestions, totalTimeSpent, timePerQuestion, examTotalDuration, examTimeLeft,
+  ]);
+
   // Khởi chạy chế độ chỉnh sửa gợi ý & highlight v3
   const handleStartEditHint = useCallback(() => {
     const currentQ = questions[currentQuestionIndex];
@@ -554,8 +680,9 @@ const Quiz = ({ params }) => {
       }),
       saveQuestionStats(),
     ]);
+    clearActiveSavedSession();
     setShowResults(true);
-  }, [cancelAutoNext, questions, quizProgress, examTotalDuration, examTimeLeft, setPoints, saveResultToHistory, saveQuestionStats]);
+  }, [cancelAutoNext, questions, quizProgress, examTotalDuration, examTimeLeft, setPoints, saveResultToHistory, saveQuestionStats, clearActiveSavedSession]);
 
   // Bộ đếm ngược thời gian khi ở chế độ Thi thử bấm giờ
   useEffect(() => {
@@ -593,6 +720,7 @@ const Quiz = ({ params }) => {
         setSelectedOption(null);
         setIsAnswered(false);
       } else {
+        clearActiveSavedSession();
         setIsConfigured(false);
       }
       return;
@@ -659,9 +787,10 @@ const Quiz = ({ params }) => {
         }),
         saveQuestionStats()
       ]);
+      clearActiveSavedSession();
       setShowResults(true);
     }
-  }, [autoNextCountdown, cancelAutoNext, studyMode, totalTimeSpent, isAnswered, quizProgress, currentQuestionIndex, timePerQuestion, questions.length, computeSessionStats, setPoints, saveResultToHistory, saveQuestionStats, submitExamSession]);
+  }, [autoNextCountdown, cancelAutoNext, studyMode, totalTimeSpent, isAnswered, quizProgress, currentQuestionIndex, timePerQuestion, questions.length, computeSessionStats, setPoints, saveResultToHistory, saveQuestionStats, submitExamSession, clearActiveSavedSession]);
 
   const handleAnswer = useCallback((option) => {
     if (studyMode === "flashcard") return;
@@ -814,6 +943,7 @@ const Quiz = ({ params }) => {
 
   const handleForceFinish = async () => {
     if (studyMode === "flashcard") {
+      clearActiveSavedSession();
       setIsConfigured(false);
       return;
     }
@@ -840,10 +970,12 @@ const Quiz = ({ params }) => {
       }),
       saveQuestionStats()
     ]);
+    clearActiveSavedSession();
     setShowResults(true);
   };
 
   const handleRestartSetup = () => {
+    clearActiveSavedSession();
     setIsConfigured(false);
     setShowResults(false);
     // Reset all tracking states
@@ -1170,6 +1302,14 @@ const Quiz = ({ params }) => {
       options: shuffleQuestions(q.options, q.options.length),
     }));
 
+    activeSessionIdRef.current = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    activeSessionKeyRef.current = quizSessionStorageKey({
+      username: user?.username || "guest",
+      subject: decodedSubject,
+      studyMode,
+      practiceMode,
+    });
+    setRestoredNotice(false);
     setQuestions(questionsWithShuffledOptions);
     setCurrentQuestionIndex(0);
     setSelectedOption(null);
@@ -1246,19 +1386,36 @@ const Quiz = ({ params }) => {
     const showTypeFilter = availableQTypes.length > 1;
 
     return (
-      <div className="p-4 sm:p-6 bg-slate-50 min-h-screen flex flex-col items-center justify-start py-8">
-        <div className="w-full max-w-4xl bg-white rounded-3xl shadow-2xl p-6 sm:p-10 transition-all duration-300">
-          <h1 className="text-3xl sm:text-4xl font-black text-center text-blue-600 mb-2 uppercase tracking-wide">
+      <div className="min-h-screen bg-slate-50 px-3 py-4 sm:p-6 flex flex-col items-center justify-start">
+        <div className="w-full max-w-4xl bg-white rounded-2xl shadow-lg p-4 sm:p-10 transition-all duration-300">
+          <h1 className="text-2xl sm:text-4xl font-black text-center text-blue-700 mb-2 uppercase tracking-tight">
             Cấu hình ôn luyện trắc nghiệm
           </h1>
-          <p className="text-center text-slate-500 mb-8 font-medium">
+          <p className="text-center text-slate-600 mb-5 sm:mb-8 font-medium">
             Chủ đề: <span className="text-blue-900 font-bold">{decodeURIComponent(subject || "")}</span>
           </p>
 
+          {savedSessions.length > 0 && (
+            <section aria-label="Tiến trình đang làm dở" className="mb-5 border-y border-blue-100 py-4">
+              <h2 className="text-base font-black text-slate-800">Tiến trình đang làm dở</h2>
+              <div className="mt-3 space-y-2">
+                {savedSessions.map((entry) => (
+                  <div key={entry.key} className="flex flex-wrap items-center gap-2 rounded-xl bg-blue-50 px-3 py-2.5">
+                    <p className="min-w-0 flex-1 text-sm font-semibold text-slate-700">
+                      {entry.session.studyMode === "exam" ? "Thi thử" : entry.session.studyMode === "flashcard" ? "Flashcard" : "Ôn luyện"} · Câu {entry.session.currentQuestionIndex + 1}/{entry.session.questionKeys.length} · Đã chọn {Object.values(entry.session.quizProgress).filter((item) => item.isAnswered).length} câu
+                    </p>
+                    <button type="button" onClick={() => applySavedSession(entry)} className="min-h-11 rounded-lg bg-blue-600 px-4 text-sm font-black text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2">Tiếp tục</button>
+                    <button type="button" onClick={() => { removeQuizSession(window.localStorage, entry.key); setSavedSessions((prev) => prev.filter((item) => item.key !== entry.key)); }} className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">Xóa tiến trình</button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           {/* 📊 PREMIUM DASHBOARD THỐNG KÊ TIẾN TRÌNH */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 mb-5 sm:mb-8">
             {/* Widget 1: Tiến trình ôn luyện */}
-            <div className="p-5 rounded-2xl bg-indigo-50/50 border border-indigo-100/80 shadow-sm flex flex-col justify-between">
+            <div className="p-4 rounded-2xl bg-indigo-50/50 border border-indigo-100/80 shadow-sm flex flex-col justify-between">
               <div className="flex items-center gap-3 mb-3">
                 <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white">
                   <FaHistory className="text-lg" />
@@ -1280,7 +1437,7 @@ const Quiz = ({ params }) => {
             </div>
 
             {/* Widget 2: Câu hỏi bị sai */}
-            <div className="p-5 rounded-2xl bg-rose-50/50 border border-rose-100 shadow-sm flex flex-col justify-between">
+            <div className="p-4 rounded-2xl bg-rose-50/50 border border-rose-100 shadow-sm flex flex-col justify-between">
               <div className="flex items-center gap-3 mb-3">
                 <div className="w-10 h-10 rounded-xl bg-rose-500 flex items-center justify-center text-white">
                   <FaTimesCircle className="text-lg" />
@@ -1304,11 +1461,11 @@ const Quiz = ({ params }) => {
             </div>
           </div>
 
-          <div className="mb-8 flex justify-end">
+          <div className="mb-5 flex justify-stretch sm:justify-end">
             <button
               type="button"
               onClick={() => setShowAssessmentModal(true)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-black shadow transition"
+              className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-black shadow transition"
             >
               <FaChartBar className="text-yellow-300" /> Xuất trạng thái đánh giá (.md / .json)
             </button>
@@ -1321,8 +1478,8 @@ const Quiz = ({ params }) => {
             subject={decodeURIComponent(subject || "")}
           />
 
-          <div className="flex flex-col mb-8">
-            <div className="space-y-6 border-slate-100">
+          <div className="flex flex-col mb-5 sm:mb-8">
+            <div className="space-y-5 sm:space-y-6 border-slate-100">
               
               {/* 👥 THÔNG TIN HỌC VIÊN */}
               <div>
@@ -1330,7 +1487,7 @@ const Quiz = ({ params }) => {
                   <FaUser className="text-blue-600 text-lg" />
                   Học viên đang đăng nhập:
                 </label>
-                <div className="px-5 py-4 rounded-xl border-2 border-blue-500 bg-blue-50/50 text-blue-700 font-black flex items-center justify-between shadow-sm">
+                <div className="px-4 py-3 rounded-xl border border-blue-500 bg-blue-50/50 text-blue-700 font-black flex items-center justify-between shadow-sm">
                   <span>{user.username}</span>
                   {user.isAdmin && <span className="text-[10px] bg-blue-600 text-white px-2 py-0.5 rounded uppercase font-bold tracking-wider">Quản trị viên</span>}
                 </div>
@@ -1338,7 +1495,7 @@ const Quiz = ({ params }) => {
 
               {/* 🗂️ BỘ LỌC CHƯƠNG / NGUỒN / DẠNG CÂU HỎI (Tự hiển thị khi môn học có metadata) */}
               {(showChapterFilter || showSourceFilter || showTypeFilter) && (
-                <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+                <div className="p-3 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <label className="flex items-center gap-2 text-slate-800 font-black text-sm uppercase tracking-wider">
                       <FaFilter className="text-blue-600" />
@@ -1358,7 +1515,7 @@ const Quiz = ({ params }) => {
                         <button
                           type="button"
                           onClick={() => setSelectedChapters([])}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                          className={`min-h-11 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
                             selectedChapters.length === 0
                               ? "bg-blue-600 text-white border-blue-600 shadow-sm"
                               : "bg-white text-slate-600 border-slate-200 hover:border-blue-300"
@@ -1373,7 +1530,7 @@ const Quiz = ({ params }) => {
                               key={ch.name}
                               type="button"
                               onClick={() => handleToggleChapter(ch.name)}
-                              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 ${
+                              className={`min-h-11 px-3 py-1.5 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 ${
                                 isSelected
                                   ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
                                   : "bg-white text-slate-700 border-slate-200 hover:border-indigo-300"
@@ -1398,7 +1555,7 @@ const Quiz = ({ params }) => {
                           <select
                             value={sourceFilter}
                             onChange={(e) => setSourceFilter(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold focus:ring-2 focus:ring-blue-400 outline-none"
+                            className="min-h-11 w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold focus:ring-2 focus:ring-blue-400 outline-none"
                           >
                             <option value="all">Tất cả nguồn (Bao gồm bổ trợ giáo trình cũ)</option>
                             <option value="core">Trọng tâm thi (Ẩn bổ trợ giáo trình cũ Tier 4)</option>
@@ -1414,7 +1571,7 @@ const Quiz = ({ params }) => {
                           <select
                             value={qTypeFilter}
                             onChange={(e) => setQTypeFilter(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold focus:ring-2 focus:ring-blue-400 outline-none"
+                            className="min-h-11 w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold focus:ring-2 focus:ring-blue-400 outline-none"
                           >
                             <option value="all">Tất cả các dạng câu hỏi</option>
                             <option value="theory">Lý thuyết & Khái niệm</option>
@@ -1440,7 +1597,7 @@ const Quiz = ({ params }) => {
                   <button
                     type="button"
                     onClick={() => handleModeChange("normal")}
-                    className={`p-5 rounded-2xl border-2 text-left transition-all duration-300 flex gap-3 hover:shadow-md ${
+                    className={`min-h-11 p-4 sm:p-5 rounded-2xl border-2 text-left transition-all duration-300 flex gap-3 hover:shadow-md ${
                       practiceMode === "normal"
                         ? "border-blue-600 bg-blue-50/40 shadow-sm"
                         : "border-slate-200 bg-white hover:border-blue-300"
@@ -1464,7 +1621,7 @@ const Quiz = ({ params }) => {
                     type="button"
                     disabled={unseenQuestionsList.length === 0}
                     onClick={() => handleModeChange("unseen")}
-                    className={`p-5 rounded-2xl border-2 text-left transition-all duration-300 flex gap-3 ${
+                    className={`min-h-11 p-4 sm:p-5 rounded-2xl border-2 text-left transition-all duration-300 flex gap-3 ${
                       unseenQuestionsList.length === 0
                         ? "border-slate-100 bg-slate-50 text-slate-400 cursor-not-allowed opacity-60"
                         : practiceMode === "unseen"
@@ -1505,7 +1662,7 @@ const Quiz = ({ params }) => {
                     type="button"
                     disabled={wrongQuestionsList.length === 0}
                     onClick={() => handleModeChange("wrong")}
-                    className={`p-5 rounded-2xl border-2 text-left transition-all duration-300 flex gap-3 ${
+                    className={`min-h-11 p-4 sm:p-5 rounded-2xl border-2 text-left transition-all duration-300 flex gap-3 ${
                       wrongQuestionsList.length === 0
                         ? "border-slate-100 bg-slate-50 text-slate-400 cursor-not-allowed opacity-60"
                         : practiceMode === "wrong"
@@ -1546,7 +1703,7 @@ const Quiz = ({ params }) => {
                     type="button"
                     disabled={deepDiveQuestionsList.length === 0}
                     onClick={() => handleModeChange("deep_dive")}
-                    className={`p-5 rounded-2xl border-2 text-left transition-all duration-300 flex gap-3 ${
+                    className={`min-h-11 p-4 sm:p-5 rounded-2xl border-2 text-left transition-all duration-300 flex gap-3 ${
                       deepDiveQuestionsList.length === 0
                         ? "border-slate-100 bg-slate-50 text-slate-400 cursor-not-allowed opacity-60"
                         : practiceMode === "deep_dive"
@@ -1622,7 +1779,7 @@ const Quiz = ({ params }) => {
                   <button
                     type="button"
                     onClick={() => setStudyMode("practice")}
-                    className={`p-4 rounded-2xl border-2 text-left transition ${
+                    className={`min-h-11 p-4 rounded-2xl border-2 text-left transition ${
                       studyMode === "practice"
                         ? "border-blue-600 bg-blue-50/50 shadow-sm"
                         : "border-slate-200 bg-white hover:border-blue-300"
@@ -1638,7 +1795,7 @@ const Quiz = ({ params }) => {
                   <button
                     type="button"
                     onClick={() => setStudyMode("exam")}
-                    className={`p-4 rounded-2xl border-2 text-left transition ${
+                    className={`min-h-11 p-4 rounded-2xl border-2 text-left transition ${
                       studyMode === "exam"
                         ? "border-purple-600 bg-purple-50/50 shadow-sm"
                         : "border-slate-200 bg-white hover:border-purple-300"
@@ -1654,7 +1811,7 @@ const Quiz = ({ params }) => {
                   <button
                     type="button"
                     onClick={() => setStudyMode("flashcard")}
-                    className={`p-4 rounded-2xl border-2 text-left transition ${
+                    className={`min-h-11 p-4 rounded-2xl border-2 text-left transition ${
                       studyMode === "flashcard"
                         ? "border-teal-600 bg-teal-50/50 shadow-sm"
                         : "border-slate-200 bg-white hover:border-teal-300"
@@ -1674,7 +1831,7 @@ const Quiz = ({ params }) => {
               <button
                 onClick={handleStartQuiz}
                 disabled={maxSelectCount === 0}
-                className="w-full py-4 bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 disabled:from-slate-300 disabled:to-slate-400 disabled:cursor-not-allowed text-white rounded-2xl font-black text-lg shadow-lg hover:shadow-xl transition-all duration-300 flex items-center justify-center gap-2 transform active:scale-95"
+                className="min-h-12 w-full py-3.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 disabled:from-slate-300 disabled:to-slate-400 disabled:cursor-not-allowed text-white rounded-2xl font-black text-lg shadow-lg hover:shadow-xl transition-all duration-300 flex items-center justify-center gap-2 transform active:scale-95"
               >
                 <FaPlay />{" "}
                 {studyMode === "exam"
@@ -1701,10 +1858,10 @@ const Quiz = ({ params }) => {
   }
 
   return (
-    <div onClick={handleContainerClick} className="p-4 sm:p-6 bg-slate-50 min-h-screen flex items-start justify-center py-8">
+    <div onClick={handleContainerClick} className="min-h-screen bg-slate-50 px-2 py-2 sm:p-6 flex items-start justify-center">
       {!showResults ? (
-        <div className="max-w-5xl w-full bg-white rounded-3xl shadow-2xl p-5 sm:p-8 relative transition-all duration-300 border border-slate-100">
-          <div className="absolute top-0 left-0 right-0 h-6 bg-slate-100 rounded-t-3xl overflow-hidden border-b border-slate-200 flex">
+        <div className="relative w-full max-w-5xl rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition-all duration-300 sm:p-8 sm:shadow-lg">
+          <div className="absolute top-0 left-0 right-0 h-5 bg-slate-100 rounded-t-2xl overflow-hidden border-b border-slate-200 flex">
             <div
               className="h-full bg-gradient-to-r from-blue-500 to-blue-600 transition-all duration-300 flex items-center justify-center text-white text-[11px] font-black tracking-widest min-w-[55px] shadow-inner"
               style={{ width: `${((currentQuestionIndex + 1) / questions.length) * 100}%` }}
@@ -1713,22 +1870,25 @@ const Quiz = ({ params }) => {
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-6 border-b pb-4 mt-6">
+          {restoredNotice && (
+            <p role="status" className="mt-5 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">Đã khôi phục tiến trình làm dở trên trình duyệt này.</p>
+          )}
+          <div className="quiz-statusbar">
             {studyMode === "practice" ? (
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="group relative flex items-center justify-center w-10 h-10 bg-blue-50 rounded-full border border-blue-100 shadow-sm text-blue-700 hover:bg-blue-100 transition duration-300 select-none">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="group relative flex items-center justify-center w-11 h-11 bg-blue-50 rounded-full border border-blue-100 shadow-sm text-blue-700 hover:bg-blue-100 transition duration-300 select-none">
                   <FaPen className="text-blue-600 text-sm" />
                   <span className="absolute -bottom-1 -right-1 flex items-center justify-center bg-blue-600 text-white rounded-full text-[10px] w-5 h-5 font-extrabold border border-white">
                     {correctAnswers + wrongAnswers}
                   </span>
                 </div>
-                <div className="group relative flex items-center justify-center w-10 h-10 bg-green-50 rounded-full border border-green-100 shadow-sm text-green-700 hover:bg-green-100 transition duration-300 select-none">
+                <div className="group relative flex items-center justify-center w-11 h-11 bg-green-50 rounded-full border border-green-100 shadow-sm text-green-700 hover:bg-green-100 transition duration-300 select-none">
                   <FaCheckCircle className="text-green-600 text-sm" />
                   <span className="absolute -bottom-1 -right-1 flex items-center justify-center bg-green-600 text-white rounded-full text-[10px] w-5 h-5 font-extrabold border border-white">
                     {correctAnswers}
                   </span>
                 </div>
-                <div className="group relative flex items-center justify-center w-10 h-10 bg-red-50 rounded-full border border-red-100 shadow-sm text-red-700 hover:bg-red-100 transition duration-300 select-none">
+                <div className="group relative flex items-center justify-center w-11 h-11 bg-red-50 rounded-full border border-red-100 shadow-sm text-red-700 hover:bg-red-100 transition duration-300 select-none">
                   <FaTimesCircle className="text-red-600 text-sm" />
                   <span className="absolute -bottom-1 -right-1 flex items-center justify-center bg-red-600 text-white rounded-full text-[10px] w-5 h-5 font-extrabold border border-white">
                     {wrongAnswers}
@@ -1740,7 +1900,7 @@ const Quiz = ({ params }) => {
                     setAutoNextEnabled((prev) => !prev);
                     cancelAutoNext();
                   }}
-                  className={`px-3 py-1.5 rounded-full text-xs font-bold border transition ${
+                  className={`min-h-11 px-3 py-1.5 rounded-full text-xs font-bold border transition ${
                     autoNextEnabled
                       ? "bg-blue-50 text-blue-700 border-blue-200"
                       : "bg-slate-100 text-slate-600 border-slate-200"
@@ -1751,8 +1911,8 @@ const Quiz = ({ params }) => {
                 </button>
               </div>
             ) : studyMode === "exam" ? (
-              <div className="flex flex-wrap items-center gap-3">
-                <span className={`px-3.5 py-1.5 rounded-full text-sm font-black flex items-center gap-2 border ${
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={`inline-flex min-h-11 items-center px-3.5 py-1.5 rounded-full text-sm font-black flex items-center gap-2 border ${
                   examTimeLeft <= 60 ? "bg-red-50 text-red-600 border-red-200 animate-pulse" : "bg-purple-50 text-purple-700 border-purple-200"
                 }`}>
                   <FaClock />
@@ -1766,7 +1926,7 @@ const Quiz = ({ params }) => {
                       [currentQuestionIndex]: !prev[currentQuestionIndex],
                     }))
                   }
-                  className={`px-3 py-1.5 rounded-full text-xs font-bold border flex items-center gap-1.5 transition ${
+                  className={`min-h-11 px-3 py-1.5 rounded-full text-xs font-bold border flex items-center gap-1.5 transition ${
                     flaggedQuestions[currentQuestionIndex]
                       ? "bg-amber-100 text-amber-800 border-amber-300"
                       : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-amber-50"
@@ -1777,28 +1937,30 @@ const Quiz = ({ params }) => {
               </div>
             ) : (
               <div className="flex items-center gap-2">
-                <span className="px-3.5 py-1.5 rounded-full text-xs font-black bg-teal-50 text-teal-700 border border-teal-200">
+                <span className="inline-flex min-h-11 items-center px-3.5 py-1.5 rounded-full text-xs font-black bg-teal-50 text-teal-700 border border-teal-200">
                   Chế độ Thẻ ghi nhớ (Không tính điểm)
                 </span>
               </div>
             )}
 
+            <button type="button" onClick={() => { if (window.confirm("Xóa tiến trình phiên này và làm lại từ đầu?")) handleRestartSetup(); }} className="min-h-11 rounded-full border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">Làm lại</button>
             {studyMode === "practice" && (
               <QuestionTimer
                 setTimePerQuestion={setTimePerQuestion}
                 isAnswered={isAnswered}
-                resetTimer={currentQuestionIndex}
+                resetTimer={`${activeSessionIdRef.current}-${currentQuestionIndex}`}
+                initialSeconds={quizProgress[currentQuestionIndex]?.timeSpent || (restoredNotice ? timePerQuestion : 0)}
               />
             )}
           </div>
 
           {studyMode === "exam" && !isEditingHint && (
-            <div className="mb-5 p-3 bg-slate-50 border border-slate-200 rounded-2xl">
+            <div className="mb-4 border-y border-slate-200 py-3">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-bold text-slate-500 uppercase">Bảng điều hướng câu hỏi ({Object.keys(quizProgress).filter((k) => quizProgress[k]?.isAnswered).length}/{questions.length} đã chọn)</span>
                 <span className="text-[11px] font-semibold text-amber-600">Vàng: Cắm cờ | Xanh: Đã chọn</span>
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex gap-1.5 overflow-x-auto pb-1 sm:flex-wrap">
                 {questions.map((_, qIdx) => {
                   const answered = Boolean(quizProgress[qIdx]?.isAnswered);
                   const flagged = Boolean(flaggedQuestions[qIdx]);
@@ -1812,7 +1974,7 @@ const Quiz = ({ params }) => {
                         setSelectedOption(quizProgress[qIdx]?.selectedOption || null);
                         setIsAnswered(false);
                       }}
-                      className={`w-8 h-8 rounded-lg text-xs font-black border transition ${
+                      className={`h-11 w-11 shrink-0 rounded-lg text-xs font-black border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                         isCurr ? "ring-2 ring-blue-500 border-blue-600" : "border-slate-200"
                       } ${
                         flagged
@@ -1995,7 +2157,7 @@ const Quiz = ({ params }) => {
                   {/* Sử dụng component con EditableContent được bọc React.memo để ngăn chặn re-render mất con trỏ chuột */}
                   <EditableContent 
                     id="question-text-content-edit"
-                    className="text-blue-900 font-bold outline-none border-b-2 border-dashed border-amber-300 focus:border-amber-500 w-full min-h-[1.5em] px-2 py-1 bg-white rounded shadow-inner"
+                    className="text-blue-900 font-bold outline-none border-b border-dashed border-amber-300 focus:border-amber-500 w-full min-h-[1.5em] px-2 py-1 bg-white rounded shadow-inner"
                     initialHtml={parseHint(questions[currentQuestionIndex]?.hint_text, questions[currentQuestionIndex]).question_highlight}
                   />
                 </div>
@@ -2018,7 +2180,7 @@ const Quiz = ({ params }) => {
                         {/* Sử dụng component con EditableContent được bọc React.memo để ngăn chặn re-render mất con trỏ chuột */}
                         <EditableContent 
                           id={`option-text-edit-${index}`} 
-                          className="flex-1 leading-snug font-bold outline-none border-b-2 border-dashed border-amber-300 focus:border-amber-500 p-2 bg-white rounded shadow-inner"
+                          className="flex-1 leading-snug font-bold outline-none border-b border-dashed border-amber-300 focus:border-amber-500 p-2 bg-white rounded shadow-inner"
                           initialHtml={parsedData.options[index]?.text || option}
                         />
                       </div>
@@ -2072,28 +2234,28 @@ const Quiz = ({ params }) => {
           ) : (
             // KHỐI RENDER MẶC ĐỊNH KHI KHÔNG TRONG CHẾ ĐỘ CHỈNH SỬA
             <>
-              <div className="text-left p-5 sm:p-6 bg-slate-50 border border-slate-200 rounded-2xl shadow-sm leading-relaxed mb-6 select-text relative group">
+              <div className="relative mb-4 select-text border-b border-slate-200 pb-4 text-left leading-relaxed group">
                 {user?.isAdmin && (
                   <div className="absolute top-2 right-2 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity z-10">
-                    <button onClick={() => setEditingQuestion(questions[currentQuestionIndex])} className="p-2 bg-blue-100 text-blue-700 rounded hover:bg-blue-200 transition" title="Chỉnh sửa"><FaPen size={14} /></button>
-                    <button onClick={() => handleDeleteQuestion(questions[currentQuestionIndex].id)} className="p-2 bg-red-100 text-red-700 rounded hover:bg-red-200 transition" title="Xóa"><FaTimesCircle size={14} /></button>
+                    <button aria-label="Chỉnh sửa câu hỏi" onClick={() => setEditingQuestion(questions[currentQuestionIndex])} className="flex h-11 w-11 items-center justify-center bg-blue-100 text-blue-700 rounded hover:bg-blue-200 transition" title="Chỉnh sửa"><FaPen size={14} /></button>
+                    <button aria-label="Xóa câu hỏi" onClick={() => handleDeleteQuestion(questions[currentQuestionIndex].id)} className="flex h-11 w-11 items-center justify-center bg-red-100 text-red-700 rounded hover:bg-red-200 transition" title="Xóa"><FaTimesCircle size={14} /></button>
                   </div>
                 )}
                 {(questions[currentQuestionIndex]?.chapter || questions[currentQuestionIndex]?.topic || questions[currentQuestionIndex]?.q_type || questions[currentQuestionIndex]?.id) && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {questions[currentQuestionIndex]?.chapter && (
-                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
+                        <span className="rounded-full bg-indigo-100 px-2.5 py-1 text-[11px] font-bold leading-snug text-indigo-800">
                           {questions[currentQuestionIndex].chapter}
                         </span>
                       )}
                       {questions[currentQuestionIndex]?.topic && (
-                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700">
+                        <span className="rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-bold leading-snug text-slate-700">
                           {questions[currentQuestionIndex].topic}
                         </span>
                       )}
                       {questions[currentQuestionIndex]?.source_tier === "tier4" && (
-                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                        <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold leading-snug text-amber-900">
                           Bổ trợ giáo trình
                         </span>
                       )}
@@ -2102,7 +2264,7 @@ const Quiz = ({ params }) => {
                       <button
                         type="button"
                         onClick={(e) => handleToggleDeepDive(e, questions[currentQuestionIndex].id)}
-                        className={`inline-flex items-center gap-1.5 text-[11px] font-extrabold px-3 py-1 rounded-full border transition shrink-0 ${
+                        className={`inline-flex min-h-11 items-center gap-1.5 text-xs font-extrabold px-3 py-1 rounded-full border transition shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                           deepDiveMap[questions[currentQuestionIndex].id]
                             ? "bg-amber-100 text-amber-800 border-amber-300 shadow-sm"
                             : "bg-white text-slate-600 border-slate-200 hover:border-amber-300 hover:text-amber-700"
@@ -2115,8 +2277,8 @@ const Quiz = ({ params }) => {
                     )}
                   </div>
                 )}
-                <div className="text-lg sm:text-xl leading-relaxed">
-                  <span className="text-black font-black text-2xl mr-2 select-none">Câu {currentQuestionIndex + 1}:</span>
+                <div className="text-[1.05rem] leading-7 sm:text-xl sm:leading-relaxed">
+                  <span className="mr-1.5 select-none font-black text-slate-950">Câu {currentQuestionIndex + 1}:</span>
                   {(studyMode === "practice" && isAnswered) || (studyMode === "flashcard" && flashcardRevealed) ? (
                     <RichContent
                       content={parseHint(questions[currentQuestionIndex]?.hint_text, questions[currentQuestionIndex]).question_highlight}
@@ -2137,11 +2299,11 @@ const Quiz = ({ params }) => {
               </div>
 
               {studyMode === "flashcard" && (
-                <div className="mb-4">
+                <div className="mb-3">
                   <button
                     type="button"
                     onClick={() => setFlashcardRevealed((prev) => !prev)}
-                    className="w-full py-3 px-5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black text-sm sm:text-base shadow flex items-center justify-center gap-2 transition"
+                    className="min-h-12 w-full py-3 px-4 rounded-xl bg-teal-700 hover:bg-teal-700 text-white font-black text-sm sm:text-base shadow flex items-center justify-center gap-2 transition"
                   >
                     {flashcardRevealed ? <FaEyeSlash /> : <FaEye />}
                     {flashcardRevealed ? "Ẩn đáp án & giải thích" : "Lật xem đáp án đúng & Giải thích Hint v3"}
@@ -2149,7 +2311,7 @@ const Quiz = ({ params }) => {
                 </div>
               )}
 
-              <div className="mt-6 space-y-4">
+              <div className="mt-3 space-y-2.5 sm:mt-5 sm:space-y-3">
                 {questions[currentQuestionIndex]?.options?.map((option, index) => {
                   const isCorrect = option === questions[currentQuestionIndex].answer;
                   const parsedHintData = parseHint(questions[currentQuestionIndex]?.hint_text, questions[currentQuestionIndex]);
@@ -2158,8 +2320,10 @@ const Quiz = ({ params }) => {
                   return (
                     <div key={option} className="flex flex-col gap-2">
                       <button
+                        type="button"
+                        aria-pressed={selectedOption === option || isExamPicked}
                         onClick={() => (studyMode === "exam" || (studyMode === "practice" && !isAnswered)) && handleAnswer(option)}
-                        className={`w-full py-4 px-6 rounded-2xl text-base sm:text-lg font-bold text-left transition-all duration-300 focus:outline-none flex items-center gap-3 border shadow-sm ${showReveal && option === questions[currentQuestionIndex].answer
+                        className={`flex min-h-[52px] w-full items-center gap-2.5 rounded-xl border px-3 py-3 text-left text-[15px] font-semibold leading-6 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 sm:gap-3 sm:px-5 sm:py-4 sm:text-lg ${showReveal && option === questions[currentQuestionIndex].answer
                             ? "bg-green-600 text-white border-green-600 shadow-green-100"
                             : showReveal && option === selectedOption
                               ? "bg-red-600 text-white border-red-600 shadow-red-100"
@@ -2168,7 +2332,7 @@ const Quiz = ({ params }) => {
                                 : "bg-slate-50 hover:bg-blue-50 hover:border-blue-300 focus:bg-blue-50 text-slate-800 border-slate-200 hover:shadow"
                           }`}
                       >
-                        <span className={`inline-flex items-center justify-center w-9 h-9 rounded-full font-black border transition-all duration-300 shrink-0 shadow-sm ${showReveal && option === questions[currentQuestionIndex].answer
+                        <span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border font-black transition ${showReveal && option === questions[currentQuestionIndex].answer
                             ? "bg-white text-green-600 border-white font-extrabold"
                             : showReveal && option === selectedOption
                               ? "bg-white text-red-600 border-white font-extrabold"
@@ -2189,7 +2353,7 @@ const Quiz = ({ params }) => {
 
                       {/* Hiển thị Gợi ý giải thích của đáp án ĐÚNG tự động */}
                       {showReveal && isCorrect && (
-                        <div className="mt-1 mb-2 p-4 bg-emerald-50/70 border border-emerald-200/80 rounded-xl text-left text-sm relative z-10 shadow-sm leading-relaxed">
+                        <div className="mt-1 mb-2 p-3 sm:p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-left text-sm relative z-10 shadow-sm leading-relaxed">
                           <div className="flex items-center justify-between mb-2">
                             <span className="font-extrabold text-emerald-800 flex items-center gap-1.5">
                               <FaBookOpen className="text-emerald-600" /> Gợi ý giải thích đáp án
@@ -2199,7 +2363,7 @@ const Quiz = ({ params }) => {
                                 e.stopPropagation(); // Ngăn chặn nổi bọt sự kiện click lên container cha gây chuyển câu hỏi
                                 handleStartEditHint();
                               }}
-                              className="text-xs text-emerald-700 hover:underline font-extrabold flex items-center gap-1 bg-emerald-100 hover:bg-emerald-200 px-2.5 py-1 rounded-full transition"
+                              className="inline-flex min-h-11 items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-extrabold text-emerald-800 transition hover:bg-emerald-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
                             >
                               <FaPen size={10} /> Sửa gợi ý & Highlight
                             </button>
@@ -2224,7 +2388,7 @@ const Quiz = ({ params }) => {
 
                       {/* Hiển thị giải thích vì sao SAI cho phương án người dùng chọn sai */}
                       {showReveal && !isCorrect && parsedHintData.options[index]?.hint && (
-                        <div className="mt-1 mb-2 p-4 bg-slate-50 border border-slate-200 rounded-xl text-left text-sm relative z-10 shadow-sm leading-relaxed">
+                        <div className="mt-1 mb-2 p-3 sm:p-4 bg-slate-50 border border-slate-200 rounded-xl text-left text-sm relative z-10 shadow-sm leading-relaxed">
                           <div className="flex items-center justify-between mb-1.5">
                             <span className="font-bold text-slate-700 flex items-center gap-1.5">
                               <FaBookOpen className="text-blue-500" /> Giải thích vì sao sai
@@ -2245,24 +2409,24 @@ const Quiz = ({ params }) => {
           )}
 
           {!isEditingHint && (
-          <div className="mt-8 flex flex-col gap-4 select-none">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="quiz-actionbar select-none">
+            <div className="quiz-nav-grid grid grid-cols-[1fr_1.35fr] gap-2 sm:gap-4">
               <button
                 onClick={handlePrevious}
                 disabled={currentQuestionIndex === 0}
-                className={`py-4 px-6 rounded-2xl font-black text-lg shadow-md transition-all duration-300 flex items-center justify-center gap-2 transform active:scale-95 ${currentQuestionIndex === 0
+                className={`min-h-12 rounded-xl px-3 py-3 font-black text-sm shadow-sm transition flex items-center justify-center gap-2 sm:px-6 sm:text-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 ${currentQuestionIndex === 0
                     ? "bg-slate-200 text-slate-400 cursor-not-allowed"
                     : "bg-slate-700 hover:bg-slate-800 text-white cursor-pointer"
                   }`}
               >
                 Quay lại câu trước
               </button>
-              <button onClick={handleForceFinish} className="py-4 px-6 bg-gradient-to-r from-red-500 to-rose-600 hover:from-red-600 hover:to-rose-700 text-white rounded-2xl font-black text-lg shadow-md hover:shadow-lg transition-all duration-300 flex items-center justify-center gap-2 transform active:scale-95 cursor-pointer">
+              <button type="button" onClick={handleForceFinish} className="col-span-2 min-h-11 rounded-xl border border-red-200 bg-white px-3 py-2.5 font-black text-sm text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 sm:col-span-1 sm:min-h-12 sm:border-0 sm:bg-gradient-to-r sm:from-red-500 sm:to-rose-600 sm:px-6 sm:py-4 sm:text-lg sm:text-white">
                 {studyMode === "exam" ? "Nộp bài & Chấm điểm" : studyMode === "flashcard" ? "Thoát bộ thẻ" : "Kết thúc ôn tập"}
               </button>
             </div>
-            <div className="flex flex-col gap-2">
-              <button onClick={handleNext} className="w-full py-4 px-6 bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white rounded-2xl font-black text-lg shadow-md hover:shadow-lg transition-all duration-300 flex items-center justify-center gap-2 transform active:scale-95 cursor-pointer">
+            <div className="quiz-next-wrap mt-2 flex flex-col gap-2">
+              <button type="button" onClick={handleNext} className="min-h-12 w-full py-3 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white rounded-xl font-black text-base sm:text-lg shadow-md transition flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2">
                 {studyMode === "flashcard"
                   ? (currentQuestionIndex === questions.length - 1 ? "Hoàn tất bộ thẻ" : "Thẻ tiếp theo")
                   : studyMode === "exam"
@@ -2292,7 +2456,7 @@ const Quiz = ({ params }) => {
             </div>
 
             {/* Hướng dẫn phím tắt bàn phím (PC) */}
-            <div className="mt-8 pt-6 border-t border-slate-100 flex flex-wrap justify-center gap-x-6 gap-y-3 text-[10px] sm:text-[11px] text-slate-400 font-bold uppercase tracking-widest select-none">
+            <div className="mt-5 hidden border-t border-slate-100 pt-4 sm:flex sm:flex-wrap justify-center gap-x-6 gap-y-3 text-[10px] sm:text-[11px] text-slate-400 font-bold uppercase tracking-widest select-none">
               <div className="flex items-center gap-2">
                 <span className="px-2 py-1 bg-slate-100 border border-slate-200 rounded text-slate-600 shadow-sm">A,B,C,D</span>
                 <span className="px-2 py-1 bg-slate-100 border border-slate-200 rounded text-slate-600 shadow-sm">1,2,3,4</span>

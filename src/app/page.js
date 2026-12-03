@@ -60,20 +60,20 @@ export default function Home() {
   }
 
   return (
-    <div className="p-6 bg-gray-100 min-h-screen flex flex-col items-center">
+    <div className="min-h-screen bg-slate-100 px-3 py-5 sm:p-6 flex flex-col items-center">
       {/* Tiêu đề ứng dụng */}
-      <h1 className="text-4xl font-bold text-blue-600 mb-2 uppercase tracking-tight">Website trắc nghiệm</h1>
+      <h1 className="text-center text-3xl font-black text-blue-700 mb-2 uppercase tracking-tight sm:text-4xl">Website trắc nghiệm</h1>
       
       {/* Chào mừng người dùng */}
-      <div className="bg-white px-6 py-2 rounded-full shadow-sm border border-blue-100 mb-8 flex items-center gap-2">
+      <div className="bg-white px-4 py-2.5 rounded-full shadow-sm border border-blue-100 mb-6 text-sm sm:text-base flex items-center gap-2">
         <span className="text-gray-500 font-medium">Chào mừng học viên:</span>
         <span className="text-blue-700 font-black">{user.username}</span>
       </div>
 
       {/* Grid hiển thị các chủ đề */}
-      <div className="w-full max-w-screen-xl space-y-12">
+      <div className="w-full max-w-screen-xl space-y-8 sm:space-y-12">
         <section>
-          <div className="flex items-center gap-3 mb-6">
+          <div className="flex items-center gap-3 mb-4 sm:mb-6">
             <div className="relative w-8 h-6 shadow-sm border border-gray-200 overflow-hidden rounded-sm shrink-0">
               <Image
                 src="/images/vietnam-flag.svg"
@@ -82,7 +82,7 @@ export default function Home() {
                 className="object-cover"
               />
             </div>
-            <h2 className="text-2xl font-black text-slate-800 uppercase">Danh sách chủ đề ôn luyện</h2>
+            <h2 className="text-xl font-black text-slate-800 uppercase sm:text-2xl">Danh sách chủ đề ôn luyện</h2>
           </div>
 
           {loading ? (
@@ -96,13 +96,13 @@ export default function Home() {
               <p className="text-sm mb-4 text-red-600">{error}</p>
               <button
                 onClick={loadSubjects}
-                className="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-6 rounded-lg transition duration-300 shadow-sm"
+                className="min-h-11 bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-6 rounded-lg transition duration-300 shadow-sm"
               >
                 Thử tải lại
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 w-full">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3 w-full">
               {subjects.map((subject) => (
                 <SubjectCard key={subject.name} subject={subject} />
               ))}
@@ -112,7 +112,7 @@ export default function Home() {
 
         {/* Lịch sử ôn tập */}
         <section>
-          <div className="flex items-center gap-3 mb-6">
+          <div className="flex items-center gap-3 mb-4 sm:mb-6">
             <div className="relative w-8 h-6 shadow-sm border border-gray-200 overflow-hidden rounded-sm shrink-0">
               <Image
                 src="/images/vietnam-flag.svg"
@@ -121,7 +121,7 @@ export default function Home() {
                 className="object-cover"
               />
             </div>
-            <h2 className="text-2xl font-black text-slate-800 uppercase">Lịch sử ôn tập gần đây</h2>
+            <h2 className="text-xl font-black text-slate-800 uppercase sm:text-2xl">Lịch sử ôn tập gần đây</h2>
           </div>
           <HistorySection currentUser={user} />
         </section>

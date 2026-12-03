@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test:session": "node --test tests/quiz-session-storage.test.mjs"
   },
   "dependencies": {
     "@libsql/client": "^0.17.3",

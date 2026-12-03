@@ -16,11 +16,11 @@ const Header = () => {
   const { user, logout } = useAuth();
 
   return (
-    <header className="bg-gray-900 text-white py-4 px-6 flex justify-between items-center shadow-lg border-b border-gray-800">
+    <header className="bg-gray-900 text-white px-3 py-3 sm:px-6 sm:py-4 flex justify-between items-center shadow-lg border-b border-gray-800">
       {/* Logo / Link quay về Trang chủ */}
       <Link
         href="/"
-        className="flex items-center gap-3 text-2xl sm:text-3xl font-black text-white hover:text-blue-400 transition-all duration-300 uppercase tracking-tighter"
+        className="flex items-center gap-3 text-lg sm:text-3xl font-black text-white hover:text-blue-400 transition-all duration-300 uppercase tracking-tighter"
       >
         <div className="relative w-8 h-6 sm:w-10 sm:h-7 shadow-sm border border-white/10 overflow-hidden rounded-sm">
           <Image
@@ -47,7 +47,7 @@ const Header = () => {
             {user.isAdmin && (
               <div className="relative group mr-2">
                 <button 
-                  className="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-blue-900/50 hover:bg-blue-800 text-blue-300 border border-blue-800 rounded-lg text-sm font-bold transition shadow-md"
+                  className="hidden sm:flex items-center gap-2 min-h-11 px-3 py-1.5 bg-blue-900/50 hover:bg-blue-800 text-blue-300 border border-blue-800 rounded-lg text-sm font-bold transition shadow-md"
                 >
                   <FaShieldAlt /> Admin Panel
                 </button>
@@ -95,7 +95,7 @@ const Header = () => {
             <div className="group relative">
               <button 
                 onClick={logout}
-                className="w-10 h-10 bg-gray-800 hover:bg-red-900/40 text-gray-400 hover:text-red-400 rounded-xl flex items-center justify-center transition-all duration-300 border border-gray-700 hover:border-red-900/50"
+                className="w-11 h-11 bg-gray-800 hover:bg-red-900/40 text-gray-400 hover:text-red-400 rounded-xl flex items-center justify-center transition-all duration-300 border border-gray-700 hover:border-red-900/50"
                 title="Đăng xuất"
               >
                 <FaSignOutAlt className="text-lg" />
