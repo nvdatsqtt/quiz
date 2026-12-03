@@ -36,9 +36,9 @@ const QuestionTimer = ({ onTimeUp, setTimePerQuestion, isAnswered, resetTimer, i
   const timerColorClass = "text-blue-600 bg-blue-50 border-blue-200 font-bold";
 
   return (
-    <div className={`flex items-center gap-2 min-h-11 text-sm px-3 py-1.5 sm:text-base rounded-full border shadow-sm transition-colors duration-300 ${timerColorClass}`}>
+    <div className={`flex h-11 items-center gap-1.5 px-2.5 text-sm tabular-nums rounded-full border transition-colors duration-300 ${timerColorClass}`}>
       <FaClock className="text-base" />
-      <span>{seconds}<span className="hidden sm:inline"> giây</span><span className="sm:hidden">s</span></span>
+      <span aria-label={`${seconds} giây`}>{seconds}s</span>
     </div>
   );
 };

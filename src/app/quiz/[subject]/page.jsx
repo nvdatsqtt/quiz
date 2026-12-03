@@ -30,7 +30,7 @@ import {
   restoreSessionQuestions,
   saveQuizSession,
 } from "@/lib/quizSessionStorage";
-import { FaPen, FaCheckCircle, FaTimesCircle, FaUser, FaSlidersH, FaPlay, FaHistory, FaBookOpen, FaFilter, FaLayerGroup, FaClock, FaFlag, FaBolt, FaEye, FaEyeSlash, FaChartBar, FaBookmark, FaRegBookmark } from "react-icons/fa";
+import { FaPen, FaCheckCircle, FaTimesCircle, FaUser, FaSlidersH, FaPlay, FaHistory, FaBookOpen, FaFilter, FaLayerGroup, FaClock, FaFlag, FaBolt, FaEye, FaEyeSlash, FaChartBar, FaBookmark, FaRegBookmark, FaRedoAlt, FaForward, FaChevronDown, FaChevronLeft, FaChevronRight, FaStopCircle } from "react-icons/fa";
 
 // Component chỉnh sửa nội dung tối ưu hóa hiệu năng, triệt tiêu hoàn toàn re-render khi bôi đen
 // Tác giả: Nguyễn Văn Đạt | Giúp bảo toàn selection và cursor của trình duyệt
@@ -72,6 +72,7 @@ const Quiz = ({ params }) => {
   const [flashcardRevealed, setFlashcardRevealed] = useState(false); // Lật thẻ ở chế độ Flashcard
   const [showAssessmentModal, setShowAssessmentModal] = useState(false); // Modal xuất báo cáo đánh giá cho AI Tutor
   const [deepDiveMap, setDeepDiveMap] = useState({}); // Danh sách ID câu hỏi được gắn nhãn "Cần tìm hiểu thêm"
+  const [metadataExpanded, setMetadataExpanded] = useState(false);
 
   // State làm bài trắc nghiệm
   const [questions, setQuestions] = useState([]);
@@ -115,6 +116,7 @@ const Quiz = ({ params }) => {
   const activeSessionIdRef = useRef("");
 
   // Ref quản lý timer tự nhảy câu hỏi
+  useEffect(() => { setMetadataExpanded(false); }, [currentQuestionIndex]);
   const autoNextTimerRef = useRef(null);
   const countdownIntervalRef = useRef(null);
 
@@ -1873,85 +1875,69 @@ const Quiz = ({ params }) => {
           {restoredNotice && (
             <p role="status" className="mt-5 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">Đã khôi phục tiến trình làm dở trên trình duyệt này.</p>
           )}
-          <div className="quiz-statusbar">
+          <div className="quiz-statusbar" aria-label="Trạng thái làm bài">
             {studyMode === "practice" ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="group relative flex items-center justify-center w-11 h-11 bg-blue-50 rounded-full border border-blue-100 shadow-sm text-blue-700 hover:bg-blue-100 transition duration-300 select-none">
-                  <FaPen className="text-blue-600 text-sm" />
-                  <span className="absolute -bottom-1 -right-1 flex items-center justify-center bg-blue-600 text-white rounded-full text-[10px] w-5 h-5 font-extrabold border border-white">
-                    {correctAnswers + wrongAnswers}
-                  </span>
-                </div>
-                <div className="group relative flex items-center justify-center w-11 h-11 bg-green-50 rounded-full border border-green-100 shadow-sm text-green-700 hover:bg-green-100 transition duration-300 select-none">
-                  <FaCheckCircle className="text-green-600 text-sm" />
-                  <span className="absolute -bottom-1 -right-1 flex items-center justify-center bg-green-600 text-white rounded-full text-[10px] w-5 h-5 font-extrabold border border-white">
-                    {correctAnswers}
-                  </span>
-                </div>
-                <div className="group relative flex items-center justify-center w-11 h-11 bg-red-50 rounded-full border border-red-100 shadow-sm text-red-700 hover:bg-red-100 transition duration-300 select-none">
-                  <FaTimesCircle className="text-red-600 text-sm" />
-                  <span className="absolute -bottom-1 -right-1 flex items-center justify-center bg-red-600 text-white rounded-full text-[10px] w-5 h-5 font-extrabold border border-white">
-                    {wrongAnswers}
-                  </span>
-                </div>
+              <div className="flex min-w-0 items-center gap-1.5" aria-label={`Đã làm ${correctAnswers + wrongAnswers}, đúng ${correctAnswers}, sai ${wrongAnswers}`}>
+                <span className="inline-flex h-11 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 text-xs font-black tabular-nums" title="Đã làm / Đúng / Sai">
+                  <span className="text-blue-700">{correctAnswers + wrongAnswers}</span>
+                  <span className="text-slate-300" aria-hidden="true">|</span>
+                  <span className="text-emerald-700">{correctAnswers}</span>
+                  <span className="text-slate-300" aria-hidden="true">|</span>
+                  <span className="text-red-700">{wrongAnswers}</span>
+                </span>
                 <button
                   type="button"
-                  onClick={() => {
-                    setAutoNextEnabled((prev) => !prev);
-                    cancelAutoNext();
-                  }}
-                  className={`min-h-11 px-3 py-1.5 rounded-full text-xs font-bold border transition ${
-                    autoNextEnabled
-                      ? "bg-blue-50 text-blue-700 border-blue-200"
-                      : "bg-slate-100 text-slate-600 border-slate-200"
-                  }`}
-                  title="Tắt nếu muốn đọc kỹ giải thích Hint v3 các câu tính toán"
+                  aria-pressed={autoNextEnabled}
+                  aria-label={`Tự chuyển câu sau 3 giây: ${autoNextEnabled ? "đang bật" : "đang tắt"}`}
+                  onClick={() => { setAutoNextEnabled((prev) => !prev); cancelAutoNext(); }}
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 ${autoNextEnabled ? "border-blue-300 bg-blue-600 text-white" : "border-slate-300 bg-white text-slate-400"}`}
+                  title={`Tự chuyển 3s: ${autoNextEnabled ? "Bật" : "Tắt"}`}
                 >
-                  Tự chuyển 3s: {autoNextEnabled ? "Bật" : "Tắt"}
+                  <FaForward aria-hidden="true" />
                 </button>
               </div>
             ) : studyMode === "exam" ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className={`inline-flex min-h-11 items-center px-3.5 py-1.5 rounded-full text-sm font-black flex items-center gap-2 border ${
-                  examTimeLeft <= 60 ? "bg-red-50 text-red-600 border-red-200 animate-pulse" : "bg-purple-50 text-purple-700 border-purple-200"
-                }`}>
-                  <FaClock />
-                  Còn {String(Math.floor(examTimeLeft / 60)).padStart(2, "0")}:{String(examTimeLeft % 60).padStart(2, "0")}
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className={`inline-flex h-11 items-center gap-1.5 rounded-full border px-2.5 text-sm font-black tabular-nums ${examTimeLeft <= 60 ? "border-red-200 bg-red-50 text-red-700 animate-pulse" : "border-purple-200 bg-purple-50 text-purple-800"}`} title="Thời gian còn lại">
+                  <FaClock aria-hidden="true" />
+                  {String(Math.floor(examTimeLeft / 60)).padStart(2, "0")}:{String(examTimeLeft % 60).padStart(2, "0")}
                 </span>
                 <button
                   type="button"
-                  onClick={() =>
-                    setFlaggedQuestions((prev) => ({
-                      ...prev,
-                      [currentQuestionIndex]: !prev[currentQuestionIndex],
-                    }))
-                  }
-                  className={`min-h-11 px-3 py-1.5 rounded-full text-xs font-bold border flex items-center gap-1.5 transition ${
-                    flaggedQuestions[currentQuestionIndex]
-                      ? "bg-amber-100 text-amber-800 border-amber-300"
-                      : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-amber-50"
-                  }`}
+                  aria-pressed={Boolean(flaggedQuestions[currentQuestionIndex])}
+                  aria-label={flaggedQuestions[currentQuestionIndex] ? "Bỏ cắm cờ câu này" : "Cắm cờ câu này"}
+                  onClick={() => setFlaggedQuestions((prev) => ({ ...prev, [currentQuestionIndex]: !prev[currentQuestionIndex] }))}
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2 ${flaggedQuestions[currentQuestionIndex] ? "border-amber-400 bg-amber-400 text-white" : "border-slate-300 bg-white text-slate-500"}`}
+                  title={flaggedQuestions[currentQuestionIndex] ? "Đã cắm cờ" : "Cắm cờ"}
                 >
-                  <FaFlag /> {flaggedQuestions[currentQuestionIndex] ? "Đã cắm cờ" : "Cắm cờ"}
+                  <FaFlag aria-hidden="true" />
                 </button>
               </div>
             ) : (
-              <div className="flex items-center gap-2">
-                <span className="inline-flex min-h-11 items-center px-3.5 py-1.5 rounded-full text-xs font-black bg-teal-50 text-teal-700 border border-teal-200">
-                  Chế độ Thẻ ghi nhớ (Không tính điểm)
-                </span>
-              </div>
+              <span className="inline-flex h-11 min-w-0 items-center rounded-full border border-teal-200 bg-teal-50 px-3 text-xs font-black text-teal-800">
+                <span className="truncate">Thẻ ghi nhớ</span>
+              </span>
             )}
 
-            <button type="button" onClick={() => { if (window.confirm("Xóa tiến trình phiên này và làm lại từ đầu?")) handleRestartSetup(); }} className="min-h-11 rounded-full border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">Làm lại</button>
-            {studyMode === "practice" && (
-              <QuestionTimer
-                setTimePerQuestion={setTimePerQuestion}
-                isAnswered={isAnswered}
-                resetTimer={`${activeSessionIdRef.current}-${currentQuestionIndex}`}
-                initialSeconds={quizProgress[currentQuestionIndex]?.timeSpent || (restoredNotice ? timePerQuestion : 0)}
-              />
-            )}
+            <div className="ml-auto flex shrink-0 items-center gap-1.5">
+              {studyMode === "practice" && (
+                <QuestionTimer
+                  setTimePerQuestion={setTimePerQuestion}
+                  isAnswered={isAnswered}
+                  resetTimer={`${activeSessionIdRef.current}-${currentQuestionIndex}`}
+                  initialSeconds={quizProgress[currentQuestionIndex]?.timeSpent || (restoredNotice ? timePerQuestion : 0)}
+                />
+              )}
+              <button
+                type="button"
+                aria-label="Làm lại từ đầu"
+                title="Làm lại từ đầu"
+                onClick={() => { if (window.confirm("Xóa tiến trình phiên này và làm lại từ đầu?")) handleRestartSetup(); }}
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+              >
+                <FaRedoAlt aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
           {studyMode === "exam" && !isEditingHint && (
@@ -2242,38 +2228,52 @@ const Quiz = ({ params }) => {
                   </div>
                 )}
                 {(questions[currentQuestionIndex]?.chapter || questions[currentQuestionIndex]?.topic || questions[currentQuestionIndex]?.q_type || questions[currentQuestionIndex]?.id) && (
-                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {questions[currentQuestionIndex]?.chapter && (
-                        <span className="rounded-full bg-indigo-100 px-2.5 py-1 text-[11px] font-bold leading-snug text-indigo-800">
-                          {questions[currentQuestionIndex].chapter}
-                        </span>
-                      )}
-                      {questions[currentQuestionIndex]?.topic && (
-                        <span className="rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-bold leading-snug text-slate-700">
-                          {questions[currentQuestionIndex].topic}
-                        </span>
-                      )}
-                      {questions[currentQuestionIndex]?.source_tier === "tier4" && (
-                        <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold leading-snug text-amber-900">
-                          Bổ trợ giáo trình
-                        </span>
+                  <div className="mb-2.5">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      {(questions[currentQuestionIndex]?.chapter || questions[currentQuestionIndex]?.topic || questions[currentQuestionIndex]?.q_type) ? (
+                        <button
+                          type="button"
+                          aria-expanded={metadataExpanded}
+                          aria-controls="quiz-question-metadata"
+                          aria-label={metadataExpanded ? "Thu gọn chủ đề và phân loại" : "Mở rộng chủ đề và phân loại"}
+                          onClick={() => setMetadataExpanded((prev) => !prev)}
+                          className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-indigo-50 px-3 text-left text-[11px] font-bold text-indigo-900 transition hover:bg-indigo-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                          title="Chủ đề và phân loại"
+                        >
+                          <span className="min-w-0 flex-1 truncate">
+                            {[questions[currentQuestionIndex]?.chapter, questions[currentQuestionIndex]?.topic].filter(Boolean).join(" · ") || "Chủ đề và phân loại"}
+                          </span>
+                          <FaChevronDown aria-hidden="true" className={`shrink-0 transition-transform ${metadataExpanded ? "rotate-180" : ""}`} />
+                        </button>
+                      ) : <span className="flex-1" />}
+                      {questions[currentQuestionIndex]?.id && (
+                        <button
+                          type="button"
+                          aria-pressed={Boolean(deepDiveMap[questions[currentQuestionIndex].id])}
+                          aria-label={deepDiveMap[questions[currentQuestionIndex].id] ? "Bỏ đánh dấu Cần tìm hiểu thêm" : "Đánh dấu Cần tìm hiểu thêm"}
+                          onClick={(e) => handleToggleDeepDive(e, questions[currentQuestionIndex].id)}
+                          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2 ${deepDiveMap[questions[currentQuestionIndex].id] ? "border-amber-400 bg-amber-400 text-white" : "border-slate-300 bg-white text-slate-500 hover:border-amber-400 hover:text-amber-700"}`}
+                          title={deepDiveMap[questions[currentQuestionIndex].id] ? "Đã gắn: Cần tìm hiểu thêm" : "Cần tìm hiểu thêm"}
+                        >
+                          {deepDiveMap[questions[currentQuestionIndex].id] ? <FaBookmark aria-hidden="true" /> : <FaRegBookmark aria-hidden="true" />}
+                        </button>
                       )}
                     </div>
-                    {questions[currentQuestionIndex]?.id && (
-                      <button
-                        type="button"
-                        onClick={(e) => handleToggleDeepDive(e, questions[currentQuestionIndex].id)}
-                        className={`inline-flex min-h-11 items-center gap-1.5 text-xs font-extrabold px-3 py-1 rounded-full border transition shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
-                          deepDiveMap[questions[currentQuestionIndex].id]
-                            ? "bg-amber-100 text-amber-800 border-amber-300 shadow-sm"
-                            : "bg-white text-slate-600 border-slate-200 hover:border-amber-300 hover:text-amber-700"
-                        }`}
-                        title="Đánh dấu câu hỏi/chủ đề này để xuất báo cáo chuẩn bị lý thuyết và câu hỏi luyện tập thêm"
-                      >
-                        {deepDiveMap[questions[currentQuestionIndex].id] ? <FaBookmark /> : <FaRegBookmark />}
-                        {deepDiveMap[questions[currentQuestionIndex].id] ? "Đã gắn: Cần tìm hiểu thêm" : "Cần tìm hiểu thêm"}
-                      </button>
+                    {metadataExpanded && (
+                      <div id="quiz-question-metadata" className="mt-1.5 flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-50 p-2">
+                        {questions[currentQuestionIndex]?.chapter && (
+                          <span className="rounded-full bg-indigo-100 px-2.5 py-1 text-[11px] font-bold leading-snug text-indigo-800">{questions[currentQuestionIndex].chapter}</span>
+                        )}
+                        {questions[currentQuestionIndex]?.topic && (
+                          <span className="rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-bold leading-snug text-slate-700">{questions[currentQuestionIndex].topic}</span>
+                        )}
+                        {questions[currentQuestionIndex]?.q_type && (
+                          <span className="rounded-full bg-blue-100 px-2.5 py-1 text-[11px] font-bold leading-snug text-blue-800">{questions[currentQuestionIndex].q_type}</span>
+                        )}
+                        {questions[currentQuestionIndex]?.source_tier === "tier4" && (
+                          <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold leading-snug text-amber-900">Bổ trợ giáo trình</span>
+                        )}
+                      </div>
                     )}
                   </div>
                 )}
@@ -2410,50 +2410,50 @@ const Quiz = ({ params }) => {
 
           {!isEditingHint && (
           <div className="quiz-actionbar select-none">
-            <div className="quiz-nav-grid grid grid-cols-[1fr_1.35fr] gap-2 sm:gap-4">
+            <div className="quiz-nav-grid grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1.35fr)] items-center gap-1.5 sm:gap-3">
               <button
+                type="button"
                 onClick={handlePrevious}
                 disabled={currentQuestionIndex === 0}
-                className={`min-h-12 rounded-xl px-3 py-3 font-black text-sm shadow-sm transition flex items-center justify-center gap-2 sm:px-6 sm:text-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 ${currentQuestionIndex === 0
-                    ? "bg-slate-200 text-slate-400 cursor-not-allowed"
-                    : "bg-slate-700 hover:bg-slate-800 text-white cursor-pointer"
-                  }`}
+                aria-label="Quay lại câu trước"
+                title="Quay lại câu trước"
+                className={`flex h-12 min-w-0 items-center justify-center gap-1 rounded-xl px-2 text-sm font-black shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 sm:text-base ${currentQuestionIndex === 0 ? "cursor-not-allowed bg-slate-200 text-slate-400" : "cursor-pointer bg-slate-700 text-white hover:bg-slate-800"}`}
               >
-                Quay lại câu trước
+                <FaChevronLeft aria-hidden="true" />
+                <span className="truncate">Trước</span>
               </button>
-              <button type="button" onClick={handleForceFinish} className="col-span-2 min-h-11 rounded-xl border border-red-200 bg-white px-3 py-2.5 font-black text-sm text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 sm:col-span-1 sm:min-h-12 sm:border-0 sm:bg-gradient-to-r sm:from-red-500 sm:to-rose-600 sm:px-6 sm:py-4 sm:text-lg sm:text-white">
-                {studyMode === "exam" ? "Nộp bài & Chấm điểm" : studyMode === "flashcard" ? "Thoát bộ thẻ" : "Kết thúc ôn tập"}
+              <button
+                type="button"
+                onClick={handleForceFinish}
+                aria-label={studyMode === "exam" ? "Nộp bài và chấm điểm" : studyMode === "flashcard" ? "Thoát bộ thẻ" : "Kết thúc ôn tập"}
+                title={studyMode === "exam" ? "Nộp bài & Chấm điểm" : studyMode === "flashcard" ? "Thoát bộ thẻ" : "Kết thúc ôn tập"}
+                className="flex h-12 min-w-0 items-center justify-center gap-1 rounded-xl border border-red-200 bg-white px-2 text-sm font-black text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 sm:border-0 sm:bg-gradient-to-r sm:from-red-500 sm:to-rose-600 sm:text-base sm:text-white"
+              >
+                <FaStopCircle aria-hidden="true" className="shrink-0" />
+                <span className="truncate">{studyMode === "exam" ? "Nộp" : studyMode === "flashcard" ? "Thoát" : "Kết thúc"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleNext}
+                aria-label={studyMode === "flashcard" ? (currentQuestionIndex === questions.length - 1 ? "Hoàn tất bộ thẻ" : "Thẻ tiếp theo") : studyMode === "exam" ? (currentQuestionIndex === questions.length - 1 ? "Nộp bài thi" : "Câu tiếp theo") : isAnswered ? (currentQuestionIndex === questions.length - 1 ? "Nộp bài và xem kết quả" : autoNextCountdown !== null ? `Đang chuyển câu tiếp theo (${autoNextCountdown} giây)` : "Câu hỏi tiếp theo") : (currentQuestionIndex === questions.length - 1 ? "Bỏ qua và xem kết quả" : "Bỏ qua và câu tiếp theo")}
+                title="Câu tiếp theo"
+                className="flex h-12 min-w-0 items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-2 text-sm font-black text-white shadow-md transition hover:from-blue-600 hover:to-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 sm:text-base"
+              >
+                <span className="truncate">
+                  {currentQuestionIndex === questions.length - 1
+                    ? (studyMode === "flashcard" ? "Hoàn tất" : "Nộp bài")
+                    : autoNextCountdown !== null
+                      ? `Tiếp (${autoNextCountdown}s)`
+                      : isAnswered || studyMode !== "practice"
+                        ? "Tiếp"
+                        : "Bỏ qua"}
+                </span>
+                <FaChevronRight aria-hidden="true" className="shrink-0" />
               </button>
             </div>
-            <div className="quiz-next-wrap mt-2 flex flex-col gap-2">
-              <button type="button" onClick={handleNext} className="min-h-12 w-full py-3 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white rounded-xl font-black text-base sm:text-lg shadow-md transition flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2">
-                {studyMode === "flashcard"
-                  ? (currentQuestionIndex === questions.length - 1 ? "Hoàn tất bộ thẻ" : "Thẻ tiếp theo")
-                  : studyMode === "exam"
-                  ? (currentQuestionIndex === questions.length - 1 ? "Nộp bài thi" : "Câu tiếp theo")
-                  : isAnswered
-                  ? (currentQuestionIndex === questions.length - 1
-                    ? "Nộp bài và xem kết quả"
-                    : (autoNextCountdown !== null ? `Đang chuyển câu tiếp theo (${autoNextCountdown}s)` : "Câu hỏi tiếp theo")
-                  )
-                  : (currentQuestionIndex === questions.length - 1 ? "Bỏ qua & Xem kết quả" : "Bỏ qua & Câu tiếp theo")
-                }
-              </button>
-
-              {/* Hướng dẫn khi trả lời đúng (đang đếm ngược) */}
-              {autoNextCountdown !== null && (
-                <p className="text-center text-[11px] text-blue-500 font-bold animate-pulse">
-                  * Click vào vùng trống hoặc Nút trên để dừng chuyển trang tự động
-                </p>
-              )}
-
-              {/* Hướng dẫn khi trả lời sai */}
-              {isAnswered && selectedOption !== questions[currentQuestionIndex].answer && (
-                <p className="text-center text-[11px] text-red-500 font-bold animate-pulse">
-                  * Trả lời sai. Click vùng trống hoặc nút để tiếp tục
-                </p>
-              )}
-            </div>
+            <p className="sr-only" role="status">
+              {autoNextCountdown !== null ? `Đang tự chuyển câu sau ${autoNextCountdown} giây.` : isAnswered && selectedOption !== questions[currentQuestionIndex]?.answer ? "Trả lời sai. Bấm Tiếp để tiếp tục." : ""}
+            </p>
 
             {/* Hướng dẫn phím tắt bàn phím (PC) */}
             <div className="mt-5 hidden border-t border-slate-100 pt-4 sm:flex sm:flex-wrap justify-center gap-x-6 gap-y-3 text-[10px] sm:text-[11px] text-slate-400 font-bold uppercase tracking-widest select-none">
