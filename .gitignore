@@ -37,7 +37,8 @@ next-env.d.ts
 
 # AI
 backups
-docs
+docs/AI-learning
+docs/QuizApp-Guide
 .antigravitycli/
 .env*
 .agents
