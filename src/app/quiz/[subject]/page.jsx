@@ -2221,13 +2221,7 @@ const Quiz = ({ params }) => {
             // KHỐI RENDER MẶC ĐỊNH KHI KHÔNG TRONG CHẾ ĐỘ CHỈNH SỬA
             <>
               <div className="relative mb-4 select-text border-b border-slate-200 pb-4 text-left leading-relaxed group">
-                {user?.isAdmin && (
-                  <div className="absolute top-2 right-2 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity z-10">
-                    <button aria-label="Chỉnh sửa câu hỏi" onClick={() => setEditingQuestion(questions[currentQuestionIndex])} className="flex h-11 w-11 items-center justify-center bg-blue-100 text-blue-700 rounded hover:bg-blue-200 transition" title="Chỉnh sửa"><FaPen size={14} /></button>
-                    <button aria-label="Xóa câu hỏi" onClick={() => handleDeleteQuestion(questions[currentQuestionIndex].id)} className="flex h-11 w-11 items-center justify-center bg-red-100 text-red-700 rounded hover:bg-red-200 transition" title="Xóa"><FaTimesCircle size={14} /></button>
-                  </div>
-                )}
-                {(questions[currentQuestionIndex]?.chapter || questions[currentQuestionIndex]?.topic || questions[currentQuestionIndex]?.q_type || questions[currentQuestionIndex]?.id) && (
+                {(questions[currentQuestionIndex]?.chapter || questions[currentQuestionIndex]?.topic || questions[currentQuestionIndex]?.q_type || questions[currentQuestionIndex]?.id || user?.isAdmin) && (
                   <div className="mb-2.5">
                     <div className="flex min-w-0 items-center gap-1.5">
                       {(questions[currentQuestionIndex]?.chapter || questions[currentQuestionIndex]?.topic || questions[currentQuestionIndex]?.q_type) ? (
@@ -2257,6 +2251,12 @@ const Quiz = ({ params }) => {
                         >
                           {deepDiveMap[questions[currentQuestionIndex].id] ? <FaBookmark aria-hidden="true" /> : <FaRegBookmark aria-hidden="true" />}
                         </button>
+                      )}
+                      {user?.isAdmin && (
+                        <>
+                          <button type="button" aria-label="Chỉnh sửa câu hỏi" onClick={() => setEditingQuestion(questions[currentQuestionIndex])} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-700 transition hover:bg-blue-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2" title="Chỉnh sửa"><FaPen size={14} /></button>
+                          <button type="button" aria-label="Xóa câu hỏi" onClick={() => handleDeleteQuestion(questions[currentQuestionIndex].id)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-700 transition hover:bg-red-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2" title="Xóa"><FaTimesCircle size={14} /></button>
+                        </>
                       )}
                     </div>
                     {metadataExpanded && (
