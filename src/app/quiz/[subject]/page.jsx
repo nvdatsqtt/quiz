@@ -21,7 +21,15 @@ import HistorySection from "@/components/HistorySection";
 import RichContent from "@/components/RichContent";
 import QuestionImageGallery from "@/components/QuestionImageGallery";
 import AssessmentExportModal from "@/components/AssessmentExportModal";
+import TheoryStudyModal from "@/components/TheoryStudyModal";
 import { parseHint, stripHTMLTags } from "@/lib/hintUtils";
+import { getCurriculumForSubject } from "@/data/mmt-curriculum";
+import {
+  buildStudySessionQuestions,
+  computeRoadmapProgress,
+  filterQuestionsByCriteria,
+  makeTopicReadKey,
+} from "@/lib/learningPath";
 import {
   createQuizSessionSnapshot,
   listQuizSessions,
@@ -63,8 +71,14 @@ const Quiz = ({ params }) => {
   const [studyMode, setStudyMode] = useState("practice"); // "practice" | "exam" | "flashcard"
   const [autoNextEnabled, setAutoNextEnabled] = useState(true); // Bật/tắt tự chuyển câu sau 3s
   const [selectedChapters, setSelectedChapters] = useState([]); // Rỗng = tất cả chương
-  const [sourceFilter, setSourceFilter] = useState("all"); // "all" | "core" | "tier1" | "tier4"
+  const [selectedTopics, setSelectedTopics] = useState([]); // Rỗng = tất cả chuyên đề con
+  const [sourceFilter, setSourceFilter] = useState("all"); // "all" | "core" | "tier1" | "tier1_2" | "tier4"
   const [qTypeFilter, setQTypeFilter] = useState("all"); // "all" | "theory" | "calculation" | "packet_analysis" | "scenario_cli"
+  const [difficultyFilter, setDifficultyFilter] = useState("all"); // "all" | "easy" | "medium" | "hard"
+  const [orderMode, setOrderMode] = useState("progressive"); // "progressive" | "random"
+  const [cumulativeReview, setCumulativeReview] = useState(true); // Pha 20% câu ôn kế thừa khi học từ Chặng 2 trở đi
+  const [readTopicsMap, setReadTopicsMap] = useState({}); // Đánh dấu các chuyên đề đã đọc Lý thuyết Bước 1
+  const [theoryModalState, setTheoryModalState] = useState({ open: false, chapter: "", topic: "" });
   const [statsLoading, setStatsLoading] = useState(false); // Trạng thái tải thống kê từ database
   const [flaggedQuestions, setFlaggedQuestions] = useState({}); // Đánh dấu câu nghi ngờ khi thi thử
   const [examTimeLeft, setExamTimeLeft] = useState(0); // Số giây còn lại của phiên thi thử
@@ -427,6 +441,53 @@ const Quiz = ({ params }) => {
   }, []);
 
   const decodedSubject = decodeURIComponent(subject || "");
+  const subjectCurriculum = useMemo(() => getCurriculumForSubject(decodedSubject), [decodedSubject]);
+  const theoryStorageKey = useMemo(
+    () => `quiz-theory-read-v1:${encodeURIComponent(user?.username || "guest")}:${encodeURIComponent(decodedSubject.trim().toLowerCase())}`,
+    [user?.username, decodedSubject]
+  );
+
+  // Nạp trạng thái đã đọc Lý thuyết Bước 1 từ LocalStorage và đặt mặc định thông minh cho môn có lộ trình
+  useEffect(() => {
+    if (typeof window === "undefined" || !user?.username) return;
+    try {
+      const raw = window.localStorage.getItem(theoryStorageKey);
+      const parsed = raw ? JSON.parse(raw) : {};
+      setReadTopicsMap(parsed && typeof parsed === "object" ? parsed : {});
+    } catch {
+      setReadTopicsMap({});
+    }
+  }, [theoryStorageKey, user?.username]);
+
+  // Đặt mặc định phạm vi Lớp 1+2 và thứ tự Dễ -> Khó cho môn Mạng Máy tính để tránh ngợp kiến thức ngoài giáo trình
+  const defaultFilterAppliedRef = useRef(false);
+  useEffect(() => {
+    if (defaultFilterAppliedRef.current || !subjectCurriculum) return;
+    defaultFilterAppliedRef.current = true;
+    setSourceFilter("tier1_2");
+    setOrderMode("progressive");
+  }, [subjectCurriculum]);
+
+  const handleToggleReadTopic = useCallback(
+    (chapterName, topicName, forceValue = null) => {
+      const key = makeTopicReadKey(chapterName, topicName);
+      setReadTopicsMap((prev) => {
+        const nextVal = forceValue !== null ? Boolean(forceValue) : !prev[key];
+        const updated = { ...prev, [key]: nextVal };
+        if (!nextVal) delete updated[key];
+        try {
+          window.localStorage.setItem(theoryStorageKey, JSON.stringify(updated));
+        } catch {}
+        return updated;
+      });
+    },
+    [theoryStorageKey]
+  );
+
+  const openTheoryModal = useCallback((chapterName = "", topicName = "") => {
+    setTheoryModalState({ open: true, chapter: chapterName, topic: topicName });
+  }, []);
+
   const clearActiveSavedSession = useCallback(() => {
     if (typeof window !== "undefined" && activeSessionKeyRef.current) {
       removeQuizSession(window.localStorage, activeSessionKeyRef.current);
@@ -446,8 +507,12 @@ const Quiz = ({ params }) => {
     setStudyMode(saved.studyMode);
     setSelectedQuestionCount(saved.selectedQuestionCount || restoredQuestions.length);
     setSelectedChapters(saved.selectedChapters);
+    setSelectedTopics(saved.selectedTopics || []);
     setSourceFilter(saved.sourceFilter);
     setQTypeFilter(saved.qTypeFilter);
+    setDifficultyFilter(saved.difficultyFilter || "all");
+    setOrderMode(saved.orderMode || "progressive");
+    setCumulativeReview(Boolean(saved.cumulativeReview));
     setAutoNextEnabled(saved.autoNextEnabled);
     setQuestions(restoredQuestions);
     setCurrentQuestionIndex(saved.currentQuestionIndex);
@@ -511,8 +576,12 @@ const Quiz = ({ params }) => {
       practiceMode,
       selectedQuestionCount,
       selectedChapters,
+      selectedTopics,
       sourceFilter,
       qTypeFilter,
+      difficultyFilter,
+      orderMode,
+      cumulativeReview,
       autoNextEnabled,
       questions,
       currentQuestionIndex,
@@ -533,8 +602,8 @@ const Quiz = ({ params }) => {
     if (snapshot) saveQuizSession(window.localStorage, key, snapshot);
   }, [
     isConfigured, showResults, questions, user?.username, decodedSubject, studyMode,
-    practiceMode, selectedQuestionCount, selectedChapters, sourceFilter, qTypeFilter,
-    autoNextEnabled, currentQuestionIndex, selectedOption, isAnswered, quizProgress,
+    practiceMode, selectedQuestionCount, selectedChapters, selectedTopics, sourceFilter, qTypeFilter,
+    difficultyFilter, orderMode, cumulativeReview, autoNextEnabled, currentQuestionIndex, selectedOption, isAnswered, quizProgress,
     flaggedQuestions, flashcardRevealed, points, correctAnswers, wrongAnswers,
     unattemptedQuestions, totalTimeSpent, timePerQuestion, examTotalDuration, examTimeLeft,
   ]);
@@ -1000,16 +1069,30 @@ const Quiz = ({ params }) => {
 
   const handlePracticeChapter = (chapterName) => {
     setSelectedChapters([chapterName]);
+    setSelectedTopics([]);
     setPracticeMode("normal");
     setStudyMode("practice");
+    setOrderMode("progressive");
     handleRestartSetup();
+  };
+
+  const handleSelectRoadmapTopic = (chapterName, topicName) => {
+    if (isConfigured || showResults) {
+      handleRestartSetup();
+    }
+    setSelectedChapters(chapterName ? [chapterName] : []);
+    setSelectedTopics(topicName ? [topicName] : []);
+    setPracticeMode("normal");
+    setStudyMode("practice");
+    setOrderMode("progressive");
+    if (sourceFilter === "tier4") setSourceFilter("tier1_2");
   };
 
   // 2. Xử lý phím tắt bàn phím
   useEffect(() => {
     const handleKeyDown = (e) => {
       // Khóa phím tắt hoàn toàn khi form sửa gợi ý đang hiển thị, chưa cấu hình, đang ở trang kết quả hoặc đang mở Lightbox ảnh
-      if (showResults || !isConfigured || showHintForm || selectedOptionForEdit !== null || isEditingHint || document.querySelector('[data-image-lightbox="true"]')) return;
+      if (showResults || !isConfigured || showHintForm || selectedOptionForEdit !== null || isEditingHint || theoryModalState.open || document.querySelector('[data-image-lightbox="true"]')) return;
 
       // Khóa phím tắt khi đang nhập liệu trong bất kỳ input, textarea hoặc phần tử contenteditable nào khác
       const activeEl = document.activeElement;
@@ -1064,7 +1147,7 @@ const Quiz = ({ params }) => {
     isConfigured, showResults, currentQuestionIndex, questions,
     autoNextCountdown, isAnswered, selectedOption,
     handleAnswer, handleNext, handlePrevious, cancelAutoNext,
-    showHintForm, selectedOptionForEdit, isEditingHint
+    showHintForm, selectedOptionForEdit, isEditingHint, theoryModalState.open
   ]);
 
   const handleContainerClick = (e) => {
@@ -1116,8 +1199,52 @@ const Quiz = ({ params }) => {
       const meet = (questionStatsMap[q.id] || questionStatsMap[q.question])?.countMeet || 0;
       if (meet === 0) item.unseen += 1;
     }
-    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, "vi"));
-  }, [rawQuestions, questionStatsMap]);
+    const list = Array.from(map.values());
+    if (subjectCurriculum) {
+      const orderMap = new Map(subjectCurriculum.map((c) => [c.chapter, c.stage]));
+      return list.sort((a, b) => (orderMap.get(a.name) ?? 99) - (orderMap.get(b.name) ?? 99));
+    }
+    return list.sort((a, b) => a.name.localeCompare(b.name, "vi"));
+  }, [rawQuestions, questionStatsMap, subjectCurriculum]);
+
+  // Danh sách chuyên đề con (topic) thuộc các chương đang chọn, sắp xếp theo mạch kế thừa
+  const availableTopics = useMemo(() => {
+    const pool =
+      selectedChapters.length > 0
+        ? rawQuestions.filter((q) => selectedChapters.includes((q.chapter || "").trim()))
+        : rawQuestions;
+    const map = new Map();
+    for (const q of pool) {
+      const tp = (q.topic || "").trim();
+      const ch = (q.chapter || "").trim();
+      if (!tp) continue;
+      if (!map.has(tp)) {
+        map.set(tp, { name: tp, chapter: ch, total: 0 });
+      }
+      map.get(tp).total += 1;
+    }
+    const list = Array.from(map.values());
+    if (subjectCurriculum) {
+      const orderMap = new Map();
+      subjectCurriculum.forEach((st) => {
+        (st.topics || []).forEach((t, idx) => {
+          orderMap.set(t.topic, st.stage * 100 + (t.order ?? idx + 1));
+        });
+      });
+      return list.sort((a, b) => (orderMap.get(a.name) ?? 9999) - (orderMap.get(b.name) ?? 9999));
+    }
+    return list.sort((a, b) => a.name.localeCompare(b.name, "vi"));
+  }, [rawQuestions, selectedChapters, subjectCurriculum]);
+
+  const roadmapProgress = useMemo(() => {
+    if (!subjectCurriculum) return null;
+    return computeRoadmapProgress({
+      rawQuestions,
+      questionStatsMap,
+      readTopicsMap,
+      curriculum: subjectCurriculum,
+    });
+  }, [subjectCurriculum, rawQuestions, questionStatsMap, readTopicsMap]);
 
   const availableSourceTiers = useMemo(() => {
     const set = new Set();
@@ -1135,27 +1262,16 @@ const Quiz = ({ params }) => {
     return Array.from(set);
   }, [rawQuestions]);
 
-  // Lọc câu hỏi theo Chương, Tầng nguồn và Dạng câu hỏi trước khi chọn chế độ ôn tập
+  // Lọc câu hỏi theo Chương, Chuyên đề con, Tầng nguồn, Dạng câu hỏi và Độ khó
   const filteredQuestions = useMemo(() => {
-    return rawQuestions.filter((q) => {
-      if (selectedChapters.length > 0 && !selectedChapters.includes((q.chapter || "").trim())) {
-        return false;
-      }
-      if (sourceFilter === "core" && q.source_tier === "tier4") {
-        return false;
-      }
-      if (sourceFilter === "tier1" && q.source_tier !== "tier1") {
-        return false;
-      }
-      if (sourceFilter === "tier4" && q.source_tier !== "tier4") {
-        return false;
-      }
-      if (qTypeFilter !== "all" && (q.q_type || "theory") !== qTypeFilter) {
-        return false;
-      }
-      return true;
+    return filterQuestionsByCriteria(rawQuestions, {
+      selectedChapters,
+      selectedTopics,
+      sourceFilter,
+      qTypeFilter,
+      difficultyFilter,
     });
-  }, [rawQuestions, selectedChapters, sourceFilter, qTypeFilter]);
+  }, [rawQuestions, selectedChapters, selectedTopics, sourceFilter, qTypeFilter, difficultyFilter]);
 
   const wrongQuestionsList = useMemo(() => {
     return filteredQuestions.filter((q) => {
@@ -1229,10 +1345,19 @@ const Quiz = ({ params }) => {
   }, [currentMaxSelectCount]);
 
   const handleToggleChapter = (chapterName) => {
+    setSelectedTopics([]);
     setSelectedChapters((prev) =>
       prev.includes(chapterName)
         ? prev.filter((c) => c !== chapterName)
         : [...prev, chapterName]
+    );
+  };
+
+  const handleToggleTopic = (topicName) => {
+    setSelectedTopics((prev) =>
+      prev.includes(topicName)
+        ? prev.filter((t) => t !== topicName)
+        : [...prev, topicName]
     );
   };
 
@@ -1252,46 +1377,20 @@ const Quiz = ({ params }) => {
       return;
     }
 
-    let selectedQuestions = [];
-    if (practiceMode === "wrong") {
-      // 1. Chế độ khắc phục điểm yếu: ưu tiên câu sai nhiều lần nhất
-      const wrongWithRandom = wrongQuestionsList.map((q) => ({
-        q,
-        correct: (questionStatsMap[q.id] || questionStatsMap[q.question])?.countCorrect || 0,
-        rand: Math.random(),
-      }));
-
-      wrongWithRandom.sort((a, b) => {
-        if (a.correct !== b.correct) return a.correct - b.correct;
-        return a.rand - b.rand;
-      });
-
-      const limit = Math.min(selectedQuestionCount, wrongWithRandom.length);
-      selectedQuestions = wrongWithRandom.slice(0, limit).map((item) => item.q);
-    } else if (practiceMode === "unseen") {
-      // 2. Chế độ chỉ làm các câu chưa từng gặp để phủ hết ngân hàng câu hỏi
-      const limit = Math.min(selectedQuestionCount, unseenQuestionsList.length);
-      selectedQuestions = shuffleQuestions(unseenQuestionsList, limit);
-    } else if (practiceMode === "deep_dive") {
-      // 4. Chế độ chỉ làm các câu được gắn nhãn "Cần tìm hiểu thêm"
-      const limit = Math.min(selectedQuestionCount, deepDiveQuestionsList.length);
-      selectedQuestions = shuffleQuestions(deepDiveQuestionsList, limit);
-    } else {
-      // 3. Chế độ thông thường: Ưu tiên câu ít gặp hơn để phân bổ đều
-      const rawWithRandom = filteredQuestions.map((q) => ({
-        q,
-        meet: (questionStatsMap[q.id] || questionStatsMap[q.question])?.countMeet || 0,
-        rand: Math.random(),
-      }));
-
-      rawWithRandom.sort((a, b) => {
-        if (a.meet !== b.meet) return a.meet - b.meet;
-        return a.rand - b.rand;
-      });
-
-      const limit = Math.min(selectedQuestionCount, rawWithRandom.length);
-      selectedQuestions = rawWithRandom.slice(0, limit).map((item) => item.q);
-    }
+    const effectiveOrderMode = studyMode === "exam" ? "random" : orderMode;
+    const selectedQuestions = buildStudySessionQuestions({
+      filteredPool: filteredQuestions,
+      allQuestions: rawQuestions,
+      selectedChapters,
+      selectedTopics,
+      practiceMode,
+      orderMode: effectiveOrderMode,
+      cumulativeReview: studyMode === "exam" ? false : cumulativeReview,
+      selectedQuestionCount,
+      questionStatsMap,
+      deepDiveMap,
+      curriculum: subjectCurriculum,
+    });
 
     if (selectedQuestions.length === 0) {
       alert("Không có câu hỏi nào thỏa mãn để ôn tập. Vui lòng chọn chế độ hoặc bộ lọc khác.");
@@ -1463,7 +1562,16 @@ const Quiz = ({ params }) => {
             </div>
           </div>
 
-          <div className="mb-5 flex justify-stretch sm:justify-end">
+          <div className="mb-5 flex flex-wrap justify-stretch sm:justify-end gap-2">
+            {subjectCurriculum && (
+              <button
+                type="button"
+                onClick={() => openTheoryModal(roadmapProgress?.recommendedStep?.chapter || "", roadmapProgress?.recommendedStep?.topic || "")}
+                className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-black shadow transition"
+              >
+                <FaBookOpen /> Bước 1: Thư viện Lý thuyết &amp; Công thức (7 Chương · 52 Chuyên đề)
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowAssessmentModal(true)}
@@ -1473,11 +1581,133 @@ const Quiz = ({ params }) => {
             </button>
           </div>
 
+          {/* BẢNG LỘ TRÌNH HỌC CUỐN CHIẾU CÓ TÍNH KẾ THỪA (CHỈ HIỆN VỚI MÔN CÓ GIÁO TRÌNH) */}
+          {subjectCurriculum && roadmapProgress && (
+            <section className="mb-6 p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-blue-50 via-indigo-50/60 to-white border border-blue-200 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-[11px] font-black uppercase tracking-wider text-blue-700">
+                    Lộ trình Học Cuốn Chiếu Có Tính Kế Thừa (Bước 1 Lý thuyết → Bước 2 Luyện câu hỏi)
+                  </p>
+                  <h3 className="text-base sm:text-lg font-black text-slate-900">
+                    Tiến độ 7 Chặng Mạng Máy tính
+                  </h3>
+                </div>
+                <div className="flex items-center gap-2 text-xs font-black">
+                  <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900">
+                    Lý thuyết: {roadmapProgress.overallTheoryPct}%
+                  </span>
+                  <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">
+                    Thành thạo cốt lõi: {roadmapProgress.overallMasteryPct}%
+                  </span>
+                </div>
+              </div>
+
+              {roadmapProgress.recommendedStep && (
+                <div className="p-3.5 rounded-xl bg-white border border-blue-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-blue-600 text-white">
+                      Đề xuất bước học tiếp theo
+                    </span>
+                    <p className="font-black text-sm sm:text-base text-slate-900 mt-1">
+                      {roadmapProgress.recommendedStep.shortTitle} · {roadmapProgress.recommendedStep.topic}
+                    </p>
+                    <p className="text-xs text-slate-600 font-medium">
+                      {roadmapProgress.recommendedStep.actionLabel} ({roadmapProgress.recommendedStep.coreSeen}/{roadmapProgress.recommendedStep.coreTotal} câu cốt lõi đã gặp)
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => openTheoryModal(roadmapProgress.recommendedStep.chapter, roadmapProgress.recommendedStep.topic)}
+                      className="min-h-11 px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-black text-xs border border-amber-300 transition"
+                    >
+                      Bước 1: Đọc Lý thuyết
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectRoadmapTopic(roadmapProgress.recommendedStep.chapter, roadmapProgress.recommendedStep.topic)}
+                      className="min-h-11 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs shadow transition"
+                    >
+                      Chọn luyện chuyên đề này
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {roadmapProgress.stages.map((st) => {
+                  const isActiveCh = selectedChapters.length === 1 && selectedChapters[0] === st.chapter;
+                  const statusBadge =
+                    st.status === "mastered"
+                      ? { label: "Đã vững", cls: "bg-emerald-100 text-emerald-800" }
+                      : st.status === "recommended_next"
+                      ? { label: "Học ngay", cls: "bg-blue-600 text-white" }
+                      : st.status === "in_progress"
+                      ? { label: "Đang học", cls: "bg-indigo-100 text-indigo-800" }
+                      : { label: "Kế tiếp", cls: "bg-slate-100 text-slate-600" };
+                  return (
+                    <div
+                      key={st.stage}
+                      className={`p-3 rounded-xl border transition flex flex-col justify-between gap-2 ${
+                        isActiveCh ? "bg-blue-50 border-blue-500 ring-1 ring-blue-400" : "bg-white border-slate-200"
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-1 mb-1">
+                          <span className="text-[11px] font-black text-slate-800 truncate">{st.shortTitle}</span>
+                          <span className={`text-[10px] font-black px-2 py-0.5 rounded-full shrink-0 ${statusBadge.cls}`}>
+                            {statusBadge.label}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 font-semibold">
+                          Lý thuyết: {st.theoryReadCount}/{st.theoryTotalCount} · Câu cốt lõi: {st.coreSeen}/{st.coreTotal} ({st.masteryPct}% vững)
+                        </p>
+                      </div>
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openTheoryModal(st.chapter, st.topics[0]?.topic || "")}
+                          className="flex-1 py-1.5 px-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-[11px] font-black transition"
+                        >
+                          Lý thuyết
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedChapters([st.chapter]);
+                            setSelectedTopics([]);
+                            setOrderMode("progressive");
+                          }}
+                          className="flex-1 py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-black transition"
+                        >
+                          Chọn chặng
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
           <AssessmentExportModal
             isOpen={showAssessmentModal}
             onClose={() => setShowAssessmentModal(false)}
             username={user?.username}
             subject={decodeURIComponent(subject || "")}
+          />
+          <TheoryStudyModal
+            isOpen={theoryModalState.open}
+            onClose={() => setTheoryModalState((prev) => ({ ...prev, open: false }))}
+            curriculum={subjectCurriculum || []}
+            roadmapProgress={roadmapProgress}
+            initialChapter={theoryModalState.chapter}
+            initialTopic={theoryModalState.topic}
+            readTopicsMap={readTopicsMap}
+            onToggleReadTopic={handleToggleReadTopic}
+            onPracticeTopic={handleSelectRoadmapTopic}
+            inQuizQuickLookup={false}
           />
 
           <div className="flex flex-col mb-5 sm:mb-8">
@@ -1516,7 +1746,10 @@ const Quiz = ({ params }) => {
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
-                          onClick={() => setSelectedChapters([])}
+                          onClick={() => {
+                            setSelectedChapters([]);
+                            setSelectedTopics([]);
+                          }}
                           className={`min-h-11 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
                             selectedChapters.length === 0
                               ? "bg-blue-600 text-white border-blue-600 shadow-sm"
@@ -1549,20 +1782,74 @@ const Quiz = ({ params }) => {
                     </div>
                   )}
 
+                  {/* Chọn Chuyên đề con (Topic) khi đã lọc 1 hoặc nhiều chương */}
+                  {selectedChapters.length > 0 && availableTopics.length > 0 && (
+                    <div className="pt-2 border-t border-slate-200">
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <p className="text-xs font-bold text-slate-500">
+                          Chọn Chuyên đề con trong chương (bỏ chọn hết = Cả chương):
+                        </p>
+                        {subjectCurriculum && (
+                          <button
+                            type="button"
+                            onClick={() => openTheoryModal(selectedChapters[0], selectedTopics[0] || availableTopics[0]?.name || "")}
+                            className="text-xs font-black text-amber-800 hover:text-amber-900 underline"
+                          >
+                            Mở Lý thuyết &amp; Công thức
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedTopics([])}
+                          className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${
+                            selectedTopics.length === 0
+                              ? "bg-slate-800 text-white border-slate-800"
+                              : "bg-white text-slate-600 border-slate-200 hover:border-slate-400"
+                          }`}
+                        >
+                          Tất cả chuyên đề ({availableTopics.length})
+                        </button>
+                        {availableTopics.map((tp) => {
+                          const isSel = selectedTopics.includes(tp.name);
+                          return (
+                            <button
+                              key={tp.name}
+                              type="button"
+                              onClick={() => handleToggleTopic(tp.name)}
+                              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition flex items-center gap-1 ${
+                                isSel
+                                  ? "bg-blue-600 text-white border-blue-600 shadow-sm"
+                                  : "bg-white text-slate-700 border-slate-200 hover:border-blue-300"
+                              }`}
+                            >
+                              <span>{tp.name}</span>
+                              <span className={`text-[10px] px-1 rounded ${isSel ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"}`}>
+                                {tp.total}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
                   {(showSourceFilter || showTypeFilter) && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                       {showSourceFilter && (
                         <div>
-                          <label className="block text-xs font-bold text-slate-500 mb-1.5">Phạm vi học liệu nguồn:</label>
+                          <label className="block text-xs font-bold text-slate-500 mb-1.5">Phạm vi lớp học liệu:</label>
                           <select
                             value={sourceFilter}
                             onChange={(e) => setSourceFilter(e.target.value)}
                             className="min-h-11 w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold focus:ring-2 focus:ring-blue-400 outline-none"
                           >
-                            <option value="all">Tất cả nguồn (Bao gồm bổ trợ giáo trình cũ)</option>
-                            <option value="core">Trọng tâm thi (Ẩn bổ trợ giáo trình cũ Tier 4)</option>
-                            <option value="tier1">Chỉ bám sát Bài giảng & Lab (Tier 1)</option>
-                            <option value="tier4">Chỉ chuyên đề bổ trợ Giáo trình cũ (Tier 4)</option>
+                            <option value="tier1">Lớp 1: Cốt lõi Nguyên lý &amp; Bài cơ bản (7 Chương)</option>
+                            <option value="tier1_2">Lớp 1 + 2: Bám sát Slide, Giáo trình MTA &amp; Lab</option>
+                            <option value="core">Lớp 1 + 2 + 3: Toàn bộ Trọng tâm Thi (Ẩn Lớp 4)</option>
+                            <option value="all">Tất cả 4 Lớp: Full 100% Ngân hàng + Mở rộng</option>
+                            <option value="tier4">Riêng Lớp 4: Mở rộng Hiện đại / Ngoài giáo trình</option>
                           </select>
                         </div>
                       )}
@@ -1576,15 +1863,70 @@ const Quiz = ({ params }) => {
                             className="min-h-11 w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold focus:ring-2 focus:ring-blue-400 outline-none"
                           >
                             <option value="all">Tất cả các dạng câu hỏi</option>
-                            <option value="theory">Lý thuyết & Khái niệm</option>
+                            <option value="theory">Lý thuyết &amp; Khái niệm</option>
                             <option value="calculation">Bài tập Tính toán (Subnet, Delay, CRC...)</option>
-                            <option value="packet_analysis">Phân tích Gói tin & Wireshark</option>
-                            <option value="scenario_cli">Tình huống & Cấu hình CLI</option>
+                            <option value="packet_analysis">Phân tích Gói tin &amp; Wireshark</option>
+                            <option value="scenario_cli">Tình huống &amp; Cấu hình CLI</option>
                           </select>
                         </div>
                       )}
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-500 mb-1.5">Mức độ khó:</label>
+                        <select
+                          value={difficultyFilter}
+                          onChange={(e) => setDifficultyFilter(e.target.value)}
+                          className="min-h-11 w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold focus:ring-2 focus:ring-blue-400 outline-none"
+                        >
+                          <option value="all">Tất cả mức độ khó</option>
+                          <option value="easy">Dễ (Nhận biết &amp; Nguyên lý gốc)</option>
+                          <option value="medium">Trung bình (Thông hiểu &amp; Cơ chế)</option>
+                          <option value="hard">Khó (Vận dụng &amp; Tính toán nhiều bước)</option>
+                        </select>
+                      </div>
                     </div>
                   )}
+
+                  {/* Điều khiển Trình tự câu hỏi & Cơ chế Kế thừa cuốn chiếu */}
+                  <div className="pt-2 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs font-bold text-slate-500">Trình tự câu hỏi:</span>
+                      <button
+                        type="button"
+                        onClick={() => setOrderMode("progressive")}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-black border transition ${
+                          orderMode === "progressive"
+                            ? "bg-indigo-600 text-white border-indigo-600"
+                            : "bg-white text-slate-600 border-slate-300 hover:border-indigo-400"
+                        }`}
+                      >
+                        Tuần tự Dễ → Khó
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setOrderMode("random")}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-black border transition ${
+                          orderMode === "random"
+                            ? "bg-indigo-600 text-white border-indigo-600"
+                            : "bg-white text-slate-600 border-slate-300 hover:border-indigo-400"
+                        }`}
+                      >
+                        Trộn ngẫu nhiên
+                      </button>
+                    </div>
+
+                    {subjectCurriculum && (
+                      <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={cumulativeReview}
+                          onChange={(e) => setCumulativeReview(e.target.checked)}
+                          className="w-4 h-4 accent-blue-600 rounded"
+                        />
+                        <span>Pha 20% câu ôn kế thừa từ chặng trước (khi học từ Chặng 2)</span>
+                      </label>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -2240,6 +2582,23 @@ const Quiz = ({ params }) => {
                           <FaChevronDown aria-hidden="true" className={`shrink-0 transition-transform ${metadataExpanded ? "rotate-180" : ""}`} />
                         </button>
                       ) : <span className="flex-1" />}
+                      {subjectCurriculum && studyMode !== "exam" && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openTheoryModal(
+                              questions[currentQuestionIndex]?.chapter || "",
+                              questions[currentQuestionIndex]?.topic || ""
+                            );
+                          }}
+                          className="flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 text-xs font-black text-amber-900 transition hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2"
+                          title="Mở nhanh Bảng Lý thuyết & Công thức của chuyên đề này"
+                        >
+                          <FaBookOpen aria-hidden="true" className="text-amber-600" />
+                          <span className="hidden sm:inline">Lý thuyết</span>
+                        </button>
+                      )}
                       {questions[currentQuestionIndex]?.id && (
                         <button
                           type="button"
@@ -2270,8 +2629,30 @@ const Quiz = ({ params }) => {
                         {questions[currentQuestionIndex]?.q_type && (
                           <span className="rounded-full bg-blue-100 px-2.5 py-1 text-[11px] font-bold leading-snug text-blue-800">{questions[currentQuestionIndex].q_type}</span>
                         )}
-                        {questions[currentQuestionIndex]?.source_tier === "tier4" && (
-                          <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold leading-snug text-amber-900">Bổ trợ giáo trình</span>
+                        {questions[currentQuestionIndex]?.difficulty && (
+                          <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold leading-snug text-emerald-800">
+                            {questions[currentQuestionIndex].difficulty === "easy"
+                              ? "Dễ"
+                              : questions[currentQuestionIndex].difficulty === "hard"
+                              ? "Khó"
+                              : "Trung bình"}
+                          </span>
+                        )}
+                        {questions[currentQuestionIndex]?.source_tier && (
+                          <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold leading-snug text-amber-900">
+                            {questions[currentQuestionIndex].source_tier === "tier1"
+                              ? "Lớp 1: Cốt lõi"
+                              : questions[currentQuestionIndex].source_tier === "tier2"
+                              ? "Lớp 2: Giáo trình/Lab"
+                              : questions[currentQuestionIndex].source_tier === "tier3"
+                              ? "Lớp 3: Vận dụng sâu"
+                              : "Lớp 4: Mở rộng hiện đại"}
+                          </span>
+                        )}
+                        {questions[currentQuestionIndex]?._isCumulativeReview && (
+                          <span className="rounded-full bg-purple-100 px-2.5 py-1 text-[11px] font-black leading-snug text-purple-800">
+                            Ôn kế thừa chặng trước
+                          </span>
                         )}
                       </div>
                     )}
@@ -2511,7 +2892,22 @@ const Quiz = ({ params }) => {
           subject={decodeURIComponent(subject || "")}
           chapterBreakdown={chapterBreakdown}
           onPracticeChapter={handlePracticeChapter}
+          onOpenChapterTheory={subjectCurriculum ? (ch) => openTheoryModal(ch, "") : null}
           onRestart={handleRestartSetup}
+        />
+      )}
+      {subjectCurriculum && (
+        <TheoryStudyModal
+          isOpen={theoryModalState.open}
+          onClose={() => setTheoryModalState((prev) => ({ ...prev, open: false }))}
+          curriculum={subjectCurriculum}
+          roadmapProgress={roadmapProgress}
+          initialChapter={theoryModalState.chapter}
+          initialTopic={theoryModalState.topic}
+          readTopicsMap={readTopicsMap}
+          onToggleReadTopic={handleToggleReadTopic}
+          onPracticeTopic={handleSelectRoadmapTopic}
+          inQuizQuickLookup={isConfigured && !showResults}
         />
       )}
     </div>

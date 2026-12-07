@@ -101,3 +101,30 @@ test("storage keys separate user, subject and modes; listing removes corrupt dat
     username: "other", subject: "Mạng máy tính", studyMode: "exam", practiceMode: "wrong",
   }));
 });
+
+test("extended roadmap filters (tier1_2, selectedTopics, difficultyFilter, orderMode, cumulativeReview) are preserved and backward-compatible", () => {
+  const saved = snapshot({
+    sourceFilter: "tier1_2",
+    selectedTopics: ["CIDR, chia mạng con & VLSM"],
+    difficultyFilter: "easy",
+    orderMode: "progressive",
+    cumulativeReview: true,
+  });
+  assert.equal(saved.sourceFilter, "tier1_2");
+  assert.deepEqual(saved.selectedTopics, ["CIDR, chia mạng con & VLSM"]);
+  assert.equal(saved.difficultyFilter, "easy");
+  assert.equal(saved.orderMode, "progressive");
+  assert.equal(saved.cumulativeReview, true);
+
+  // Kiểm tra tương thích ngược với snapshot v1 cũ không có các trường mới
+  const legacyRaw = JSON.parse(JSON.stringify(snapshot()));
+  delete legacyRaw.selectedTopics;
+  delete legacyRaw.difficultyFilter;
+  delete legacyRaw.orderMode;
+  delete legacyRaw.cumulativeReview;
+  const parsedLegacy = parseQuizSession(JSON.stringify(legacyRaw));
+  assert.deepEqual(parsedLegacy.selectedTopics, []);
+  assert.equal(parsedLegacy.difficultyFilter, "all");
+  assert.equal(parsedLegacy.orderMode, "progressive");
+  assert.equal(parsedLegacy.cumulativeReview, false);
+});

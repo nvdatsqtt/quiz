@@ -50,6 +50,7 @@ const Results = ({
   subject,
   chapterBreakdown = [],
   onPracticeChapter,
+  onOpenChapterTheory,
   onRestart,
 }) => {
   // Trạng thái pháo hoa chúc mừng
@@ -248,6 +249,15 @@ const Results = ({
                       <span className={`text-xs font-black px-2.5 py-0.5 rounded-full border ${badgeColor}`}>
                         {item.correct}/{item.total} câu ({item.accuracy}%)
                       </span>
+                      {onOpenChapterTheory && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenChapterTheory(item.chapter)}
+                          className="min-h-11 text-xs font-black px-3 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition shadow-sm"
+                        >
+                          Xem lý thuyết
+                        </button>
+                      )}
                       {onPracticeChapter && (
                         <button
                           type="button"

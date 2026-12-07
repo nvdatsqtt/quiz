@@ -1,0 +1,201 @@
+/**
+ * Nội dung Nền tảng Lý thuyết & Công thức Giải nhanh — Chặng 2 (10 chuyên đề).
+ * Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ.
+ */
+
+export const CH2_TOPICS = [
+  {
+    topic: "Tổng quan tầng liên kết",
+    order: 1,
+    inheritsFrom: "Chặng 1: Đóng gói Frame và truyền thông giữa các nút kề nhau.",
+    corePrinciples: [
+      "Phạm vi của Tầng Liên kết Dữ liệu là truyền khung (Frame) giữa hai nút kề nhau (node-to-node / hop-to-hop) trên cùng một liên kết vật lý hoặc mạng LAN.",
+      "Ủy ban IEEE 802 chia tầng Liên kết Dữ liệu thành 2 lớp con: LLC (Logical Link Control — giao tiếp với tầng Mạng, điều khiển luồng/lỗi logic) và MAC (Media Access Control — định địa chỉ vật lý, đóng khung và điều khiển truy cập đường truyền chung).",
+      "Đóng dữ liệu thành các khung có kích thước hữu hạn giúp đồng bộ ranh giới khung, phát hiện lỗi cục bộ nhanh và tránh phải truyền lại toàn bộ thông điệp lớn khi hỏng 1 bit.",
+    ],
+    quickFormulas:
+      "<p><strong>Cấu trúc 2 lớp con IEEE 802:</strong> Tầng Mạng ↕ <code>LLC (802.2)</code> ↕ <code>MAC (802.3 / 802.11)</code> ↕ Tầng Vật lý.</p>",
+    examTraps: [
+      "Nhầm phạm vi Tầng Liên kết (hop-to-hop giữa hai nút liền kề) với Tầng Mạng (host-to-host qua nhiều router).",
+    ],
+  },
+  {
+    topic: "Đóng khung và nhồi bit/byte",
+    order: 2,
+    inheritsFrom: "Tổng quan tầng liên kết và ranh giới khung.",
+    corePrinciples: [
+      "Đóng khung hướng ký tự (Byte-oriented) dùng byte đặc biệt FLAG và ESC: mỗi khi trong dữ liệu xuất hiện byte trùng FLAG hoặc ESC, bên gửi chèn thêm 1 byte ESC ngay trước nó (Byte stuffing). Cách này kém linh hoạt với dữ liệu nhị phân tự do ngày nay.",
+      "Đóng khung hướng bit (Bit-oriented, điển hình là HDLC) dùng chuỗi cờ 8-bit <code>01111110</code> (6 bit 1 liên tiếp) đánh dấu đầu và cuối khung.",
+      "Quy tắc nhồi bit HDLC: Trong phần dữ liệu (chưa gắn cờ), cứ sau đúng <strong>5 bit 1 liên tiếp</strong> thì bên gửi tự động chèn thêm <strong>1 bit 0</strong> để dữ liệu không bao giờ tạo ra mẫu 6 bit 1 trùng cờ. Bên nhận thấy 5 bit 1 liên tiếp theo sau bởi bit 0 thì xóa bỏ bit 0 đó để khôi phục nguyên bản.",
+    ],
+    quickFormulas:
+      "<p><strong>Mẹo nhồi / giải nhồi bit nhanh:</strong></p>" +
+      "<ul><li><strong>Nhồi bit (Gửi):</strong> Quét từ trái sang phải, đếm đủ <code>11111</code> → chèn ngay <code>0</code> phía sau, rồi đếm lại từ 0.</li>" +
+      "<li><strong>Giải nhồi (Nhận):</strong> Gặp <code>111110</code> → bỏ đúng bit <code>0</code> ngay sau 5 bit 1 đó.</li></ul>",
+    examTraps: [
+      "Quên chèn bit 0 ngay cả khi sau 5 bit 1 vốn đã là bit 0 (quy tắc HDLC luôn chèn 0 sau MỌI cụm 5 bit 1 liên tiếp, kể cả <code>111110</code> phải biến thành <code>1111100</code>!).",
+      "Nhồi nhầm vào cả phần cờ đầu/cuối <code>01111110</code> — chỉ nhồi phần dữ liệu, gắn cờ sau cùng.",
+    ],
+  },
+  {
+    topic: "HDLC và PPP",
+    order: 3,
+    inheritsFrom: "Đóng khung hướng bit và liên kết điểm–điểm.",
+    corePrinciples: [
+      "HDLC (High-level Data Link Control) định nghĩa 3 loại khung dựa trên trường Control: Khung I (Information — mang dữ liệu người dùng và piggyback ACK), Khung S (Supervisory — điều khiển luồng/lỗi như RR, RNR, REJ, SREJ), Khung U (Unnumbered — quản lý thiết lập/ngắt liên kết).",
+      "PPP (Point-to-Point Protocol) là giao thức điểm–điểm phổ biến trên đường truyền nối tiếp/DSL gồm 3 thành phần chính: LCP (Link Control Protocol — thiết lập, cấu hình, kiểm tra và ngắt liên kết), giao thức xác thực (PAP bản rõ hoặc CHAP thách thức-phản hồi), và NCP (Network Control Protocol — cấu hình giao thức tầng mạng như IPCP cho IPv4).",
+    ],
+    quickFormulas:
+      "<table><thead><tr><th>Thành phần PPP</th><th>Chức năng chính</th></tr></thead><tbody>" +
+      "<tr><td><code>LCP</code></td><td>Thiết lập, đàm phán tham số và đóng liên kết vật lý/data-link</td></tr>" +
+      "<tr><td><code>PAP / CHAP</code></td><td>Xác thực danh tính hai đầu kết nối (CHAP an toàn hơn PAP)</td></tr>" +
+      "<tr><td><code>NCP (IPCP)</code></td><td>Đàm phán địa chỉ IP và tham số tầng Mạng</td></tr>" +
+      "</tbody></table>",
+    examTraps: [
+      "Nhầm vai trò LCP (tầng liên kết) với NCP/IPCP (cấu hình tầng mạng IP).",
+    ],
+  },
+  {
+    topic: "Phát hiện và sửa lỗi",
+    order: 4,
+    inheritsFrom: "Truyền bit qua kênh có nhiễu.",
+    corePrinciples: [
+      "Lỗi đơn bit (Single-bit error) chỉ có đúng 1 bit bị đảo; Lỗi cụm (Burst error) có từ 2 bit trở lên bị đảo trong cùng một đơn vị dữ liệu (độ dài lỗi cụm tính từ bit lỗi đầu tiên đến bit lỗi cuối cùng).",
+      "Phát hiện lỗi (Error Detection) chỉ biết khung bị hỏng để hủy và yêu cầu truyền lại (ARQ); Sửa lỗi hướng tới (FEC — Forward Error Correction) tự tính toán khôi phục bit lỗi tại máy nhận mà không cần truyền lại (cần nhiều bit dư thừa hơn).",
+      "Mã khối $C(n, k)$ biến khối dữ liệu $k$ bit thành từ mã $n$ bit ($2^k$ từ mã hợp lệ trên tổng $2^n$ tổ hợp). Mã khối tuyến tính có tính chất đặc trưng: phép XOR hai từ mã hợp lệ bất kỳ luôn cho ra một từ mã hợp lệ khác (nên $d_{min}$ bằng trọng số Hamming nhỏ nhất của các từ mã khác 0).",
+      "Bit chẵn lẻ (Parity đơn giản, $n = k+1, d_{min} = 2$) đảm bảo phát hiện mọi lỗi có <strong>số lẻ bit bị sai</strong>, nhưng bỏ lọt mọi lỗi có số chẵn bit bị sai.",
+    ],
+    quickFormulas:
+      "<table><thead><tr><th>Đại lượng</th><th>Công thức chuẩn</th></tr></thead><tbody>" +
+      "<tr><td>Khoảng cách Hamming $d(x, y)$</td><td>Số vị trí bit khác nhau $=$ số bit 1 trong $x \\oplus y$</td></tr>" +
+      "<tr><td>Phát hiện tối đa $t$ bit lỗi</td><td>$t = d_{min} - 1 \\iff d_{min} \\ge t + 1$</td></tr>" +
+      "<tr><td>Sửa tối đa $s$ bit lỗi</td><td>$s = \\lfloor (d_{min} - 1) / 2 \\rfloor \\iff d_{min} \\ge 2s + 1$</td></tr>" +
+      "<tr><td>Parity chẵn (Even parity)</td><td>Chọn bit parity sao cho tổng số bit <code>1</code> là <strong>số chẵn</strong></td></tr>" +
+      "</tbody></table>",
+    examTraps: [
+      "Nhầm $d_{min} = 4$ sửa được 2 bit — thực tế $\\lfloor(4-1)/2\\rfloor = 1$ bit (chỉ sửa được 2 bit khi $d_{min} \\ge 5$!).",
+      "Quên rằng nếu lỗi biến từ mã hợp lệ này thành một từ mã hợp lệ khác (ví dụ lỗi 2 bit trên mã $d_{min}=2$), bộ giải mã sẽ chấp nhận nhầm là không có lỗi.",
+    ],
+  },
+  {
+    topic: "CRC và checksum",
+    order: 5,
+    inheritsFrom: "Phát hiện lỗi khối và phép toán modulo-2 (XOR).",
+    corePrinciples: [
+      "CRC (Cyclic Redundancy Check) dùng phép chia đa thức modulo-2 (không nhớ, cộng và trừ đều là XOR). Với đa thức sinh $G(x)$ bậc $r$ (độ dài $r+1$ bit), bên gửi thêm $r$ bit <code>0</code> vào cuối dữ liệu, chia cho $G(x)$ lấy phần dư $r$ bit gọi là FCS rồi ghép vào cuối dữ liệu tạo từ mã.",
+      "Tại bên nhận, chia toàn bộ từ mã nhận được cho $G(x)$: nếu phần dư (syndrome) bằng 0 thì chấp nhận (không phát hiện lỗi), khác 0 thì chắc chắn có lỗi và hủy khung.",
+      "Năng lực phát hiện của CRC bậc $r$: phát hiện 100% lỗi cụm dài $\\le r$ bit; nếu $G(x)$ có nhân tử $(x+1)$ (tức số lượng bit 1 trong $G(x)$ là số chẵn) thì phát hiện mọi lỗi số lẻ bit; đa thức nhiều hạng tử hơn (như <code>1011</code> so với <code>1001</code>) bắt lỗi tốt hơn.",
+      "Internet Checksum dùng phép cộng bù 1 (1's complement): bên gửi cộng tất cả các từ (có nhớ vòng — wrap-around carry) rồi lấy đảo bit (bù 1). Bên nhận cộng tất cả các từ kèm Checksum: nếu kết quả toàn bit <code>1</code> (đảo lại bằng <code>0</code>) thì hợp lệ.",
+    ],
+    quickFormulas:
+      "<p><strong>3 bước tính CRC nhanh (bậc $r$, bộ chia $r+1$ bit):</strong></p>" +
+      "<ol><li>Gắn đúng $r$ số <code>0</code> vào cuối chuỗi dữ liệu $D$.</li>" +
+      "<li>Chia XOR: nếu bit đầu đoạn đang xét là <code>1</code> thì XOR với bộ chia, nếu là <code>0</code> thì dịch sang phải.</li>" +
+      "<li>Phần dư cuối cùng dài đúng $r$ bit chính là <strong>FCS</strong>. Từ mã gửi đi $= D \\parallel \\text{FCS}$.</li></ol>" +
+      "<p><strong>Bù 1 của số âm $-x$ trên $m$ bit:</strong> Lấy biểu diễn nhị phân $m$ bit của $x$ rồi đảo tất cả các bit ($0 \\leftrightarrow 1$).</p>",
+    examTraps: [
+      "Gắn nhầm $r+1$ số 0 thay vì $r$ số 0 (bộ chia 4 bit <code>1011</code> có bậc $r = 3$, chỉ gắn 3 số 0 và FCS dài 3 bit).",
+      "Quên cộng dồn bit nhớ tràn (wrap-around carry) về bit thấp nhất khi tính Internet Checksum bù 1.",
+    ],
+  },
+  {
+    topic: "Điều khiển luồng và ARQ",
+    order: 6,
+    inheritsFrom: "Chặng 1 ($d_{trans}, d_{prop}$) và phát hiện lỗi khung.",
+    corePrinciples: [
+      "Điều khiển luồng (Flow Control) điều tiết tốc độ bên gửi để không làm tràn bộ đệm của bên nhận. Piggybacking là kỹ thuật gắn kèm ACK vào khung dữ liệu chiều ngược lại để tiết kiệm băng thông.",
+      "Stop-and-Wait ARQ chỉ gửi 1 khung rồi chờ ACK nên cần không gian số thứ tự tối thiểu 2 giá trị (1 bit: 0 và 1) để phân biệt khung mới với khung gửi lại khi mất ACK. Hiệu suất rất thấp trên đường truyền có BDP lớn.",
+      "Go-Back-N (GBN): Cửa sổ nhận $W_r = 1$ (hủy mọi khung đến sai thứ tự), dùng ACK tích lũy (ACK $n$ xác nhận đã nhận đúng mọi khung tới $n$). Khi 1 khung mất, bên gửi phát lại từ khung mất trở đi. Điều kiện: $W_s \\le 2^m - 1$.",
+      "Selective Repeat (SR): Cửa sổ nhận $W_r = W_s > 1$ (đệm lại các khung đến sớm sai thứ tự và chỉ giao lên tầng trên khi đã nhận đủ liên tiếp). Chỉ truyền lại đúng khung bị mất. Điều kiện: $W_s \\le 2^{m-1}$.",
+    ],
+    quickFormulas:
+      "<table><thead><tr><th>Cơ chế ARQ</th><th>Cửa sổ gửi $W_s$ ($m$ bit Seq)</th><th>Cửa sổ nhận $W_r$</th><th>Hiệu suất (không lỗi)</th></tr></thead><tbody>" +
+      "<tr><td>Stop-and-Wait</td><td>$1$ ($m \\ge 1$)</td><td>$1$</td><td>$U = \\frac{T_{fr}}{T_{fr} + \\text{RTT}}$</td></tr>" +
+      "<tr><td>Go-Back-N</td><td>$\\le 2^m - 1$</td><td>$1$</td><td>$U = \\min\\left(1,\\; \\frac{W_s \\cdot T_{fr}}{T_{fr} + \\text{RTT}}\\right)$</td></tr>" +
+      "<tr><td>Selective Repeat</td><td>$\\le 2^{m-1}$</td><td>$\\le 2^{m-1}$</td><td>$U = \\min\\left(1,\\; \\frac{W_s \\cdot T_{fr}}{T_{fr} + \\text{RTT}}\\right)$</td></tr>" +
+      "</tbody></table>" +
+      "<p><strong>BDP (Bandwidth–Delay Product):</strong> $\\text{BDP} = R \\times \\text{RTT}$ (số bit đang nằm trên đường truyền trong 1 RTT).</p>",
+    examTraps: [
+      "Nhầm cửa sổ tối đa của GBN ($2^m - 1$) với SR ($2^{m-1}$): với $m = 4$ bit thì GBN là $15$, SR là $8$.",
+      "Quên quy ước ACK tích lũy trong GBN: nếu ACK 2 bị mất nhưng ACK 3 đến trước khi hết timeout thì khung 2 vẫn được hiểu là đã nhận thành công.",
+    ],
+  },
+  {
+    topic: "Đa truy cập kênh truyền",
+    order: 7,
+    inheritsFrom: "Chế độ truyền bán song công và độ trễ lan truyền $T_p$.",
+    corePrinciples: [
+      "3 nhóm giao thức đa truy cập: (1) Truy cập ngẫu nhiên (Random Access: ALOHA, CSMA, CSMA/CD, CSMA/CA), (2) Truy cập có điều khiển (Controlled Access: Reservation, Polling với khung Select/Poll, Token Passing), (3) Phân kênh (Channelization: FDMA theo tần số, TDMA theo thời gian, CDMA theo mã trực giao).",
+      "Pure ALOHA phát bất cứ lúc nào (vùng dễ tổn thương $2T_{fr}$, thông lượng cực đại $18{,}4\\%$ tại $G=0{,}5$). Slotted ALOHA chỉ phát đầu khe thời gian (vùng dễ tổn thương $T_{fr}$, thông lượng cực đại $36{,}8\\%$ tại $G=1$).",
+      "CSMA vẫn xảy ra xung đột do độ trễ lan truyền $T_p > 0$. 3 chiến lược: 1-persistent (rảnh phát ngay), non-persistent (bận thì chờ ngẫu nhiên rồi nghe lại), p-persistent (rảnh phát với xác suất $p$).",
+      "CSMA/CD (Ethernet có dây) nghe kênh khi đang phát: phát hiện xung đột → dừng phát, gửi tín hiệu Jamming báo toàn mạng, rồi chạy lùi nhị phân ngẫu nhiên ($R \\in \\{0..2^K-1\\}$). Wi-Fi 802.11 phải dùng CSMA/CA (tránh xung đột bằng khoảng chờ IFS, bộ đếm Backoff tạm dừng khi kênh bận, và tùy chọn RTS/CTS giải quyết nút ẩn) vì tín hiệu phát quá mạnh che lấp tín hiệu thu và có bài toán trạm ẩn.",
+    ],
+    quickFormulas:
+      "<table><thead><tr><th>Giao thức</th><th>Công thức tính nhanh</th></tr></thead><tbody>" +
+      "<tr><td>Pure ALOHA</td><td>$G = \\lambda \\cdot T_{fr}$; $S = G e^{-2G}$; Khung thành công/s $= S / T_{fr}$</td></tr>" +
+      "<tr><td>Slotted ALOHA</td><td>$S = G e^{-G}$; Khung thành công/s $= S / T_{fr}$</td></tr>" +
+      "<tr><td>Khung tối thiểu CSMA/CD</td><td>$L_{min} = 2 \\cdot R \\cdot T_p$ (đảm bảo phát hiện xung đột trước khi truyền xong khung)</td></tr>" +
+      "<tr><td>Backoff lần xung đột thứ $K$</td><td>Bốc ngẫu nhiên $R \\in \\{0, 1, \\dots, 2^K - 1\\}$, chờ $T_B = R \\times T_{slot}$</td></tr>" +
+      "</tbody></table>",
+    examTraps: [
+      "Nhân nhầm $G$ hai lần khi tính số khung thành công/giây của ALOHA: $S$ là số khung thành công trong 1 $T_{fr}$, nên số khung/giây là $S / T_{fr}$ (với $T_{fr} = L/R$).",
+      "Quên rằng trong CSMA/CA, khi kênh trở nên bận giữa chừng thì bộ đếm Backoff được <strong>đóng băng (tạm dừng)</strong> chứ không reset lại từ đầu.",
+    ],
+  },
+  {
+    topic: "Ethernet và địa chỉ MAC",
+    order: 8,
+    inheritsFrom: "Đóng khung, CRC và CSMA/CD.",
+    corePrinciples: [
+      "Khung Ethernet II chuẩn gồm: Dest MAC (6 B) + Src MAC (6 B) + EtherType (2 B, ví dụ <code>0x0800</code> = IPv4, <code>0x0806</code> = ARP, <code>0x86DD</code> = IPv6) + Payload (46–1500 byte) + FCS/CRC-32 (4 B). Preamble (7 B) + SFD (1 B) thuộc phần đồng bộ tầng Vật lý đứng trước khung.",
+      "Phân loại địa chỉ MAC 48-bit dựa vào <strong>bit thấp nhất (LSB) của byte đầu tiên</strong>: bit này bằng <code>0</code> (chữ số hex thứ 2 là chẵn: 0,2,4,6,8,A,C,E) là <strong>Unicast</strong>; bằng <code>1</code> (hex thứ 2 lẻ) là <strong>Multicast</strong>; toàn <code>FF:FF:FF:FF:FF:FF</code> là <strong>Broadcast</strong>. Địa chỉ MAC nguồn luôn phải là Unicast.",
+      "Ethernet cung cấp dịch vụ tầng liên kết không kết nối và không tin cậy (không tự truyền lại khung hỏng CRC — độ tin cậy do tầng Giao vận TCP lo).",
+      "Trong LAN, ARP phân giải IP → MAC bằng cách gửi gói ARP Request dạng Broadcast (<code>FF:FF:FF:FF:FF:FF</code>) và nhận ARP Reply dạng Unicast.",
+    ],
+    quickFormulas:
+      "<p><strong>Mẹo nhận diện MAC trong 3 giây (nhìn ký tự Hex thứ 2 của byte đầu):</strong></p>" +
+      "<ul><li><code>4<strong>A</strong>:30:...</code> → <code>A</code> (10, chẵn) ⇒ <strong>Unicast</strong></li>" +
+      "<li><code>4<strong>7</strong>:20:...</code> → <code>7</code> (lẻ) ⇒ <strong>Multicast</strong></li>" +
+      "<li><code>FF:FF:FF:FF:FF:FF</code> ⇒ <strong>Broadcast</strong></li></ul>" +
+      "<p><strong>Kích thước khung Ethernet:</strong> Tối thiểu $64\\text{ B}$ (Payload $46\\text{ B}$), tối đa $1518\\text{ B}$ (Payload $1500\\text{ B}$, chưa tính tag VLAN 4 B).</p>",
+    examTraps: [
+      "Nhầm bit đầu tiên (MSB) với bit thấp nhất (LSB) của byte đầu khi xét Unicast/Multicast — phải nhìn chữ số Hex <strong>thứ hai</strong> của byte đầu.",
+      "Nhầm cáp thẳng vs cáp chéo (trên thiết bị cũ không có Auto-MDIX: cùng loại dùng cáp chéo, khác loại dùng cáp thẳng).",
+    ],
+  },
+  {
+    topic: "Switch và chuyển mạch LAN",
+    order: 9,
+    inheritsFrom: "Ethernet, địa chỉ MAC và thiết bị tầng 2.",
+    corePrinciples: [
+      "3 chức năng cốt lõi của Switch tầng 2 / Transparent Bridge: (1) Học địa chỉ MAC (Learning — dựa vào <strong>MAC nguồn</strong> và cổng vào của khung), (2) Chuyển tiếp/Lọc khung (Forwarding/Filtering — dựa vào <strong>MAC đích</strong> tra bảng MAC), (3) Tránh vòng lặp (Loop avoidance bằng STP).",
+      "Xử lý khung tại Switch: Nếu MAC đích có trong bảng và khác cổng vào → gửi duy nhất ra cổng đích (Forward); cùng cổng vào → lọc bỏ (Filter); chưa có trong bảng (Unknown Unicast) hoặc là Broadcast (<code>FF:FF:FF:FF:FF:FF</code>) → phát tràn (Flood) ra mọi cổng trừ cổng vào.",
+      "Chế độ chuyển tiếp Store-and-Forward nhận trọn khung và kiểm tra FCS/CRC trước khi chuyển tiếp nên loại bỏ khung lỗi (khác Cut-through đọc sớm MAC đích). Switch chia mỗi cổng thành 1 <strong>miền xung đột riêng</strong>, nhưng tất cả cổng (khi chưa chia VLAN) vẫn thuộc chung <strong>1 miền quảng bá</strong>.",
+    ],
+    quickFormulas:
+      "<table><thead><tr><th>Thiết bị trung tâm ($k$ máy)</th><th>Số miền xung đột</th><th>Số miền quảng bá</th></tr></thead><tbody>" +
+      "<tr><td>Hub ($k$ cổng)</td><td>$1$</td><td>$1$</td></tr>" +
+      "<tr><td>Switch không VLAN ($k$ cổng)</td><td>$k$</td><td>$1$</td></tr>" +
+      "<tr><td>Router ($k$ cổng nối $k$ mạng)</td><td>$k$</td><td>$k$</td></tr>" +
+      "</tbody></table>",
+    examTraps: [
+      "Nhầm Switch học bảng MAC bằng MAC đích — Switch luôn học bằng <strong>MAC nguồn</strong> và chuyển tiếp dựa vào <strong>MAC đích</strong>.",
+      "Nhầm Switch tầng 2 có thể thay hoàn toàn Router — Switch tầng 2 không định tuyến liên mạng giữa các dải IP khác nhau và không ra Internet độc lập được.",
+    ],
+  },
+  {
+    topic: "WLAN và VLAN",
+    order: 10,
+    inheritsFrom: "CSMA/CA và Switch tầng 2.",
+    corePrinciples: [
+      "VLAN (Virtual LAN — IEEE 802.1Q) chia một Switch vật lý thành nhiều mạng LAN logic tách biệt: cô lập miền quảng bá (giảm nhiễu broadcast), tăng cường bảo mật và linh hoạt gom nhóm người dùng không phụ thuộc vị trí vật lý.",
+      "Mạng không dây Wi-Fi (IEEE 802.11) gồm chế độ Hạ tầng (Infrastructure — qua Access Point) và chế độ Ad-hoc (IBSS — các thiết bị giao tiếp trực tiếp không cần AP).",
+      "Môi trường vô tuyến gặp suy hao theo khoảng cách, nhiễu đồng kênh và truyền đa đường (Multipath propagation — sóng phản xạ đến máy thu theo nhiều đường lệch pha gây mờ tín hiệu/giao thoa). Chỉ số SNR (Signal-to-Noise Ratio) đo tỉ lệ công suất tín hiệu trên công suất nhiễu nền: SNR càng lớn, kênh càng sạch và truyền được tốc độ càng cao.",
+    ],
+    quickFormulas:
+      "<p><strong>Quy tắc VLAN:</strong> Mỗi VLAN tương ứng với <strong>1 miền quảng bá riêng</strong> và thường gắn với <strong>1 mạng con IP riêng</strong>; giao tiếp giữa hai VLAN khác nhau bắt buộc đi qua thiết bị Tầng 3 (Router / Switch L3).</p>",
+    examTraps: [
+      "Nghĩ rằng hai máy khác VLAN cắm trên cùng một Switch tầng 2 có thể ping thẳng nhau mà không cần Router/Switch L3.",
+    ],
+  },
+];

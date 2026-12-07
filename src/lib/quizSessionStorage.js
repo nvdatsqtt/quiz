@@ -3,8 +3,10 @@ export const QUIZ_SESSION_PREFIX = "quiz-progress-v1";
 
 const STUDY_MODES = new Set(["practice", "exam", "flashcard"]);
 const PRACTICE_MODES = new Set(["normal", "unseen", "wrong", "deep_dive"]);
-const SOURCE_FILTERS = new Set(["all", "core", "tier1", "tier4"]);
+const SOURCE_FILTERS = new Set(["all", "core", "tier1", "tier1_2", "tier2", "tier3", "tier4"]);
 const Q_TYPE_FILTERS = new Set(["all", "theory", "calculation", "packet_analysis", "scenario_cli"]);
+const DIFFICULTY_FILTERS = new Set(["all", "easy", "medium", "hard"]);
+const ORDER_MODES = new Set(["progressive", "random"]);
 
 const asFiniteNumber = (value, fallback = 0) => {
   const number = Number(value);
@@ -110,8 +112,12 @@ export function sanitizeQuizSession(value) {
     practiceMode: value.practiceMode,
     selectedQuestionCount: asNonNegativeInt(value.selectedQuestionCount, questionCount),
     selectedChapters: asStringArray(value.selectedChapters),
+    selectedTopics: asStringArray(value.selectedTopics),
     sourceFilter: SOURCE_FILTERS.has(value.sourceFilter) ? value.sourceFilter : "all",
     qTypeFilter: Q_TYPE_FILTERS.has(value.qTypeFilter) ? value.qTypeFilter : "all",
+    difficultyFilter: DIFFICULTY_FILTERS.has(value.difficultyFilter) ? value.difficultyFilter : "all",
+    orderMode: ORDER_MODES.has(value.orderMode) ? value.orderMode : "progressive",
+    cumulativeReview: value.cumulativeReview === true,
     autoNextEnabled: value.autoNextEnabled !== false,
     questionKeys: [...value.questionKeys],
     optionOrders: value.optionOrders.map((options) => [...options]),
@@ -149,8 +155,12 @@ export function createQuizSessionSnapshot(state, now = Date.now()) {
     practiceMode: state.practiceMode,
     selectedQuestionCount: state.selectedQuestionCount,
     selectedChapters: state.selectedChapters,
+    selectedTopics: state.selectedTopics,
     sourceFilter: state.sourceFilter,
     qTypeFilter: state.qTypeFilter,
+    difficultyFilter: state.difficultyFilter,
+    orderMode: state.orderMode,
+    cumulativeReview: state.cumulativeReview,
     autoNextEnabled: state.autoNextEnabled,
     questionKeys: questions.map(questionKey),
     optionOrders: questions.map((question) =>
