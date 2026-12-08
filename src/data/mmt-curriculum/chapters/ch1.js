@@ -25,9 +25,34 @@ export const CH1_TOPICS = [
       "Nhầm lẫn IETF (viết RFC, giao thức Internet) với IEEE (chuẩn phần cứng LAN/WLAN) hoặc ISO (mô hình OSI).",
       "Quên yếu tố thứ ba của giao thức là Định thời (Timing) — giao thức không chỉ quy định cấu trúc gói tin mà còn quy định tốc độ và trình tự trao đổi.",
     ],
+    quickChecks: [
+      {
+        question: "Theo Mục 1 ở trên, ba yếu tố cốt lõi cấu thành một giao thức mạng là gì?",
+        options: [
+          "Cú pháp (Syntax), Ngữ nghĩa (Semantics) và Định thời (Timing)",
+          "Tốc độ, Băng thông và Độ trễ lan truyền",
+          "Địa chỉ MAC, Địa chỉ IP và Số cổng Port",
+          "Máy khách, Máy chủ và Bộ định tuyến",
+        ],
+        answerIndex: 0,
+        explanation: "Mục 1 nêu rõ 3 yếu tố bắt buộc của giao thức: Cú pháp (khuôn dạng), Ngữ nghĩa (ý nghĩa từng trường) và Định thời (khi nào gửi, tốc độ bao nhiêu).",
+      },
+      {
+        question: "Tổ chức nào ban hành loạt tài liệu chuẩn Internet <code>RFC</code> và tổ chức nào chuẩn hóa <code>802.3 / 802.11</code>?",
+        options: [
+          "ISO ban hành RFC; ITU-T chuẩn hóa 802.3/802.11",
+          "IETF ban hành RFC; IEEE chuẩn hóa 802.3/802.11",
+          "IEEE ban hành RFC; IETF chuẩn hóa 802.3/802.11",
+          "ICANN ban hành RFC; ISO chuẩn hóa 802.3/802.11",
+        ],
+        answerIndex: 1,
+        explanation: "Theo bảng Mục 2: IETF phát hành RFC (chuẩn Internet TCP/IP), còn IEEE chuẩn hóa LAN/WLAN (802.3 Ethernet, 802.11 Wi-Fi).",
+      },
+    ],
   },
   {
     topic: "Phân loại mạng và topology",
+    diagramKey: "topology_comparison",
     order: 2,
     inheritsFrom: "Khái niệm mạng máy tính cơ bản.",
     corePrinciples: [
@@ -43,9 +68,29 @@ export const CH1_TOPICS = [
       "Quên chia 2 trong công thức Full Mesh (nhầm $N(N-1)$ với $N(N-1)/2$ khi đề nêu liên kết song công).",
       "Nhầm lẫn điểm yếu của Bus (đứt cáp trục chung) với điểm yếu của Star (hỏng thiết bị trung tâm switch/hub).",
     ],
+    quickChecks: [
+      {
+        question: "Tính nhanh theo công thức Mục 2: Một mạng Full Mesh gồm $N = 5$ nút nối song công cần bao nhiêu liên kết?",
+        options: ["$5$ liên kết", "$10$ liên kết", "$20$ liên kết", "$25$ liên kết"],
+        answerIndex: 1,
+        explanation: "Áp dụng công thức $E = N(N-1)/2 = 5 \\times 4 / 2 = 10$ liên kết (nhớ chia 2 cho liên kết song công).",
+      },
+      {
+        question: "Trong topology Star, sự cố nào khiến toàn bộ các máy trạm mất kết nối với nhau?",
+        options: [
+          "Một dây cáp nối từ một PC bị đứt",
+          "Thiết bị trung tâm (Switch/Hub) bị hỏng hoàn toàn",
+          "Một máy trạm tắt nguồn",
+          "Thay đổi địa chỉ IP của một máy",
+        ],
+        answerIndex: 1,
+        explanation: "Mục 1 nêu rõ: trong Star mọi máy đều đi qua Switch/Hub trung tâm nên thiết bị trung tâm là điểm lỗi đơn.",
+      },
+    ],
   },
   {
     topic: "Thành phần và thiết bị mạng",
+    diagramKey: "device_domains",
     order: 3,
     inheritsFrom: "Phân loại mạng và mô hình phân tầng cơ bản.",
     corePrinciples: [
@@ -64,9 +109,24 @@ export const CH1_TOPICS = [
       "Nhầm Hub với Switch: Hub tầng 1 phát tín hiệu ra tất cả cổng còn lại gây xung đột; Switch tầng 2 học bảng MAC để chuyển riêng tới cổng đích.",
       "Nhầm Router cần xử lý tới tầng Ứng dụng: Router IP thông thường chỉ xử lý tới Tầng 3 (Mạng), không chạy Tầng 4 (Giao vận) hay Tầng 7 (Ứng dụng) cho lưu lượng quá cảnh.",
     ],
+    quickChecks: [
+      {
+        question: "Dựa vào bảng Mục 2, thiết bị nào tách được CẢ miền xung đột lẫn miền quảng bá (Broadcast Domain)?",
+        options: ["Repeater", "Hub", "Switch tầng 2 (không VLAN)", "Router"],
+        answerIndex: 3,
+        explanation: "Router hoạt động ở Tầng 3 (Mạng), xử lý gói IP nên chặn broadcast tầng 2 và tách cả hai miền.",
+      },
+      {
+        question: "Thiết bị đầu cuối sinh/nhận dữ liệu (PC, Router) gọi là gì để phân biệt với Modem (DCE)?",
+        options: ["DTE", "NIC", "NOS", "PDU"],
+        answerIndex: 0,
+        explanation: "Mục 1 nêu rõ: DTE là thiết bị đầu cuối sinh/nhận dữ liệu, còn DCE là thiết bị giao tiếp/điều chế đường truyền.",
+      },
+    ],
   },
   {
     topic: "Môi trường và chế độ truyền dẫn",
+    diagramKey: "duplex_modes",
     order: 4,
     inheritsFrom: "Thành phần phần cứng truyền tin.",
     corePrinciples: [
@@ -82,9 +142,29 @@ export const CH1_TOPICS = [
     examTraps: [
       "Nhầm Half-Duplex chỉ truyền được 1 chiều (thực tế truyền được cả 2 chiều nhưng không đồng thời).",
     ],
+    quickChecks: [
+      {
+        question: "Theo bảng Mục 2, sự khác biệt giữa Half-Duplex và Full-Duplex là gì?",
+        options: [
+          "Half-Duplex chỉ truyền 1 chiều; Full-Duplex truyền 2 chiều",
+          "Cả hai đều truyền 2 chiều, nhưng chỉ Full-Duplex truyền đồng thời cùng lúc",
+          "Half-Duplex nhanh gấp đôi Full-Duplex",
+          "Full-Duplex chỉ dùng cho cáp đồng trục",
+        ],
+        answerIndex: 1,
+        explanation: "Half-Duplex truyền 2 chiều luân phiên (như bộ đàm), còn Full-Duplex truyền và nhận đồng thời trên 2 kênh độc lập.",
+      },
+      {
+        question: "Loại cáp nào miễn nhiễm hoàn toàn với nhiễu điện từ (EMI) và truyền xa nhiều kilômét?",
+        options: ["Cáp xoắn đôi UTP", "Cáp đồng trục", "Cáp quang (Fiber Optic)", "Cáp nối tiếp RS-232"],
+        answerIndex: 2,
+        explanation: "Cáp quang truyền bằng xung ánh sáng nên không bị ảnh hưởng bởi nhiễu điện từ EMI và suy hao rất thấp.",
+      },
+    ],
   },
   {
     topic: "Kỹ thuật chuyển mạch",
+    diagramKey: "switching_comparison",
     order: 5,
     inheritsFrom: "Thành phần thiết bị mạng và đường truyền chia sẻ.",
     corePrinciples: [
@@ -103,9 +183,35 @@ export const CH1_TOPICS = [
       "Nhầm mạng IP dùng chuyển mạch mạch ảo (IP dùng Datagram không kết nối).",
       "Nhầm best-effort là 'chỉ gửi 1 lần rồi bỏ cuộc mọi tầng' — thực chất đó là cam kết ở tầng Mạng IP, còn độ tin cậy do tầng Giao vận TCP đảm nhiệm.",
     ],
+    quickChecks: [
+      {
+        question: "Mạng IP của Internet chuyển tiếp gói tin theo cơ chế nào ở bảng Mục 2?",
+        options: [
+          "Chuyển mạch kênh (Circuit Switching)",
+          "Chuyển mạch gói Datagram (không kết nối)",
+          "Chuyển mạch gói Mạch ảo (Virtual Circuit)",
+          "Chuyển mạch thông báo (Message Switching)",
+        ],
+        answerIndex: 1,
+        explanation: "Mạng IP dùng chuyển mạch gói Datagram: không cần pha thiết lập tuyến trước và mỗi gói được định tuyến độc lập.",
+      },
+      {
+        question: "Kích thước cố định của một tế bào (cell) trong chuyển mạch ATM là bao nhiêu?",
+        options: [
+          "53 byte (5 byte header + 48 byte payload)",
+          "64 byte (18 byte header + 46 byte payload)",
+          "1500 byte (20 byte header + 1480 byte payload)",
+          "Thay đổi linh hoạt từ 20 đến 65535 byte",
+        ],
+        answerIndex: 0,
+        explanation: "Mục 1 nêu rõ: ATM dùng cell cố định 53 byte (5 byte header + 48 byte payload) để chuyển mạch phần cứng rất nhanh.",
+      },
+    ],
   },
   {
     topic: "Kiến trúc phân tầng, OSI và TCP/IP",
+    diagramKey: "osi_tcpip_mapping",
+    images: [{"url":"/images/questions/mmt/tcpip_5_layer_protocols.webp","caption":"Sơ đồ 5 tầng TCP/IP cùng các giao thức đại diện từng tầng","placement":"question"}],
     order: 6,
     inheritsFrom: "Giao thức mạng và nguyên lý chia để trị (modularization).",
     corePrinciples: [
@@ -126,9 +232,29 @@ export const CH1_TOPICS = [
       "Nhầm chức năng Tầng 5 (Phiên: đồng bộ hóa, kiểm soát đối thoại) với Tầng 6 (Trình diễn: mã hóa, nén, chuyển mã ký tự).",
       "Quên rằng 2 tầng Giao vận và Ứng dụng chỉ chạy trên hệ thống đầu cuối (End-hosts), không chạy trên Router lõi thông thường.",
     ],
+    quickChecks: [
+      {
+        question: "Trong mô hình OSI 7 tầng, tầng nào phụ trách mã hóa, nén và chuyển đổi định dạng dữ liệu?",
+        options: ["Tầng 4 (Giao vận)", "Tầng 5 (Phiên)", "Tầng 6 (Trình diễn)", "Tầng 7 (Ứng dụng)"],
+        answerIndex: 2,
+        explanation: "Tầng 6 (Presentation — Trình diễn) lo mã hóa, nén, định dạng; Tầng 5 (Session — Phiên) lo kiểm soát đối thoại và điểm đồng bộ.",
+      },
+      {
+        question: "Tiêu đề do Tầng Giao vận máy A thêm vào sẽ được tầng nào tại máy B đọc và xử lý?",
+        options: [
+          "Tầng Mạng máy B",
+          "Tầng Giao vận máy B (giao tiếp đồng cấp)",
+          "Tầng Ứng dụng máy B",
+          "Router trung gian gần máy B nhất",
+        ],
+        answerIndex: 1,
+        explanation: "Theo nguyên tắc giao tiếp đồng cấp (Peer-to-Peer) ở Mục 1, tầng $k$ máy gửi trao đổi logic trực tiếp với đúng tầng $k$ máy nhận.",
+      },
+    ],
   },
   {
     topic: "Đóng gói, PDU và địa chỉ",
+    diagramKey: "encapsulation_addressing",
     order: 7,
     inheritsFrom: "Kiến trúc phân tầng OSI và TCP/IP.",
     corePrinciples: [
@@ -145,9 +271,34 @@ export const CH1_TOPICS = [
       "Nhầm chiều đóng gói (từ trên xuống: HTTP → TCP → IP → Ethernet Frame) với chiều giải đóng gói (từ dưới lên).",
       "Nhầm lắp ráp dữ liệu phân mảnh/phân đoạn diễn ra tại mỗi router trung gian — thực tế việc lắp ráp lại diễn ra chủ yếu tại <strong>máy đích</strong>.",
     ],
+    quickChecks: [
+      {
+        question: "Tên PDU chuẩn tại Tầng Giao vận (TCP), Tầng Mạng và Tầng Liên kết dữ liệu lần lượt là gì?",
+        options: [
+          "Frame → Packet → Segment",
+          "Segment → Packet → Frame",
+          "Message → Frame → Bit",
+          "Packet → Segment → Frame",
+        ],
+        answerIndex: 1,
+        explanation: "Theo Mục 1: Ứng dụng (Message) → Giao vận TCP (Segment) → Mạng (Packet) → Liên kết dữ liệu (Frame) → Vật lý (Bit).",
+      },
+      {
+        question: "Khi một gói tin đi qua 3 Router trên Internet (không dùng NAT), địa chỉ nào thay đổi ở mỗi chặng?",
+        options: [
+          "Địa chỉ IP nguồn và IP đích thay đổi liên tục",
+          "Số cổng đích thay đổi sau mỗi Router",
+          "Địa chỉ MAC thay đổi theo từng chặng; địa chỉ IP giữ nguyên đầu–cuối",
+          "Cả MAC và IP đều giữ nguyên từ nguồn tới đích",
+        ],
+        answerIndex: 2,
+        explanation: "Theo quy tắc Mục 2: MAC dùng cho truyền chặng kề (hop-by-hop) nên đổi qua mỗi Router, còn IP giữ nguyên đầu–cuối (end-to-end).",
+      },
+    ],
   },
   {
     topic: "Hiệu năng, độ trễ và thông lượng",
+    diagramKey: "nodal_delay_pipeline",
     order: 8,
     inheritsFrom: "Kỹ thuật chuyển mạch gói và kích thước đơn vị dữ liệu.",
     corePrinciples: [
@@ -168,9 +319,24 @@ export const CH1_TOPICS = [
       "Quên nhân 8 khi đề cho kích thước gói/tệp bằng Byte hoặc MB trong khi băng thông cho bằng bps/Mbps.",
       "Nhầm công thức Pipeline $N$ gói qua $M$ chặng thành $N \\times M(d_{trans} + d_{prop})$ (đó là gửi tuần tự không pipeline, phải là $M(d_{trans}+d_{prop}) + (N-1)d_{trans}$).",
     ],
+    quickChecks: [
+      {
+        question: "Tính nhanh theo Mục 2: Gói $L = 1000\\text{ Byte}$ truyền trên liên kết $R = 10\\text{ Mbps}$ có độ trễ truyền dẫn $d_{trans}$ bằng bao nhiêu?",
+        options: ["$0{,}1\\text{ ms}$", "$0{,}8\\text{ ms}$", "$8\\text{ ms}$", "$10\\text{ ms}$"],
+        answerIndex: 1,
+        explanation: "Đổi $L = 1000 \\times 8 = 8000\\text{ bit}$, $R = 10^7\\text{ bps} \\Rightarrow d_{trans} = 8000 / 10^7 = 0{,}0008\\text{ s} = 0{,}8\\text{ ms}$.",
+      },
+      {
+        question: "Một luồng dữ liệu đi nối tiếp qua 3 liên kết có băng thông lần lượt $10\\text{ Mbps}$, $2\\text{ Mbps}$ và $100\\text{ Mbps}$. Thông lượng đầu–cuối tối đa bị giới hạn ở mức nào?",
+        options: ["$100\\text{ Mbps}$", "$37{,}3\\text{ Mbps}$", "$10\\text{ Mbps}$", "$2\\text{ Mbps}$"],
+        answerIndex: 3,
+        explanation: "Thông lượng đầu–cuối bị chặn bởi nút cổ chai: $R_{eff} = \\min(10, 2, 100) = 2\\text{ Mbps}$.",
+      },
+    ],
   },
   {
     topic: "Mô hình ứng dụng mạng",
+    diagramKey: "client_server_vs_p2p",
     order: 9,
     inheritsFrom: "Khái niệm tiến trình mạng và kiến trúc đầu cuối.",
     corePrinciples: [
@@ -188,9 +354,34 @@ export const CH1_TOPICS = [
     examTraps: [
       "Nhầm máy khách luôn phải có IP tĩnh (chỉ máy chủ mới cần IP cố định/tên miền ổn định).",
     ],
+    quickChecks: [
+      {
+        question: "Theo bảng so sánh Mục 2, ưu điểm nổi bật nhất của P2P so với Client–Server khi số người tải tăng đột biến là gì?",
+        options: [
+          "Quản trị và bảo mật tập trung dễ dàng hơn",
+          "Khả năng tự mở rộng cao vì mỗi peer vừa tải vừa chia sẻ băng thông tải lên",
+          "Không cần kết nối Internet vẫn truyền được dữ liệu",
+          "Mọi peer đều bắt buộc có địa chỉ IP tĩnh cố định",
+        ],
+        answerIndex: 1,
+        explanation: "Trong P2P mỗi nút mới vừa tiêu thụ vừa đóng góp băng thông tải lên, giúp hệ thống tự mở rộng thay vì nghẽn tại 1 máy chủ.",
+      },
+      {
+        question: "P2P có cấu trúc (Structured P2P) khắc phục nhược điểm tìm kiếm của P2P không cấu trúc bằng kỹ thuật nào?",
+        options: [
+          "Bảng băm phân tán (DHT)",
+          "Phát tràn gói tin (Flooding) toàn mạng",
+          "Chuyển sang dùng máy chủ trung tâm duy nhất",
+          "Tắt chế độ định tuyến IP",
+        ],
+        answerIndex: 0,
+        explanation: "Mục 1 nêu rõ: Structured P2P tổ chức theo bảng băm phân tán (DHT) giúp định tuyến tìm kiếm nhanh và xác định.",
+      },
+    ],
   },
   {
     topic: "Công cụ mô phỏng và phân tích gói tin",
+    images: [{"url":"/images/questions/mmt/wireshark_tcp_handshake_trace.webp","caption":"Mẫu dấu vết Wireshark bắt tay 3 bước TCP (SYN → SYN-ACK → ACK)","placement":"question"}],
     order: 10,
     inheritsFrom: "Đóng gói PDU qua các tầng OSI/TCP-IP.",
     corePrinciples: [
@@ -202,6 +393,20 @@ export const CH1_TOPICS = [
       "<p><strong>3 vùng Wireshark:</strong> <code>Packet List</code> (trên) → <code>Packet Details</code> (giữa, cấu trúc phân tầng) → <code>Packet Bytes</code> (dưới, Hex/ASCII).</p>",
     examTraps: [
       "Nhầm lệnh <code>ping</code> chạy trên TCP hoặc UDP — <code>ping</code> dùng trực tiếp giao thức <strong>ICMP</strong> ở Tầng Mạng.",
+    ],
+    quickChecks: [
+      {
+        question: "Lệnh <code>ping</code> sử dụng giao thức nào để kiểm tra khả năng tới được máy đích và đo RTT?",
+        options: ["TCP", "UDP", "ICMP", "HTTP"],
+        answerIndex: 2,
+        explanation: "Mục 1 & Mục 3 nhấn mạnh: <code>ping</code> dùng trực tiếp cặp bản tin ICMP Echo Request / Echo Reply ở Tầng Mạng.",
+      },
+      {
+        question: "Trong 3 vùng hiển thị chính của Wireshark (Mục 2), vùng nào hiển thị cây phân tích tiêu đề từng tầng (Ethernet → IP → TCP/UDP)?",
+        options: ["Packet List", "Packet Details", "Packet Bytes", "Status Bar"],
+        answerIndex: 1,
+        explanation: "Packet List liệt kê danh sách gói, Packet Details mở cây tiêu đề từng tầng, còn Packet Bytes hiển thị Hex/ASCII thô.",
+      },
     ],
   },
 ];

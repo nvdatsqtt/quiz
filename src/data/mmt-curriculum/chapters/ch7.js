@@ -6,6 +6,7 @@
 export const CH7_TOPICS = [
   {
     topic: "Tầng vật lý và tín hiệu",
+    diagramKey: "line_coding_waveforms",
     order: 1,
     inheritsFrom: "Chặng 1: Đơn vị Bit, băng thông và độ trễ truyền dẫn.",
     corePrinciples: [
@@ -25,9 +26,29 @@ export const CH7_TOPICS = [
       "Thay thẳng giá trị $\\text{SNR}_{\\text{dB}}$ (ví dụ 30 dB) vào công thức Shannon thay vì đổi sang tỷ số công suất $10^{30/10} = 1000$!",
       "Nhầm tốc độ bit (bit rate, bps) với chiều dài vật lý của bit (bit length, mét).",
     ],
+    quickChecks: [
+      {
+        question: "Tính nhanh theo bảng Mục 2: Một kênh có băng thông $B = 1\\text{ kHz}$ và tỷ số tín hiệu trên nhiễu $\\text{SNR}_{\\text{dB}} = 30\\text{ dB}$. Dung lượng kênh Shannon xấp xỉ bao nhiêu?",
+        options: ["$\\approx 5\\text{ kbps}$", "$\\approx 10\\text{ kbps}$", "$\\approx 30\\text{ kbps}$", "$\\approx 1000\\text{ kbps}$"],
+        answerIndex: 1,
+        explanation: "Đổi $30\\text{ dB} \\Rightarrow \\text{SNR} = 10^{30/10} = 1000$. Theo Shannon: $C = 1000 \\cdot \\log_2(1 + 1000) \\approx 1000 \\times 10 = 10\\text{ kbps}$.",
+      },
+      {
+        question: "Định lý Nyquist ($C = 2B\\log_2 L$) áp dụng cho loại kênh nào và định lý Shannon áp dụng cho loại kênh nào?",
+        options: [
+          "Nyquist cho kênh có nhiễu; Shannon cho kênh không nhiễu",
+          "Nyquist cho kênh không nhiễu; Shannon cho kênh có nhiễu",
+          "Cả hai chỉ áp dụng cho cáp quang",
+          "Cả hai đều không phụ thuộc băng thông $B$",
+        ],
+        answerIndex: 1,
+        explanation: "Mục 1–2: Nyquist xác định giới hạn kênh <strong>không nhiễu</strong> theo số mức $L$; Shannon xác định giới hạn kênh <strong>có nhiễu</strong> theo SNR.",
+      },
+    ],
   },
   {
     topic: "Mã hóa đường truyền",
+    diagramKey: "line_coding_waveforms",
     order: 2,
     inheritsFrom: "Tín hiệu số, tốc độ bit N và băng thông B.",
     corePrinciples: [
@@ -44,9 +65,24 @@ export const CH7_TOPICS = [
     examTraps: [
       "Nhầm Baud rate ($S$, ký hiệu/giây) luôn bằng Bit rate ($N$, bit/giây) — chỉ bằng nhau khi $r = 1$ và $c = 1$; với QAM-16 thì $N = 4S$.",
     ],
+    quickChecks: [
+      {
+        question: "Tính nhanh theo công thức Mục 2: Điều chế <strong>QAM-16</strong> ($r = \\log_2 16 = 4$ bit/ký hiệu) chạy ở tốc độ ký hiệu $S = 1000\\text{ baud}$ đạt tốc độ bit $N$ bằng bao nhiêu?",
+        options: ["$250\\text{ bps}$", "$1000\\text{ bps}$", "$4000\\text{ bps}$", "$16000\\text{ bps}$"],
+        answerIndex: 2,
+        explanation: "Mục 2: $N = S \\times \\log_2 M = 1000 \\times 4 = 4000\\text{ bps}$.",
+      },
+      {
+        question: "Sơ đồ mã hóa đường truyền nào luôn có chuyển mức điện áp ở giữa mỗi chu kỳ bit giúp tự đồng bộ nhịp rất tốt (nhưng tốn gấp đôi băng thông)?",
+        options: ["NRZ-L", "Manchester / Differential Manchester", "Bipolar AMI", "ASK"],
+        answerIndex: 1,
+        explanation: "Mục 1: Manchester luôn chuyển mức giữa mỗi bit ($r = 1/2$) nên tự đồng bộ clock và triệt tiêu thành phần DC.",
+      },
+    ],
   },
   {
     topic: "Phương tiện truyền dẫn",
+    diagramKey: "duplex_modes",
     order: 3,
     inheritsFrom: "Chặng 1: Môi trường truyền có dây và không dây.",
     corePrinciples: [
@@ -63,6 +99,25 @@ export const CH7_TOPICS = [
     examTraps: [
       "Nhầm cáp quang Multi-Mode truyền xa hơn Single-Mode — thực tế <strong>Single-Mode</strong> ít tán sắc nên truyền xa hơn rất nhiều.",
     ],
+    quickChecks: [
+      {
+        question: "Theo bảng Mục 2 & Bẫy Mục 3, loại cáp quang nào có lõi nhỏ (~8–10 $\\mu$m), ít tán sắc và truyền xa hàng chục km?",
+        options: [
+          "Cáp quang Multi-Mode (MMF)",
+          "Cáp quang Single-Mode (SMF)",
+          "Cáp xoắn đôi UTP Cat5e",
+          "Cáp đồng trục",
+        ],
+        answerIndex: 1,
+        explanation: "Single-Mode (SMF) dùng nguồn Laser, lõi nhỏ nên rất ít tán sắc, truyền xa hàng chục km ở mạng WAN.",
+      },
+      {
+        question: "Loại sóng vô tuyến nào có dải $300\\text{ GHz}$–$400\\text{ THz}$, KHÔNG xuyên tường và dùng cho điều khiển tầm ngắn?",
+        options: ["Sóng Radio", "Sóng Vi ba (Microwave)", "Sóng Hồng ngoại (Infrared)", "Sóng vệ tinh băng tần C"],
+        answerIndex: 2,
+        explanation: "Mục 1 & 2: Sóng Hồng ngoại (Infrared) không xuyên tường, phạm vi rất ngắn (điều khiển từ xa/IrDA).",
+      },
+    ],
   },
   {
     topic: "Giao thức vận chuyển bổ trợ",
@@ -77,9 +132,29 @@ export const CH7_TOPICS = [
     examTraps: [
       "Nhầm SCTP là giao thức không tin cậy giống UDP — SCTP truyền tin cậy đầy đủ như TCP nhưng bổ sung đa luồng và đa địa chỉ.",
     ],
+    quickChecks: [
+      {
+        question: "Theo Mục 2, hai tính năng đặc trưng nổi bật nhất giúp SCTP vượt trội TCP về chống nghẽn đầu dòng và dự phòng đường truyền là gì?",
+        options: [
+          "Broadcast và Anycast",
+          "Multi-streaming và Multi-homing",
+          "CSMA/CD và Token Passing",
+          "NAT Overload và Proxy ARP",
+        ],
+        answerIndex: 1,
+        explanation: "Multi-streaming tách nhiều luồng chống Head-of-Line Blocking; Multi-homing gắn nhiều IP dự phòng khi đứt đường.",
+      },
+      {
+        question: "SCTP thiết lập kết nối bằng bắt tay mấy bước (dùng Cookie chống SYN Flood)?",
+        options: ["Không bắt tay (0 bước)", "2 bước", "3 bước", "4 bước"],
+        answerIndex: 3,
+        explanation: "Mục 1–2: SCTP dùng bắt tay <strong>4 bước</strong> có cơ chế Cookie để chống tấn công cạn tài nguyên SYN Flood.",
+      },
+    ],
   },
   {
     topic: "Bảo mật mạng và mật mã",
+    diagramKey: "crypto_signature_ipsec",
     order: 5,
     inheritsFrom: "Chặng 1, 3, 4, 5: Kiến trúc phân tầng và giao thức mạng/giao vận/ứng dụng.",
     corePrinciples: [
@@ -96,6 +171,30 @@ export const CH7_TOPICS = [
     examTraps: [
       "Đảo ngược khóa dùng trong Mã hóa bí mật (Public của <strong>người nhận</strong>) với Chữ ký số (Private của <strong>người gửi</strong>).",
       "Nhầm IPsec AH có mã hóa dữ liệu — chỉ có <strong>ESP</strong> mới cung cấp mã hóa giữ bí mật; AH chỉ xác thực và bảo vệ toàn vẹn.",
+    ],
+    quickChecks: [
+      {
+        question: "Theo bảng Mục 2, để Alice tạo <strong>Chữ ký số</strong> gửi cho Bob thì Alice ký bằng khóa nào và Bob kiểm chứng bằng khóa nào?",
+        options: [
+          "Alice ký bằng Public Key của Bob; Bob kiểm bằng Private Key của Bob",
+          "Alice ký bằng Private Key của Alice; Bob kiểm bằng Public Key của Alice",
+          "Cả hai dùng chung Public Key của Bob",
+          "Alice ký bằng hàm băm không cần khóa",
+        ],
+        answerIndex: 1,
+        explanation: "Chữ ký số: người gửi ký bằng <strong>Private Key của mình</strong>, mọi người kiểm chứng bằng <strong>Public Key của người gửi</strong>.",
+      },
+      {
+        question: "Trong bộ giao thức IPsec ở Tầng Mạng, sự khác biệt chính giữa giao thức <code>AH</code> và <code>ESP</code> là gì?",
+        options: [
+          "AH vừa mã hóa vừa xác thực; ESP chỉ mã hóa",
+          "AH chỉ xác thực và bảo vệ toàn vẹn; ESP cung cấp cả mã hóa bí mật lẫn xác thực",
+          "AH chạy ở Tầng 7; ESP chạy ở Tầng 2",
+          "Cả hai đều không hỗ trợ chế độ Tunnel VPN",
+        ],
+        answerIndex: 1,
+        explanation: "Bẫy Mục 3: Chỉ có <strong>ESP</strong> mã hóa dữ liệu giữ bí mật; <strong>AH</strong> chỉ xác thực nguồn và bảo vệ toàn vẹn.",
+      },
     ],
   },
 ];

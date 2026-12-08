@@ -18,9 +18,30 @@ export const CH2_TOPICS = [
     examTraps: [
       "Nhầm phạm vi Tầng Liên kết (hop-to-hop giữa hai nút liền kề) với Tầng Mạng (host-to-host qua nhiều router).",
     ],
+    quickChecks: [
+      {
+        question: "Theo IEEE 802 (Mục 1–2), Tầng Liên kết Dữ liệu được chia thành hai lớp con nào?",
+        options: ["TCP và UDP", "LLC và MAC", "IP và ARP", "HDLC và PPP"],
+        answerIndex: 1,
+        explanation: "IEEE 802 chia Tầng Liên kết thành lớp con trên LLC (802.2) và lớp con dưới MAC (802.3/802.11).",
+      },
+      {
+        question: "Phạm vi truyền thông chính của Tầng Liên kết Dữ liệu là gì?",
+        options: [
+          "Giữa hai tiến trình trên hai máy khác mạng",
+          "Giữa hai nút kề nhau (hop-to-hop) trên cùng một liên kết vật lý/LAN",
+          "Định tuyến qua nhiều hệ tự trị AS trên Internet",
+          "Mã hóa dữ liệu người dùng cuối ở trình duyệt",
+        ],
+        answerIndex: 1,
+        explanation: "Tầng Liên kết chỉ chuyển Frame giữa hai nút kề nhau (node-to-node / hop-to-hop).",
+      },
+    ],
   },
   {
     topic: "Đóng khung và nhồi bit/byte",
+    diagramKey: "bit_stuffing_flow",
+    images: [{"url":"/images/questions/mmt/bit_stuffing_diagram.webp","caption":"Minh họa chèn bit 0 sau mỗi 5 bit 1 liên tiếp (Bit Stuffing)","placement":"question"}],
     order: 2,
     inheritsFrom: "Tổng quan tầng liên kết và ranh giới khung.",
     corePrinciples: [
@@ -36,9 +57,29 @@ export const CH2_TOPICS = [
       "Quên chèn bit 0 ngay cả khi sau 5 bit 1 vốn đã là bit 0 (quy tắc HDLC luôn chèn 0 sau MỌI cụm 5 bit 1 liên tiếp, kể cả <code>111110</code> phải biến thành <code>1111100</code>!).",
       "Nhồi nhầm vào cả phần cờ đầu/cuối <code>01111110</code> — chỉ nhồi phần dữ liệu, gắn cờ sau cùng.",
     ],
+    quickChecks: [
+      {
+        question: "Áp dụng quy tắc nhồi bit HDLC ở Mục 2 cho chuỗi dữ liệu <code>01111110</code> (chưa gắn cờ), kết quả thu được là gì?",
+        options: ["<code>01111110</code>", "<code>011111010</code>", "<code>011110110</code>", "<code>011111100</code>"],
+        answerIndex: 1,
+        explanation: "Gặp đúng 5 bit 1 liên tiếp (<code>011111</code>) → chèn ngay 1 bit <code>0</code> phía sau rồi giữ tiếp <code>10</code> ⇒ <code>011111010</code>.",
+      },
+      {
+        question: "Trong nhồi bit HDLC, nếu dữ liệu có đoạn <code>111110</code> thì bên gửi xử lý thế nào?",
+        options: [
+          "Giữ nguyên <code>111110</code> vì đã có sẵn bit 0 phía sau",
+          "Vẫn bắt buộc chèn thêm một bit <code>0</code> thành <code>1111100</code>",
+          "Xóa bớt một bit 1 thành <code>11110</code>",
+          "Đảo toàn bộ bit thành <code>000001</code>",
+        ],
+        answerIndex: 1,
+        explanation: "Bẫy Mục 3: Quy tắc HDLC luôn chèn bit 0 sau MỌI cụm 5 bit 1 liên tiếp để bên nhận giải nhồi không bị mất bit 0 gốc.",
+      },
+    ],
   },
   {
     topic: "HDLC và PPP",
+    images: [{"url":"/images/questions/mmt/hdlc_frame_format.webp","caption":"Cấu trúc chuẩn của khung HDLC (Flag · Address · Control · Data · FCS · Flag)","placement":"question"}],
     order: 3,
     inheritsFrom: "Đóng khung hướng bit và liên kết điểm–điểm.",
     corePrinciples: [
@@ -53,6 +94,25 @@ export const CH2_TOPICS = [
       "</tbody></table>",
     examTraps: [
       "Nhầm vai trò LCP (tầng liên kết) với NCP/IPCP (cấu hình tầng mạng IP).",
+    ],
+    quickChecks: [
+      {
+        question: "Theo bảng Mục 2, thành phần nào trong PPP đảm nhiệm việc đàm phán địa chỉ IP ở Tầng Mạng?",
+        options: ["LCP", "PAP", "CHAP", "NCP (cụ thể là IPCP)"],
+        answerIndex: 3,
+        explanation: "LCP thiết lập liên kết tầng 2, PAP/CHAP xác thực, còn NCP (như IPCP) cấu hình tham số Tầng Mạng (IP).",
+      },
+      {
+        question: "HDLC phân loại khung theo trường Control thành ba nhóm nào?",
+        options: [
+          "Khung I (Information), S (Supervisory) và U (Unnumbered)",
+          "Khung A (Address), B (Broadcast) và C (Control)",
+          "Khung SYN, ACK và FIN",
+          "Khung Unicast, Multicast và Broadcast",
+        ],
+        answerIndex: 0,
+        explanation: "Mục 1 nêu rõ 3 loại khung HDLC: I (mang dữ liệu), S (điều khiển luồng/lỗi) và U (quản lý liên kết).",
+      },
     ],
   },
   {
@@ -76,9 +136,29 @@ export const CH2_TOPICS = [
       "Nhầm $d_{min} = 4$ sửa được 2 bit — thực tế $\\lfloor(4-1)/2\\rfloor = 1$ bit (chỉ sửa được 2 bit khi $d_{min} \\ge 5$!).",
       "Quên rằng nếu lỗi biến từ mã hợp lệ này thành một từ mã hợp lệ khác (ví dụ lỗi 2 bit trên mã $d_{min}=2$), bộ giải mã sẽ chấp nhận nhầm là không có lỗi.",
     ],
+    quickChecks: [
+      {
+        question: "Tính nhanh theo công thức Mục 2: Một mã khối có $d_{min} = 4$ đảm bảo phát hiện tối đa mấy bit lỗi và sửa tối đa mấy bit lỗi?",
+        options: [
+          "Phát hiện $4$ bit, sửa $2$ bit",
+          "Phát hiện $3$ bit, sửa $1$ bit",
+          "Phát hiện $3$ bit, sửa $2$ bit",
+          "Phát hiện $2$ bit, sửa $1$ bit",
+        ],
+        answerIndex: 1,
+        explanation: "Áp dụng công thức: phát hiện $t = d_{min} - 1 = 3$ bit; sửa $s = \\lfloor(4-1)/2\\rfloor = 1$ bit.",
+      },
+      {
+        question: "Khoảng cách Hamming giữa hai từ mã <code>10101</code> và <code>11110</code> bằng bao nhiêu?",
+        options: ["$2$", "$3$", "$4$", "$5$"],
+        answerIndex: 1,
+        explanation: "XOR hai chuỗi: <code>10101 ⊕ 11110 = 01011</code> có đúng $3$ bit 1 ⇒ khoảng cách Hamming bằng $3$.",
+      },
+    ],
   },
   {
     topic: "CRC và checksum",
+    diagramKey: "crc_division_flow",
     order: 5,
     inheritsFrom: "Phát hiện lỗi khối và phép toán modulo-2 (XOR).",
     corePrinciples: [
@@ -97,9 +177,29 @@ export const CH2_TOPICS = [
       "Gắn nhầm $r+1$ số 0 thay vì $r$ số 0 (bộ chia 4 bit <code>1011</code> có bậc $r = 3$, chỉ gắn 3 số 0 và FCS dài 3 bit).",
       "Quên cộng dồn bit nhớ tràn (wrap-around carry) về bit thấp nhất khi tính Internet Checksum bù 1.",
     ],
+    quickChecks: [
+      {
+        question: "Khi tính CRC với đa thức sinh $G(x) = x^3 + x + 1$ (<code>1011</code>), bên gửi phải gắn thêm bao nhiêu bit <code>0</code> vào cuối dữ liệu trước khi chia?",
+        options: ["$2$ bit", "$3$ bit", "$4$ bit", "$5$ bit"],
+        answerIndex: 1,
+        explanation: "Đa thức bậc $r = 3$ (dài $r+1 = 4$ bit) nên chỉ gắn đúng $r = 3$ bit <code>0</code> và phần dư FCS dài $3$ bit.",
+      },
+      {
+        question: "Tại bên nhận CRC, nếu chia từ mã nhận được cho $G(x)$ ra phần dư (syndrome) bằng <code>0</code> thì kết luận thế nào?",
+        options: [
+          "Chắc chắn khung bị lỗi và phải hủy bỏ",
+          "Chấp nhận khung (không phát hiện thấy lỗi)",
+          "Đảo toàn bộ bit dữ liệu rồi mới giao lên tầng trên",
+          "Yêu cầu gửi lại toàn bộ cửa sổ ngay lập tức",
+        ],
+        answerIndex: 1,
+        explanation: "Mục 1 nêu rõ: syndrome bằng 0 thì chấp nhận khung; syndrome khác 0 thì chắc chắn có lỗi và hủy khung.",
+      },
+    ],
   },
   {
     topic: "Điều khiển luồng và ARQ",
+    diagramKey: "arq_sliding_window",
     order: 6,
     inheritsFrom: "Chặng 1 ($d_{trans}, d_{prop}$) và phát hiện lỗi khung.",
     corePrinciples: [
@@ -119,9 +219,29 @@ export const CH2_TOPICS = [
       "Nhầm cửa sổ tối đa của GBN ($2^m - 1$) với SR ($2^{m-1}$): với $m = 4$ bit thì GBN là $15$, SR là $8$.",
       "Quên quy ước ACK tích lũy trong GBN: nếu ACK 2 bị mất nhưng ACK 3 đến trước khi hết timeout thì khung 2 vẫn được hiểu là đã nhận thành công.",
     ],
+    quickChecks: [
+      {
+        question: "Tính nhanh theo bảng Mục 2: Với trường số thứ tự $m = 3$ bit, cửa sổ gửi tối đa $W_s$ của Go-Back-N và Selective Repeat lần lượt là bao nhiêu?",
+        options: ["$8$ và $4$", "$7$ và $4$", "$7$ và $7$", "$4$ và $2$"],
+        answerIndex: 1,
+        explanation: "GBN: $2^3 - 1 = 7$; Selective Repeat: $2^{3-1} = 2^2 = 4$.",
+      },
+      {
+        question: "Go-Back-N xử lý khung đến sai thứ tự khác Selective Repeat ở điểm nào?",
+        options: [
+          "GBN có cửa sổ nhận $W_r = 1$ nên hủy khung sai thứ tự; SR đệm lại để ghép khi khung thiếu tới",
+          "SR hủy mọi khung sai thứ tự còn GBN đệm lại",
+          "Cả hai đều có cửa sổ nhận $W_r = 1$",
+          "Cả hai đều không dùng số thứ tự khung",
+        ],
+        answerIndex: 0,
+        explanation: "Theo Mục 1–2: GBN giữ $W_r = 1$ (chỉ nhận đúng thứ tự), còn SR có $W_r = W_s > 1$ nên đệm các khung đến sớm.",
+      },
+    ],
   },
   {
     topic: "Đa truy cập kênh truyền",
+    diagramKey: "csma_cd_vs_ca",
     order: 7,
     inheritsFrom: "Chế độ truyền bán song công và độ trễ lan truyền $T_p$.",
     corePrinciples: [
@@ -141,9 +261,29 @@ export const CH2_TOPICS = [
       "Nhân nhầm $G$ hai lần khi tính số khung thành công/giây của ALOHA: $S$ là số khung thành công trong 1 $T_{fr}$, nên số khung/giây là $S / T_{fr}$ (với $T_{fr} = L/R$).",
       "Quên rằng trong CSMA/CA, khi kênh trở nên bận giữa chừng thì bộ đếm Backoff được <strong>đóng băng (tạm dừng)</strong> chứ không reset lại từ đầu.",
     ],
+    quickChecks: [
+      {
+        question: "Tính nhanh theo công thức Mục 2: Mạng CSMA/CD có $R = 10\\text{ Mbps}$ và thời gian lan truyền một chiều $T_p = 25{,}6\\,\\mu\\text{s}$. Kích thước khung tối thiểu $L_{min}$ là bao nhiêu?",
+        options: ["$256\\text{ bit}$", "$512\\text{ bit}$ ($64\\text{ byte}$)", "$1024\\text{ bit}$", "$1500\\text{ byte}$"],
+        answerIndex: 1,
+        explanation: "$L_{min} = 2 \\cdot R \\cdot T_p = 2 \\times 10^7 \\times 25{,}6 \\times 10^{-6} = 512\\text{ bit} = 64\\text{ byte}$.",
+      },
+      {
+        question: "Trong CSMA/CA (Wi-Fi 802.11), khi bộ đếm Backoff đang đếm ngược mà kênh truyền trở nên bận thì trạm xử lý thế nào?",
+        options: [
+          "Đóng băng (tạm dừng) bộ đếm và đếm tiếp khi kênh rảnh lại",
+          "Reset bộ đếm về 0 và phát ngay lập tức",
+          "Gửi tín hiệu Jamming rồi tắt card Wi-Fi",
+          "Tăng gấp đôi kích thước khung dữ liệu",
+        ],
+        answerIndex: 0,
+        explanation: "Bẫy Mục 3: CSMA/CA tạm dừng (freeze) bộ đếm Backoff khi kênh bận để công bằng, không reset lại từ đầu.",
+      },
+    ],
   },
   {
     topic: "Ethernet và địa chỉ MAC",
+    diagramKey: "ethernet_frame_mac",
     order: 8,
     inheritsFrom: "Đóng khung, CRC và CSMA/CD.",
     corePrinciples: [
@@ -162,9 +302,29 @@ export const CH2_TOPICS = [
       "Nhầm bit đầu tiên (MSB) với bit thấp nhất (LSB) của byte đầu khi xét Unicast/Multicast — phải nhìn chữ số Hex <strong>thứ hai</strong> của byte đầu.",
       "Nhầm cáp thẳng vs cáp chéo (trên thiết bị cũ không có Auto-MDIX: cùng loại dùng cáp chéo, khác loại dùng cáp thẳng).",
     ],
+    quickChecks: [
+      {
+        question: "Áp dụng mẹo 3 giây ở Mục 2: Hai địa chỉ MAC <code>4A:30:10:21:10:1A</code> và <code>47:20:1B:2E:08:EE</code> lần lượt thuộc loại nào?",
+        options: [
+          "Multicast và Unicast",
+          "Unicast và Multicast",
+          "Cả hai đều là Unicast",
+          "Unicast và Broadcast",
+        ],
+        answerIndex: 1,
+        explanation: "Nhìn ký tự Hex thứ 2 của byte đầu: <code>A</code> (=10, chẵn) ⇒ Unicast; <code>7</code> (lẻ) ⇒ Multicast.",
+      },
+      {
+        question: "Giá trị trường EtherType <code>0x0800</code> trong khung Ethernet II cho biết phần tải bên trong là gói tin của giao thức nào?",
+        options: ["ARP", "IPv4", "IPv6", "STP"],
+        answerIndex: 1,
+        explanation: "Mục 1 nêu rõ: <code>0x0800</code> = IPv4, <code>0x0806</code> = ARP, <code>0x86DD</code> = IPv6.",
+      },
+    ],
   },
   {
     topic: "Switch và chuyển mạch LAN",
+    diagramKey: "switch_vlan_trunk",
     order: 9,
     inheritsFrom: "Ethernet, địa chỉ MAC và thiết bị tầng 2.",
     corePrinciples: [
@@ -182,9 +342,34 @@ export const CH2_TOPICS = [
       "Nhầm Switch học bảng MAC bằng MAC đích — Switch luôn học bằng <strong>MAC nguồn</strong> và chuyển tiếp dựa vào <strong>MAC đích</strong>.",
       "Nhầm Switch tầng 2 có thể thay hoàn toàn Router — Switch tầng 2 không định tuyến liên mạng giữa các dải IP khác nhau và không ra Internet độc lập được.",
     ],
+    quickChecks: [
+      {
+        question: "Theo bảng Mục 2: Một Switch tầng 2 không chia VLAN nối 8 máy tính vào 8 cổng riêng sẽ tạo ra bao nhiêu miền xung đột và bao nhiêu miền quảng bá?",
+        options: [
+          "$1$ miền xung đột, $1$ miền quảng bá",
+          "$8$ miền xung đột, $1$ miền quảng bá",
+          "$1$ miền xung đột, $8$ miền quảng bá",
+          "$8$ miền xung đột, $8$ miền quảng bá",
+        ],
+        answerIndex: 1,
+        explanation: "Mỗi cổng Switch là 1 miền xung đột riêng ($8$), nhưng khi chưa chia VLAN tất cả cổng thuộc chung $1$ miền quảng bá.",
+      },
+      {
+        question: "Switch tầng 2 học ánh xạ địa chỉ MAC vào bảng chuyển mạch bằng trường nào của khung nhận được?",
+        options: [
+          "Địa chỉ MAC đích và cổng ra",
+          "Địa chỉ MAC nguồn và cổng vào",
+          "Địa chỉ IP nguồn và TTL",
+          "Trường FCS cuối khung",
+        ],
+        answerIndex: 1,
+        explanation: "Mục 1 & Mục 3: Switch luôn học bảng MAC bằng <strong>MAC nguồn + cổng vào</strong>, và tra bảng để chuyển tiếp bằng <strong>MAC đích</strong>.",
+      },
+    ],
   },
   {
     topic: "WLAN và VLAN",
+    diagramKey: "switch_vlan_trunk",
     order: 10,
     inheritsFrom: "CSMA/CA và Switch tầng 2.",
     corePrinciples: [
@@ -196,6 +381,25 @@ export const CH2_TOPICS = [
       "<p><strong>Quy tắc VLAN:</strong> Mỗi VLAN tương ứng với <strong>1 miền quảng bá riêng</strong> và thường gắn với <strong>1 mạng con IP riêng</strong>; giao tiếp giữa hai VLAN khác nhau bắt buộc đi qua thiết bị Tầng 3 (Router / Switch L3).</p>",
     examTraps: [
       "Nghĩ rằng hai máy khác VLAN cắm trên cùng một Switch tầng 2 có thể ping thẳng nhau mà không cần Router/Switch L3.",
+    ],
+    quickChecks: [
+      {
+        question: "Theo quy tắc Mục 2, để hai máy tính thuộc hai VLAN khác nhau trên cùng một Switch tầng 2 giao tiếp được với nhau thì cần thiết bị nào?",
+        options: [
+          "Một Hub tầng 1",
+          "Thiết bị Tầng 3 (Router hoặc Switch Layer 3)",
+          "Một dây cáp chéo nối hai cổng Switch",
+          "Không cần thêm gì, Switch tầng 2 tự chuyển thẳng",
+        ],
+        answerIndex: 1,
+        explanation: "Mỗi VLAN là một miền quảng bá và mạng con IP tách biệt nên liên thông giữa các VLAN bắt buộc qua thiết bị Tầng 3.",
+      },
+      {
+        question: "Mạng Wi-Fi mà các thiết bị giao tiếp trực tiếp không cần Access Point (AP) gọi là chế độ gì?",
+        options: ["Infrastructure", "Ad-hoc (IBSS)", "VLAN Trunk", "Full Mesh có dây"],
+        answerIndex: 1,
+        explanation: "Mục 1 phân biệt: chế độ Hạ tầng (Infrastructure) dùng AP, còn chế độ Ad-hoc (IBSS) kết nối trực tiếp không cần AP.",
+      },
     ],
   },
 ];

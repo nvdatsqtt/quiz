@@ -25,9 +25,29 @@ export const CH6_TOPICS = [
       "Nhầm <code>ip a</code> hoặc <code>ifconfig</code> trên Linux hiển thị luôn Default Gateway — phải dùng <code>ip route</code> (hoặc <code>route -n</code>).",
       "Nhầm <code>traceroute</code> mặc định trên Linux dùng ICMP giống Windows <code>tracert</code> — mặc định Linux dùng UDP cổng cao (từ 33434 trở đi).",
     ],
+    quickChecks: [
+      {
+        question: "Theo bảng Mục 2 & Bẫy Mục 3, trên Linux để xem <strong>Default Gateway</strong> cần dùng lệnh nào?",
+        options: ["<code>ip a</code>", "<code>ifconfig</code>", "<code>ip route</code>", "<code>arp -a</code>"],
+        answerIndex: 2,
+        explanation: "<code>ip a</code> / <code>ifconfig</code> chỉ hiện IP và Subnet Mask; muốn xem Default Gateway trên Linux phải dùng <code>ip route</code>.",
+      },
+      {
+        question: "Lệnh <code>traceroute</code> mặc định trên Linux và <code>tracert</code> trên Windows sử dụng giao thức thăm dò nào lần lượt?",
+        options: [
+          "Đều mặc định dùng ICMP",
+          "Linux mặc định dùng UDP cổng cao; Windows mặc định dùng ICMP",
+          "Linux mặc định dùng TCP cổng 80; Windows dùng UDP",
+          "Cả hai đều dùng ARP Broadcast",
+        ],
+        answerIndex: 1,
+        explanation: "Bảng Mục 2: Windows <code>tracert</code> dùng ICMP Echo, còn Linux <code>traceroute</code> mặc định dùng UDP cổng cao.",
+      },
+    ],
   },
   {
     topic: "Wireshark và phân tích gói tin",
+    images: [{"url":"/images/questions/mmt/wireshark_stevens_graph_1.webp","caption":"Đồ thị Time-Sequence (Stevens) trong Wireshark — Mẫu 1","placement":"question"},{"url":"/images/questions/mmt/wireshark_stevens_graph_2.webp","caption":"Đồ thị Time-Sequence (Stevens) trong Wireshark — Mẫu 2 (phát hiện mất gói & truyền lại)","placement":"question"}],
     order: 2,
     inheritsFrom: "Chặng 1, 3, 4, 5: Cấu trúc Header Ethernet, IP, TCP, UDP, DNS, HTTP.",
     corePrinciples: [
@@ -40,9 +60,34 @@ export const CH6_TOPICS = [
     examTraps: [
       "Dùng dấu <code>=</code> đơn thay vì <code>==</code> trong Display Filter của Wireshark.",
     ],
+    quickChecks: [
+      {
+        question: "Cú pháp Display Filter nào trong Wireshark đúng để chỉ hiển thị các gói DNS hoặc HTTP của máy <code>192.168.1.5</code> (theo Mục 2)?",
+        options: [
+          "<code>(dns || http) &amp;&amp; ip.addr == 192.168.1.5</code>",
+          "<code>(dns or http) and ip.addr = 192.168.1.5</code>",
+          "<code>tcp port 53 or 80 host 192.168.1.5</code>",
+          "<code>filter: dns, http, 192.168.1.5</code>",
+        ],
+        answerIndex: 0,
+        explanation: "Display Filter dùng toán tử <code>==</code>, <code>&amp;&amp;</code>, <code>||</code> (không dùng dấu <code>=</code> đơn như bẫy Mục 3).",
+      },
+      {
+        question: "Trong Wireshark, ba gói đầu tiên của một phiên bắt tay TCP thành công hiển thị chuỗi cờ theo thứ tự nào?",
+        options: [
+          "<code>[SYN] → [ACK] → [FIN]</code>",
+          "<code>[SYN] → [SYN, ACK] → [ACK]</code>",
+          "<code>[ACK] → [SYN] → [SYN, ACK]</code>",
+          "<code>[SYN, ACK] → [SYN] → [ACK]</code>",
+        ],
+        answerIndex: 1,
+        explanation: "Mục 1: Bắt tay 3 bước TCP luôn theo thứ tự <code>[SYN]</code> → <code>[SYN, ACK]</code> → <code>[ACK]</code>.",
+      },
+    ],
   },
   {
     topic: "VLAN, chuyển mạch và topo mạng",
+    diagramKey: "switch_vlan_trunk",
     order: 3,
     inheritsFrom: "Chặng 2: Switch tầng 2, bảng MAC và VLAN 802.1Q.",
     corePrinciples: [
@@ -55,9 +100,29 @@ export const CH6_TOPICS = [
     examTraps: [
       "Nhầm chức năng STP (chống vòng lặp tầng 2 trên Switch) với giao thức định tuyến OSPF/RIP ở tầng 3.",
     ],
+    quickChecks: [
+      {
+        question: "Giao thức Spanning Tree Protocol (STP) trên Switch giải quyết vấn đề cốt lõi nào?",
+        options: [
+          "Cấp phát địa chỉ IP động cho máy trạm",
+          "Ngăn chặn vòng lặp tầng 2 (Layer 2 Loop) gây bão quảng bá trên đường dự phòng",
+          "Định tuyến gói tin IP giữa các mạng khác nhau",
+          "Mã hóa dữ liệu truyền trên cổng Trunk",
+        ],
+        answerIndex: 1,
+        explanation: "Mục 1: STP (802.1D) khóa (Blocking) các cổng dự phòng để triệt tiêu vòng lặp tầng 2 và bão broadcast.",
+      },
+      {
+        question: "Loại cổng Switch nào dùng để nối hai Switch với nhau nhằm vận chuyển đồng thời lưu lượng của nhiều VLAN (gắn thẻ 802.1Q)?",
+        options: ["Cổng Access", "Cổng Trunk", "Cổng Console", "Cổng Loopback"],
+        answerIndex: 1,
+        explanation: "Cổng Access chỉ gắn 1 VLAN nối PC, còn cổng Trunk (IEEE 802.1Q) vận chuyển nhiều VLAN giữa các Switch/Router.",
+      },
+    ],
   },
   {
     topic: "Cisco IOS, định tuyến và NAT",
+    diagramKey: "cisco_ios_stp",
     order: 4,
     inheritsFrom: "Chặng 3: Định tuyến tĩnh/động, Default Route và NAT Overload.",
     corePrinciples: [
@@ -74,6 +139,30 @@ export const CH6_TOPICS = [
       "</tbody></table>",
     examTraps: [
       "Quên rằng <code>running-config</code> lưu trên RAM sẽ mất sạch sau khi khởi động lại nếu không chạy <code>copy running-config startup-config</code>.",
+    ],
+    quickChecks: [
+      {
+        question: "Theo bảng Mục 2, lệnh nào ở dấu nhắc <code>Router#</code> lưu cấu hình đang chạy trong RAM vào NVRAM để không bị mất khi tắt điện?",
+        options: [
+          "<code>show running-config</code>",
+          "<code>copy running-config startup-config</code>",
+          "<code>configure terminal</code>",
+          "<code>show ip route</code>",
+        ],
+        answerIndex: 1,
+        explanation: "<code>running-config</code> nằm trên RAM (mất khi khởi động lại), cần chạy <code>copy running-config startup-config</code> để ghi xuống NVRAM.",
+      },
+      {
+        question: "Trình tự 3 dấu nhắc chế độ dòng lệnh Cisco IOS từ quyền thấp lên quyền cấu hình toàn cục là gì?",
+        options: [
+          "<code>Router#</code> → <code>Router&gt;</code> → <code>Router(config)#</code>",
+          "<code>Router&gt;</code> → <code>Router#</code> → <code>Router(config)#</code>",
+          "<code>Router(config)#</code> → <code>Router#</code> → <code>Router&gt;</code>",
+          "<code>Router%</code> → <code>Router@</code> → <code>Router#</code>",
+        ],
+        answerIndex: 1,
+        explanation: "Mục 1: User EXEC (<code>&gt;</code>) → lệnh <code>enable</code> vào Privileged EXEC (<code>#</code>) → lệnh <code>conf t</code> vào Global Config (<code>(config)#</code>).",
+      },
     ],
   },
 ];

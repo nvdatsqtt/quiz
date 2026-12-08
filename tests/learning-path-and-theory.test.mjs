@@ -1,10 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import {
   MMT_CURRICULUM,
   getCurriculumForSubject,
   getTopicTheory,
 } from "../src/data/mmt-curriculum/index.js";
+import {
+  DIAGRAM_KEYS,
+  DIAGRAM_KEY_SET,
+} from "../src/data/mmt-curriculum/diagrams/diagramKeys.js";
 import {
   buildStudySessionQuestions,
   computeRoadmapProgress,
@@ -34,6 +40,23 @@ test("MMT curriculum covers all 7 chapters and 52 topics with complete theory & 
       const combined = [t.inheritsFrom, ...t.corePrinciples, t.quickFormulas, ...t.examTraps].join(" ");
       const inlineDollars = (combined.replace(/\$\$[\s\S]+?\$\$/g, "").match(/(?<!\\)\$/g) || []).length;
       assert.equal(inlineDollars % 2, 0, `Lệch cặp dấu $ KaTeX tại chuyên đề: ${t.topic}`);
+
+      // Kiểm tra bộ câu hỏi kiểm tra nhanh (quickChecks) bắt buộc cho mỗi chuyên đề
+      assert.ok(Array.isArray(t.quickChecks) && t.quickChecks.length >= 2, `Thiếu quickChecks ở ${t.topic}`);
+      for (const [qcIdx, qc] of t.quickChecks.entries()) {
+        assert.ok(typeof qc.question === "string" && qc.question.trim().length > 10, `Câu hỏi quickCheck #${qcIdx + 1} rỗng ở ${t.topic}`);
+        assert.ok(Array.isArray(qc.options) && qc.options.length === 4, `quickCheck #${qcIdx + 1} phải có đủ 4 phương án ở ${t.topic}`);
+        assert.equal(new Set(qc.options).size, 4, `Trùng phương án quickCheck #${qcIdx + 1} ở ${t.topic}`);
+        assert.ok(
+          Number.isInteger(qc.answerIndex) && qc.answerIndex >= 0 && qc.answerIndex < qc.options.length,
+          `answerIndex không hợp lệ ở quickCheck #${qcIdx + 1} của ${t.topic}`
+        );
+        assert.ok(typeof qc.explanation === "string" && qc.explanation.trim().length > 10, `Thiếu giải thích quickCheck #${qcIdx + 1} ở ${t.topic}`);
+
+        const qcCombined = [qc.question, ...qc.options, qc.explanation].join(" ");
+        const qcInlineDollars = (qcCombined.replace(/\$\$[\s\S]+?\$\$/g, "").match(/(?<!\\)\$/g) || []).length;
+        assert.equal(qcInlineDollars % 2, 0, `Lệch cặp dấu $ KaTeX ở quickCheck #${qcIdx + 1} của ${t.topic}`);
+      }
     }
   }
 
@@ -148,4 +171,53 @@ test("computeRoadmapProgress tracks theory read & recommends next unmastered top
   assert.equal(progress.recommendedStep.chapter, ch1);
   assert.equal(progress.recommendedStep.topic, t2);
   assert.equal(progress.recommendedStep.isTheoryRead, false);
+});
+
+test("Toàn bộ 30 diagramKey và đường dẫn hình .webp trong 7 chương đều hợp lệ và tồn tại trên đĩa", () => {
+  assert.equal(DIAGRAM_KEYS.length, 30, "Phải có đủ 30 sơ đồ SVG kỹ thuật");
+
+  // Kiểm tra 30 khóa trong DIAGRAM_KEYS đều được khai báo trong các tệp diagrams/*.jsx
+  const diagramsDir = path.resolve(process.cwd(), "src/data/mmt-curriculum/diagrams");
+  const jsxSources = fs
+    .readdirSync(diagramsDir)
+    .filter((f) => f.endsWith(".jsx"))
+    .map((f) => fs.readFileSync(path.join(diagramsDir, f), "utf8"))
+    .join("\n");
+
+  for (const key of DIAGRAM_KEYS) {
+    const keyRegex = new RegExp(`\\b${key}\\s*:\\s*\\{`);
+    assert.ok(keyRegex.test(jsxSources), `Không tìm thấy định nghĩa SVG cho khóa sơ đồ "${key}"`);
+  }
+
+  let topicsWithVisuals = 0;
+  let totalImagesChecked = 0;
+  const usedDiagramKeys = new Set();
+
+  for (const stage of MMT_CURRICULUM) {
+    for (const t of stage.topics) {
+      let hasVisual = false;
+      if (t.diagramKey) {
+        hasVisual = true;
+        assert.ok(
+          DIAGRAM_KEY_SET.has(t.diagramKey),
+          `diagramKey "${t.diagramKey}" tại chuyên đề "${t.topic}" không có trong DIAGRAM_KEYS`
+        );
+        usedDiagramKeys.add(t.diagramKey);
+      }
+      if (Array.isArray(t.images) && t.images.length > 0) {
+        hasVisual = true;
+        for (const img of t.images) {
+          assert.ok(typeof img.url === "string" && img.url.startsWith("/"), `URL ảnh không hợp lệ ở ${t.topic}`);
+          const diskPath = path.resolve(process.cwd(), "public", img.url.replace(/^\//, ""));
+          assert.ok(fs.existsSync(diskPath), `Không tìm thấy tệp ảnh trên đĩa: ${diskPath}`);
+          totalImagesChecked += 1;
+        }
+      }
+      if (hasVisual) topicsWithVisuals += 1;
+    }
+  }
+
+  assert.ok(topicsWithVisuals >= 40, `Số chuyên đề có minh họa trực quan quá ít (${topicsWithVisuals})`);
+  assert.ok(totalImagesChecked >= 14, `Chưa tận dụng đủ hình minh họa .webp (${totalImagesChecked})`);
+  assert.equal(usedDiagramKeys.size, DIAGRAM_KEYS.length, "Có sơ đồ SVG được tạo nhưng chưa gắn vào chuyên đề nào");
 });

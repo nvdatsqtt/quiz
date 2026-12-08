@@ -6,6 +6,8 @@
 export const CH4_TOPICS = [
   {
     topic: "Tổng quan tầng giao vận, cổng và socket",
+    diagramKey: "demux_udp_vs_tcp",
+    images: [{"url":"/images/questions/mmt/transport_vs_network_domain.webp","caption":"Phân biệt phạm vi giao tiếp của Tầng Giao vận (tiến trình–tiến trình) và Tầng Mạng (máy–máy)","placement":"question"}],
     order: 1,
     inheritsFrom: "Chặng 1 & 3: Địa chỉ IP (host-to-host) và đóng gói Segment/Datagram.",
     corePrinciples: [
@@ -22,9 +24,34 @@ export const CH4_TOPICS = [
     examTraps: [
       "Nhầm TCP và UDP tách kênh giống nhau — chỉ có TCP mới phân biệt bằng đầy đủ bộ 4 (4-tuple).",
     ],
+    quickChecks: [
+      {
+        question: "Theo bảng Mục 2, Socket TCP tách kênh (Demultiplexing) dựa trên thông tin nào?",
+        options: [
+          "Chỉ dựa vào số cổng đích (Destination Port)",
+          "Bộ 2: (IP đích, Port đích)",
+          "Bộ 4: (IP nguồn, Port nguồn, IP đích, Port đích)",
+          "Địa chỉ MAC nguồn và MAC đích",
+        ],
+        answerIndex: 2,
+        explanation: "TCP định danh mỗi kết nối bằng đầy đủ bộ 4 (4-tuple), còn UDP chưa kết nối chỉ dùng bộ 2 (IP đích, Port đích).",
+      },
+      {
+        question: "Số cổng (Port Number) ở Tầng Giao vận dài bao nhiêu bit và dải Well-known Ports nằm trong khoảng nào?",
+        options: [
+          "$8$ bit; $0$–$255$",
+          "$16$ bit; $0$–$1023$",
+          "$32$ bit; $1024$–$49151$",
+          "$16$ bit; $49152$–$65535$",
+        ],
+        answerIndex: 1,
+        explanation: "Mục 1 nêu rõ: Port dài $16$ bit ($0..65535$), trong đó Well-known Ports là $0..1023$.",
+      },
+    ],
   },
   {
     topic: "UDP: cấu trúc, checksum và ứng dụng",
+    images: [{"url":"/images/questions/mmt/udp_header_format.webp","caption":"Cấu trúc Header UDP 8 Byte (Source Port, Dest Port, Length, Checksum)","placement":"question"},{"url":"/images/questions/mmt/udp_datagram_structure.webp","caption":"Cấu trúc đầy đủ của gói UDP Datagram","placement":"question"}],
     order: 2,
     inheritsFrom: "Số cổng 16-bit và Internet Checksum bù 1 (Chặng 2).",
     corePrinciples: [
@@ -40,9 +67,34 @@ export const CH4_TOPICS = [
     examTraps: [
       "Quên trừ 8 byte tiêu đề UDP khi tính kích thước phần dữ liệu (Payload) từ trường Length.",
     ],
+    quickChecks: [
+      {
+        question: "Tính nhanh theo Mục 2: Một gói UDP có trường <code>Length = 28</code> byte. Phần dữ liệu tải (UDP Payload) dài bao nhiêu byte và bắt đầu ở byte thứ mấy?",
+        options: [
+          "$28$ byte, bắt đầu ở byte thứ $1$",
+          "$20$ byte, bắt đầu ở byte thứ $9$",
+          "$20$ byte, bắt đầu ở byte thứ $8$",
+          "$8$ byte, bắt đầu ở byte thứ $21$",
+        ],
+        answerIndex: 1,
+        explanation: "Header UDP cố định $8$ byte (byte 1–8) ⇒ $\\text{Payload} = 28 - 8 = 20$ byte và bắt đầu từ byte thứ $9$.",
+      },
+      {
+        question: "Nhóm ứng dụng nào sau đây phù hợp với UDP hơn TCP?",
+        options: [
+          "Truyền tệp FTP và giao dịch ngân hàng trực tuyến",
+          "Quản trị từ xa SSH và gửi thư SMTP",
+          "DNS, DHCP và gọi thoại VoIP thời gian thực",
+          "Tải trang Web HTTPS cần đủ 100% byte",
+        ],
+        answerIndex: 2,
+        explanation: "Mục 1: UDP không bắt tay, trễ thấp nên phù hợp DNS, DHCP, VoIP, Video Streaming.",
+      },
+    ],
   },
   {
     topic: "TCP: segment, số thứ tự và cờ điều khiển",
+    diagramKey: "tcp_header_handshake",
     order: 3,
     inheritsFrom: "UDP Header và truyền theo luồng byte.",
     corePrinciples: [
@@ -60,9 +112,25 @@ export const CH4_TOPICS = [
       "Nhầm TCP đánh số thứ tự theo từng gói tin (segment) — TCP đánh số theo từng <strong>byte</strong> trong luồng dữ liệu.",
       "Đổi nhầm nhị phân 16 bit cổng đích (ví dụ <code>0000 0000 0001 1001</code> $= 16 + 8 + 1 = 25$ → SMTP).",
     ],
+    quickChecks: [
+      {
+        question: "Tính nhanh theo bảng Mục 2: Trường <code>Data Offset</code> của TCP Header mang giá trị nhị phân <code>0111</code> ($= 7$). Chiều dài TCP Header bằng bao nhiêu byte?",
+        options: ["$7$ byte", "$14$ byte", "$20$ byte", "$28$ byte"],
+        answerIndex: 3,
+        explanation: "Chiều dài TCP Header $= \\text{Data Offset} \\times 4 = 7 \\times 4 = 28$ byte.",
+      },
+      {
+        question: "Bên gửi truyền segment TCP có <code>Seq = 1000</code> mang $500$ byte dữ liệu. Nếu nhận trọn vẹn, bên nhận trả <code>Ack</code> bằng bao nhiêu?",
+        options: ["$1001$", "$1499$", "$1500$", "$500$"],
+        answerIndex: 2,
+        explanation: "TCP đánh số theo từng byte: $\\text{Ack} = \\text{Seq} + \\text{Payload} = 1000 + 500 = 1500$ (byte kế tiếp đang mong đợi).",
+      },
+    ],
   },
   {
     topic: "TCP: thiết lập và đóng kết nối",
+    diagramKey: "tcp_header_handshake",
+    images: [{"url":"/images/questions/mmt/wireshark_tcp_handshake_trace.webp","caption":"Dấu vết Wireshark quá trình bắt tay 3 bước TCP thực tế","placement":"question"}],
     order: 4,
     inheritsFrom: "Cờ SYN, ACK, FIN và số thứ tự Seq/Ack.",
     corePrinciples: [
@@ -76,9 +144,29 @@ export const CH4_TOPICS = [
     examTraps: [
       "Quên tăng <code>Ack</code> thêm 1 cho gói <code>SYN</code> và <code>FIN</code> dù phần payload bằng 0 byte.",
     ],
+    quickChecks: [
+      {
+        question: "Trong bắt tay 3 bước TCP, Client gửi gói <code>SYN</code> có <code>Seq = 100</code> (0 byte payload). Gói <code>SYN+ACK</code> của Server sẽ mang giá trị <code>Ack</code> bằng bao nhiêu?",
+        options: ["$100$", "$101$", "$0$", "$102$"],
+        answerIndex: 1,
+        explanation: "Bẫy Mục 3: Cờ <code>SYN</code> (và <code>FIN</code>) tiêu tốn $1$ số thứ tự ảo nên $\\text{Ack} = 100 + 1 = 101$.",
+      },
+      {
+        question: "Bên chủ động đóng kết nối TCP đi vào trạng thái <code>TIME_WAIT</code> trong $2\\text{MSL}$ nhằm mục đích chính nào?",
+        options: [
+          "Tăng tốc độ truyền dữ liệu cho kết nối mới",
+          "Kịp gửi lại ACK cuối nếu bị mất và để các segment trễ của kết nối cũ biến mất khỏi mạng",
+          "Đợi Router cập nhật lại bảng định tuyến OSPF",
+          "Giải phóng địa chỉ IP về lại máy chủ DHCP",
+        ],
+        answerIndex: 1,
+        explanation: "Mục 1 nêu rõ 2 lý do cốt lõi của trạng thái <code>TIME_WAIT</code> ($2\\text{MSL}$) tại bên chủ động đóng.",
+      },
+    ],
   },
   {
     topic: "TCP: truyền tin cậy và ước lượng RTT",
+    images: [{"url":"/images/questions/mmt/tcp_rto_vs_fast_retransmit.webp","caption":"So sánh truyền lại do hết giờ (RTO Timeout) và Truyền lại nhanh (Fast Retransmit khi nhận 3 Dup ACKs)","placement":"question"}],
     order: 5,
     inheritsFrom: "Cơ chế ARQ (Chặng 2) và RTT (Chặng 1).",
     corePrinciples: [
@@ -95,9 +183,34 @@ export const CH4_TOPICS = [
     examTraps: [
       "Dùng nhầm <code>EstimatedRTT</code> MỚI thay vì <code>EstimatedRTT</code> CŨ khi tính <code>DevRTT</code> — đây là lỗi tính lệch RTO phổ biến nhất!",
     ],
+    quickChecks: [
+      {
+        question: "Theo công thức RFC 6298 ở Mục 2–3, khi có mẫu <code>SampleRTT</code> mới, ta tính <code>DevRTT</code> mới bằng giá trị <code>EstimatedRTT</code> nào?",
+        options: [
+          "Dùng <code>EstimatedRTT</code> <strong>cũ</strong> trước khi cập nhật <code>EstimatedRTT</code> mới",
+          "Phải tính <code>EstimatedRTT</code> mới trước rồi mới thay vào <code>DevRTT</code>",
+          "Không cần dùng <code>EstimatedRTT</code>, chỉ lấy <code>SampleRTT / 4</code>",
+          "Luôn đặt cố định <code>DevRTT = 0</code>",
+        ],
+        answerIndex: 0,
+        explanation: "Bẫy Mục 3: Theo đúng thứ tự RFC 6298, bước 1 phải tính $\\text{DevRTT}_{\\text{mới}}$ bằng $\\text{EstimatedRTT}_{\\text{cũ}}$.",
+      },
+      {
+        question: "Cơ chế Fast Retransmit trong TCP được kích hoạt ngay lập tức khi bên gửi nhận được tín hiệu nào?",
+        options: [
+          "Đúng 1 gói ACK mới",
+          "3 gói ACK trùng lặp (Triple Duplicate ACKs)",
+          "Cờ PSH từ máy nhận",
+          "Gói ICMP Echo Reply",
+        ],
+        answerIndex: 1,
+        explanation: "Mục 1: Nhận 3 ACK trùng lặp kích hoạt Fast Retransmit truyền lại ngay segment bị mất mà không cần chờ hết RTO.",
+      },
+    ],
   },
   {
     topic: "TCP: kiểm soát luồng",
+    images: [{"url":"/images/questions/mmt/tcp_flow_rwnd.webp","caption":"Cơ chế cửa sổ nhận rwnd chống tràn bộ đệm bên thu trong TCP","placement":"question"}],
     order: 6,
     inheritsFrom: "Điều khiển luồng và bộ đệm nhận (Chặng 2).",
     corePrinciples: [
@@ -112,9 +225,30 @@ export const CH4_TOPICS = [
     examTraps: [
       "Nhầm lẫn mục đích của Kiểm soát luồng (bảo vệ máy nhận qua <code>rwnd</code>) với Kiểm soát tắc nghẽn (bảo vệ mạng lõi qua <code>cwnd</code>).",
     ],
+    quickChecks: [
+      {
+        question: "Tính nhanh theo Mục 2: Bên nhận quảng bá <code>rwnd = 4000</code> byte và bên gửi đang có $1500$ byte đang bay chưa được ACK. Bên gửi được phép gửi thêm tối đa bao nhiêu byte?",
+        options: ["$5500$ byte", "$4000$ byte", "$2500$ byte", "$1500$ byte"],
+        answerIndex: 2,
+        explanation: "Số byte gửi thêm tối đa $= \\text{rwnd} - \\text{đang bay} = 4000 - 1500 = 2500$ byte.",
+      },
+      {
+        question: "Khi bên nhận báo <code>rwnd = 0</code>, bên gửi xử lý thế nào để tránh bế tắc (deadlock) nếu gói mở lại cửa sổ bị mất?",
+        options: [
+          "Đóng ngay kết nối TCP bằng cờ RST",
+          "Định kỳ gửi gói thăm dò 1 byte (Zero Window Probe / Persist Timer)",
+          "Bỏ qua <code>rwnd = 0</code> và tiếp tục gửi toàn tốc độ",
+          "Chuyển sang giao thức UDP",
+        ],
+        answerIndex: 1,
+        explanation: "Mục 1 nêu rõ: Bên gửi dùng Persist Timer gửi gói thăm dò 1 byte định kỳ để hỏi lại kích thước <code>rwnd</code> mới.",
+      },
+    ],
   },
   {
     topic: "TCP: kiểm soát tắc nghẽn",
+    diagramKey: "tcp_congestion_reno",
+    images: [{"url":"/images/questions/mmt/tcp_congestion_cwnd.webp","caption":"Diễn biến cửa sổ tắc nghẽn cwnd qua các pha Slow Start và Congestion Avoidance","placement":"question"}],
     order: 7,
     inheritsFrom: "Kiểm soát luồng rwnd và Fast Retransmit.",
     corePrinciples: [
@@ -130,6 +264,30 @@ export const CH4_TOPICS = [
     examTraps: [
       "Đọc kỹ đề hỏi giá trị <code>cwnd</code> <strong>ngay khi vào Fast Recovery (trước New ACK)</strong> ($ssthresh + 3\\text{ MSS}$) hay <strong>sau khi nhận New ACK (thoát Fast Recovery)</strong> ($ssthresh$).",
       "Nhầm TCP Tahoe (luôn đưa $cwnd$ về $1\\text{ MSS}$ kể cả khi có 3 DupACK) với TCP Reno (dùng Fast Recovery giữ $cwnd$ ở mức $ssthresh$).",
+    ],
+    quickChecks: [
+      {
+        question: "Tính nhanh theo bảng Mục 2: TCP Reno đang có <code>cwnd = 8000</code> byte ($\\text{MSS} = 1000\\text{ B}$) và xảy ra <strong>Timeout</strong>. Giá trị <code>ssthresh</code> và <code>cwnd</code> mới lần lượt là bao nhiêu?",
+        options: [
+          "<code>ssthresh = 4000</code>, <code>cwnd = 1000</code> (1 MSS)",
+          "<code>ssthresh = 4000</code>, <code>cwnd = 4000</code>",
+          "<code>ssthresh = 8000</code>, <code>cwnd = 1000</code>",
+          "<code>ssthresh = 4000</code>, <code>cwnd = 7000</code>",
+        ],
+        answerIndex: 0,
+        explanation: "Khi Timeout (nghẽn nặng): $ssthresh = cwnd / 2 = 4000$ byte và $cwnd$ hạ về $1\\text{ MSS} = 1000$ byte (quay lại Slow Start).",
+      },
+      {
+        question: "Trong giai đoạn Congestion Avoidance (AIMD, khi $cwnd \\ge ssthresh$), tốc độ tăng của <code>cwnd</code> sau mỗi RTT (không mất gói) là bao nhiêu?",
+        options: [
+          "Tăng gấp đôi ($\\times 2$)",
+          "Tăng tuyến tính thêm $+1\\text{ MSS}$ mỗi RTT",
+          "Giữ nguyên không đổi",
+          "Giảm đi một nửa mỗi RTT",
+        ],
+        answerIndex: 1,
+        explanation: "Mục 1: Slow Start tăng gấp đôi mỗi RTT, còn Congestion Avoidance (AIMD) tăng tuyến tính $+1\\text{ MSS}$ mỗi RTT.",
+      },
     ],
   },
 ];

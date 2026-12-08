@@ -1,24 +1,35 @@
 "use client";
 
 /**
- * Module Giao diện Bước 1: Nền tảng Lý thuyết & Bảng Công thức Giải nhanh
+ * Module Giao diện Bước 1: Nền tảng Lý thuyết, Bảng Công thức Giải nhanh & Kiểm tra Nhanh (Quick Check)
  * cho toàn bộ 7 Chương · 52 Chuyên đề môn Mạng Máy tính.
- * Hỗ trợ đánh dấu tiến độ đọc lý thuyết, nhảy thẳng tới chuyên đề đang làm và chuyển sang Bước 2 luyện câu hỏi.
+ * Thiết kế tối ưu diện tích đọc hữu ích (1 thanh điều hướng mỏng gọn, mục lục ẩn/hiện linh hoạt)
+ * và xác nhận nắm vững chủ động thông qua câu hỏi trực tiếp ngay sau mỗi phần lý thuyết.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  FaArrowLeft,
+  FaArrowRight,
+  FaBars,
   FaBookOpen,
+  FaCalculator,
   FaCheckCircle,
   FaExclamationTriangle,
   FaLink,
   FaPlay,
+  FaProjectDiagram,
+  FaRedo,
   FaSearch,
   FaTimes,
-  FaCalculator,
+  FaTimesCircle,
 } from "react-icons/fa";
 import RichContent from "@/components/RichContent";
+import TheoryDiagram from "@/components/TheoryDiagram";
+import QuestionImageGallery from "@/components/QuestionImageGallery";
 import { makeTopicReadKey } from "@/lib/learningPath";
+
+const OPTION_LETTERS = ["A", "B", "C", "D"];
 
 export default function TheoryStudyModal({
   isOpen,
@@ -36,6 +47,16 @@ export default function TheoryStudyModal({
   const [activeTopicName, setActiveTopicName] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [showChapterMasterSheet, setShowChapterMasterSheet] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  // Lưu lựa chọn kiểm tra nhanh theo từng chuyên đề: { [readKey]: { [qIdx]: selectedOptIdx } }
+  const [checkSelections, setCheckSelections] = useState({});
+  const mainScrollRef = useRef(null);
+
+  // Tự động đóng sidebar trên màn hình nhỏ (< 768px) để dành 100% chiều rộng cho vùng đọc
+  useEffect(() => {
+    if (!isOpen || typeof window === "undefined") return;
+    setSidebarOpen(window.innerWidth >= 1024);
+  }, [isOpen]);
 
   // Đồng bộ chặng & chuyên đề đang chọn mỗi khi mở Modal theo ngữ cảnh hiện tại
   useEffect(() => {
@@ -57,6 +78,13 @@ export default function TheoryStudyModal({
     setActiveStageNum(defaultStage.stage);
     setActiveTopicName(defaultStage.topics[0]?.topic || "");
   }, [isOpen, curriculum, initialChapter, initialTopic]);
+
+  // Cuộn vùng đọc lên đầu mỗi khi chuyển chuyên đề hoặc mở bảng công thức chương
+  useEffect(() => {
+    if (mainScrollRef.current) {
+      mainScrollRef.current.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, [activeStageNum, activeTopicName, showChapterMasterSheet]);
 
   const activeStage = useMemo(() => {
     return curriculum.find((c) => c.stage === activeStageNum) || curriculum[0] || null;
@@ -88,6 +116,30 @@ export default function TheoryStudyModal({
     );
   }, [activeStage, activeTopicName, filteredTopics]);
 
+  // Danh sách phẳng toàn bộ 52 chuyên đề theo đúng thứ tự cuốn chiếu để điều hướng Trước / Tiếp liền mạch
+  const flatSequence = useMemo(() => {
+    const list = [];
+    for (const st of curriculum) {
+      for (const t of st.topics || []) {
+        list.push({ stage: st.stage, chapter: st.chapter, topic: t.topic });
+      }
+    }
+    return list;
+  }, [curriculum]);
+
+  const currentFlatIndex = useMemo(() => {
+    if (!activeStage || !activeTopicData) return -1;
+    return flatSequence.findIndex(
+      (item) => item.stage === activeStage.stage && item.topic === activeTopicData.topic
+    );
+  }, [flatSequence, activeStage, activeTopicData]);
+
+  const prevStep = currentFlatIndex > 0 ? flatSequence[currentFlatIndex - 1] : null;
+  const nextStep =
+    currentFlatIndex >= 0 && currentFlatIndex < flatSequence.length - 1
+      ? flatSequence[currentFlatIndex + 1]
+      : null;
+
   if (!isOpen || !activeStage) return null;
 
   const activeStageProgress = stageProgressMap.get(activeStage.stage);
@@ -95,294 +147,522 @@ export default function TheoryStudyModal({
     ? makeTopicReadKey(activeStage.chapter, activeTopicData.topic)
     : "";
   const isCurrentTopicRead = Boolean(readTopicsMap[currentReadKey]);
+  const quickChecks = activeTopicData?.quickChecks || [];
+  const topicSelections = checkSelections[currentReadKey] || {};
+
+  const correctCheckCount = quickChecks.reduce((acc, qc, idx) => {
+    return acc + (topicSelections[idx] === qc.answerIndex ? 1 : 0);
+  }, 0);
+  const allChecksPassed = quickChecks.length > 0 && correctCheckCount === quickChecks.length;
+
+  const handleNavigateFlat = (step) => {
+    if (!step) return;
+    setActiveStageNum(step.stage);
+    setActiveTopicName(step.topic);
+    setShowChapterMasterSheet(false);
+  };
+
+  // Xử lý khi học viên chọn đáp án cho một câu hỏi kiểm tra nhanh
+  const handleSelectQuickCheck = (qIdx, optIdx) => {
+    if (!currentReadKey) return;
+    const nextTopicSel = { ...topicSelections, [qIdx]: optIdx };
+    setCheckSelections((prev) => ({ ...prev, [currentReadKey]: nextTopicSel }));
+
+    // Tự động ghi nhận đã nắm vững lý thuyết ngay khi trả lời đúng đủ 100% câu kiểm tra nhanh
+    const nextCorrectCount = quickChecks.reduce((acc, qc, idx) => {
+      return acc + (nextTopicSel[idx] === qc.answerIndex ? 1 : 0);
+    }, 0);
+    if (
+      quickChecks.length > 0 &&
+      nextCorrectCount === quickChecks.length &&
+      !isCurrentTopicRead &&
+      onToggleReadTopic
+    ) {
+      onToggleReadTopic(activeStage.chapter, activeTopicData.topic, true);
+    }
+  };
+
+  const handleResetQuickChecks = () => {
+    if (!currentReadKey) return;
+    setCheckSelections((prev) => {
+      const next = { ...prev };
+      delete next[currentReadKey];
+      return next;
+    });
+  };
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4"
+      className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-[2px] flex items-center justify-center p-0 sm:p-2"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
-        className="bg-white w-full max-w-6xl max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
+        className="bg-white w-screen h-[100dvh] sm:w-[98vw] sm:h-[96vh] max-w-[1600px] sm:rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header Modal */}
-        <div className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4 bg-gradient-to-r from-blue-700 via-indigo-700 to-slate-900 text-white shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-              <FaBookOpen className="text-lg text-amber-300" />
-            </div>
-            <div className="min-w-0">
-              <h3 className="font-black text-base sm:text-lg leading-tight truncate">
-                Bước 1: Nền tảng Lý thuyết &amp; Công thức Giải nhanh
-              </h3>
-              <p className="text-xs text-blue-100 font-medium truncate">
-                {inQuizQuickLookup
-                  ? "Chế độ tra cứu nhanh nguyên lý & công thức khi luyện tập"
-                  : `7 Chặng Cuốn Chiếu · 52 Chuyên đề — Đã nắm lý thuyết ${roadmapProgress?.overallTheoryPct ?? 0}%`}
-              </p>
-            </div>
+        {/* THANH ĐIỀU HƯỚNG DUY NHẤT SIÊU GỌN (46px) — Giải phóng tối đa chiều cao vùng đọc */}
+        <header className="min-h-[46px] px-2.5 py-1.5 sm:px-3.5 bg-slate-900 text-white border-b border-slate-800 flex items-center gap-2 shrink-0">
+          {/* Nút ẩn/hiện Mục lục */}
+          <button
+            type="button"
+            onClick={() => setSidebarOpen((prev) => !prev)}
+            aria-label={sidebarOpen ? "Ẩn mục lục chuyên đề" : "Hiện mục lục chuyên đề"}
+            title={sidebarOpen ? "Ẩn mục lục để đọc rộng toàn màn hình" : "Mở mục lục chuyên đề"}
+            className={`h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0 ${
+              sidebarOpen
+                ? "bg-slate-700 text-white hover:bg-slate-600"
+                : "bg-blue-600 text-white hover:bg-blue-500"
+            }`}
+          >
+            <FaBars className="text-[11px]" />
+            <span className="hidden sm:inline">{sidebarOpen ? "Ẩn mục lục" : "Mục lục"}</span>
+          </button>
+
+          {/* Dropdown chọn 7 Chặng — thay thế hoàn toàn thanh cuộn ngang chiếm chỗ */}
+          <div className="min-w-0 flex-1 max-w-md">
+            <select
+              aria-label="Chọn chặng lý thuyết"
+              value={activeStage.stage}
+              onChange={(e) => {
+                const nextNum = Number(e.target.value);
+                const target = curriculum.find((c) => c.stage === nextNum);
+                if (target) {
+                  setActiveStageNum(target.stage);
+                  setActiveTopicName(target.topics[0]?.topic || "");
+                  setShowChapterMasterSheet(false);
+                }
+              }}
+              className="h-8 w-full px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-white outline-none focus:ring-2 focus:ring-blue-500 truncate"
+            >
+              {curriculum.map((st) => {
+                const prog = stageProgressMap.get(st.stage);
+                const suffix = prog ? ` (${prog.theoryReadCount}/${prog.theoryTotalCount})` : "";
+                return (
+                  <option key={st.stage} value={st.stage}>
+                    {st.shortTitle}
+                    {suffix}
+                  </option>
+                );
+              })}
+            </select>
           </div>
+
+          {/* Điều hướng nhanh Trước / Tiếp */}
+          <div className="hidden md:flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              disabled={!prevStep}
+              onClick={() => handleNavigateFlat(prevStep)}
+              title="Chuyên đề trước"
+              className="h-8 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-xs font-bold flex items-center gap-1 transition"
+            >
+              <FaArrowLeft className="text-[10px]" />
+              <span className="hidden lg:inline">Trước</span>
+            </button>
+            <span className="px-1.5 text-[11px] font-bold text-slate-300 tabular-nums">
+              {activeTopicData ? `${activeTopicData.order}/${activeStage.topics.length}` : ""}
+            </span>
+            <button
+              type="button"
+              disabled={!nextStep}
+              onClick={() => handleNavigateFlat(nextStep)}
+              title="Chuyên đề tiếp theo"
+              className="h-8 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-xs font-bold flex items-center gap-1 transition"
+            >
+              <span className="hidden lg:inline">Tiếp</span>
+              <FaArrowRight className="text-[10px]" />
+            </button>
+          </div>
+
+          {/* Nút bật/tắt Bảng Công thức Tổng hợp Chương */}
+          <button
+            type="button"
+            onClick={() => setShowChapterMasterSheet((prev) => !prev)}
+            className={`h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0 ${
+              showChapterMasterSheet
+                ? "bg-amber-500 text-slate-950"
+                : "bg-slate-800 text-amber-300 hover:bg-slate-700 border border-slate-700"
+            }`}
+            title={`Bảng Công thức Tổng hợp Chặng ${activeStage.stage}`}
+          >
+            <FaCalculator className="text-[11px]" />
+            <span className="hidden sm:inline">
+              {showChapterMasterSheet ? "Về bài học" : "Công thức chương"}
+            </span>
+          </button>
+
+          {/* Tiến độ gọn & Nút đóng */}
+          {!inQuizQuickLookup && (
+            <span className="hidden xl:inline-flex items-center px-2 py-1 rounded-md bg-slate-800 text-[11px] font-bold text-emerald-300 tabular-nums shrink-0">
+              Đã nắm {roadmapProgress?.overallTheoryPct ?? 0}%
+            </span>
+          )}
           <button
             type="button"
             onClick={onClose}
             aria-label="Đóng cửa sổ lý thuyết"
-            className="w-10 h-10 rounded-full hover:bg-white/20 flex items-center justify-center transition shrink-0"
+            className="w-8 h-8 rounded-lg hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition shrink-0"
           >
             <FaTimes />
           </button>
-        </div>
+        </header>
 
-        {/* Thanh chọn 7 Chặng cuốn chiếu */}
-        <div className="px-3 py-2.5 sm:px-6 bg-slate-100 border-b border-slate-200 overflow-x-auto shrink-0">
-          <div className="flex gap-2 min-w-max">
-            {curriculum.map((st) => {
-              const prog = stageProgressMap.get(st.stage);
-              const isSelected = st.stage === activeStage.stage;
-              return (
-                <button
-                  key={st.stage}
-                  type="button"
-                  onClick={() => {
-                    setActiveStageNum(st.stage);
-                    setActiveTopicName(st.topics[0]?.topic || "");
-                    setShowChapterMasterSheet(false);
-                  }}
-                  className={`px-3 py-2 rounded-xl text-xs font-black border transition flex items-center gap-1.5 ${
-                    isSelected
-                      ? "bg-blue-700 text-white border-blue-700 shadow-sm"
-                      : "bg-white text-slate-700 border-slate-200 hover:border-blue-400"
-                  }`}
-                >
-                  <span>{st.shortTitle}</span>
-                  {prog && (
-                    <span
-                      className={`text-[10px] px-1.5 py-0.5 rounded-full ${
-                        isSelected
-                          ? "bg-white/20 text-white"
-                          : prog.theoryReadCount === prog.theoryTotalCount
-                          ? "bg-emerald-100 text-emerald-700"
-                          : "bg-slate-100 text-slate-500"
-                      }`}
-                    >
-                      {prog.theoryReadCount}/{prog.theoryTotalCount}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        {/* THÂN MODAL: Vùng đọc rộng rãi, Mục lục gọn có thể ẩn hoàn toàn */}
+        <div className="flex-1 min-h-0 flex relative overflow-hidden">
+          {/* Backdrop cho drawer trên mobile */}
+          {sidebarOpen && (
+            <div
+              className="fixed inset-0 z-20 bg-slate-900/40 md:hidden"
+              onClick={() => setSidebarOpen(false)}
+            />
+          )}
 
-        {/* Thân Modal: 2 cột trên Laptop, xếp dọc trên Mobile */}
-        <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
-          {/* Cột trái: Danh sách chuyên đề con trong Chương */}
-          <aside className="w-full md:w-72 lg:w-80 border-b md:border-b-0 md:border-r border-slate-200 bg-slate-50/70 flex flex-col shrink-0 max-h-52 md:max-h-none">
-            <div className="p-3 border-b border-slate-200 space-y-2">
-              <div className="relative">
-                <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Tìm chuyên đề / công thức..."
-                  className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-blue-500"
-                />
+          {/* Mục lục chuyên đề (Desktop: cột gọn 240px có thể ẩn; Mobile: slide-over drawer) */}
+          {sidebarOpen && (
+            <aside className="absolute md:static inset-y-0 left-0 z-30 w-64 md:w-60 lg:w-64 border-r border-slate-200 bg-slate-50 flex flex-col shrink-0 shadow-xl md:shadow-none">
+              <div className="p-2 border-b border-slate-200">
+                <div className="relative">
+                  <FaSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-[11px]" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Lọc chuyên đề..."
+                    className="w-full pl-7 pr-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-800 outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowChapterMasterSheet((prev) => !prev)}
-                className={`w-full py-2 px-3 rounded-xl text-xs font-black border flex items-center justify-center gap-1.5 transition ${
-                  showChapterMasterSheet
-                    ? "bg-amber-500 text-white border-amber-500"
-                    : "bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100"
-                }`}
-              >
-                <FaCalculator />
-                {showChapterMasterSheet
-                  ? "Quay lại chi tiết chuyên đề"
-                  : `Bảng Công thức Tổng hợp Chặng ${activeStage.stage}`}
-              </button>
-            </div>
 
-            <div className="overflow-y-auto p-2 space-y-1 flex-1">
-              {filteredTopics.map((t) => {
-                const rKey = makeTopicReadKey(activeStage.chapter, t.topic);
-                const isRead = Boolean(readTopicsMap[rKey]);
-                const isCurr = !showChapterMasterSheet && activeTopicData?.topic === t.topic;
-                const tProg = activeStageProgress?.topicsProgress?.find((x) => x.topic === t.topic);
-                return (
-                  <button
-                    key={t.topic}
-                    type="button"
-                    onClick={() => {
-                      setActiveTopicName(t.topic);
-                      setShowChapterMasterSheet(false);
-                    }}
-                    className={`w-full text-left px-3 py-2.5 rounded-xl border text-xs transition flex items-start gap-2 ${
-                      isCurr
-                        ? "bg-blue-600 text-white border-blue-600 shadow-sm"
-                        : "bg-white text-slate-700 border-slate-200 hover:border-blue-300"
-                    }`}
-                  >
-                    <span
-                      className={`mt-0.5 text-[11px] font-black shrink-0 ${
-                        isCurr ? "text-amber-300" : isRead ? "text-emerald-600" : "text-slate-400"
+              <nav className="overflow-y-auto p-1.5 space-y-1 flex-1" aria-label="Danh sách chuyên đề">
+                {filteredTopics.map((t) => {
+                  const rKey = makeTopicReadKey(activeStage.chapter, t.topic);
+                  const isRead = Boolean(readTopicsMap[rKey]);
+                  const isCurr = !showChapterMasterSheet && activeTopicData?.topic === t.topic;
+                  const tProg = activeStageProgress?.topicsProgress?.find((x) => x.topic === t.topic);
+                  return (
+                    <button
+                      key={t.topic}
+                      type="button"
+                      onClick={() => {
+                        setActiveTopicName(t.topic);
+                        setShowChapterMasterSheet(false);
+                        if (typeof window !== "undefined" && window.innerWidth < 768) {
+                          setSidebarOpen(false);
+                        }
+                      }}
+                      className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition flex items-center gap-2 ${
+                        isCurr
+                          ? "bg-blue-600 text-white font-bold shadow-sm"
+                          : "text-slate-700 hover:bg-slate-200/70 font-medium"
                       }`}
                     >
-                      {isRead ? "✓" : `${t.order}.`}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-bold leading-snug">{t.topic}</p>
+                      <span
+                        className={`w-4 text-center text-[11px] font-black shrink-0 tabular-nums ${
+                          isCurr ? "text-amber-300" : isRead ? "text-emerald-600" : "text-slate-400"
+                        }`}
+                      >
+                        {isRead ? <FaCheckCircle className="inline text-xs" /> : `${t.order}.`}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">{t.topic}</span>
                       {tProg && (
-                        <p
-                          className={`text-[10px] mt-0.5 font-semibold ${
+                        <span
+                          className={`text-[10px] font-bold tabular-nums shrink-0 ${
                             isCurr ? "text-blue-100" : "text-slate-400"
                           }`}
                         >
-                          {tProg.totalQuestions} câu · Đã gặp {tProg.coreSeen}/{tProg.coreTotal} cốt lõi
-                        </p>
+                          {tProg.totalQuestions}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
+            </aside>
+          )}
+
+          {/* VÙNG ĐỌC CHÍNH — Mở rộng tối đa, tối ưu mật độ đọc và khả năng tra cứu */}
+          <main
+            ref={mainScrollRef}
+            className="flex-1 overflow-y-auto px-4 py-3.5 sm:px-7 sm:py-5 text-left bg-white"
+          >
+            <div className="max-w-4xl mx-auto space-y-4">
+              {showChapterMasterSheet ? (
+                <div className="space-y-4">
+                  <div className="pb-3 border-b border-slate-200">
+                    <h4 className="text-xl sm:text-2xl font-black text-slate-900">
+                      {activeStage.chapter}
+                    </h4>
+                    <p className="text-sm text-slate-700 mt-1">{activeStage.chapterSummary}</p>
+                    <p className="text-xs text-blue-800 mt-1.5 font-semibold flex items-center gap-1.5">
+                      <FaLink className="shrink-0 text-blue-600" />
+                      <RichContent content={activeStage.inheritanceSummary} />
+                    </p>
+                  </div>
+
+                  <div className="p-4 sm:p-5 rounded-xl bg-amber-50/50 border border-amber-200">
+                    <h5 className="font-black text-sm text-amber-950 uppercase mb-3 flex items-center gap-2">
+                      <FaCalculator className="text-amber-600" /> Bảng Công thức &amp; Đối chiếu Giải nhanh cả Chương
+                    </h5>
+                    <RichContent
+                      as="div"
+                      content={activeStage.masterFormulaSheet}
+                      className="text-sm text-slate-800 leading-relaxed"
+                    />
+                  </div>
+                </div>
+              ) : activeTopicData ? (
+                <>
+                  {/* Tiêu đề chuyên đề cô đọng (1 khối gọn, không chiếm nhiều chiều cao) */}
+                  <div className="border-b border-slate-200 pb-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="text-xl sm:text-2xl font-black text-slate-900 leading-tight">
+                        {activeTopicData.order}. {activeTopicData.topic}
+                      </h4>
+                      {isCurrentTopicRead && (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold shrink-0">
+                          <FaCheckCircle /> Đã vượt qua kiểm tra nhanh
+                        </span>
                       )}
                     </div>
-                  </button>
-                );
-              })}
-            </div>
-          </aside>
-
-          {/* Cột phải: Nội dung chi tiết lý thuyết & công thức */}
-          <main className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 text-left">
-            {showChapterMasterSheet ? (
-              <div className="space-y-4">
-                <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200">
-                  <p className="text-xs font-black uppercase text-blue-700 mb-1">
-                    Khung xương {activeStage.shortTitle}
-                  </p>
-                  <h4 className="text-lg sm:text-xl font-black text-slate-900">
-                    {activeStage.chapter}
-                  </h4>
-                  <p className="text-sm text-slate-700 mt-1.5 font-medium">
-                    {activeStage.chapterSummary}
-                  </p>
-                  <p className="text-xs text-indigo-800 mt-2 font-bold flex items-center gap-1.5">
-                    <FaLink className="shrink-0" />
-                    <RichContent content={activeStage.inheritanceSummary} />
-                  </p>
-                </div>
-
-                <div className="p-4 sm:p-5 rounded-2xl bg-white border-2 border-amber-200 shadow-sm">
-                  <h5 className="font-black text-sm sm:text-base text-amber-900 uppercase mb-3 flex items-center gap-2">
-                    <FaCalculator className="text-amber-600" /> Bảng Công thức &amp; Đối chiếu Giải nhanh cả Chương
-                  </h5>
-                  <RichContent
-                    as="div"
-                    content={activeStage.masterFormulaSheet}
-                    className="text-sm text-slate-800 leading-relaxed"
-                  />
-                </div>
-              </div>
-            ) : activeTopicData ? (
-              <>
-                {/* Tiêu đề chuyên đề & tính kế thừa */}
-                <div className="border-b border-slate-200 pb-4">
-                  <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                    <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[11px] font-black">
-                      {activeStage.shortTitle} · Mục {activeTopicData.order}/{activeStage.topics.length}
-                    </span>
-                    {isCurrentTopicRead && (
-                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-black flex items-center gap-1">
-                        <FaCheckCircle /> Đã đọc hiểu lý thuyết
+                    <p className="mt-1.5 text-xs sm:text-sm text-slate-600 flex items-start gap-1.5">
+                      <FaLink className="mt-1 shrink-0 text-blue-600 text-[11px]" />
+                      <span>
+                        <strong className="text-slate-700">Kế thừa:</strong>{" "}
+                        <RichContent content={activeTopicData.inheritsFrom} />
                       </span>
+                    </p>
+                  </div>
+
+                  {/* Khối 1: Nguyên lý cốt lõi */}
+                  <section className="p-3.5 sm:p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                    <h5 className="text-xs sm:text-sm font-black uppercase text-blue-800 tracking-wide flex items-center gap-2">
+                      <FaBookOpen className="text-blue-600" /> Nguyên lý Cốt lõi (Cầu nối Bài giảng → Chi tiết thi)
+                    </h5>
+                    <ul className="space-y-2 text-sm sm:text-[15px] text-slate-800 leading-relaxed list-disc pl-5">
+                      {(activeTopicData.corePrinciples || []).map((item, idx) => (
+                        <li key={idx}>
+                          <RichContent content={item} />
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+
+                  {/* Khối 1.5: Sơ đồ & Minh họa Trực quan (Vector SVG + Hình thực tế có phóng to Lightbox) */}
+                  {(activeTopicData.diagramKey ||
+                    (Array.isArray(activeTopicData.images) && activeTopicData.images.length > 0)) && (
+                    <section className="p-3.5 sm:p-4 rounded-xl bg-indigo-50/40 border border-indigo-200 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h5 className="text-xs sm:text-sm font-black uppercase text-indigo-900 tracking-wide flex items-center gap-2">
+                          <FaProjectDiagram className="text-indigo-600" /> Sơ đồ &amp; Hình minh họa Trực quan
+                        </h5>
+                        <span className="text-[11px] font-semibold text-indigo-700">
+                          Bấm vào sơ đồ hoặc hình để phóng to
+                        </span>
+                      </div>
+                      {activeTopicData.diagramKey && (
+                        <TheoryDiagram diagramKey={activeTopicData.diagramKey} />
+                      )}
+                      {Array.isArray(activeTopicData.images) && activeTopicData.images.length > 0 && (
+                        <QuestionImageGallery images={activeTopicData.images} placement="question" />
+                      )}
+                    </section>
+                  )}
+
+                  {/* Khối 2: Bảng công thức & Quy tắc giải nhanh */}
+                  <section className="p-3.5 sm:p-4 rounded-xl bg-amber-50/55 border border-amber-200 space-y-2">
+                    <h5 className="text-xs sm:text-sm font-black uppercase text-amber-950 tracking-wide flex items-center gap-2">
+                      <FaCalculator className="text-amber-600" /> Bảng Công thức &amp; Quy tắc Giải nhanh 15 giây
+                    </h5>
+                    <RichContent
+                      as="div"
+                      content={activeTopicData.quickFormulas}
+                      className="text-sm sm:text-[15px] text-slate-800 leading-relaxed"
+                    />
+                  </section>
+
+                  {/* Khối 3: Bẫy trắc nghiệm thường gặp */}
+                  <section className="p-3.5 sm:p-4 rounded-xl bg-rose-50/60 border border-rose-200 space-y-1.5">
+                    <h5 className="text-xs sm:text-sm font-black uppercase text-rose-900 tracking-wide flex items-center gap-2">
+                      <FaExclamationTriangle className="text-rose-600" /> Bẫy Trắc nghiệm Thường gặp
+                    </h5>
+                    <ul className="space-y-1.5 text-sm text-rose-950 leading-relaxed list-disc pl-5">
+                      {(activeTopicData.examTraps || []).map((trap, idx) => (
+                        <li key={idx}>
+                          <RichContent content={trap} />
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+
+                  {/* Khối 4: Kiểm tra nhanh xác nhận nắm vững (thay thế nút bấm thụ động) */}
+                  {quickChecks.length > 0 && (
+                    <section className="p-3.5 sm:p-4 rounded-xl bg-blue-50/50 border border-blue-200 space-y-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h5 className="text-xs sm:text-sm font-black uppercase text-blue-900 tracking-wide flex items-center gap-2">
+                            <FaCheckCircle className="text-blue-600" /> Kiểm tra nhanh xác nhận nắm vững
+                          </h5>
+                          <p className="text-xs text-slate-600 mt-0.5">
+                            Trả lời đúng toàn bộ {quickChecks.length} câu hỏi trực tiếp từ phần trên để tự động xác nhận hoàn thành chuyên đề này.
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`px-2.5 py-1 rounded-full text-xs font-black tabular-nums ${
+                              allChecksPassed || isCurrentTopicRead
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-blue-100 text-blue-800"
+                            }`}
+                          >
+                            {allChecksPassed
+                              ? `Đạt ${correctCheckCount}/${quickChecks.length}`
+                              : isCurrentTopicRead
+                              ? "Đã xác nhận"
+                              : `Đúng ${correctCheckCount}/${quickChecks.length}`}
+                          </span>
+                          {Object.keys(topicSelections).length > 0 && (
+                            <button
+                              type="button"
+                              onClick={handleResetQuickChecks}
+                              className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-xs font-bold text-slate-600 flex items-center gap-1 transition"
+                            >
+                              <FaRedo className="text-[10px]" /> Làm lại
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="space-y-3">
+                        {quickChecks.map((qc, qIdx) => {
+                          const picked = topicSelections[qIdx];
+                          const hasPicked = picked !== undefined;
+                          const isRight = picked === qc.answerIndex;
+
+                          return (
+                            <div
+                              key={qIdx}
+                              className="p-3 sm:p-3.5 rounded-xl bg-white border border-slate-200 space-y-2.5"
+                            >
+                              <div className="text-sm sm:text-[15px] font-bold text-slate-900 leading-snug">
+                                <span className="text-blue-700 font-black mr-1.5">Câu {qIdx + 1}:</span>
+                                <RichContent content={qc.question} />
+                              </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                {qc.options.map((opt, optIdx) => {
+                                  const isSelected = picked === optIdx;
+                                  const isCorrectOpt = optIdx === qc.answerIndex;
+                                  let btnClass =
+                                    "bg-slate-50 hover:bg-blue-50 border-slate-200 hover:border-blue-300 text-slate-800";
+                                  if (isSelected && isCorrectOpt) {
+                                    btnClass =
+                                      "bg-emerald-50 border-emerald-500 text-emerald-950 ring-1 ring-emerald-500";
+                                  } else if (isSelected && !isCorrectOpt) {
+                                    btnClass =
+                                      "bg-rose-50 border-rose-400 text-rose-900 ring-1 ring-rose-400";
+                                  }
+
+                                  return (
+                                    <button
+                                      key={optIdx}
+                                      type="button"
+                                      onClick={() => handleSelectQuickCheck(qIdx, optIdx)}
+                                      className={`w-full text-left px-3 py-2 rounded-lg border text-xs sm:text-sm font-medium transition flex items-start gap-2 ${btnClass}`}
+                                    >
+                                      <span
+                                        className={`w-5 h-5 rounded-full text-[11px] font-black flex items-center justify-center shrink-0 mt-0.5 ${
+                                          isSelected && isCorrectOpt
+                                            ? "bg-emerald-600 text-white"
+                                            : isSelected && !isCorrectOpt
+                                            ? "bg-rose-600 text-white"
+                                            : "bg-white border border-slate-300 text-slate-700"
+                                        }`}
+                                      >
+                                        {OPTION_LETTERS[optIdx]}
+                                      </span>
+                                      <span className="leading-snug flex-1">
+                                        <RichContent content={opt} />
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+
+                              {hasPicked && isRight && (
+                                <div className="px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-emerald-950 flex items-start gap-2">
+                                  <FaCheckCircle className="text-emerald-600 mt-0.5 shrink-0" />
+                                  <div>
+                                    <strong className="font-bold">Chính xác! </strong>
+                                    <RichContent content={qc.explanation} />
+                                  </div>
+                                </div>
+                              )}
+
+                              {hasPicked && !isRight && (
+                                <div className="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-xs sm:text-sm text-rose-900 flex items-start gap-2">
+                                  <FaTimesCircle className="text-rose-600 mt-0.5 shrink-0" />
+                                  <span>
+                                    Chưa chính xác — hãy đối chiếu lại phần <strong>Nguyên lý / Bảng Công thức</strong> ngay phía trên rồi bấm chọn lại đáp án đúng.
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {allChecksPassed && (
+                        <div className="px-3.5 py-2.5 rounded-lg bg-emerald-600 text-white text-xs sm:text-sm font-bold flex items-center gap-2">
+                          <FaCheckCircle className="shrink-0" />
+                          <span>
+                            Đã vượt qua kiểm tra nhanh ({quickChecks.length}/{quickChecks.length}) — chuyên đề này đã được tự động ghi nhận nắm vững!
+                          </span>
+                        </div>
+                      )}
+                    </section>
+                  )}
+
+                  {/* Thanh điều hướng hành động cuối chuyên đề */}
+                  <div className="pt-1 pb-2 flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2">
+                      {prevStep && (
+                        <button
+                          type="button"
+                          onClick={() => handleNavigateFlat(prevStep)}
+                          className="min-h-10 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm flex items-center gap-1.5 transition"
+                        >
+                          <FaArrowLeft className="text-xs" /> Mục trước
+                        </button>
+                      )}
+                      {nextStep && (
+                        <button
+                          type="button"
+                          onClick={() => handleNavigateFlat(nextStep)}
+                          className="min-h-10 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 transition"
+                        >
+                          Chuyên đề tiếp theo <FaArrowRight className="text-xs" />
+                        </button>
+                      )}
+                    </div>
+
+                    {!inQuizQuickLookup && onPracticeTopic && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onPracticeTopic(activeStage.chapter, activeTopicData.topic);
+                          onClose();
+                        }}
+                        className="min-h-10 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs sm:text-sm shadow-sm flex items-center gap-2 transition"
+                      >
+                        <FaPlay className="text-xs" /> Bước 2: Luyện trắc nghiệm chuyên đề này (Dễ → Khó)
+                      </button>
                     )}
                   </div>
-                  <h4 className="text-xl sm:text-2xl font-black text-slate-900">
-                    {activeTopicData.topic}
-                  </h4>
-                  <p className="mt-2 text-xs sm:text-sm font-bold text-indigo-800 bg-indigo-50/80 border border-indigo-100 px-3 py-2 rounded-xl flex items-start gap-2">
-                    <FaLink className="mt-0.5 shrink-0 text-indigo-600" />
-                    <span>
-                      Kế thừa kiến thức:{" "}
-                      <RichContent content={activeTopicData.inheritsFrom} className="font-semibold text-slate-700" />
-                    </span>
-                  </p>
-                </div>
-
-                {/* Khối 1: Nguyên lý cốt lõi */}
-                <section className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
-                  <h5 className="text-xs sm:text-sm font-black uppercase text-blue-800 tracking-wider">
-                    1. Nguyên lý Cốt lõi (Cầu nối Bài giảng → Chi tiết thi)
-                  </h5>
-                  <ul className="space-y-2.5 text-sm sm:text-[15px] text-slate-800 leading-relaxed list-disc pl-5">
-                    {(activeTopicData.corePrinciples || []).map((item, idx) => (
-                      <li key={idx}>
-                        <RichContent content={item} />
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-
-                {/* Khối 2: Bảng công thức & Quy tắc giải nhanh */}
-                <section className="p-4 sm:p-5 rounded-2xl bg-amber-50/60 border border-amber-200 space-y-2.5">
-                  <h5 className="text-xs sm:text-sm font-black uppercase text-amber-900 tracking-wider flex items-center gap-2">
-                    <FaCalculator className="text-amber-600" /> 2. Bảng Công thức &amp; Quy tắc Giải nhanh 15 giây
-                  </h5>
-                  <RichContent
-                    as="div"
-                    content={activeTopicData.quickFormulas}
-                    className="text-sm sm:text-[15px] text-slate-800 leading-relaxed"
-                  />
-                </section>
-
-                {/* Khối 3: Bẫy trắc nghiệm thường gặp */}
-                <section className="p-4 sm:p-5 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-2">
-                  <h5 className="text-xs sm:text-sm font-black uppercase text-rose-800 tracking-wider flex items-center gap-2">
-                    <FaExclamationTriangle className="text-rose-600" /> 3. Bẫy Trắc nghiệm Thường gặp
-                  </h5>
-                  <ul className="space-y-2 text-sm text-rose-950 font-medium list-disc pl-5">
-                    {(activeTopicData.examTraps || []).map((trap, idx) => (
-                      <li key={idx}>
-                        <RichContent content={trap} />
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-
-                {/* Thanh hành động cuối chuyên đề */}
-                <div className="pt-2 flex flex-wrap gap-3">
-                  {onToggleReadTopic && (
-                    <button
-                      type="button"
-                      onClick={() => onToggleReadTopic(activeStage.chapter, activeTopicData.topic)}
-                      className={`min-h-11 px-4 py-2.5 rounded-xl font-black text-xs sm:text-sm border flex items-center gap-2 transition ${
-                        isCurrentTopicRead
-                          ? "bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700"
-                          : "bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50"
-                      }`}
-                    >
-                      <FaCheckCircle />
-                      {isCurrentTopicRead ? "Đã nắm vững Lý thuyết (Bấm để bỏ)" : "Đánh dấu đã nắm Lý thuyết"}
-                    </button>
-                  )}
-
-                  {!inQuizQuickLookup && onPracticeTopic && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!isCurrentTopicRead && onToggleReadTopic) {
-                          onToggleReadTopic(activeStage.chapter, activeTopicData.topic, true);
-                        }
-                        onPracticeTopic(activeStage.chapter, activeTopicData.topic);
-                        onClose();
-                      }}
-                      className="min-h-11 flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-black text-xs sm:text-sm shadow flex items-center justify-center gap-2 transition"
-                    >
-                      <FaPlay /> Bước 2: Luyện ngay chuyên đề này (Dễ → Khó)
-                    </button>
-                  )}
-                </div>
-              </>
-            ) : null}
+                </>
+              ) : null}
+            </div>
           </main>
         </div>
       </div>

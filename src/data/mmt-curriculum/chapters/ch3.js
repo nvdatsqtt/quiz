@@ -6,6 +6,7 @@
 export const CH3_TOPICS = [
   {
     topic: "Tổng quan tầng mạng & chuyển tiếp",
+    diagramKey: "routing_vs_forwarding",
     order: 1,
     inheritsFrom: "Chặng 1–2: Chuyển mạch Datagram, địa chỉ IP vs MAC.",
     corePrinciples: [
@@ -19,9 +20,34 @@ export const CH3_TOPICS = [
     examTraps: [
       "Nhầm lẫn giữa Định tuyến (Routing — toàn cục, xây bảng) và Chuyển tiếp (Forwarding — cục bộ, tra bảng đẩy gói).",
     ],
+    quickChecks: [
+      {
+        question: "Theo Mục 1, sự khác biệt cốt lõi giữa Định tuyến (Routing) và Chuyển tiếp (Forwarding) là gì?",
+        options: [
+          "Routing là thao tác cục bộ đẩy gói ra cổng; Forwarding là thuật toán tìm đường toàn mạng",
+          "Routing xây dựng bảng định tuyến toàn cục; Forwarding tra bảng cục bộ để đẩy gói ra đúng cổng",
+          "Routing chạy ở Tầng 2; Forwarding chạy ở Tầng 4",
+          "Hai thuật ngữ hoàn toàn đồng nghĩa",
+        ],
+        answerIndex: 1,
+        explanation: "Routing thuộc mặt phẳng điều khiển (tính toán đường đi, lập bảng), còn Forwarding thuộc mặt phẳng dữ liệu (tra bảng đẩy gói cục bộ).",
+      },
+      {
+        question: "Khi Router nhận gói IPv4 mà giảm TTL xuống bằng 0, Router xử lý thế nào theo vòng lặp Mục 2?",
+        options: [
+          "Đặt lại TTL = 64 rồi chuyển tiếp tiếp",
+          "Hủy gói tin và gửi thông báo ICMP Time Exceeded về địa chỉ nguồn",
+          "Phát tràn gói tin ra mọi cổng",
+          "Lưu gói tin vào bộ đệm cho tới khi có đường mới",
+        ],
+        answerIndex: 1,
+        explanation: "Vòng lặp Mục 2: giảm TTL đi 1, nếu bằng 0 thì hủy gói để chống lặp vô hạn và gửi ICMP Time Exceeded về nguồn.",
+      },
+    ],
   },
   {
     topic: "Địa chỉ IPv4 & phân lớp",
+    diagramKey: "ipv4_classes_cidr",
     order: 2,
     inheritsFrom: "Hệ nhị phân 8-bit (0–255) và phân cấp mạng–máy.",
     corePrinciples: [
@@ -42,9 +68,29 @@ export const CH3_TOPICS = [
       "Nhầm <code>172.32.x.x</code> là Private IP — dải Private lớp B chỉ đến <code>172.31.255.255</code> (<code>/12</code>)!",
       "Quên loại trừ địa chỉ Network (phần host toàn 0) và Broadcast (phần host toàn 1) khi chọn địa chỉ gán hợp lệ cho Host.",
     ],
+    quickChecks: [
+      {
+        question: "Dựa vào bảng phân lớp Mục 2, địa chỉ IPv4 <code>225.10.20.30</code> thuộc lớp nào và dùng cho mục đích gì?",
+        options: [
+          "Lớp B — Unicast mạng vừa",
+          "Lớp C — Unicast mạng nhỏ",
+          "Lớp D — Multicast",
+          "Lớp E — Dự phòng",
+        ],
+        answerIndex: 2,
+        explanation: "Octet đầu $225$ nằm trong dải $224$–$239$ (bit đầu <code>1110</code>) ⇒ Lớp D dùng cho Multicast.",
+      },
+      {
+        question: "Trong các địa chỉ sau, địa chỉ nào KHÔNG thuộc dải Private IP (RFC 1918)?",
+        options: ["<code>10.25.0.1</code>", "<code>172.20.5.10</code>", "<code>172.32.1.5</code>", "<code>192.168.100.1</code>"],
+        answerIndex: 2,
+        explanation: "Bẫy Mục 3: Dải Private lớp B là <code>172.16.0.0 – 172.31.255.255</code> nên <code>172.32.1.5</code> là Public IP!",
+      },
+    ],
   },
   {
     topic: "CIDR, chia mạng con & VLSM",
+    diagramKey: "ipv4_classes_cidr",
     order: 3,
     inheritsFrom: "Địa chỉ IPv4 32-bit và lũy thừa của 2 ($2^0..2^{10}$).",
     corePrinciples: [
@@ -68,9 +114,29 @@ export const CH3_TOPICS = [
       "Nhầm tổng số địa chỉ ($2^h$) với số Host khả dụng ($2^h - 2$) — cần 15 host phải dùng <code>/27</code> (30 host), KHÔNG dùng <code>/28</code> (chỉ có $16-2=14$ host!).",
       "Nhầm vị trí octet bị cắt với tiền tố <code>/15</code> (cắt octet 2: <code>255.254.0.0</code>) hay <code>/20</code> (cắt octet 3, Block $= 16$: <code>255.255.240.0</code>).",
     ],
+    quickChecks: [
+      {
+        question: "Tra nhanh bảng Mục 2: Mạng con <code>192.168.10.64/27</code> có bước nhảy (Block Size) và số Host khả dụng lần lượt là bao nhiêu?",
+        options: [
+          "Block $= 16$, $14$ host",
+          "Block $= 32$, $30$ host",
+          "Block $= 32$, $32$ host",
+          "Block $= 64$, $62$ host",
+        ],
+        answerIndex: 1,
+        explanation: "Tiền tố <code>/27</code> còn $h = 32 - 27 = 5$ bit host ⇒ Block $= 2^5 = 32$, số host khả dụng $= 32 - 2 = 30$.",
+      },
+      {
+        question: "Để cấp đủ tối thiểu $15$ máy trạm khả dụng và tiết kiệm IP nhất, nên chọn tiền tố nào?",
+        options: ["<code>/28</code>", "<code>/27</code>", "<code>/26</code>", "<code>/29</code>"],
+        answerIndex: 1,
+        explanation: "Bẫy Mục 3: <code>/28</code> chỉ có $16 - 2 = 14$ host (thiếu 1 host), nên phải chọn <code>/27</code> ($30$ host khả dụng).",
+      },
+    ],
   },
   {
     topic: "Header IPv4 & phân mảnh",
+    diagramKey: "ipv4_header_fragmentation",
     order: 4,
     inheritsFrom: "MTU (Chặng 1) và phép tính byte/bit.",
     corePrinciples: [
@@ -90,9 +156,29 @@ export const CH3_TOPICS = [
       "Quên trừ đi 20 byte IP Header khỏi MTU trước khi làm tròn xuống bội số của 8.",
       "Quên chia 8 khi tính trường Fragment Offset, hoặc đánh nhầm cờ <code>MF = 1</code> cho mảnh cuối cùng (mảnh cuối luôn có <code>MF = 0</code>).",
     ],
+    quickChecks: [
+      {
+        question: "Tính nhanh theo Mục 2: Một gói IPv4 có <code>HLEN = 6</code> thì chiều dài Header và phần Options lần lượt là bao nhiêu byte?",
+        options: [
+          "Header $6\\text{ B}$, Options $1\\text{ B}$",
+          "Header $24\\text{ B}$, Options $4\\text{ B}$",
+          "Header $24\\text{ B}$, Options $20\\text{ B}$",
+          "Header $32\\text{ B}$, Options $12\\text{ B}$",
+        ],
+        answerIndex: 1,
+        explanation: "$\\text{Header} = \\text{HLEN} \\times 4 = 6 \\times 4 = 24\\text{ byte}$; $\\text{Options} = 24 - 20 = 4\\text{ byte}$.",
+      },
+      {
+        question: "Mảnh phân mảnh IPv4 thứ hai bắt đầu từ byte dữ liệu thứ $800$ của gói gốc. Giá trị trường <code>Fragment Offset</code> của mảnh này là bao nhiêu?",
+        options: ["$800$", "$400$", "$100$", "$80$"],
+        answerIndex: 2,
+        explanation: "Trường Fragment Offset tính theo đơn vị $8$ byte: $\\text{Offset} = 800 / 8 = 100$.",
+      },
+    ],
   },
   {
     topic: "ARP, DHCP, ICMP & IGMP",
+    diagramKey: "dhcp_dora_arp",
     order: 5,
     inheritsFrom: "Ethernet Broadcast (Chặng 2) và giao thức IPv4.",
     corePrinciples: [
@@ -107,9 +193,34 @@ export const CH3_TOPICS = [
     examTraps: [
       "Nhầm chiều gửi ICMP Destination Unreachable: Router gặp sự cố luôn gửi ngược về <strong>địa chỉ IP nguồn</strong> của gói tin gốc.",
     ],
+    quickChecks: [
+      {
+        question: "Theo Mục 2, thứ tự 4 bản tin trong chu trình cấp phát IP động DHCP (DORA) là gì?",
+        options: [
+          "Discover → Offer → Request → ACK",
+          "Discover → Request → Offer → ACK",
+          "Offer → Discover → Request → ACK",
+          "SYN → SYN-ACK → ACK → FIN",
+        ],
+        answerIndex: 0,
+        explanation: "Chu trình chuẩn viết tắt DORA: Discover (Client tìm) → Offer (Server đề nghị) → Request (Client xin) → ACK (Server xác nhận).",
+      },
+      {
+        question: "Theo 3 ngoại lệ tránh bão ICMP ở Mục 2, trường hợp nào sau đây KHÔNG tạo thêm bản tin ICMP error?",
+        options: [
+          "Gói unicast thông thường hết TTL tại router",
+          "Gói UDP tới cổng đóng trên máy đích unicast",
+          "Gói gây lỗi chính là một bản tin ICMP error hoặc có đích broadcast",
+          "Gói unicast không có tuyến trong bảng định tuyến",
+        ],
+        answerIndex: 2,
+        explanation: "Mục 2 nêu rõ: không gửi ICMP error đáp lại ICMP error khác, mảnh không phải mảnh đầu, hoặc gói đích broadcast/multicast.",
+      },
+    ],
   },
   {
     topic: "NAT & dịch địa chỉ",
+    diagramKey: "nat_pat_table",
     order: 6,
     inheritsFrom: "Private IP (RFC 1918) và Số cổng Port.",
     corePrinciples: [
@@ -122,9 +233,29 @@ export const CH3_TOPICS = [
     examTraps: [
       "Nhầm NAT tăng tốc độ/băng thông mạng — NAT chỉ tiết kiệm địa chỉ IPv4 công cộng và ẩn cấu trúc IP nội bộ, thậm chí phá vỡ nguyên tắc end-to-end thuần túy.",
     ],
+    quickChecks: [
+      {
+        question: "PAT / NAT Overload giúp hàng chục máy tính trong LAN cùng dùng chung 1 địa chỉ Public IP bằng cách nào?",
+        options: [
+          "Dùng chung cùng một địa chỉ MAC trên Internet",
+          "Ánh xạ đồng thời cặp (IP nội bộ, Port nguồn) sang (Public IP, Port tạm duy nhất)",
+          "Tăng gấp đôi băng thông đường truyền cáp quang",
+          "Cấp lần lượt Public IP theo chu kỳ 1 phút/máy",
+        ],
+        answerIndex: 1,
+        explanation: "Mục 1–2: PAT sử dụng số cổng (Port) tạm khác nhau để phân biệt từng kết nối của nhiều máy nội bộ trên cùng 1 Public IP.",
+      },
+      {
+        question: "Loại NAT nào ánh xạ cố định 1–1 giữa một Private IP và một Public IP để công khai Web Server nội bộ ra Internet?",
+        options: ["PAT (NAT Overload)", "Static NAT", "Proxy ARP", "Loopback NAT"],
+        answerIndex: 1,
+        explanation: "Static NAT ánh xạ 1–1 cố định giúp người dùng từ Internet luôn truy cập tới đúng máy chủ nội bộ.",
+      },
+    ],
   },
   {
     topic: "Định tuyến & chuyển tiếp",
+    diagramKey: "igp_egp_routing",
     order: 7,
     inheritsFrom: "CIDR/Subnetting và thuật toán đồ thị.",
     corePrinciples: [
@@ -143,6 +274,25 @@ export const CH3_TOPICS = [
       "Khi Router OSPF nhận LSA có Sequence Number <strong>bằng</strong> bản đang lưu trong LSDB → Router bỏ qua (không flood lại) vì đã có bản mới nhất đó rồi.",
       "Quên nguyên tắc LPM: nếu IP đích khớp cả <code>/17</code> và <code>/19</code> thì luôn chọn <code>/19</code>.",
     ],
+    quickChecks: [
+      {
+        question: "Theo bảng Mục 2, cặp giao thức — thuật toán — metric nào sau đây ĐÚNG?",
+        options: [
+          "RIP — Link State — Băng thông",
+          "OSPF — Link State (Dijkstra) — Cost theo băng thông",
+          "OSPF — Distance Vector — Hop count tối đa 15",
+          "BGP — Link State — Chạy trên UDP cổng 520",
+        ],
+        answerIndex: 1,
+        explanation: "Bảng Mục 2: OSPF là IGP dùng Link State (Dijkstra) với metric là Cost theo băng thông; RIP dùng Distance Vector (max 15 hop).",
+      },
+      {
+        question: "Áp dụng nguyên tắc LPM (Mục 1 & 3): Nếu IP đích khớp đồng thời với 3 tuyến <code>/16</code>, <code>/20</code> và <code>/24</code> trong bảng định tuyến, Router chọn tuyến nào?",
+        options: ["Tuyến <code>/16</code>", "Tuyến <code>/20</code>", "Tuyến <code>/24</code>", "Chọn ngẫu nhiên để cân bằng tải"],
+        answerIndex: 2,
+        explanation: "Longest Prefix Match (LPM) luôn chọn mục định tuyến có độ dài tiền tố <code>/n</code> lớn nhất (cụ thể nhất), tức <code>/24</code>.",
+      },
+    ],
   },
   {
     topic: "IPv6 & chuyển đổi IPv4/IPv6",
@@ -158,6 +308,30 @@ export const CH3_TOPICS = [
       "<p><strong>Dải IPv6 cần nhớ:</strong> Loopback <code>::1/128</code> | Link-local <code>fe80::/10</code> (tự sinh trên mọi giao diện) | Global Unicast <code>2000::/3</code> | Multicast <code>ff00::/8</code>.</p>",
     examTraps: [
       "Dùng <code>::</code> hai lần trong cùng một địa chỉ IPv6 là SAI cú pháp (không xác định được mỗi chỗ rút gọn bao nhiêu nhóm 0).",
+    ],
+    quickChecks: [
+      {
+        question: "Theo Mục 1, địa chỉ IPv6 dài bao nhiêu bit và Header IPv6 cơ bản có kích thước cố định bao nhiêu byte?",
+        options: [
+          "$64\\text{ bit}$ và Header $20\\text{ byte}$",
+          "$128\\text{ bit}$ và Header $40\\text{ byte}$",
+          "$128\\text{ bit}$ và Header thay đổi $20$–$60\\text{ byte}$",
+          "$256\\text{ bit}$ và Header $40\\text{ byte}$",
+        ],
+        answerIndex: 1,
+        explanation: "IPv6 dùng địa chỉ $128$ bit và tiêu đề cơ bản cố định đúng $40$ byte giúp router xử lý nhanh hơn IPv4.",
+      },
+      {
+        question: "Chuỗi rút gọn IPv6 nào sau đây VI PHẠM quy tắc cú pháp ở Mục 3?",
+        options: [
+          "<code>2001:db8::1</code>",
+          "<code>fe80::1a2b:3c4d</code>",
+          "<code>2001::db8::1</code>",
+          "<code>::1</code>",
+        ],
+        answerIndex: 2,
+        explanation: "Bẫy Mục 3: Ký hiệu <code>::</code> chỉ được xuất hiện tối đa <strong>1 lần</strong> trong toàn địa chỉ IPv6; <code>2001::db8::1</code> dùng 2 lần nên sai cú pháp.",
+      },
     ],
   },
 ];
