@@ -161,12 +161,12 @@ export const CH3_DIAGRAMS = {
           <line x1="110" y1="98" x2="244" y2="98" stroke="#dc2626" strokeWidth="2.5" />
           <polygon points="240,93 250,98 240,103" fill="#dc2626" />
           <text x="177" y="92" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#dc2626">ARP Request (Broadcast FF:FF:FF:FF:FF:FF)</text>
-          <text x="177" y="112" textAnchor="middle" fontSize="9.8" fill="#475569">"Ai có IP 192.168.1.5? Hãy báo MAC cho tôi!"</text>
+          <text x="177" y="112" textAnchor="middle" fontSize="9.8" fill="#475569">&ldquo;Ai có IP 192.168.1.5? Hãy báo MAC cho tôi!&rdquo;</text>
 
           <line x1="244" y1="142" x2="110" y2="142" stroke="#059669" strokeWidth="2.5" />
           <polygon points="114,137 104,142 114,147" fill="#059669" />
           <text x="177" y="136" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#047857">ARP Reply (Unicast trực tiếp về Host A)</text>
-          <text x="177" y="156" textAnchor="middle" fontSize="9.8" fill="#475569">"Là tôi! MAC của tôi là 00:1A:2B:..."</text>
+          <text x="177" y="156" textAnchor="middle" fontSize="9.8" fill="#475569">&ldquo;Là tôi! MAC của tôi là 00:1A:2B:...&rdquo;</text>
 
           <text x="177" y="180" textAnchor="middle" fontSize="10" fontWeight="700" fill="#334155">
             Lưu vào ARP Cache (TTL ~20 phút). Không vượt qua Router!
