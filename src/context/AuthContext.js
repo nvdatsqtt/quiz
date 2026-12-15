@@ -30,7 +30,12 @@ export const AuthProvider = ({ children }) => {
       const data = await response.json();
 
       if (response.ok) {
-        const userData = { username: data.username, isAdmin: data.role === 'Admin', role: data.role };
+        const userData = {
+          username: data.username,
+          isAdmin: data.role === 'Admin',
+          role: data.role,
+          fullName: data.full_name || ''
+        };
         setUser(userData);
         localStorage.setItem('quiz_logged_in_user', JSON.stringify(userData));
         return { success: true };

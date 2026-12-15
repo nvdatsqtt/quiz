@@ -9,14 +9,20 @@ export default function Login() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const { login } = useAuth();
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    const result = login(username, password);
-    if (!result.success) {
-      setError(result.message);
+    setSubmitting(true);
+    try {
+      const result = await login(username, password);
+      if (!result?.success) {
+        setError(result?.message || 'Đăng nhập thất bại.');
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -80,9 +86,10 @@ export default function Login() {
 
           <button
             type="submit"
-            className="min-h-12 w-full py-3 bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white rounded-2xl font-black text-lg shadow-lg hover:shadow-xl transition-all duration-300 flex items-center justify-center gap-2 transform active:scale-95"
+            disabled={submitting}
+            className="min-h-12 w-full py-3 bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed text-white rounded-2xl font-black text-lg shadow-lg hover:shadow-xl transition-all duration-300 flex items-center justify-center gap-2 transform active:scale-95"
           >
-            <FaSignInAlt /> ĐĂNG NHẬP
+            <FaSignInAlt /> {submitting ? 'ĐANG XÁC THỰC...' : 'ĐĂNG NHẬP'}
           </button>
         </form>
 

@@ -16,16 +16,26 @@ export async function POST(request) {
     const hashedPassword = hashPassword(password);
 
     const result = await client.execute({
-      sql: `SELECT role FROM users WHERE username = ? AND password = ?`,
-      args: [username, hashedPassword]
+      sql: `SELECT username, role, COALESCE(full_name, '') AS full_name, COALESCE(is_active, 1) AS is_active FROM users WHERE username = ? AND password = ?`,
+      args: [username.trim(), hashedPassword]
     });
 
     if (result.rows.length > 0) {
       const user = result.rows[0];
-      return new Response(JSON.stringify({ 
-        username,
-        role: user.role
-      }), { 
+      if (Number(user.is_active) === 0) {
+        return new Response(JSON.stringify({
+          error: "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên."
+        }), {
+          status: 403,
+          headers: { "Content-Type": "application/json" }
+        });
+      }
+
+      return new Response(JSON.stringify({
+        username: user.username,
+        role: user.role,
+        full_name: user.full_name || ""
+      }), {
         status: 200,
         headers: { "Content-Type": "application/json" }
       });

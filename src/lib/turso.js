@@ -44,6 +44,9 @@ export async function initDb() {
           username TEXT PRIMARY KEY,
           password TEXT NOT NULL,
           role TEXT NOT NULL DEFAULT 'User',
+          full_name TEXT DEFAULT '',
+          is_active INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT DEFAULT '',
           need_practice_questions TEXT,
           encountered_questions TEXT,
           deep_dive_questions TEXT DEFAULT '[]'
@@ -51,38 +54,45 @@ export async function initDb() {
       `);
       console.log("[Turso Database]: Đã kiểm tra và khởi tạo bảng users thành công!");
 
-      // Đảm bảo các cột tồn tại ở các DB cũ
-      try {
-        await client.execute("ALTER TABLE users ADD COLUMN need_practice_questions TEXT;");
-        console.log("[Turso Database]: Đã thêm cột need_practice_questions vào bảng users!");
-      } catch (e) {}
+      // Đảm bảo các cột tồn tại ở các DB cũ (tương thích ngược 100%)
+      const userColumns = [
+        "ALTER TABLE users ADD COLUMN full_name TEXT DEFAULT '';",
+        "ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1;",
+        "ALTER TABLE users ADD COLUMN created_at TEXT DEFAULT '';",
+        "ALTER TABLE users ADD COLUMN need_practice_questions TEXT;",
+        "ALTER TABLE users ADD COLUMN encountered_questions TEXT;",
+        "ALTER TABLE users ADD COLUMN deep_dive_questions TEXT DEFAULT '[]';"
+      ];
+      for (const alterSql of userColumns) {
+        try {
+          await client.execute(alterSql);
+        } catch (e) {
+          // Bỏ qua lỗi khi cột đã tồn tại trong SQLite/Turso
+        }
+      }
 
-      try {
-        await client.execute("ALTER TABLE users ADD COLUMN encountered_questions TEXT;");
-        console.log("[Turso Database]: Đã thêm cột encountered_questions vào bảng users!");
-      } catch (e) {}
+      // Chỉ seed 3 tài khoản mặc định khi bảng users hoàn toàn trống để không tái tạo lại user đã bị Admin xóa
+      const userCountRes = await client.execute("SELECT COUNT(*) AS cnt FROM users;");
+      const existingUserCount = Number(userCountRes.rows[0]?.cnt || 0);
 
-      try {
-        await client.execute("ALTER TABLE users ADD COLUMN deep_dive_questions TEXT DEFAULT '[]';");
-        console.log("[Turso Database]: Đã thêm cột deep_dive_questions vào bảng users!");
-      } catch (e) {}
+      if (existingUserCount === 0) {
+        const adminPassword = hashPassword("123456@");
+        const userPassword = hashPassword("123456a");
+        const nowIso = new Date().toISOString();
 
-      // Seed data cho 3 tài khoản mặc định
-      const adminPassword = hashPassword("123456@");
-      const userPassword = hashPassword("123456a");
-
-      await client.execute({
-        sql: `INSERT OR IGNORE INTO users (username, password, role) VALUES (?, ?, ?)`,
-        args: ["Admin", adminPassword, "Admin"]
-      });
-      await client.execute({
-        sql: `INSERT OR IGNORE INTO users (username, password, role) VALUES (?, ?, ?)`,
-        args: ["User2", userPassword, "User"]
-      });
-      await client.execute({
-        sql: `INSERT OR IGNORE INTO users (username, password, role) VALUES (?, ?, ?)`,
-        args: ["User3", userPassword, "User"]
-      });
+        await client.execute({
+          sql: `INSERT OR IGNORE INTO users (username, password, role, full_name, is_active, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+          args: ["Admin", adminPassword, "Admin", "Quản trị viên", 1, nowIso]
+        });
+        await client.execute({
+          sql: `INSERT OR IGNORE INTO users (username, password, role, full_name, is_active, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+          args: ["User2", userPassword, "User", "Học viên 2", 1, nowIso]
+        });
+        await client.execute({
+          sql: `INSERT OR IGNORE INTO users (username, password, role, full_name, is_active, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+          args: ["User3", userPassword, "User", "Học viên 3", 1, nowIso]
+        });
+      }
 
       // Bảng subjects
       await client.execute(`
