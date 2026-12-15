@@ -38,6 +38,7 @@ import {
   restoreSessionQuestions,
   saveQuizSession,
 } from "@/lib/quizSessionStorage";
+import { applySkipIfUnanswered } from "@/lib/quizProgressUtils";
 import { FaPen, FaCheckCircle, FaTimesCircle, FaUser, FaSlidersH, FaPlay, FaHistory, FaBookOpen, FaFilter, FaLayerGroup, FaClock, FaFlag, FaBolt, FaEye, FaEyeSlash, FaChartBar, FaBookmark, FaRegBookmark, FaRedoAlt, FaForward, FaChevronDown, FaChevronLeft, FaChevronRight, FaStopCircle } from "react-icons/fa";
 
 // Component chỉnh sửa nội dung tối ưu hóa hiệu năng, triệt tiêu hoàn toàn re-render khi bôi đen
@@ -132,6 +133,7 @@ const Quiz = ({ params }) => {
   // Ref quản lý timer tự nhảy câu hỏi
   useEffect(() => { setMetadataExpanded(false); }, [currentQuestionIndex]);
   const autoNextTimerRef = useRef(null);
+  const handleNextRef = useRef(null);
   const countdownIntervalRef = useRef(null);
 
   // Helper xử lý highlight và phân tách hint đã được đưa về src/lib/hintUtils.js để dùng chung.
@@ -622,11 +624,12 @@ const Quiz = ({ params }) => {
     setIsEditingHint(true);
   }, [questions, currentQuestionIndex, cancelAutoNext]);
 
-  const saveResultToHistory = useCallback(async (overrideUnattempted, overrideTimeSpent, overrideSummary = null) => {
+  const saveResultToHistory = useCallback(async (overrideUnattempted, overrideTimeSpent, overrideSummary = null, overrideProgress = null) => {
     if (!user) return; // Bảo vệ nếu user chưa được tải
 
+    const effectiveProgress = overrideProgress || quizProgress;
     const list_questions = questions.map((q, idx) => {
-      const progress = quizProgress[idx];
+      const progress = effectiveProgress[idx];
       const selectedIndex = progress && progress.isAnswered ? q.options.indexOf(progress.selectedOption) : -1;
       return {
         id: q.id,
@@ -668,12 +671,13 @@ const Quiz = ({ params }) => {
   }, [user, subject, points, questions, quizProgress, correctAnswers, wrongAnswers, unattemptedQuestions, totalTimeSpent]);
 
   // 4. Hàm đồng bộ thống kê tần suất xuất hiện và số lần làm sai của từng câu hỏi lên Turso Database
-  const saveQuestionStats = useCallback(async () => {
+  const saveQuestionStats = useCallback(async (overrideProgress = null) => {
     if (!user || !subject || questions.length === 0) return;
 
+    const effectiveProgress = overrideProgress || quizProgress;
     // Tổng hợp tiến trình làm bài của từng câu hỏi từ danh sách đề thi hiện tại
     const stats = questions.map((q, idx) => {
-      const progress = quizProgress[idx];
+      const progress = effectiveProgress[idx];
       return {
         id: q.id, // Gửi kèm UUID câu hỏi trực tiếp lên API để đối chiếu an toàn tuyệt đối
         question_text: q.question,
@@ -769,15 +773,18 @@ const Quiz = ({ params }) => {
   }, [isConfigured, showResults, studyMode, examTimeLeft, submitExamSession]);
 
   // Khai báo handleNext trước để handleAnswer có thể sử dụng (đã bọc useCallback)
-  const handleNext = useCallback(async () => {
-    // Nếu đang trong quá trình đếm ngược, việc bấm nút sẽ DỪNG đếm ngược
+  const handleNext = useCallback(async (options) => {
+    const fromAutoNext = Boolean(options && options.fromAutoNext === true);
+
     // Nếu người dùng đang kéo chuột bôi đen văn bản để copy thì không tự chuyển câu
     const selection = typeof window !== "undefined" ? window.getSelection() : null;
     if (selection && selection.toString().trim().length > 0) {
       return;
     }
 
-    if (autoNextCountdown !== null) {
+    // Nếu đang trong quá trình đếm ngược, việc người dùng chủ động bấm nút sẽ DỪNG đếm ngược
+    // Ngược lại khi timer tự động kích hoạt (fromAutoNext = true), cần chuyển tiếp bình thường
+    if (!fromAutoNext && autoNextCountdown !== null) {
       cancelAutoNext();
       return;
     }
@@ -810,21 +817,17 @@ const Quiz = ({ params }) => {
       return;
     }
 
-    let nextProgress = quizProgress;
+    const { nextProgress, didSkip } = applySkipIfUnanswered({
+      quizProgress,
+      currentQuestionIndex,
+      isAnswered,
+      timePerQuestion,
+    });
     let nextTimeSpent = totalTimeSpent;
 
-    if (!isAnswered && !quizProgress[currentQuestionIndex]?.isSkipped) {
+    if (didSkip) {
       nextTimeSpent += timePerQuestion;
       setTotalTimeSpent(nextTimeSpent);
-
-      nextProgress = {
-        ...quizProgress,
-        [currentQuestionIndex]: {
-          isAnswered: false,
-          isSkipped: true,
-          timeSpent: timePerQuestion
-        }
-      };
       setQuizProgress(nextProgress);
     }
 
@@ -855,13 +858,16 @@ const Quiz = ({ params }) => {
           correct: stats.correct,
           wrong: stats.wrong,
           score: stats.score,
-        }),
-        saveQuestionStats()
+        }, nextProgress),
+        saveQuestionStats(nextProgress)
       ]);
       clearActiveSavedSession();
       setShowResults(true);
     }
   }, [autoNextCountdown, cancelAutoNext, studyMode, totalTimeSpent, isAnswered, quizProgress, currentQuestionIndex, timePerQuestion, questions.length, computeSessionStats, setPoints, saveResultToHistory, saveQuestionStats, submitExamSession, clearActiveSavedSession]);
+
+  // Luôn giữ tham chiếu tới phiên bản handleNext mới nhất cho timer Auto-Next
+  handleNextRef.current = handleNext;
 
   const handleAnswer = useCallback((option) => {
     if (studyMode === "flashcard") return;
@@ -911,7 +917,7 @@ const Quiz = ({ params }) => {
       setAutoNextCountdown(3);
 
       const timer = setTimeout(() => {
-        handleNext();
+        handleNextRef.current?.({ fromAutoNext: true });
       }, 3000);
       autoNextTimerRef.current = timer;
 
@@ -919,7 +925,7 @@ const Quiz = ({ params }) => {
         setAutoNextCountdown(prev => (prev > 0 ? prev - 1 : 0));
       }, 1000);
     }
-  }, [studyMode, autoNextEnabled, isAnswered, totalTimeSpent, timePerQuestion, questions, currentQuestionIndex, quizProgress, computeSessionStats, setPoints, handleNext]);
+  }, [studyMode, autoNextEnabled, isAnswered, totalTimeSpent, timePerQuestion, questions, currentQuestionIndex, quizProgress, computeSessionStats, setPoints]);
 
   const handlePrevious = useCallback(() => {
     if (currentQuestionIndex > 0) {
