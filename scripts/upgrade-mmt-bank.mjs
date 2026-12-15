@@ -569,12 +569,10 @@ async function run() {
       }
     }
 
-    // Bổ sung cầu nối nguyên lý cho đáp án đúng nếu lời giải quá cụt (< 90 ký tự)
+    // Bổ sung cầu nối nguyên lý đầy đủ cho đáp án đúng nếu lời giải quá cụt (< 90 ký tự)
     const correctObj = alignedOptions.find((o) => o.isCorrect);
     if (correctObj && stripHTML(correctObj.hint).length < 90 && principleBridge) {
-      const shortBridge =
-        principleBridge.length > 150 ? principleBridge.slice(0, 147) + "..." : principleBridge;
-      correctObj.hint = `${correctObj.hint}\n💡 Nguyên lý gốc (${q.topic}): ${shortBridge}`;
+      correctObj.hint = `${correctObj.hint}\n💡 Nguyên lý gốc (${q.topic}): ${principleBridge}`;
       enrichedShortHints++;
     }
 
