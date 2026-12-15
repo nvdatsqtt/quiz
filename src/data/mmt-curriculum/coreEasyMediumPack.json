@@ -1,0 +1,1453 @@
+{
+  "meta": {
+    "packId": "mmt-core-em-2026",
+    "subjectName": "Mạng Máy tính",
+    "subjectId": "f6f612e5-23ba-4efe-8f39-4d49f3542dcf",
+    "totalQuestions": 60,
+    "easyCount": 35,
+    "mediumCount": 25,
+    "purpose": "Bổ sung 60 câu Dễ và Trung bình chuẩn phong cách Mã đề 102 để lấp 12 chuyên đề mỏng trên 5 chương cốt lõi"
+  },
+  "questions": [
+    {
+      "number": 1,
+      "external_key": "mmt-core-em-2026-q01",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Môi trường và chế độ truyền dẫn",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong truyền dẫn dữ liệu, chế độ truyền nào chỉ cho phép tín hiệu đi theo một chiều cố định từ thiết bị phát tới thiết bị thu (ví dụ như phát thanh truyền hình)?",
+      "options": [
+        "Simplex.",
+        "Half-duplex.",
+        "Full-duplex.",
+        "Multicast."
+      ],
+      "answer": "Simplex.",
+      "question_highlight": "Chế độ truyền nào chỉ cho phép tín hiệu đi theo <strong>một chiều cố định</strong>?",
+      "option_hints": [
+        "Đúng: Simplex (đơn công) chỉ truyền theo một chiều duy nhất từ nguồn tới đích.",
+        "Sai: Half-duplex cho phép truyền cả hai chiều nhưng luân phiên từng lúc.",
+        "Sai: Full-duplex cho phép truyền và nhận đồng thời theo cả hai chiều.",
+        "Sai: Multicast là phương thức gửi tới một nhóm địa chỉ, không phải chế độ chiều truyền dẫn."
+      ]
+    },
+    {
+      "number": 2,
+      "external_key": "mmt-core-em-2026-q02",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Môi trường và chế độ truyền dẫn",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Vì sao cáp quang (Fiber Optic) thường được chọn cho các tuyến mạng trục khoảng cách xa thay cho cáp xoắn đôi UTP?",
+      "options": [
+        "Miễn nhiễm với nhiễu điện từ (EMI), suy hao thấp và băng thông rất cao.",
+        "Giá thành đầu nối và thiết bị thu phát rẻ hơn UTP.",
+        "Có thể truyền trực tiếp điện áp nguồn PoE cho camera.",
+        "Không cần chuyển đổi tín hiệu điện sang ánh sáng."
+      ],
+      "answer": "Miễn nhiễm với nhiễu điện từ (EMI), suy hao thấp và băng thông rất cao.",
+      "question_highlight": "Vì sao <strong>cáp quang (Fiber Optic)</strong> được dùng cho tuyến trục khoảng cách xa thay cho UTP?",
+      "option_hints": [
+        "Đúng: Cáp quang truyền xung ánh sáng nên không bị nhiễu điện từ EMI, suy hao rất thấp (truyền xa hàng chục km) và đạt băng thông rất cao.",
+        "Sai: Cáp quang và bộ thu phát quang (SFP) thường đắt và thi công phức tạp hơn UTP.",
+        "Sai: Sợi thủy tinh của cáp quang không dẫn điện nên không cấp được nguồn PoE.",
+        "Sai: Giao diện quang vẫn cần bộ thu phát chuyển đổi giữa tín hiệu điện và xung ánh sáng."
+      ]
+    },
+    {
+      "number": 3,
+      "external_key": "mmt-core-em-2026-q03",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Môi trường và chế độ truyền dẫn",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong cáp đồng xoắn đôi (UTP), mục đích chính của việc xoắn hai sợi dây đồng thành từng cặp là gì?",
+      "options": [
+        "Giảm nhiễu xuyên âm (crosstalk) và nhiễu điện từ từ môi trường bên ngoài.",
+        "Tăng điện trở của dây để tiết kiệm điện năng.",
+        "Biến tín hiệu số thành tín hiệu ánh sáng.",
+        "Cho phép truyền dữ liệu không cần đầu nối RJ45."
+      ],
+      "answer": "Giảm nhiễu xuyên âm (crosstalk) và nhiễu điện từ từ môi trường bên ngoài.",
+      "question_highlight": "Mục đích của việc <strong>xoắn từng cặp sợi đồng</strong> trong cáp UTP là gì?",
+      "option_hints": [
+        "Đúng: Hai dây xoắn đều giúp nhiễu điện từ tác động cân bằng lên cả hai sợi dây trong cặp, từ đó triệt tiêu phần lớn nhiễu xuyên âm và nhiễu ngoài.",
+        "Sai: Không nhằm mục đích tăng điện trở hay tiết kiệm điện.",
+        "Sai: Cáp đồng UTP truyền tín hiệu điện, không truyền ánh sáng.",
+        "Sai: Đầu nối RJ45 chỉ là chuẩn giắc cắm cơ khí/điện ở hai đầu cáp."
+      ]
+    },
+    {
+      "number": 4,
+      "external_key": "mmt-core-em-2026-q04",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Môi trường và chế độ truyền dẫn",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "So sánh giữa sóng vô tuyến tần số thấp/trung bình và sóng viba (microwave) truyền thẳng trong truyền dẫn không dây, đặc điểm nào đúng?",
+      "options": [
+        "Sóng viba truyền theo đường thẳng tầm nhìn (line-of-sight) và dễ bị ảnh hưởng bởi vật cản hoặc mưa lớn.",
+        "Sóng viba có thể xuyên qua mọi tòa nhà bê tông dày mà không suy hao.",
+        "Sóng vô tuyến tần số thấp hoàn toàn không bị nhiễu bởi thiết bị điện.",
+        "Truyền dẫn không dây không chịu ảnh hưởng bởi suy hao theo khoảng cách."
+      ],
+      "answer": "Sóng viba truyền theo đường thẳng tầm nhìn (line-of-sight) và dễ bị ảnh hưởng bởi vật cản hoặc mưa lớn.",
+      "question_highlight": "Đặc điểm nào đúng về <strong>sóng viba (microwave)</strong> trong truyền dẫn không dây?",
+      "option_hints": [
+        "Đúng: Sóng viba tần số GHz truyền định hướng theo đường thẳng tầm nhìn (line-of-sight) và bị suy hao khi gặp vật cản hoặc mưa lớn.",
+        "Sai: Tần số càng cao (viba) càng dễ bị vật cản hấp thụ/phản xạ chứ không xuyên tường tốt.",
+        "Sai: Sóng vô tuyến vẫn bị nhiễu điện từ trong môi trường không gian chung.",
+        "Sai: Tín hiệu không dây luôn suy hao nhanh theo khoảng cách."
+      ]
+    },
+    {
+      "number": 5,
+      "external_key": "mmt-core-em-2026-q05",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Giao thức và chuẩn hóa",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Tổ chức nào chịu trách nhiệm phát hành hệ thống tài liệu chuẩn hóa RFC (Request for Comments) cho bộ giao thức Internet TCP/IP?",
+      "options": [
+        "IETF (Internet Engineering Task Force).",
+        "IEEE (Institute of Electrical and Electronics Engineers).",
+        "ITU-T.",
+        "W3C."
+      ],
+      "answer": "IETF (Internet Engineering Task Force).",
+      "question_highlight": "Tổ chức nào phát hành hệ thống tài liệu chuẩn <strong>RFC</strong> cho Internet TCP/IP?",
+      "option_hints": [
+        "Đúng: IETF xây dựng và ban hành các chuẩn kỹ thuật Internet thông qua chuỗi tài liệu RFC.",
+        "Sai: IEEE chuẩn hóa các mạng cục bộ/không dây như 802.3 (Ethernet) và 802.11 (Wi-Fi).",
+        "Sai: ITU-T tập trung vào chuẩn viễn thông quốc tế.",
+        "Sai: W3C chuẩn hóa các công nghệ Web như HTML, CSS."
+      ]
+    },
+    {
+      "number": 6,
+      "external_key": "mmt-core-em-2026-q06",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Giao thức và chuẩn hóa",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Bộ chuẩn IEEE 802.3 và IEEE 802.11 lần lượt quy định chuẩn kỹ thuật cho hai công nghệ mạng nào?",
+      "options": [
+        "Ethernet có dây và mạng LAN không dây (Wi-Fi).",
+        "Giao thức TCP và giao thức UDP.",
+        "Giao thức định tuyến OSPF và BGP.",
+        "Thư điện tử SMTP và trình duyệt HTTP."
+      ],
+      "answer": "Ethernet có dây và mạng LAN không dây (Wi-Fi).",
+      "question_highlight": "Bộ chuẩn <strong>IEEE 802.3</strong> và <strong>IEEE 802.11</strong> quy định hai công nghệ nào?",
+      "option_hints": [
+        "Đúng: IEEE 802.3 là chuẩn Ethernet (LAN có dây), còn IEEE 802.11 là chuẩn WLAN (Wi-Fi).",
+        "Sai: TCP và UDP do IETF chuẩn hóa trong các RFC.",
+        "Sai: OSPF và BGP là giao thức định tuyến tầng mạng do IETF chuẩn hóa.",
+        "Sai: SMTP và HTTP là giao thức tầng ứng dụng."
+      ]
+    },
+    {
+      "number": 7,
+      "external_key": "mmt-core-em-2026-q07",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Giao thức và chuẩn hóa",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong định nghĩa giao thức mạng, thành phần 'Ngữ nghĩa' (Semantics) quy định điều gì?",
+      "options": [
+        "Ý nghĩa của từng phần bit/trường thông tin và hành động cần thực hiện tương ứng.",
+        "Tốc độ truyền bit tối đa trên cáp quang.",
+        "Thứ tự sắp xếp vị trí các bit trong một gói tin.",
+        "Thời điểm và trình tự gửi phản hồi giữa hai thực thể."
+      ],
+      "answer": "Ý nghĩa của từng phần bit/trường thông tin và hành động cần thực hiện tương ứng.",
+      "question_highlight": "Thành phần <strong>Ngữ nghĩa (Semantics)</strong> trong giao thức mạng quy định điều gì?",
+      "option_hints": [
+        "Đúng: Ngữ nghĩa giải thích ý nghĩa từng trường bit (ví dụ trường này là địa chỉ hay mã lỗi) và cách xử lý khi nhận được.",
+        "Sai: Tốc độ đường truyền thuộc đặc tả vật lý hoặc định thời.",
+        "Sai: Khuôn dạng và thứ tự vị trí các trường bit thuộc về Cú pháp (Syntax).",
+        "Sai: Khi nào gửi và thứ tự gửi là yếu tố Định thời (Timing)."
+      ]
+    },
+    {
+      "number": 8,
+      "external_key": "mmt-core-em-2026-q08",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Thành phần và thiết bị mạng",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong mạng máy tính, thiết bị nào hoạt động thuần túy ở Tầng 1 (Vật lý), chỉ khuếch đại và phát lại tín hiệu ra tất cả các cổng còn lại mà không đọc địa chỉ MAC hay IP?",
+      "options": [
+        "Hub / Repeater.",
+        "Switch tầng 2.",
+        "Router.",
+        "Firewall tầng ứng dụng."
+      ],
+      "answer": "Hub / Repeater.",
+      "question_highlight": "Thiết bị nào hoạt động ở <strong>Tầng 1 (Vật lý)</strong>, phát lại tín hiệu ra mọi cổng mà không đọc MAC/IP?",
+      "option_hints": [
+        "Đúng: Hub/Repeater là thiết bị tầng 1, chỉ lặp lại tín hiệu điện/quang ra tất cả cổng còn lại, tạo một miền xung đột chung.",
+        "Sai: Switch tầng 2 đọc địa chỉ MAC trong frame để chuyển đúng cổng đích.",
+        "Sai: Router tầng 3 đọc địa chỉ IP để định tuyến giữa các mạng.",
+        "Sai: Firewall tầng ứng dụng kiểm tra sâu tới nội dung phiên ở tầng 7."
+      ]
+    },
+    {
+      "number": 9,
+      "external_key": "mmt-core-em-2026-q09",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Thành phần và thiết bị mạng",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "So sánh Switch tầng 2 (không chia VLAN) và Router về khả năng phân tách miền mạng, nhận định nào đúng?",
+      "options": [
+        "Switch tầng 2 tách miền xung đột (collision domain) trên mỗi cổng nhưng giữ chung miền quảng bá (broadcast domain); Router tách cả hai.",
+        "Switch tầng 2 tách cả miền xung đột lẫn miền quảng bá; Router chỉ tách miền xung đột.",
+        "Cả Switch và Router đều gộp chung toàn bộ mạng thành một miền xung đột duy nhất.",
+        "Router chuyển tiếp mọi gói broadcast tầng 2 qua tất cả các mạng con."
+      ],
+      "answer": "Switch tầng 2 tách miền xung đột (collision domain) trên mỗi cổng nhưng giữ chung miền quảng bá (broadcast domain); Router tách cả hai.",
+      "question_highlight": "So sánh khả năng tách <strong>collision domain</strong> và <strong>broadcast domain</strong> giữa Switch L2 và Router:",
+      "option_hints": [
+        "Đúng: Mỗi cổng Switch là một miền xung đột riêng nhưng vẫn chuyển tiếp broadcast tầng 2 ra mọi cổng; Router chặn broadcast tầng 2 nên tách cả hai miền.",
+        "Sai: Bị đảo ngược vai trò giữa Switch L2 và Router.",
+        "Sai: Thiết bị gộp chung một miền xung đột là Hub, không phải Switch/Router.",
+        "Sai: Router mặc định không chuyển tiếp gói broadcast tầng 2 sang mạng khác."
+      ]
+    },
+    {
+      "number": 10,
+      "external_key": "mmt-core-em-2026-q10",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Hiệu năng, độ trễ và thông lượng",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Hai nút cách nhau 400 km nối bằng cáp quang có tốc độ lan truyền tín hiệu 2 × 10^8 m/s. Độ trễ lan truyền (propagation delay) một chiều trên liên kết này bằng bao nhiêu?",
+      "options": [
+        "2 ms.",
+        "0,5 ms.",
+        "20 ms.",
+        "4 ms."
+      ],
+      "answer": "2 ms.",
+      "question_highlight": "Khoảng cách <strong>400 km</strong>, tốc độ lan truyền <strong>2 × 10^8 m/s</strong>. <strong>Độ trễ lan truyền</strong> một chiều là bao nhiêu?",
+      "option_hints": [
+        "Đúng: d_prop = d / s = (400 × 1.000 m) / (2 × 10^8 m/s) = 4 × 10^5 / (2 × 10^8) = 0,002 giây = 2 ms.",
+        "Sai: 0,5 ms là phép chia ngược (2×10^8 / 4×10^5) hoặc nhầm đơn vị.",
+        "Sai: 20 ms bị dư một số 0 (nhầm 4.000 km).",
+        "Sai: 4 ms là thời gian khứ hồi RTT (2 chiều), không phải một chiều."
+      ]
+    },
+    {
+      "number": 11,
+      "external_key": "mmt-core-em-2026-q11",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Tổng quan tầng liên kết",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Đơn vị dữ liệu giao thức (PDU) chính tại Tầng Liên kết Dữ liệu (Data Link Layer) được gọi là gì?",
+      "options": [
+        "Frame (Khung).",
+        "Packet (Gói tin).",
+        "Segment (Đoạn).",
+        "Bit."
+      ],
+      "answer": "Frame (Khung).",
+      "question_highlight": "PDU của <strong>Tầng Liên kết Dữ liệu</strong> gọi là gì?",
+      "option_hints": [
+        "Đúng: Tầng Liên kết Dữ liệu đóng gói packet từ tầng mạng thành Frame (Khung).",
+        "Sai: Packet (Datagram) là PDU của Tầng Mạng.",
+        "Sai: Segment là PDU của Tầng Giao vận (TCP).",
+        "Sai: Bit là đơn vị truyền tại Tầng Vật lý."
+      ]
+    },
+    {
+      "number": 12,
+      "external_key": "mmt-core-em-2026-q12",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Tổng quan tầng liên kết",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong kiến trúc chuẩn IEEE 802 cho mạng cục bộ, Tầng Liên kết Dữ liệu được chia thành hai tầng con nào?",
+      "options": [
+        "LLC (Logical Link Control) và MAC (Media Access Control).",
+        "TCP và UDP.",
+        "ARP và ICMP.",
+        "HTTP và DNS."
+      ],
+      "answer": "LLC (Logical Link Control) và MAC (Media Access Control).",
+      "question_highlight": "Tầng Liên kết Dữ liệu theo chuẩn IEEE 802 gồm <strong>hai tầng con</strong> nào?",
+      "option_hints": [
+        "Đúng: Tầng con LLC (802.2) giao tiếp với tầng mạng phía trên, còn tầng con MAC điều khiển truy cập môi trường truyền và đánh địa chỉ vật lý.",
+        "Sai: TCP và UDP thuộc Tầng Giao vận.",
+        "Sai: ARP và ICMP là giao thức hỗ trợ ở Tầng Mạng.",
+        "Sai: HTTP và DNS thuộc Tầng Ứng dụng."
+      ]
+    },
+    {
+      "number": 13,
+      "external_key": "mmt-core-em-2026-q13",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Tổng quan tầng liên kết",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Tầng Liên kết Dữ liệu cung cấp dịch vụ trực tiếp cho tầng nào ngay phía trên nó và sử dụng dịch vụ của tầng nào ngay phía dưới nó trong mô hình OSI?",
+      "options": [
+        "Cung cấp dịch vụ cho Tầng Mạng; sử dụng dịch vụ của Tầng Vật lý.",
+        "Cung cấp dịch vụ cho Tầng Giao vận; sử dụng dịch vụ của Tầng Mạng.",
+        "Cung cấp dịch vụ cho Tầng Vật lý; sử dụng dịch vụ của Tầng Mạng.",
+        "Cung cấp dịch vụ cho Tầng Ứng dụng; sử dụng dịch vụ của Tầng Phiên."
+      ],
+      "answer": "Cung cấp dịch vụ cho Tầng Mạng; sử dụng dịch vụ của Tầng Vật lý.",
+      "question_highlight": "Trong mô hình OSI, <strong>Tầng Liên kết Dữ liệu</strong> phục vụ tầng nào và dùng dịch vụ của tầng nào?",
+      "option_hints": [
+        "Đúng: Thứ tự từ dưới lên là Tầng 1 (Vật lý) → Tầng 2 (Liên kết dữ liệu) → Tầng 3 (Mạng), nên Tầng 2 dùng dịch vụ Tầng 1 và phục vụ Tầng 3.",
+        "Sai: Tầng Mạng mới phục vụ Tầng Giao vận.",
+        "Sai: Bị đảo ngược chiều trên/dưới giữa các tầng.",
+        "Sai: Tầng Ứng dụng và Tầng Phiên nằm ở các tầng trên cùng (Tầng 7 và 5)."
+      ]
+    },
+    {
+      "number": 14,
+      "external_key": "mmt-core-em-2026-q14",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "WLAN và VLAN",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Mạng LAN không dây (Wi-Fi / IEEE 802.11) sử dụng phương thức đa truy cập nào thay cho CSMA/CD của Ethernet có dây?",
+      "options": [
+        "CSMA/CA (tránh xung đột).",
+        "Token Ring.",
+        "TDMA cố định không nghe kênh.",
+        "ALOHA thuần túy không kiểm tra sóng mang."
+      ],
+      "answer": "CSMA/CA (tránh xung đột).",
+      "question_highlight": "Wi-Fi (IEEE 802.11) sử dụng cơ chế đa truy cập nào?",
+      "option_hints": [
+        "Đúng: Vì sóng vô tuyến khó vừa phát vừa nghe phát hiện xung đột như cáp đồng (và gặp bài toán trạm ẩn), Wi-Fi dùng CSMA/CA (Collision Avoidance).",
+        "Sai: Token Ring dùng thẻ bài trên mạng vòng có dây.",
+        "Sai: Wi-Fi vẫn nghe kênh trước khi phát (Carrier Sense) chứ không chia khe TDMA cứng.",
+        "Sai: ALOHA thuần túy không thực hiện nghe kênh trước khi truyền."
+      ]
+    },
+    {
+      "number": 15,
+      "external_key": "mmt-core-em-2026-q15",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "WLAN và VLAN",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Lợi ích chính của việc chia VLAN (Virtual LAN) trên một switch mạng cục bộ là gì?",
+      "options": [
+        "Tách các nhóm người dùng trên cùng switch thành nhiều miền quảng bá (broadcast domain) độc lập và tăng bảo mật.",
+        "Tăng tốc độ vật lý của cổng Ethernet từ 100 Mb/s lên 10 Gb/s.",
+        "Thay thế hoàn toàn chức năng cấp IP của DHCP server.",
+        "Cho phép hai máy khác VLAN tự liên lạc trực tiếp mà không cần Router hoặc Switch tầng 3."
+      ],
+      "answer": "Tách các nhóm người dùng trên cùng switch thành nhiều miền quảng bá (broadcast domain) độc lập và tăng bảo mật.",
+      "question_highlight": "Lợi ích chính của việc cấu hình <strong>VLAN</strong> trên switch là gì?",
+      "option_hints": [
+        "Đúng: VLAN phân tách logic một switch vật lý thành nhiều miền broadcast riêng biệt, cô lập lưu lượng và tăng tính bảo mật/quản trị.",
+        "Sai: VLAN không làm tăng băng thông vật lý của cổng phần cứng.",
+        "Sai: VLAN là phân vùng tầng 2, không tự cấp phát địa chỉ IP.",
+        "Sai: Lưu lượng giữa hai VLAN khác nhau vẫn bắt buộc đi qua thiết bị định tuyến tầng 3 (Router / Switch L3)."
+      ]
+    },
+    {
+      "number": 16,
+      "external_key": "mmt-core-em-2026-q16",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "WLAN và VLAN",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong Wi-Fi (CSMA/CA), bài toán 'trạm ẩn' (Hidden Terminal Problem) xảy ra khi nào và cặp gói điều khiển nào giúp giảm thiểu?",
+      "options": [
+        "Khi hai máy ở hai phía không nghe thấy sóng của nhau nhưng cùng truyền tới một Access Point; giảm thiểu bằng cơ chế RTS/CTS.",
+        "Khi hai máy nằm cạnh nhau phát đồng thời; giảm thiểu bằng Jam Signal.",
+        "Khi Access Point bị tắt nguồn; giảm thiểu bằng ARP.",
+        "Khi mật khẩu Wi-Fi quá ngắn; giảm thiểu bằng DHCP."
+      ],
+      "answer": "Khi hai máy ở hai phía không nghe thấy sóng của nhau nhưng cùng truyền tới một Access Point; giảm thiểu bằng cơ chế RTS/CTS.",
+      "question_highlight": "<strong>Bài toán trạm ẩn (Hidden Terminal)</strong> trong Wi-Fi xảy ra khi nào và giảm thiểu bằng cơ chế gì?",
+      "option_hints": [
+        "Đúng: A và C nằm ngoài tầm phủ sóng của nhau nhưng đều thấy AP ở giữa; trao đổi RTS (Request to Send) và CTS (Clear to Send) giúp mọi nút quanh AP biết kênh sắp bận.",
+        "Sai: Jam Signal thuộc về CSMA/CD trên Ethernet có dây, không dùng trong Wi-Fi.",
+        "Sai: ARP dùng để phân giải IP sang MAC, không xử lý xung đột vô tuyến.",
+        "Sai: DHCP cấp IP động, không liên quan bài toán trạm ẩn."
+      ]
+    },
+    {
+      "number": 17,
+      "external_key": "mmt-core-em-2026-q17",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "HDLC và PPP",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Giao thức PPP (Point-to-Point Protocol) ở tầng liên kết dữ liệu thường được dùng cho loại kết nối nào?",
+      "options": [
+        "Liên kết điểm–điểm trực tiếp giữa hai nút (như đường truyền WAN nối tiếp hoặc PPPoE tới nhà mạng).",
+        "Mạng LAN quảng bá dùng chung cáp đồng trục cho 100 máy.",
+        "Phân giải tên miền trên Internet.",
+        "Mã hóa dữ liệu web HTTPS."
+      ],
+      "answer": "Liên kết điểm–điểm trực tiếp giữa hai nút (như đường truyền WAN nối tiếp hoặc PPPoE tới nhà mạng).",
+      "question_highlight": "Giao thức <strong>PPP</strong> ở tầng liên kết dữ liệu dùng cho loại kết nối nào?",
+      "option_hints": [
+        "Đúng: PPP thiết kế cho liên kết điểm–điểm (point-to-point) giữa hai đầu dây nối tiếp, hỗ trợ đóng khung, kiểm tra lỗi và xác thực (PAP/CHAP).",
+        "Sai: Mạng quảng bá nhiều máy dùng chung dùng Ethernet/Wi-Fi, không dùng PPP.",
+        "Sai: Phân giải tên miền là nhiệm vụ của DNS.",
+        "Sai: Mã hóa HTTPS là vai trò của TLS/SSL."
+      ]
+    },
+    {
+      "number": 18,
+      "external_key": "mmt-core-em-2026-q18",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "HDLC và PPP",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong giao thức đóng khung HDLC, chuỗi bit cờ (Flag) chuẩn dùng để đánh dấu điểm bắt đầu và kết thúc mỗi khung có giá trị là gì?",
+      "options": [
+        "01111110.",
+        "10101010.",
+        "00000000.",
+        "11111111."
+      ],
+      "answer": "01111110.",
+      "question_highlight": "Chuỗi bit cờ (<strong>Flag</strong>) đánh dấu ranh giới khung trong HDLC là gì?",
+      "option_hints": [
+        "Đúng: HDLC dùng byte cờ 01111110 (0x7E — gồm 6 bit 1 liên tiếp kẹp giữa hai bit 0) để phân tách ranh giới đầu và cuối khung.",
+        "Sai: 10101010 là mẫu Preamble đồng bộ xung nhịp trong Ethernet.",
+        "Sai: 00000000 không phải cờ ranh giới HDLC.",
+        "Sai: 11111111 (8 bit 1 liên tiếp) trong HDLC dùng để báo hủy khung (Abort) chứ không phải Flag."
+      ]
+    },
+    {
+      "number": 19,
+      "external_key": "mmt-core-em-2026-q19",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "HDLC và PPP",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Điểm khác biệt chính giữa giao thức PPP và HDLC truyền thống khi dùng trên các đường truyền Internet thương mại là gì?",
+      "options": [
+        "PPP hỗ trợ nhồi byte (byte stuffing), đa giao thức tầng mạng (IPv4/IPv6) và tích hợp xác thực (PAP/CHAP); HDLC nguyên bản hướng bit và không có xác thực.",
+        "PPP chỉ chạy được trên mạng không dây Wi-Fi, còn HDLC chạy trên Ethernet.",
+        "PPP không có trường kiểm tra lỗi FCS.",
+        "HDLC luôn gán địa chỉ IP động thay cho DHCP."
+      ],
+      "answer": "PPP hỗ trợ nhồi byte (byte stuffing), đa giao thức tầng mạng (IPv4/IPv6) và tích hợp xác thực (PAP/CHAP); HDLC nguyên bản hướng bit và không có xác thực.",
+      "question_highlight": "Điểm khác biệt chính của <strong>PPP</strong> so với HDLC nguyên bản là gì?",
+      "option_hints": [
+        "Đúng: PPP bổ sung LCP/NCP để thương lượng nhiều giao thức tầng mạng, dùng byte stuffing (0x7D) và xác thực PAP/CHAP cho kết nối ISP.",
+        "Sai: Cả hai đều là giao thức liên kết điểm–điểm WAN, không phải chuẩn Wi-Fi/Ethernet.",
+        "Sai: PPP vẫn có trường FCS (16-bit hoặc 32-bit) để phát hiện lỗi khung.",
+        "Sai: HDLC là giao thức tầng 2, không thay thế DHCP."
+      ]
+    },
+    {
+      "number": 20,
+      "external_key": "mmt-core-em-2026-q20",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đóng khung và nhồi bit/byte",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Mục đích của kỹ thuật nhồi bit (Bit Stuffing) hoặc nhồi byte (Byte Stuffing) ở tầng liên kết dữ liệu là gì?",
+      "options": [
+        "Tránh việc dữ liệu người dùng vô tình chứa chuỗi bit/byte giống hệt cờ ranh giới (Flag), làm bên nhận hiểu nhầm là kết thúc khung sớm.",
+        "Nén dữ liệu để giảm kích thước khung xuống một nửa.",
+        "Mã hóa mật khẩu người dùng trước khi gửi ra mạng.",
+        "Tăng tốc độ xung nhịp của card mạng."
+      ],
+      "answer": "Tránh việc dữ liệu người dùng vô tình chứa chuỗi bit/byte giống hệt cờ ranh giới (Flag), làm bên nhận hiểu nhầm là kết thúc khung sớm.",
+      "question_highlight": "Mục đích của kỹ thuật <strong>nhồi bit / nhồi byte (Stuffing)</strong> là gì?",
+      "option_hints": [
+        "Đúng: Kỹ thuật stuffing chèn thêm bit 0 hoặc byte thoát (ESC) khi dữ liệu trùng mẫu cờ ranh giới, đảm bảo tính trong suốt của dữ liệu (data transparency).",
+        "Sai: Stuffing làm khung dài hơn một chút chứ không nén dữ liệu.",
+        "Sai: Stuffing chỉ phục vụ tách ranh giới khung, không có tác dụng bảo mật mã hóa.",
+        "Sai: Không ảnh hưởng tới tần số xung nhịp phần cứng."
+      ]
+    },
+    {
+      "number": 21,
+      "external_key": "mmt-core-em-2026-q21",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đóng khung và nhồi bit/byte",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Áp dụng quy tắc nhồi bit của HDLC (cứ sau 5 bit 1 liên tiếp trong dữ liệu thì chèn thêm 1 bit 0), chuỗi dữ liệu gốc 01111110111110 sau khi nhồi bit sẽ trở thành chuỗi nào?",
+      "options": [
+        "0111110101111100.",
+        "0111111011111000.",
+        "011111011111010.",
+        "011111100111110."
+      ],
+      "answer": "0111110101111100.",
+      "question_highlight": "Nhồi bit HDLC (chèn 0 sau mỗi 5 bit 1 liên tiếp) cho chuỗi <strong>01111110111110</strong> cho kết quả nào?",
+      "option_hints": [
+        "Đúng: Cụm đầu 011111|10 → chèn 0 sau 5 bit 1 được 011111010; cụm sau 11111|0 → chèn 0 sau 5 bit 1 được 1111100. Ghép lại: 0111110101111100.",
+        "Sai: Cụm đầu chưa chèn bit 0 sau 5 bit 1 liên tiếp.",
+        "Sai: Vị trí chèn bit 0 bị lệch so với quy tắc cứ đủ 5 bit 1 liên tiếp thì chèn ngay một bit 0.",
+        "Sai: Chèn sau 6 bit 1 là sai quy tắc (chỉ cần gặp 5 bit 1 liên tiếp đã phải chèn 0)."
+      ]
+    },
+    {
+      "number": 22,
+      "external_key": "mmt-core-em-2026-q22",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đóng khung và nhồi bit/byte",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một giao thức dùng nhồi byte với cờ FLAG = 0x7E và byte thoát ESC = 0x7D (nếu dữ liệu có FLAG hoặc ESC thì chèn thêm ESC phía trước). Dữ liệu gốc gồm 4 byte [0x41, 0x7E, 0x7D, 0x42] sau khi nhồi byte sẽ dài bao nhiêu byte?",
+      "options": [
+        "6 byte.",
+        "4 byte.",
+        "5 byte.",
+        "8 byte."
+      ],
+      "answer": "6 byte.",
+      "question_highlight": "Dữ liệu gốc 4 byte <strong>[0x41, 0x7E, 0x7D, 0x42]</strong> sau khi nhồi byte (FLAG=0x7E, ESC=0x7D) dài bao nhiêu byte?",
+      "option_hints": [
+        "Đúng: Cả 0x7E và 0x7D đều phải chèn thêm 1 byte ESC (0x7D) phía trước, nên chuỗi trở thành [0x41, 0x7D, 0x7E, 0x7D, 0x7D, 0x42] = 6 byte.",
+        "Sai: 4 byte là chưa nhồi byte thoát cho các byte đặc biệt.",
+        "Sai: 5 byte bị bỏ sót việc nhồi ESC cho chính ký tự ESC (0x7D) trong dữ liệu.",
+        "Sai: 8 byte là nhân đôi toàn bộ byte kể cả 0x41 và 0x42."
+      ]
+    },
+    {
+      "number": 23,
+      "external_key": "mmt-core-em-2026-q23",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "NAT & dịch địa chỉ",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Mục đích chính của kỹ thuật NAT (Network Address Translation) trên router gia đình hoặc doanh nghiệp là gì?",
+      "options": [
+        "Cho phép nhiều thiết bị dùng địa chỉ IP riêng (private) dùng chung một hoặc vài địa chỉ IP công cộng (public) để truy cập Internet.",
+        "Tăng tốc độ CPU của máy khách lên gấp đôi.",
+        "Chuyển đổi giao thức TCP thành giao thức UDP.",
+        "Thay thế hoàn toàn hệ thống tên miền DNS."
+      ],
+      "answer": "Cho phép nhiều thiết bị dùng địa chỉ IP riêng (private) dùng chung một hoặc vài địa chỉ IP công cộng (public) để truy cập Internet.",
+      "question_highlight": "Mục đích chính của <strong>NAT (Network Address Translation)</strong> là gì?",
+      "option_hints": [
+        "Đúng: NAT giúp tiết kiệm không gian địa chỉ IPv4 công cộng bằng cách dịch nhiều địa chỉ IP riêng nội bộ sang địa chỉ IP công cộng khi đi ra Internet.",
+        "Sai: NAT là thao tác dịch địa chỉ mạng trên router, không liên quan tốc độ CPU máy khách.",
+        "Sai: NAT giữ nguyên giao thức tầng giao vận (TCP/UDP).",
+        "Sai: NAT không thực hiện phân giải tên miền."
+      ]
+    },
+    {
+      "number": 24,
+      "external_key": "mmt-core-em-2026-q24",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "NAT & dịch địa chỉ",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Dải địa chỉ IPv4 nào sau đây KHÔNG thuộc nhóm địa chỉ riêng (Private IP theo RFC 1918)?",
+      "options": [
+        "8.8.8.0/24.",
+        "10.0.0.0/8.",
+        "172.16.0.0/12.",
+        "192.168.0.0/16."
+      ],
+      "answer": "8.8.8.0/24.",
+      "question_highlight": "Dải địa chỉ nào <strong>KHÔNG thuộc Private IP (RFC 1918)</strong>?",
+      "option_hints": [
+        "Đúng: 8.8.8.0/24 là dải IP công cộng (thuộc Google Public DNS), còn 10.0.0.0/8, 172.16.0.0/12 và 192.168.0.0/16 là 3 dải IP riêng theo RFC 1918.",
+        "Sai: 10.0.0.0/8 là dải IP riêng lớp A.",
+        "Sai: 172.16.0.0/12 (172.16.0.0 → 172.31.255.255) là dải IP riêng lớp B.",
+        "Sai: 192.168.0.0/16 là dải IP riêng lớp C."
+      ]
+    },
+    {
+      "number": 25,
+      "external_key": "mmt-core-em-2026-q25",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "NAT & dịch địa chỉ",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Vì sao khi đặt một máy chủ Web bên trong mạng nội bộ dùng IP riêng sau router NAT, người dùng từ ngoài Internet mặc định KHÔNG thể chủ động kết nối vào máy chủ đó nếu không cấu hình Port Forwarding?",
+      "options": [
+        "Vì router NAT không có sẵn mục ánh xạ chiều vào trong bảng NAT và địa chỉ IP riêng không định tuyến được trên Internet.",
+        "Vì giao thức HTTP cấm chạy trên địa chỉ IP riêng.",
+        "Vì Switch tầng 2 trong mạng nội bộ chặn mọi gói tin TCP cổng 80.",
+        "Vì IP riêng chỉ hỗ trợ giao thức UDP."
+      ],
+      "answer": "Vì router NAT không có sẵn mục ánh xạ chiều vào trong bảng NAT và địa chỉ IP riêng không định tuyến được trên Internet.",
+      "question_highlight": "Vì sao bên ngoài Internet mặc định <strong>không chủ động nối vào máy chủ sau NAT</strong> khi chưa cấu hình Port Forwarding?",
+      "option_hints": [
+        "Đúng: Bảng NAT chỉ tạo mục ánh xạ khi có luồng đi ra từ trong mạng; gói tin chủ động đi từ ngoài vào không khớp mục nào sẽ bị hủy nên cần Port Forwarding tĩnh.",
+        "Sai: HTTP vẫn chạy bình thường trên mạng nội bộ dùng IP riêng.",
+        "Sai: Switch tầng 2 không kiểm tra hay chặn số cổng TCP.",
+        "Sai: IP riêng hỗ trợ đầy đủ cả TCP, UDP và ICMP."
+      ]
+    },
+    {
+      "number": 26,
+      "external_key": "mmt-core-em-2026-q26",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "NAT & dịch địa chỉ",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Sự khác biệt giữa NAT tĩnh (Static NAT 1-1) và PAT (NAT Overload) là gì?",
+      "options": [
+        "Static NAT ánh xạ cố định 1 IP riêng sang 1 IP công cộng; PAT ánh xạ nhiều IP riêng vào cùng 1 IP công cộng bằng cách phân biệt theo số cổng.",
+        "Static NAT chỉ dùng cho IPv6; PAT chỉ dùng cho Ethernet.",
+        "PAT bắt buộc phải mua số lượng IP công cộng bằng đúng số máy tính nội bộ.",
+        "Static NAT không thể dùng cho máy chủ nội bộ."
+      ],
+      "answer": "Static NAT ánh xạ cố định 1 IP riêng sang 1 IP công cộng; PAT ánh xạ nhiều IP riêng vào cùng 1 IP công cộng bằng cách phân biệt theo số cổng.",
+      "question_highlight": "Phân biệt giữa <strong>Static NAT (1-1)</strong> và <strong>PAT (NAT Overload)</strong>:",
+      "option_hints": [
+        "Đúng: Static NAT ghép đôi cố định 1-1 (hay dùng cho server cần IP public riêng), còn PAT dùng chung 1 IP public cho hàng loạt máy nhờ dịch cả số cổng nguồn.",
+        "Sai: Cả hai đều là kỹ thuật NAT phổ biến cho IPv4.",
+        "Sai: Ngược lại, PAT sinh ra để chỉ cần 1 IP công cộng cho cả mạng nhiều máy.",
+        "Sai: Static NAT rất hay dùng để public một máy chủ nội bộ ra ngoài."
+      ]
+    },
+    {
+      "number": 27,
+      "external_key": "mmt-core-em-2026-q27",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "IPv6 & chuyển đổi IPv4/IPv6",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Một địa chỉ IPv6 có độ dài bao nhiêu bit và thường được viết dưới dạng nào?",
+      "options": [
+        "128 bit, viết thành 8 nhóm hệ thập lục phân (hex) cách nhau bởi dấu hai chấm (:).",
+        "32 bit, viết thành 4 nhóm thập phân cách nhau bởi dấu chấm (.).",
+        "48 bit, viết thành 6 nhóm thập lục phân cách nhau bởi dấu hai chấm (:).",
+        "64 bit, viết thành 4 nhóm nhị phân."
+      ],
+      "answer": "128 bit, viết thành 8 nhóm hệ thập lục phân (hex) cách nhau bởi dấu hai chấm (:).",
+      "question_highlight": "Địa chỉ <strong>IPv6</strong> dài bao nhiêu bit và viết theo định dạng nào?",
+      "option_hints": [
+        "Đúng: IPv6 dài 128 bit (gấp 4 lần IPv4), biểu diễn bằng 8 nhóm 16-bit hệ hex ngăn cách bởi dấu ':'.",
+        "Sai: 32 bit dạng thập phân chấm là địa chỉ IPv4.",
+        "Sai: 48 bit dạng 6 nhóm hex là địa chỉ MAC tầng 2.",
+        "Sai: IPv6 dài 128 bit, không phải 64 bit."
+      ]
+    },
+    {
+      "number": 28,
+      "external_key": "mmt-core-em-2026-q28",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "IPv6 & chuyển đổi IPv4/IPv6",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Kỹ thuật chuyển đổi IPv4 sang IPv6 nào cho phép các thiết bị hỗ trợ đồng thời cả ngăn xếp IPv4 và IPv6 trên cùng giao diện mạng?",
+      "options": [
+        "Dual-stack (Ngăn xếp kép).",
+        "NAT tĩnh.",
+        "Broadcast ARP.",
+        "Bit stuffing."
+      ],
+      "answer": "Dual-stack (Ngăn xếp kép).",
+      "question_highlight": "Kỹ thuật chuyển đổi nào cho phép thiết bị chạy <strong>đồng thời cả IPv4 và IPv6</strong>?",
+      "option_hints": [
+        "Đúng: Dual-stack triển khai cả bộ giao thức IPv4 và IPv6 trên cùng nút mạng để giao tiếp linh hoạt với cả hai loại đích.",
+        "Sai: NAT là dịch địa chỉ IPv4, không phải chạy song song hai ngăn xếp.",
+        "Sai: ARP dùng cho IPv4 phân giải MAC, không phải kỹ thuật chuyển đổi IPv6.",
+        "Sai: Bit stuffing là kỹ thuật đóng khung tầng 2."
+      ]
+    },
+    {
+      "number": 29,
+      "external_key": "mmt-core-em-2026-q29",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "IPv6 & chuyển đổi IPv4/IPv6",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Khi đóng gói một gói tin IPv6 vào bên trong phần dữ liệu của một gói tin IPv4 để đi xuyên qua vùng mạng lõi chỉ hỗ trợ IPv4, kỹ thuật đó gọi là gì?",
+      "options": [
+        "Tunneling (Tạo đường hầm).",
+        "VLSM.",
+        "DHCP Relay.",
+        "Fragmentation."
+      ],
+      "answer": "Tunneling (Tạo đường hầm).",
+      "question_highlight": "Đóng gói gói IPv6 vào bên trong gói IPv4 để đi qua mạng chỉ hỗ trợ IPv4 gọi là kỹ thuật gì?",
+      "option_hints": [
+        "Đúng: Tunneling bọc toàn bộ IPv6 datagram làm payload của gói IPv4 giữa hai đầu đường hầm, rồi bóc tách lại ở đầu ra.",
+        "Sai: VLSM là kỹ thuật chia mạng con IPv4 độ dài biến đổi.",
+        "Sai: DHCP Relay là chuyển tiếp bản tin cấp IP động qua router.",
+        "Sai: Fragmentation là phân mảnh gói tin quá MTU."
+      ]
+    },
+    {
+      "number": 30,
+      "external_key": "mmt-core-em-2026-q30",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "Tổng quan tầng mạng & chuyển tiếp",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Hai chức năng cốt lõi của Tầng Mạng (Network Layer) là Chuyển tiếp (Forwarding) và Định tuyến (Routing). Phát biểu nào phân biệt đúng hai chức năng này?",
+      "options": [
+        "Forwarding là chuyển gói từ cổng vào sang cổng ra trên một router; Routing là tính toán đường đi toàn mạng để lập bảng định tuyến.",
+        "Routing diễn ra ở tầng Vật lý; Forwarding diễn ra ở tầng Ứng dụng.",
+        "Forwarding chỉ chạy một lần mỗi ngày; Routing chạy cho từng gói tin.",
+        "Hai khái niệm hoàn toàn đồng nhất, đều chỉ giao thức HTTP."
+      ],
+      "answer": "Forwarding là chuyển gói từ cổng vào sang cổng ra trên một router; Routing là tính toán đường đi toàn mạng để lập bảng định tuyến.",
+      "question_highlight": "Phân biệt đúng hai chức năng <strong>Forwarding</strong> và <strong>Routing</strong> ở Tầng Mạng:",
+      "option_hints": [
+        "Đúng: Forwarding là thao tác cục bộ tại mặt phẳng dữ liệu (data plane) của từng router; Routing là quá trình toàn cục tại mặt phẳng điều khiển (control plane) để xây dựng bảng định tuyến.",
+        "Sai: Cả hai đều thuộc Tầng Mạng (Tầng 3).",
+        "Sai: Ngược lại: Forwarding thực hiện cho từng gói tin đến (tốc độ nanô-giây), còn Routing cập nhật theo định kỳ/biến động mạng.",
+        "Sai: HTTP thuộc Tầng Ứng dụng."
+      ]
+    },
+    {
+      "number": 31,
+      "external_key": "mmt-core-em-2026-q31",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "Tổng quan tầng mạng & chuyển tiếp",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Giao thức IP ở tầng mạng cung cấp mô hình dịch vụ truyền tin nào?",
+      "options": [
+        "Không kết nối, nỗ lực tối đa (Connectionless, Best-effort — không đảm bảo tin cậy hay đúng thứ tự).",
+        "Hướng kết nối, đảm bảo truyền tin cậy 100% không bao giờ mất gói.",
+        "Kiểm soát luồng và kiểm soát tắc nghẽn giống hệt TCP.",
+        "Chuyển mạch kênh dành riêng đường truyền vật lý."
+      ],
+      "answer": "Không kết nối, nỗ lực tối đa (Connectionless, Best-effort — không đảm bảo tin cậy hay đúng thứ tự).",
+      "question_highlight": "Mô hình dịch vụ của giao thức <strong>IP</strong> ở tầng mạng là gì?",
+      "option_hints": [
+        "Đúng: IP là giao thức phi kết nối, best-effort: gửi độc lập từng datagram và không cam kết truyền lại khi mất gói (độ tin cậy do tầng trên như TCP đảm nhận).",
+        "Sai: Đảm bảo tin cậy và hướng kết nối là đặc trưng của TCP tầng 4, không phải IP.",
+        "Sai: IP không thực hiện điều khiển luồng hay tắc nghẽn theo cửa sổ như TCP.",
+        "Sai: Internet dùng chuyển mạch gói, không dùng chuyển mạch kênh."
+      ]
+    },
+    {
+      "number": 32,
+      "external_key": "mmt-core-em-2026-q32",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "Tổng quan tầng mạng & chuyển tiếp",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong cấu trúc một router tốc độ cao, việc tra cứu bảng định tuyến và đẩy gói tin từ cổng vào sang cổng ra thuộc mặt phẳng nào?",
+      "options": [
+        "Mặt phẳng dữ liệu (Data Plane).",
+        "Mặt phẳng điều khiển (Control Plane).",
+        "Tầng Trình diễn (Presentation Layer).",
+        "Tầng Phiên (Session Layer)."
+      ],
+      "answer": "Mặt phẳng dữ liệu (Data Plane).",
+      "question_highlight": "Tra bảng và đẩy gói tin từ cổng vào sang cổng ra trên router thuộc <strong>mặt phẳng nào</strong>?",
+      "option_hints": [
+        "Đúng: Data Plane xử lý chuyển tiếp từng gói tin đi qua router ở tốc độ phần cứng; còn Control Plane chạy các giao thức định tuyến (OSPF, BGP) để tạo bảng.",
+        "Sai: Control Plane tính toán đường đi và sinh bảng định tuyến, không trực tiếp đẩy từng gói dữ liệu người dùng.",
+        "Sai: Tầng Trình diễn thuộc thiết bị đầu cuối, không phải router IP.",
+        "Sai: Tầng Phiên không tham gia chuyển tiếp gói ở router."
+      ]
+    },
+    {
+      "number": 33,
+      "external_key": "mmt-core-em-2026-q33",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: thiết lập và đóng kết nối",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Quá trình thiết lập kết nối TCP giữa client và server sử dụng cơ chế bắt tay mấy bước và theo thứ tự các cờ điều khiển nào?",
+      "options": [
+        "3 bước: SYN → SYN-ACK → ACK.",
+        "2 bước: SYN → ACK.",
+        "4 bước: FIN → ACK → FIN → ACK.",
+        "3 bước: ACK → SYN → FIN."
+      ],
+      "answer": "3 bước: SYN → SYN-ACK → ACK.",
+      "question_highlight": "Thiết lập kết nối <strong>TCP</strong> sử dụng mấy bước và thứ tự cờ nào?",
+      "option_hints": [
+        "Đúng: Bắt tay 3 bước (3-way handshake): Client gửi SYN → Server đáp SYN-ACK → Client xác nhận ACK.",
+        "Sai: 2 bước không đủ để cả hai bên cùng đồng bộ và xác nhận số thứ tự khởi tạo (ISN) của nhau.",
+        "Sai: 4 bước với cờ FIN là quy trình ĐÓNG kết nối TCP.",
+        "Sai: Thứ tự cờ sai hoàn toàn."
+      ]
+    },
+    {
+      "number": 34,
+      "external_key": "mmt-core-em-2026-q34",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: thiết lập và đóng kết nối",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Vì sao quá trình đóng kết nối TCP thông thường cần tới 4 bước (gồm 2 cặp FIN/ACK) thay vì chỉ 1 gói FIN?",
+      "options": [
+        "Vì TCP là kết nối song công (full-duplex), mỗi bên phải tự đóng độc lập chiều gửi dữ liệu của mình.",
+        "Vì TCP không hỗ trợ gửi cờ FIN cùng cờ ACK.",
+        "Vì router bắt buộc đóng kết nối thay cho hai máy.",
+        "Vì phải đổi sang giao thức UDP ở bước thứ 3."
+      ],
+      "answer": "Vì TCP là kết nối song công (full-duplex), mỗi bên phải tự đóng độc lập chiều gửi dữ liệu của mình.",
+      "question_highlight": "Vì sao đóng kết nối TCP thường cần <strong>4 bước (2 cặp FIN/ACK)</strong>?",
+      "option_hints": [
+        "Đúng: Khi bên A gửi FIN báo hết dữ liệu từ A→B và B gửi ACK xác nhận, chiều B→A vẫn có thể tiếp tục gửi cho tới khi B tự gửi FIN và A trả ACK.",
+        "Sai: Có thể gộp FIN+ACK nếu bên kia cũng muốn đóng ngay, nhưng tổng quát vẫn cần đóng độc lập hai chiều.",
+        "Sai: Router tầng 3 không tham gia đóng kết nối TCP tầng 4.",
+        "Sai: Phiên TCP kết thúc hoàn toàn, không chuyển sang UDP."
+      ]
+    },
+    {
+      "number": 35,
+      "external_key": "mmt-core-em-2026-q35",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: thiết lập và đóng kết nối",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong TCP, cờ điều khiển nào được dùng để ngắt kết nối đột ngột (reset) khi nhận được gói tin không hợp lệ hoặc cổng đích không có tiến trình lắng nghe?",
+      "options": [
+        "RST.",
+        "PSH.",
+        "URG.",
+        "SYN."
+      ],
+      "answer": "RST.",
+      "question_highlight": "Cờ điều khiển nào của TCP dùng để <strong>ngắt kết nối đột ngột (reset)</strong>?",
+      "option_hints": [
+        "Đúng: Cờ RST (Reset) chấm dứt ngay lập tức kết nối TCP khi có lỗi bất thường hoặc kết nối tới cổng không mở.",
+        "Sai: Cờ PSH (Push) yêu cầu đẩy dữ liệu lên tầng ứng dụng ngay.",
+        "Sai: Cờ URG (Urgent) báo có dữ liệu khẩn cấp.",
+        "Sai: Cờ SYN (Synchronize) dùng để khởi tạo thiết lập kết nối."
+      ]
+    },
+    {
+      "number": 36,
+      "external_key": "mmt-core-em-2026-q36",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: thiết lập và đóng kết nối",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Cơ chế bảo mật nào của TCP giúp hạn chế tấn công làm cạn kiệt tài nguyên hàng đợi kết nối (SYN Flood) trên server trước khi hoàn tất bắt tay 3 bước?",
+      "options": [
+        "SYN Cookies (không cấp phát bộ nhớ trạng thái kết nối cho tới khi nhận được ACK hợp lệ ở bước 3).",
+        "Tắt hoàn toàn cờ SYN trên toàn bộ mạng Internet.",
+        "Chuyển sang dùng cổng 21 của FTP.",
+        "Giảm kích thước IP header xuống 8 byte."
+      ],
+      "answer": "SYN Cookies (không cấp phát bộ nhớ trạng thái kết nối cho tới khi nhận được ACK hợp lệ ở bước 3).",
+      "question_highlight": "Cơ chế nào giúp server chống tấn công <strong>SYN Flood</strong> khi thiết lập kết nối TCP?",
+      "option_hints": [
+        "Đúng: SYN Cookies mã hóa thông số kết nối vào chính giá trị Seq của gói SYN-ACK và chỉ tạo cấu trúc trạng thái kết nối khi client gửi lại ACK bước 3 hợp lệ.",
+        "Sai: Tắt cờ SYN sẽ không thể mở bất kỳ kết nối TCP nào.",
+        "Sai: Đổi cổng không ngăn được tấn công SYN Flood.",
+        "Sai: IPv4 header tối thiểu luôn là 20 byte."
+      ]
+    },
+    {
+      "number": 37,
+      "external_key": "mmt-core-em-2026-q37",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: kiểm soát luồng",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong TCP, trường Receive Window (rwnd) trong gói ACK do bên nhận gửi về nhằm mục đích chính là gì?",
+      "options": [
+        "Thông báo dung lượng bộ đệm nhận còn trống để bên gửi không truyền quá nhanh làm tràn bộ đệm bên nhận (điều khiển luồng).",
+        "Đo tốc độ tắc nghẽn tại các router trung gian trên Internet.",
+        "Cấp phát địa chỉ IP mới cho bên gửi.",
+        "Mã hóa dữ liệu tầng giao vận."
+      ],
+      "answer": "Thông báo dung lượng bộ đệm nhận còn trống để bên gửi không truyền quá nhanh làm tràn bộ đệm bên nhận (điều khiển luồng).",
+      "question_highlight": "Trường <strong>Receive Window (rwnd)</strong> trong TCP dùng để làm gì?",
+      "option_hints": [
+        "Đúng: rwnd (điều khiển luồng - Flow Control) giúp tốc độ gửi khớp với khả năng đọc/lưu của bộ đệm bên nhận.",
+        "Sai: Ước lượng mức độ nghẽn tại router là vai trò của cwnd (điều khiển tắc nghẽn - Congestion Control).",
+        "Sai: Cấp IP là nhiệm vụ của DHCP.",
+        "Sai: TCP không mã hóa dữ liệu (đó là vai trò của TLS)."
+      ]
+    },
+    {
+      "number": 38,
+      "external_key": "mmt-core-em-2026-q38",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: kiểm soát luồng",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Sự khác biệt cơ bản giữa Điều khiển luồng (Flow Control) và Điều khiển tắc nghẽn (Congestion Control) trong TCP là gì?",
+      "options": [
+        "Flow Control bảo vệ bộ đệm của bên nhận (dùng rwnd); Congestion Control tránh làm quá tải mạng/router trung gian (dùng cwnd).",
+        "Flow Control chạy ở tầng mạng; Congestion Control chạy ở tầng vật lý.",
+        "Flow Control dùng cho UDP; Congestion Control dùng cho HTTP.",
+        "Hai khái niệm là một, đều chỉ điều chỉnh tốc độ theo rwnd."
+      ],
+      "answer": "Flow Control bảo vệ bộ đệm của bên nhận (dùng rwnd); Congestion Control tránh làm quá tải mạng/router trung gian (dùng cwnd).",
+      "question_highlight": "Phân biệt <strong>Flow Control</strong> và <strong>Congestion Control</strong> trong TCP:",
+      "option_hints": [
+        "Đúng: Flow Control điều tiết giữa 2 đầu mút gửi–nhận (rwnd), còn Congestion Control điều tiết theo sức chứa của các liên kết/router trong mạng (cwnd).",
+        "Sai: Cả hai đều là cơ chế cốt lõi của TCP ở tầng giao vận.",
+        "Sai: UDP không có cả Flow Control lẫn Congestion Control tích hợp.",
+        "Sai: Chúng dùng hai biến điều khiển khác nhau (rwnd và cwnd) với mục tiêu khác nhau."
+      ]
+    },
+    {
+      "number": 39,
+      "external_key": "mmt-core-em-2026-q39",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: kiểm soát luồng",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Bên nhận TCP có bộ đệm nhận dung lượng 8.000 byte. Tại thời điểm hiện tại, trong bộ đệm đang có 3.500 byte dữ liệu đã nhận nhưng tiến trình ứng dụng chưa đọc ra. Giá trị rwnd bên nhận gửi về cho bên gửi là bao nhiêu?",
+      "options": [
+        "4.500 byte.",
+        "3.500 byte.",
+        "8.000 byte.",
+        "11.500 byte."
+      ],
+      "answer": "4.500 byte.",
+      "question_highlight": "Bộ đệm nhận TCP tổng <strong>8.000 byte</strong>, đang chứa <strong>3.500 byte</strong> chưa đọc. Giá trị <strong>rwnd</strong> báo về là bao nhiêu?",
+      "option_hints": [
+        "Đúng: rwnd = RcvBuffer − Dữ_liệu_đang_chờ_đọc = 8.000 − 3.500 = 4.500 byte.",
+        "Sai: 3.500 byte là phần bộ đệm đã bị chiếm, không phải phần còn trống.",
+        "Sai: 8.000 byte là tổng dung lượng khi bộ đệm hoàn toàn trống.",
+        "Sai: Không cộng hai số lại."
+      ]
+    },
+    {
+      "number": 40,
+      "external_key": "mmt-core-em-2026-q40",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: truyền tin cậy và ước lượng RTT",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong TCP, hai cơ chế chính nào kích hoạt việc truyền lại (retransmission) một segment bị mất?",
+      "options": [
+        "Hết thời gian chờ (Timeout) và nhận 3 gói ACK trùng lặp (3 Duplicate ACKs).",
+        "Nhận cờ FIN và nhận cờ SYN.",
+        "Bộ đệm nhận đầy (rwnd = 0) và bản ghi DNS hết hạn.",
+        "Thay đổi địa chỉ MAC của switch và hết TTL."
+      ],
+      "answer": "Hết thời gian chờ (Timeout) và nhận 3 gói ACK trùng lặp (3 Duplicate ACKs).",
+      "question_highlight": "Hai sự kiện nào kích hoạt TCP <strong>truyền lại segment bị mất</strong>?",
+      "option_hints": [
+        "Đúng: TCP truyền lại khi bộ đếm RTO hết giờ (Timeout) hoặc khi nhận đủ 3 Dup ACKs liên tiếp (Fast Retransmit) mà không cần đợi hết RTO.",
+        "Sai: FIN và SYN dùng để đóng/mở kết nối.",
+        "Sai: rwnd = 0 chỉ tạm dừng gửi mới (trừ probe 1 byte), không phải sự kiện báo mất gói.",
+        "Sai: MAC của switch và TTL thuộc tầng 2 và 3."
+      ]
+    },
+    {
+      "number": 41,
+      "external_key": "mmt-core-em-2026-q41",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: truyền tin cậy và ước lượng RTT",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Theo giải thuật Karn/Partridge khi ước lượng RTT của TCP, vì sao không nên lấy mẫu SampleRTT từ các segment đã bị truyền lại (retransmitted)?",
+      "options": [
+        "Vì bên gửi không phân biệt được gói ACK nhận về là phản hồi cho lần gửi đầu hay lần gửi lại, dễ làm sai lệch EstimatedRTT.",
+        "Vì gói truyền lại có kích thước bằng 0 byte.",
+        "Vì gói truyền lại được gửi qua giao thức UDP.",
+        "Vì hệ điều hành không đo được thời gian hệ thống."
+      ],
+      "answer": "Vì bên gửi không phân biệt được gói ACK nhận về là phản hồi cho lần gửi đầu hay lần gửi lại, dễ làm sai lệch EstimatedRTT.",
+      "question_highlight": "Vì sao không dùng <strong>SampleRTT từ segment truyền lại</strong> để cập nhật EstimatedRTT?",
+      "option_hints": [
+        "Đúng: Do tính nhập nhằng của ACK (retransmission ambiguity), việc đo thời gian từ lần gửi đầu hay lần gửi lại đều có thể tạo SampleRTT sai lệch lớn.",
+        "Sai: Gói truyền lại vẫn mang đầy đủ dữ liệu như gói ban đầu.",
+        "Sai: Gói truyền lại vẫn gửi trên cùng kết nối TCP.",
+        "Sai: Hệ điều hành đo được thời gian chính xác nhưng không biết ACK tương ứng với bản gửi nào."
+      ]
+    },
+    {
+      "number": 42,
+      "external_key": "mmt-core-em-2026-q42",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: truyền tin cậy và ước lượng RTT",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Ý nghĩa của thành phần '4 × DevRTT' trong công thức tính thời gian chờ truyền lại TimeoutInterval = EstimatedRTT + 4 × DevRTT của TCP là gì?",
+      "options": [
+        "Dự phòng biên độ an toàn theo mức dao động (biến thiên) của RTT để tránh truyền lại nhầm khi mạng dao động nhẹ.",
+        "Nhân 4 lần tốc độ truyền của card mạng.",
+        "Chia gói tin thành 4 mảnh IPv4 bằng nhau.",
+        "Chờ đúng 4 giây trước khi gửi mọi gói tin."
+      ],
+      "answer": "Dự phòng biên độ an toàn theo mức dao động (biến thiên) của RTT để tránh truyền lại nhầm khi mạng dao động nhẹ.",
+      "question_highlight": "Vai trò của <strong>4 × DevRTT</strong> trong công thức <code>TimeoutInterval = EstimatedRTT + 4 × DevRTT</code> là gì?",
+      "option_hints": [
+        "Đúng: DevRTT đo độ lệch/biến thiên của RTT; khi RTT dao động mạnh thì biên độ 4 × DevRTT tăng theo để tránh timeout sớm gây truyền lại thừa.",
+        "Sai: Không liên quan tới tốc độ card mạng.",
+        "Sai: Không liên quan phân mảnh IPv4.",
+        "Sai: TimeoutInterval tính theo mili-giây dựa trên RTT thực tế, không cố định 4 giây."
+      ]
+    },
+    {
+      "number": 43,
+      "external_key": "mmt-core-em-2026-q43",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: segment, số thứ tự và cờ điều khiển",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong TCP, giá trị trường Sequence Number (Seq) của một segment mang dữ liệu biểu thị thông tin gì?",
+      "options": [
+        "Số thứ tự theo byte của byte dữ liệu đầu tiên nằm trong segment đó.",
+        "Số thứ tự của gói tin đếm theo đơn vị segment (1, 2, 3...).",
+        "Số cổng ứng dụng của máy chủ.",
+        "Tổng số router mà segment đã đi qua."
+      ],
+      "answer": "Số thứ tự theo byte của byte dữ liệu đầu tiên nằm trong segment đó.",
+      "question_highlight": "Trường <strong>Sequence Number (Seq)</strong> của một TCP segment biểu thị gì?",
+      "option_hints": [
+        "Đúng: TCP đánh số luồng dữ liệu theo từng byte; trường Seq ghi vị trí byte đầu tiên trong phần payload của segment.",
+        "Sai: TCP đánh số theo byte, không đánh số theo số thứ tự gói/segment.",
+        "Sai: Số cổng nằm ở hai trường Source Port và Destination Port.",
+        "Sai: Số chặng router liên quan tới TTL trong header IP, không phải Seq của TCP."
+      ]
+    },
+    {
+      "number": 44,
+      "external_key": "mmt-core-em-2026-q44",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: segment, số thứ tự và cờ điều khiển",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Client gửi cho Server một TCP segment có Seq = 200 và chứa 150 byte dữ liệu (không bật SYN/FIN). Nếu Server nhận trọn vẹn segment này, Server sẽ gửi lại gói ACK có giá trị Ack bằng bao nhiêu?",
+      "options": [
+        "350.",
+        "349.",
+        "201.",
+        "150."
+      ],
+      "answer": "350.",
+      "question_highlight": "Segment có <strong>Seq = 200</strong>, chứa <strong>150 byte dữ liệu</strong>. Server nhận đủ thì gửi lại <strong>Ack</strong> bằng bao nhiêu?",
+      "option_hints": [
+        "Đúng: Các byte đã nhận từ 200 đến 349 (150 byte), nên byte kế tiếp Server đang mong đợi là 200 + 150 = 350.",
+        "Sai: 349 là số thứ tự của byte cuối cùng vừa nhận, còn Ack phải chỉ tới byte KẾ TIẾP (350).",
+        "Sai: 201 chỉ đúng nếu dữ liệu dài 1 byte (hoặc gói chỉ có cờ SYN/FIN).",
+        "Sai: 150 là độ dài dữ liệu, không phải số Ack."
+      ]
+    },
+    {
+      "number": 45,
+      "external_key": "mmt-core-em-2026-q45",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: segment, số thứ tự và cờ điều khiển",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Độ dài tối thiểu của phần tiêu đề (header) TCP khi không có trường Options là bao nhiêu byte?",
+      "options": [
+        "20 byte.",
+        "8 byte.",
+        "14 byte.",
+        "40 byte."
+      ],
+      "answer": "20 byte.",
+      "question_highlight": "Độ dài tối thiểu của <strong>TCP header</strong> (không có Options) là bao nhiêu byte?",
+      "option_hints": [
+        "Đúng: TCP header chuẩn (không có Options) luôn dài 20 byte (5 hàng × 32 bit).",
+        "Sai: 8 byte là độ dài cố định của UDP header.",
+        "Sai: 14 byte là độ dài phần header cơ bản của Ethernet frame.",
+        "Sai: 40 byte là độ dài header cơ bản của IPv6."
+      ]
+    },
+    {
+      "number": 46,
+      "external_key": "mmt-core-em-2026-q46",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "Tổng quan tầng giao vận, cổng và socket",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Một socket TCP đang hoạt động trên máy chủ được hệ điều hành định danh duy nhất dựa trên bộ 4 thông số (4-tuple) nào?",
+      "options": [
+        "(IP nguồn, Cổng nguồn, IP đích, Cổng đích).",
+        "(MAC nguồn, MAC đích, Tên miền, Giao thức).",
+        "(IP đích, Cổng đích).",
+        "(Địa chỉ IP nguồn, Subnet mask)."
+      ],
+      "answer": "(IP nguồn, Cổng nguồn, IP đích, Cổng đích).",
+      "question_highlight": "Một <strong>socket TCP</strong> được định danh duy nhất bằng bộ thông số nào?",
+      "option_hints": [
+        "Đúng: TCP phân kênh (demultiplexing) dựa trên đầy đủ bộ 4 thông số (Source IP, Source Port, Dest IP, Dest Port) nên hai client khác nhau cùng nối vào cổng 80 vẫn có socket riêng biệt.",
+        "Sai: MAC và tên miền không nằm trong bộ định danh socket TCP.",
+        "Sai: Chỉ (IP đích, Cổng đích) là bộ 2 thông số của UDP socket, không phải TCP socket đang kết nối.",
+        "Sai: Subnet mask không dùng để định danh socket."
+      ]
+    },
+    {
+      "number": 47,
+      "external_key": "mmt-core-em-2026-q47",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "Tổng quan tầng giao vận, cổng và socket",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Nhóm cổng Well-Known Ports (cổng hệ thống đã được đăng ký cho các dịch vụ chuẩn như HTTP, FTP, DNS, SMTP) nằm trong khoảng giá trị nào?",
+      "options": [
+        "0 đến 1023.",
+        "1024 đến 49151.",
+        "49152 đến 65535.",
+        "1 đến 255."
+      ],
+      "answer": "0 đến 1023.",
+      "question_highlight": "Khoảng giá trị của <strong>Well-Known Ports</strong> là bao nhiêu?",
+      "option_hints": [
+        "Đúng: IANA quy định 0–1023 là Well-Known Ports (21 FTP, 22 SSH, 25 SMTP, 53 DNS, 80 HTTP, 443 HTTPS...).",
+        "Sai: 1024–49151 là khoảng Registered Ports.",
+        "Sai: 49152–65535 là khoảng Dynamic/Ephemeral Ports (cổng tạm phía client).",
+        "Sai: Số cổng 16-bit có phạm vi tới 65535 và nhóm chuẩn là 0–1023."
+      ]
+    },
+    {
+      "number": 48,
+      "external_key": "mmt-core-em-2026-q48",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "Tổng quan tầng giao vận, cổng và socket",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Cặp số cổng mặc định chuẩn của lần lượt các giao thức DNS, HTTP, HTTPS và SMTP là gì?",
+      "options": [
+        "DNS: 53; HTTP: 80; HTTPS: 443; SMTP: 25.",
+        "DNS: 25; HTTP: 80; HTTPS: 443; SMTP: 53.",
+        "DNS: 53; HTTP: 21; HTTPS: 443; SMTP: 110.",
+        "DNS: 67; HTTP: 80; HTTPS: 22; SMTP: 25."
+      ],
+      "answer": "DNS: 53; HTTP: 80; HTTPS: 443; SMTP: 25.",
+      "question_highlight": "Cặp <strong>cổng mặc định chuẩn</strong> của DNS, HTTP, HTTPS, SMTP là gì?",
+      "option_hints": [
+        "Đúng: DNS dùng 53, HTTP dùng 80, HTTPS dùng 443 và SMTP dùng 25.",
+        "Sai: Đảo nhầm cổng của DNS (53) và SMTP (25).",
+        "Sai: 21 là FTP (điều khiển) và 110 là POP3.",
+        "Sai: 67 là DHCP server và 22 là SSH."
+      ]
+    },
+    {
+      "number": 49,
+      "external_key": "mmt-core-em-2026-q49",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "DHCP",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Quy trình 4 bước chuẩn (DORA) khi một máy khách xin cấp phát địa chỉ IP động từ máy chủ DHCP diễn ra theo thứ tự nào?",
+      "options": [
+        "Discover → Offer → Request → Acknowledge.",
+        "Offer → Discover → Acknowledge → Request.",
+        "Request → Discover → Offer → Acknowledge.",
+        "SYN → SYN-ACK → ACK → Discover."
+      ],
+      "answer": "Discover → Offer → Request → Acknowledge.",
+      "question_highlight": "Thứ tự 4 bước chuẩn (<strong>DORA</strong>) trong giao thức <strong>DHCP</strong> là gì?",
+      "option_hints": [
+        "Đúng: DORA gồm: Client gửi DHCP Discover (broadcast tìm server) → Server đáp DHCP Offer → Client chọn và gửi DHCP Request → Server xác nhận DHCP ACK.",
+        "Sai: Server không thể gửi Offer trước khi Client phát Discover.",
+        "Sai: Client phải Discover tìm server trước khi gửi Request.",
+        "Sai: SYN/SYN-ACK/ACK là bắt tay 3 bước của TCP, còn DHCP chạy trên UDP."
+      ]
+    },
+    {
+      "number": 50,
+      "external_key": "mmt-core-em-2026-q50",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "DHCP",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Ngoài địa chỉ IP và Subnet Mask, máy chủ DHCP thường tự động cấp thêm những thông số mạng thiết yếu nào cho máy khách?",
+      "options": [
+        "Địa chỉ Default Gateway (router mặc định) và địa chỉ máy chủ DNS.",
+        "Địa chỉ MAC vật lý ghi cứng trong ROM của card mạng.",
+        "Tên miền web và mật khẩu email của người dùng.",
+        "Bảng định tuyến OSPF toàn cầu."
+      ],
+      "answer": "Địa chỉ Default Gateway (router mặc định) và địa chỉ máy chủ DNS.",
+      "question_highlight": "Ngoài IP và Subnet Mask, <strong>DHCP</strong> thường cấp thêm thông số nào?",
+      "option_hints": [
+        "Đúng: DHCP cấp bộ 4 thông số cơ bản để máy vào mạng/Internet: IP, Subnet Mask, Default Gateway và DNS Server.",
+        "Sai: Địa chỉ MAC do nhà sản xuất gán trên phần cứng NIC, không phải do DHCP cấp.",
+        "Sai: DHCP không quản lý thông tin tài khoản email.",
+        "Sai: Máy trạm thông thường không nhận bảng định tuyến OSPF."
+      ]
+    },
+    {
+      "number": 51,
+      "external_key": "mmt-core-em-2026-q51",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "DHCP",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Giao thức DHCP hoạt động ở tầng ứng dụng nhưng sử dụng giao thức tầng giao vận nào và cặp số cổng nào?",
+      "options": [
+        "UDP, cổng 67 (Server) và cổng 68 (Client).",
+        "TCP, cổng 80 và cổng 443.",
+        "TCP, cổng 20 và cổng 21.",
+        "UDP, cổng 53."
+      ],
+      "answer": "UDP, cổng 67 (Server) và cổng 68 (Client).",
+      "question_highlight": "<strong>DHCP</strong> dùng giao thức tầng giao vận nào và số cổng nào?",
+      "option_hints": [
+        "Đúng: Vì máy khách mới khởi động chưa có IP để mở kết nối TCP, DHCP dùng UDP với cổng 67 ở server và cổng 68 ở client.",
+        "Sai: 80 và 443 là cổng TCP của HTTP/HTTPS.",
+        "Sai: 20 và 21 là cổng TCP của FTP.",
+        "Sai: UDP 53 là cổng của DNS."
+      ]
+    },
+    {
+      "number": 52,
+      "external_key": "mmt-core-em-2026-q52",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "DHCP",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Vì sao bản tin đầu tiên (DHCP Discover) do máy khách gửi đi phải sử dụng địa chỉ IP nguồn 0.0.0.0 và địa chỉ đích quảng bá 255.255.255.255?",
+      "options": [
+        "Vì lúc này máy khách chưa được cấp IP của riêng mình và cũng chưa biết địa chỉ IP của DHCP server.",
+        "Vì chuẩn Ethernet cấm dùng địa chỉ unicast.",
+        "Vì 0.0.0.0 là địa chỉ mặc định của mọi DNS server.",
+        "Vì DHCP luôn gửi dữ liệu qua Internet tới Root server."
+      ],
+      "answer": "Vì lúc này máy khách chưa được cấp IP của riêng mình và cũng chưa biết địa chỉ IP của DHCP server.",
+      "question_highlight": "Vì sao <strong>DHCP Discover</strong> dùng IP nguồn <code>0.0.0.0</code> và đích <code>255.255.255.255</code>?",
+      "option_hints": [
+        "Đúng: Khi mới vào mạng, client chưa có IP (dùng 0.0.0.0) và chưa biết DHCP server ở đâu nên phải phát broadcast 255.255.255.255 trong mạng LAN.",
+        "Sai: Ethernet vẫn dùng unicast bình thường khi đã biết địa chỉ đích.",
+        "Sai: 0.0.0.0 không phải địa chỉ DNS server.",
+        "Sai: DHCP hoạt động trong phạm vi mạng cục bộ (hoặc qua DHCP Relay), không gửi tới Root DNS server."
+      ]
+    },
+    {
+      "number": 53,
+      "external_key": "mmt-core-em-2026-q53",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "TELNET và SSH",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Sự khác biệt bảo mật quan trọng nhất khiến SSH (cổng 22) thay thế gần như hoàn toàn TELNET (cổng 23) trong quản trị máy chủ từ xa là gì?",
+      "options": [
+        "TELNET truyền toàn bộ dữ liệu và mật khẩu ở dạng văn bản rõ (plaintext), còn SSH mã hóa toàn bộ phiên làm việc.",
+        "TELNET dùng UDP còn SSH dùng ICMP.",
+        "SSH không cần mật khẩu hay khóa xác thực.",
+        "TELNET chỉ chạy được trên mạng không dây."
+      ],
+      "answer": "TELNET truyền toàn bộ dữ liệu và mật khẩu ở dạng văn bản rõ (plaintext), còn SSH mã hóa toàn bộ phiên làm việc.",
+      "question_highlight": "Vì sao <strong>SSH (cổng 22)</strong> thay thế <strong>TELNET (cổng 23)</strong> trong quản trị từ xa?",
+      "option_hints": [
+        "Đúng: TELNET gửi lệnh và mật khẩu không mã hóa nên dễ bị nghe lén (sniffing), còn SSH mã hóa đầu-cuối toàn bộ phiên.",
+        "Sai: Cả TELNET và SSH đều chạy trên nền TCP.",
+        "Sai: SSH yêu cầu xác thực chặt chẽ bằng mật khẩu hoặc cặp khóa công khai/bí mật.",
+        "Sai: TELNET chạy trên mọi mạng TCP/IP có dây hoặc không dây."
+      ]
+    },
+    {
+      "number": 54,
+      "external_key": "mmt-core-em-2026-q54",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "TELNET và SSH",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Giao thức SSH (Secure Shell) sử dụng giao thức tầng giao vận nào và số cổng mặc định là bao nhiêu?",
+      "options": [
+        "TCP, cổng 22.",
+        "TCP, cổng 23.",
+        "UDP, cổng 53.",
+        "TCP, cổng 25."
+      ],
+      "answer": "TCP, cổng 22.",
+      "question_highlight": "<strong>SSH</strong> chạy trên giao thức tầng giao vận nào và cổng mặc định bao nhiêu?",
+      "option_hints": [
+        "Đúng: SSH sử dụng kết nối TCP tin cậy tại cổng mặc định 22.",
+        "Sai: TCP cổng 23 là của TELNET.",
+        "Sai: UDP cổng 53 là của DNS.",
+        "Sai: TCP cổng 25 là của SMTP."
+      ]
+    },
+    {
+      "number": 55,
+      "external_key": "mmt-core-em-2026-q55",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "TELNET và SSH",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Ngoài phiên dòng lệnh từ xa được mã hóa, SSH còn thường hỗ trợ tính năng nào sau đây trên cùng giao thức bảo mật?",
+      "options": [
+        "Truyền tệp an toàn (SFTP/SCP) và chuyển tiếp cổng mã hóa (SSH Tunneling).",
+        "Cấp phát địa chỉ IP động thay cho DHCP.",
+        "Định tuyến gói tin giữa các hệ tự trị thay cho BGP.",
+        "Phân giải địa chỉ MAC thay cho ARP."
+      ],
+      "answer": "Truyền tệp an toàn (SFTP/SCP) và chuyển tiếp cổng mã hóa (SSH Tunneling).",
+      "question_highlight": "Ngoài điều khiển dòng lệnh từ xa, <strong>SSH</strong> còn hỗ trợ tính năng nào?",
+      "option_hints": [
+        "Đúng: Trên nền kênh mã hóa SSH cổng 22, hệ thống cung cấp cả SFTP/SCP để truyền tệp và SSH Port Forwarding (Tunneling).",
+        "Sai: Cấp IP động là việc của DHCP.",
+        "Sai: Định tuyến liên miền là nhiệm vụ của BGP.",
+        "Sai: Phân giải MAC là nhiệm vụ của ARP."
+      ]
+    },
+    {
+      "number": 56,
+      "external_key": "mmt-core-em-2026-q56",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "Kiến trúc ứng dụng",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong kiến trúc ứng dụng Khách–Chủ (Client–Server), đặc điểm nào mô tả đúng vai trò của Server?",
+      "options": [
+        "Luôn bật thường trực (always-on), có địa chỉ IP cố định/dễ tìm và lắng nghe yêu cầu từ nhiều Client.",
+        "Chỉ bật khi người dùng mở trình duyệt rồi tắt ngay.",
+        "Mỗi cặp Client tự kết nối trực tiếp với nhau mà không cần máy chủ trung tâm.",
+        "Không sử dụng số cổng tầng giao vận."
+      ],
+      "answer": "Luôn bật thường trực (always-on), có địa chỉ IP cố định/dễ tìm và lắng nghe yêu cầu từ nhiều Client.",
+      "question_highlight": "Đặc điểm của <strong>Server</strong> trong kiến trúc <strong>Client–Server</strong> là gì?",
+      "option_hints": [
+        "Đúng: Server luôn hoạt động thường trực với địa chỉ cố định (hoặc tên miền trỏ về IP cố định) để phục vụ các Client chủ động kết nối tới.",
+        "Sai: Hoạt động gián đoạn là đặc điểm của Client.",
+        "Sai: Kết nối trực tiếp giữa các máy ngang hàng là kiến trúc Peer-to-Peer (P2P).",
+        "Sai: Server luôn lắng nghe trên một số cổng cụ thể (ví dụ 80, 443)."
+      ]
+    },
+    {
+      "number": 57,
+      "external_key": "mmt-core-em-2026-q57",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "Kiến trúc ứng dụng",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Ưu điểm nổi bật về khả năng tự mở rộng (self-scalability) của kiến trúc mạng ngang hàng (Peer-to-Peer / P2P) so với Client–Server thuần túy khi phân phối tệp lớn là gì?",
+      "options": [
+        "Mỗi nút ngang hàng (peer) sau khi tải được các mảnh dữ liệu vừa là bên tiêu thụ vừa đóng góp băng thông tải lên cho các peer khác.",
+        "Không cần sử dụng bất kỳ giao thức mạng IP hay TCP/UDP nào.",
+        "Toàn bộ băng thông tải lên chỉ tập trung vào một máy chủ duy nhất.",
+        "Tất cả peer bắt buộc phải có địa chỉ IP tĩnh công cộng."
+      ],
+      "answer": "Mỗi nút ngang hàng (peer) sau khi tải được các mảnh dữ liệu vừa là bên tiêu thụ vừa đóng góp băng thông tải lên cho các peer khác.",
+      "question_highlight": "Vì sao kiến trúc <strong>P2P</strong> có khả năng <strong>tự mở rộng (self-scalability)</strong> tốt khi phân phối tệp lớn?",
+      "option_hints": [
+        "Đúng: Trong P2P (như BitTorrent), số người tải tăng lên thì tổng nhu cầu tăng nhưng tổng năng lực tải lên của cộng đồng peer cũng tăng tương ứng.",
+        "Sai: Ứng dụng P2P vẫn chạy trên nền IP và TCP/UDP.",
+        "Sai: Tập trung băng thông vào một máy chủ duy nhất là điểm nghẽn của Client–Server.",
+        "Sai: Các peer vẫn có thể hoạt động với IP động và tracker hỗ trợ."
+      ]
+    },
+    {
+      "number": 58,
+      "external_key": "mmt-core-em-2026-q58",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "FTP",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Giao thức FTP sử dụng đồng thời hai kết nối TCP tách biệt tương ứng với hai cổng mặc định nào trên server (ở chế độ Active)?",
+      "options": [
+        "Cổng 21 cho kênh điều khiển (Control) và cổng 20 cho kênh dữ liệu (Data).",
+        "Cổng 80 cho điều khiển và cổng 443 cho dữ liệu.",
+        "Cổng 22 cho điều khiển và cổng 23 cho dữ liệu.",
+        "Cổng 53 cho điều khiển và cổng 25 cho dữ liệu."
+      ],
+      "answer": "Cổng 21 cho kênh điều khiển (Control) và cổng 20 cho kênh dữ liệu (Data).",
+      "question_highlight": "Hai cổng mặc định của <strong>FTP (Control và Data)</strong> trên server là gì?",
+      "option_hints": [
+        "Đúng: FTP dùng cổng 21 cho kết nối điều khiển (gửi lệnh USER, PASS, RETR, STOR...) và cổng 20 cho kết nối truyền dữ liệu tệp.",
+        "Sai: 80 và 443 là của HTTP và HTTPS.",
+        "Sai: 22 và 23 là của SSH và TELNET.",
+        "Sai: 53 và 25 là của DNS và SMTP."
+      ]
+    },
+    {
+      "number": 59,
+      "external_key": "mmt-core-em-2026-q59",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "FTP",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong giao thức FTP, lệnh nào được client gửi lên để tải một tệp TỪ máy khách LÊN máy chủ FTP?",
+      "options": [
+        "STOR.",
+        "RETR.",
+        "LIST.",
+        "PASS."
+      ],
+      "answer": "STOR.",
+      "question_highlight": "Lệnh FTP nào dùng để tải tệp <strong>từ client lên server</strong>?",
+      "option_hints": [
+        "Đúng: STOR (Store) gửi tệp từ client lên lưu trữ tại server.",
+        "Sai: RETR (Retrieve) dùng để tải tệp từ server về client.",
+        "Sai: LIST dùng để yêu cầu server trả về danh sách tệp trong thư mục hiện hành.",
+        "Sai: PASS dùng để gửi mật khẩu khi đăng nhập."
+      ]
+    },
+    {
+      "number": 60,
+      "external_key": "mmt-core-em-2026-q60",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "FTP",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong FTP, vì sao kết nối điều khiển (Control Connection) gọi là truyền 'ngoài băng' (out-of-band)?",
+      "options": [
+        "Vì các lệnh điều khiển được gửi trên một kết nối TCP riêng biệt (cổng 21), tách rời khỏi kết nối TCP dùng để truyền dữ liệu tệp.",
+        "Vì FTP gửi lệnh điều khiển qua giao thức ICMP.",
+        "Vì FTP không sử dụng bất kỳ kết nối TCP nào.",
+        "Vì dữ liệu tệp được nhúng thẳng vào trong phần tiêu đề HTTP."
+      ],
+      "answer": "Vì các lệnh điều khiển được gửi trên một kết nối TCP riêng biệt (cổng 21), tách rời khỏi kết nối TCP dùng để truyền dữ liệu tệp.",
+      "question_highlight": "Vì sao kênh điều khiển của FTP gọi là <strong>out-of-band (ngoài băng)</strong>?",
+      "option_hints": [
+        "Đúng: FTP tách riêng 2 kết nối TCP: kênh điều khiển (cổng 21) chỉ mang lệnh/mã phản hồi, còn kênh dữ liệu chỉ mang nội dung tệp hoặc danh sách thư mục.",
+        "Sai: FTP chạy hoàn toàn trên TCP, không dùng ICMP.",
+        "Sai: FTP sử dụng tới hai kết nối TCP song song khi truyền tệp.",
+        "Sai: FTP không liên quan tới tiêu đề HTTP."
+      ]
+    }
+  ]
+}
