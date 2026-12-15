@@ -1,0 +1,515 @@
+{
+  "meta": {
+    "examCode": "102",
+    "subjectName": "Mạng Máy tính",
+    "subjectId": "f6f612e5-23ba-4efe-8f39-4d49f3542dcf",
+    "durationMinutes": 45,
+    "totalQuestions": 20,
+    "purpose": "Quy chuẩn tham khảo độ khó đề thi thực tế môn Mạng máy tính"
+  },
+  "benchmarkSummary": {
+    "chapterDistribution": {
+      "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng": 4,
+      "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ": 4,
+      "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến": 4,
+      "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)": 4,
+      "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket": 4
+    },
+    "qTypeDistribution": {
+      "theory": 15,
+      "calculation": 5
+    },
+    "difficultyDistribution": {
+      "easy": 13,
+      "medium": 7,
+      "hard": 0
+    },
+    "guidelines": [
+      "Phân bổ đều 4 câu/chương trên 5 chương lý thuyết cốt lõi (Chương 1 đến Chương 5).",
+      "Tỷ lệ chuẩn: 75% câu hỏi lý thuyết bản chất giao thức (15 câu) và 25% câu tính toán cơ bản 1 bước (5 câu: khoảng cách Hamming, UDP payload, TCP Seq kế tiếp, thời gian phát L/R, kiểm tra cùng subnet /24).",
+      "Mức độ: 65% Dễ, 35% Trung bình, 0% Khó đánh đố; đề bài ngắn gọn 1–2 câu, 4 phương án phân biệt rõ ràng."
+    ]
+  },
+  "questions": [
+    {
+      "number": 1,
+      "external_key": "mmt-made102-q01",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "IPv6 & chuyển đổi IPv4/IPv6",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Một địa chỉ IPv6 được gán cho nhiều máy chủ, nhưng mỗi gói gửi đến địa chỉ đó chỉ được chuyển tới một máy chủ phù hợp nhất theo định tuyến. Đó là kiểu địa chỉ nào?",
+      "options": [
+        "Loopback.",
+        "Broadcast.",
+        "Multicast.",
+        "Anycast."
+      ],
+      "answer": "Anycast.",
+      "question_highlight": "Một địa chỉ IPv6 được <strong>gán cho nhiều máy chủ</strong>, nhưng mỗi gói gửi đến địa chỉ đó <strong>chỉ được chuyển tới một máy chủ phù hợp nhất theo định tuyến</strong>. Đó là kiểu địa chỉ nào?",
+      "option_hints": [
+        "Sai: Loopback (::1) chỉ dùng để máy tự gửi gói cho chính mình, không gán cho nhiều máy chủ khác nhau.",
+        "Sai: IPv6 không còn khái niệm địa chỉ Broadcast (đã được thay thế bằng các nhóm Multicast).",
+        "Sai: Multicast chuyển bản sao gói tin tới TẤT CẢ các nút tham gia nhóm, không phải chỉ một máy chủ phù hợp nhất.",
+        "Đúng: Anycast gán cùng một địa chỉ cho nhiều nút và bộ định tuyến chuyển gói tới nút gần/phù hợp nhất theo metric định tuyến."
+      ]
+    },
+    {
+      "number": 2,
+      "external_key": "mmt-made102-q02",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Ethernet và địa chỉ MAC",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Một PC nối với switch bằng Ethernet full-duplex. Phát biểu nào đúng về việc truyền và nhận trên liên kết này?",
+      "options": [
+        "PC có thể truyền và nhận đồng thời; không dùng CSMA/CD trên liên kết full-duplex.",
+        "Mỗi lần gửi đều phải phát jam signal để xin quyền truyền.",
+        "PC phải đợi switch truyền xong mới được truyền theo CSMA/CD.",
+        "PC chỉ có thể gửi mà không thể nhận dữ liệu."
+      ],
+      "answer": "PC có thể truyền và nhận đồng thời; không dùng CSMA/CD trên liên kết full-duplex.",
+      "question_highlight": "Một PC nối với switch bằng <strong>Ethernet full-duplex</strong>. Phát biểu nào đúng về việc truyền và nhận trên liên kết này?",
+      "option_hints": [
+        "Đúng: Full-duplex dùng hai kênh tách biệt cho chiều gửi và chiều nhận nên truyền nhận đồng thời và không có xung đột, không cần CSMA/CD.",
+        "Sai: Jam signal chỉ phát ra khi phát hiện xung đột (collision) trong môi trường half-duplex dùng chung đường truyền.",
+        "Sai: Đó là cơ chế luân phiên của half-duplex có CSMA/CD, không áp dụng cho full-duplex.",
+        "Sai: Truyền 1 chiều cố định là chế độ Simplex, không phải Full-duplex."
+      ]
+    },
+    {
+      "number": 3,
+      "external_key": "mmt-made102-q03",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Môi trường và chế độ truyền dẫn",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Hai người dùng bộ đàm có thể nói và nghe, nhưng phải thay phiên, không thể nói đồng thời. Đây là chế độ truyền nào?",
+      "options": [
+        "Half-duplex.",
+        "Full-duplex.",
+        "Simplex.",
+        "Truyền quảng bá."
+      ],
+      "answer": "Half-duplex.",
+      "question_highlight": "Hai người dùng bộ đàm <strong>có thể nói và nghe, nhưng phải thay phiên</strong>, không thể nói đồng thời. Đây là chế độ truyền nào?",
+      "option_hints": [
+        "Đúng: Half-duplex (bán song công) cho phép truyền cả 2 chiều nhưng tại mỗi thời điểm chỉ 1 bên phát (như bộ đàm).",
+        "Sai: Full-duplex cho phép cả hai bên gửi và nhận đồng thời cùng lúc.",
+        "Sai: Simplex (đơn công) chỉ truyền được đúng 1 chiều cố định (như phát thanh, truyền hình).",
+        "Sai: Truyền quảng bá (Broadcast) là hình thức gửi tới tất cả nút, không phải chế độ chiều truyền dẫn."
+      ]
+    },
+    {
+      "number": 4,
+      "external_key": "mmt-made102-q04",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Phát hiện và sửa lỗi",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Hai chuỗi bit 101010 và 100110 có khoảng cách Hamming bằng bao nhiêu?",
+      "options": [
+        "2.",
+        "3.",
+        "1.",
+        "4."
+      ],
+      "answer": "2.",
+      "question_highlight": "Hai chuỗi bit <strong>101010</strong> và <strong>100110</strong> có <strong>khoảng cách Hamming</strong> bằng bao nhiêu?",
+      "option_hints": [
+        "Đúng: Thực hiện phép XOR từng bit giữa 101010 và 100110 được 001100, có đúng 2 bit 1 (khác nhau ở vị trí thứ 3 và thứ 4).",
+        "Sai: Kiểm tra lại từng vị trí bit — chỉ có 2 vị trí khác nhau (1≠0 ở vị trí 3 và 0≠1 ở vị trí 4).",
+        "Sai: Nếu chỉ khác 1 bit thì phép XOR chỉ có 1 bit 1, nhưng ở đây có tới 2 vị trí khác nhau.",
+        "Sai: Hai chuỗi có 4 vị trí giống nhau (vị trí 1, 2, 5, 6) và chỉ khác nhau ở 2 vị trí."
+      ]
+    },
+    {
+      "number": 5,
+      "external_key": "mmt-made102-q05",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Phân loại mạng và topology",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong một mạng hình sao, mỗi PC nối bằng một cáp riêng tới switch trung tâm. Nếu chỉ cáp nối của PC A bị đứt và các thiết bị khác vẫn hoạt động bình thường, ảnh hưởng trực tiếp là gì?",
+      "options": [
+        "Switch bắt buộc ngừng hoạt động trên mọi cổng.",
+        "PC A mất kết nối tới switch; các PC khác vẫn có thể trao đổi với nhau.",
+        "Mạng tự chuyển thành cấu trúc vòng.",
+        "Tất cả PC đều mất kết nối vì cùng dùng một cáp trục."
+      ],
+      "answer": "PC A mất kết nối tới switch; các PC khác vẫn có thể trao đổi với nhau.",
+      "question_highlight": "Trong một <strong>mạng hình sao</strong>, mỗi PC nối bằng một cáp riêng tới switch trung tâm. Nếu <strong>chỉ cáp nối của PC A bị đứt</strong> và các thiết bị khác vẫn hoạt động bình thường, ảnh hưởng trực tiếp là gì?",
+      "option_hints": [
+        "Sai: Switch tách biệt kết nối từng cổng vật lý, đứt cáp 1 cổng không làm sập các cổng còn lại.",
+        "Đúng: Trong topology Star, đứt nhánh cáp riêng của máy nào chỉ cô lập máy đó; các máy khác qua switch vẫn liên lạc bình thường.",
+        "Sai: Hỏng một cáp nhánh không làm thay đổi kiến trúc kết nối vật lý của mạng sao thành mạng vòng.",
+        "Sai: Dùng chung một cáp trục là đặc điểm của topology Bus, không phải topology Star."
+      ]
+    },
+    {
+      "number": 6,
+      "external_key": "mmt-made102-q06",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "DNS",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong DNS, bản ghi MX của một tên miền dùng để chỉ thông tin nào?",
+      "options": [
+        "Máy chủ tiếp nhận thư điện tử cho tên miền đó.",
+        "Subnet mask cấp cho máy khách DHCP.",
+        "Địa chỉ MAC của máy chủ web.",
+        "Số thứ tự của TCP segment đang truyền."
+      ],
+      "answer": "Máy chủ tiếp nhận thư điện tử cho tên miền đó.",
+      "question_highlight": "Trong DNS, <strong>bản ghi MX</strong> của một tên miền dùng để chỉ thông tin nào?",
+      "option_hints": [
+        "Đúng: MX (Mail Exchanger) trỏ tới tên miền của máy chủ nhận email (kèm độ ưu tiên) cho tên miền đó.",
+        "Sai: Subnet mask là thông số cấu hình mạng do DHCP cấp hoặc cấu hình tĩnh, không nằm trong bản ghi MX của DNS.",
+        "Sai: DNS phân giải tên miền tầng ứng dụng (chứ không lưu địa chỉ MAC tầng 2).",
+        "Sai: Số thứ tự (Sequence Number) thuộc phần đầu của TCP segment ở tầng giao vận."
+      ]
+    },
+    {
+      "number": 7,
+      "external_key": "mmt-made102-q07",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "Thư điện tử",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Vai trò của MIME trong thư điện tử là gì?",
+      "options": [
+        "Tự động mã hóa bí mật mọi thư điện tử bằng khóa công khai.",
+        "Cấp địa chỉ IP cho máy chủ thư.",
+        "Mở rộng định dạng thư để biểu diễn nhiều loại nội dung và tệp đính kèm.",
+        "Thay thế IP để định tuyến thư qua Internet."
+      ],
+      "answer": "Mở rộng định dạng thư để biểu diễn nhiều loại nội dung và tệp đính kèm.",
+      "question_highlight": "Vai trò của <strong>MIME</strong> trong thư điện tử là gì?",
+      "option_hints": [
+        "Sai: Mã hóa thư bằng khóa công khai là vai trò của PGP hoặc S/MIME, không phải chuẩn MIME cơ bản.",
+        "Sai: Cấp phát IP là nhiệm vụ của DHCP, không liên quan đến định dạng nội dung email.",
+        "Đúng: MIME (Multipurpose Internet Mail Extensions) mở rộng định dạng thư ASCII truyền thống để hỗ trợ Unicode, HTML, hình ảnh, âm thanh và tệp đính kèm.",
+        "Sai: MIME hoạt động ở tầng ứng dụng về mặt định dạng dữ liệu, không thay thế giao thức IP để định tuyến."
+      ]
+    },
+    {
+      "number": 8,
+      "external_key": "mmt-made102-q08",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "UDP: cấu trúc, checksum và ứng dụng",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một UDP datagram có trường Length bằng 40 byte. Biết UDP header dài 8 byte. Phần dữ liệu ứng dụng dài bao nhiêu?",
+      "options": [
+        "40 byte.",
+        "48 byte.",
+        "8 byte.",
+        "32 byte."
+      ],
+      "answer": "32 byte.",
+      "question_highlight": "Một UDP datagram có trường <strong>Length bằng 40 byte</strong>. Biết <strong>UDP header dài 8 byte</strong>. Phần <strong>dữ liệu ứng dụng</strong> dài bao nhiêu?",
+      "option_hints": [
+        "Sai: 40 byte là tổng độ dài cả UDP header lẫn phần dữ liệu ứng dụng.",
+        "Sai: Không cộng thêm 8 byte vì trường Length đã bao gồm cả header 8 byte.",
+        "Sai: 8 byte là kích thước cố định của UDP header, không phải phần dữ liệu ứng dụng.",
+        "Đúng: Trường Length của UDP tính cả header và payload, nên độ dài dữ liệu ứng dụng = 40 − 8 = 32 byte."
+      ]
+    },
+    {
+      "number": 9,
+      "external_key": "mmt-made102-q09",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: kiểm soát tắc nghẽn",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Nhiều luồng dữ liệu làm đầy hàng đợi tại một router trung gian, gây mất gói. Trong TCP, cơ chế nào chủ yếu giúp giảm tải đưa vào mạng trong tình huống này?",
+      "options": [
+        "Phân giải tên miền bằng DNS.",
+        "Đánh dấu ranh giới frame Ethernet.",
+        "Phân giải địa chỉ bằng ARP.",
+        "Điều khiển tắc nghẽn."
+      ],
+      "answer": "Điều khiển tắc nghẽn.",
+      "question_highlight": "Nhiều luồng dữ liệu <strong>làm đầy hàng đợi tại một router trung gian, gây mất gói</strong>. Trong TCP, cơ chế nào chủ yếu giúp <strong>giảm tải đưa vào mạng</strong> trong tình huống này?",
+      "option_hints": [
+        "Sai: DNS chỉ làm nhiệm vụ phân giải tên miền sang địa chỉ IP ở tầng ứng dụng.",
+        "Sai: Đánh dấu ranh giới frame là việc của tầng liên kết dữ liệu (Ethernet).",
+        "Sai: ARP phân giải địa chỉ IP sang địa chỉ MAC trong mạng cục bộ.",
+        "Đúng: Cơ chế Điều khiển tắc nghẽn (Congestion Control) của TCP tự động thu nhỏ cửa sổ cwnd khi phát hiện mất gói/nghẽn tại router để giảm tốc độ bơm dữ liệu vào mạng."
+      ]
+    },
+    {
+      "number": 10,
+      "external_key": "mmt-made102-q10",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Ethernet và địa chỉ MAC",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong Ethernet thông thường, vì sao dữ liệu quá ngắn phải được bổ sung padding trước khi truyền frame?",
+      "options": [
+        "Để biến địa chỉ unicast thành địa chỉ broadcast.",
+        "Để thay thế trường kiểm tra lỗi FCS.",
+        "Để mã hóa toàn bộ nội dung frame.",
+        "Để frame đạt độ dài tối thiểu mà chuẩn Ethernet quy định."
+      ],
+      "answer": "Để frame đạt độ dài tối thiểu mà chuẩn Ethernet quy định.",
+      "question_highlight": "Trong Ethernet thông thường, vì sao <strong>dữ liệu quá ngắn phải được bổ sung padding</strong> trước khi truyền frame?",
+      "option_hints": [
+        "Sai: Padding chỉ đệm vào phần dữ liệu để đủ độ dài, không làm thay đổi địa chỉ MAC đích.",
+        "Sai: Trường kiểm tra lỗi FCS (4 byte) luôn nằm cuối frame, không thể bị thay thế bởi padding.",
+        "Sai: Padding không thực hiện mã hóa bảo mật dữ liệu.",
+        "Đúng: Chuẩn Ethernet quy định frame tối thiểu 64 byte (tương ứng payload tối thiểu 46 byte) để đảm bảo cơ chế phát hiện xung đột hoạt động đúng, nên dữ liệu ngắn hơn phải chèn thêm padding."
+      ]
+    },
+    {
+      "number": 11,
+      "external_key": "mmt-made102-q11",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "Web và HTTP",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Một HTTP client chỉ muốn lấy thông tin header phản hồi về một tài nguyên, không tải phần nội dung tài nguyên. Phương thức nào phù hợp nhất?",
+      "options": [
+        "PUT.",
+        "POST.",
+        "HEAD.",
+        "DELETE."
+      ],
+      "answer": "HEAD.",
+      "question_highlight": "Một HTTP client <strong>chỉ muốn lấy thông tin header phản hồi</strong> về một tài nguyên, <strong>không tải phần nội dung</strong> tài nguyên. Phương thức nào phù hợp nhất?",
+      "option_hints": [
+        "Sai: PUT dùng để tải lên hoặc thay thế tài nguyên tại URI đích.",
+        "Sai: POST dùng để gửi dữ liệu lên server xử lý (tạo mới hoặc kích hoạt tác vụ).",
+        "Đúng: HEAD yêu cầu server trả về đúng phần HTTP header giống như GET nhưng bỏ qua phần body nội dung.",
+        "Sai: DELETE dùng để yêu cầu xóa tài nguyên trên server."
+      ]
+    },
+    {
+      "number": 12,
+      "external_key": "mmt-made102-q12",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "Header IPv4 & phân mảnh",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Một fragment IPv4 có cờ MF = 1. Chỉ từ cờ này, có thể kết luận điều gì?",
+      "options": [
+        "Đây chắc chắn là fragment cuối của datagram.",
+        "Datagram chắc chắn chưa từng bị phân mảnh.",
+        "Còn fragment khác phía sau fragment này trong datagram gốc.",
+        "Router không được phép phân mảnh datagram."
+      ],
+      "answer": "Còn fragment khác phía sau fragment này trong datagram gốc.",
+      "question_highlight": "Một fragment IPv4 có <strong>cờ MF = 1</strong>. Chỉ từ cờ này, có thể kết luận điều gì?",
+      "option_hints": [
+        "Sai: Fragment cuối cùng của datagram phải có cờ MF = 0.",
+        "Sai: Nếu datagram chưa bị phân mảnh thì cả MF = 0 và Fragment Offset = 0.",
+        "Đúng: MF (More Fragments) = 1 báo hiệu vẫn còn ít nhất một phân mảnh tiếp theo phía sau mảnh này.",
+        "Sai: Cờ cấm phân mảnh là DF (Don't Fragment), không phải MF."
+      ]
+    },
+    {
+      "number": 13,
+      "external_key": "mmt-made102-q13",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Switch và chuyển mạch LAN",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Một switch nhận frame từ máy A qua cổng 2. Để học vị trí của A, switch sử dụng thông tin nào trong frame?",
+      "options": [
+        "Địa chỉ MAC nguồn và cổng nhận frame.",
+        "Địa chỉ IP đích và độ dài payload.",
+        "Địa chỉ MAC đích và cổng nguồn TCP.",
+        "Số thứ tự TCP và giá trị TTL."
+      ],
+      "answer": "Địa chỉ MAC nguồn và cổng nhận frame.",
+      "question_highlight": "Một switch nhận frame từ máy A qua cổng 2. <strong>Để học vị trí của A</strong>, switch sử dụng thông tin nào trong frame?",
+      "option_hints": [
+        "Đúng: Switch tầng 2 luôn học bảng MAC bằng cách ánh xạ địa chỉ MAC nguồn của frame vào đúng cổng vật lý vừa nhận frame đó (cổng 2).",
+        "Sai: Switch tầng 2 không dùng IP đích để học vị trí máy gửi.",
+        "Sai: MAC đích chỉ dùng để tra cứu cổng chuyển tiếp đi ra, không cho biết vị trí của máy gửi A.",
+        "Sai: Số thứ tự TCP (tầng 4) và TTL (tầng 3) không dùng để học bảng MAC tầng 2."
+      ]
+    },
+    {
+      "number": 14,
+      "external_key": "mmt-made102-q14",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Đóng gói, PDU và địa chỉ",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Một bản tin ứng dụng được đưa từ tầng ứng dụng xuống tầng giao vận. Đối với tầng giao vận, bản tin nhận từ tầng trên được xem là gì trước khi bổ sung header của chính tầng này?",
+      "options": [
+        "Header của tầng vật lý.",
+        "Dữ liệu cần được chuyên chở bởi giao thức tầng giao vận.",
+        "Bảng định tuyến của máy gửi.",
+        "Địa chỉ MAC của máy đích."
+      ],
+      "answer": "Dữ liệu cần được chuyên chở bởi giao thức tầng giao vận.",
+      "question_highlight": "Một bản tin ứng dụng được đưa từ tầng ứng dụng xuống tầng giao vận. Đối với tầng giao vận, <strong>bản tin nhận từ tầng trên được xem là gì</strong> trước khi bổ sung header của chính tầng này?",
+      "option_hints": [
+        "Sai: Tầng vật lý nằm ở đáy mô hình (truyền bit), không gắn header lên tầng giao vận.",
+        "Đúng: Theo nguyên lý đóng gói (Encapsulation), dữ liệu từ tầng trên đi xuống được coi là phần tải dữ liệu (SDU/payload) để tầng hiện tại bọc thêm header của mình.",
+        "Sai: Bảng định tuyến là cấu trúc dữ liệu nội bộ của tầng mạng (router/host), không phải bản tin ứng dụng.",
+        "Sai: Địa chỉ MAC thuộc tầng liên kết dữ liệu."
+      ]
+    },
+    {
+      "number": 15,
+      "external_key": "mmt-made102-q15",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "FTP",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Một FTP client đã đăng nhập và muốn tải tệp report.txt từ server về máy của mình. Lệnh FTP nào thực hiện yêu cầu lấy tệp?",
+      "options": [
+        "STOR report.txt.",
+        "RETR report.txt.",
+        "QUIT report.txt.",
+        "USER report.txt."
+      ],
+      "answer": "RETR report.txt.",
+      "question_highlight": "Một FTP client đã đăng nhập và <strong>muốn tải tệp report.txt từ server về máy của mình</strong>. Lệnh FTP nào thực hiện yêu cầu lấy tệp?",
+      "option_hints": [
+        "Sai: Lệnh STOR dùng để tải tệp TỪ client LÊN server.",
+        "Đúng: Lệnh RETR (Retrieve) yêu cầu FTP server gửi bản sao tệp từ server về cho client.",
+        "Sai: Lệnh QUIT dùng để đóng phiên kết nối điều khiển FTP.",
+        "Sai: Lệnh USER dùng để gửi tên đăng nhập khi xác thực phiên FTP."
+      ]
+    },
+    {
+      "number": 16,
+      "external_key": "mmt-made102-q16",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: segment, số thứ tự và cờ điều khiển",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một TCP segment có Seq = 1000 và chứa 200 byte dữ liệu. Segment không bật SYN hoặc FIN. Nếu gửi tiếp dữ liệu liên tục, byte dữ liệu kế tiếp có số thứ tự bao nhiêu?",
+      "options": [
+        "200.",
+        "1199.",
+        "1200.",
+        "1001."
+      ],
+      "answer": "1200.",
+      "question_highlight": "Một TCP segment có <strong>Seq = 1000 và chứa 200 byte dữ liệu</strong>. Segment không bật SYN hoặc FIN. Nếu gửi tiếp dữ liệu liên tục, <strong>byte dữ liệu kế tiếp</strong> có số thứ tự bao nhiêu?",
+      "option_hints": [
+        "Sai: 200 chỉ là độ dài dữ liệu của segment hiện tại, không phải số thứ tự byte kế tiếp.",
+        "Sai: 1199 là số thứ tự của byte CUỐI CÙNG nằm trong segment hiện tại (từ 1000 đến 1199 gồm 200 byte).",
+        "Đúng: Segment hiện tại đánh số 200 byte từ 1000 đến 1199, nên byte kế tiếp có số thứ tự = 1000 + 200 = 1200.",
+        "Sai: Chỉ cộng 1 khi segment không mang dữ liệu mà bật cờ SYN hoặc FIN."
+      ]
+    },
+    {
+      "number": 17,
+      "external_key": "mmt-made102-q17",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Hiệu năng, độ trễ và thông lượng",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một liên kết có tốc độ 1 Mb/s cần phát một gói dài 1000 bit. Bỏ qua thời gian lan truyền và mọi overhead. Thời gian phát hết các bit của gói lên liên kết là bao nhiêu?",
+      "options": [
+        "10 ms.",
+        "1 ms.",
+        "1 s.",
+        "100 ms."
+      ],
+      "answer": "1 ms.",
+      "question_highlight": "Một liên kết có <strong>tốc độ 1 Mb/s</strong> cần phát một <strong>gói dài 1000 bit</strong>. Bỏ qua thời gian lan truyền và mọi overhead. <strong>Thời gian phát hết các bit</strong> của gói lên liên kết là bao nhiêu?",
+      "option_hints": [
+        "Sai: Kiểm tra lại đơn vị: 1 Mb/s = 10^6 bit/s, nên 1000 / 10^6 = 0,001 s = 1 ms (không phải 10 ms).",
+        "Đúng: Áp dụng công thức thời gian truyền T = L / R = 1000 bit / 1.000.000 bit/s = 0,001 giây = 1 ms.",
+        "Sai: 1 giây tương ứng với việc phát đủ 1.000.000 bit (1 Mb) ở tốc độ 1 Mb/s.",
+        "Sai: 100 ms tương ứng với 0,1 giây (phát được 100.000 bit ở tốc độ 1 Mb/s)."
+      ]
+    },
+    {
+      "number": 18,
+      "external_key": "mmt-made102-q18",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "Tổng quan tầng giao vận, cổng và socket",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trên cùng một máy chủ, một ứng dụng dùng TCP cổng 9000 và ứng dụng khác dùng UDP cổng 9000. Về nguyên tắc giao thức, hai ứng dụng có thể dùng cùng số cổng như vậy không?",
+      "options": [
+        "Không, vì UDP không sử dụng số cổng.",
+        "Có, vì TCP và UDP có không gian cổng riêng.",
+        "Có, nhưng mọi dữ liệu UDP phải đổi thành TCP trước.",
+        "Không, vì TCP và UDP dùng chung một không gian cổng duy nhất."
+      ],
+      "answer": "Có, vì TCP và UDP có không gian cổng riêng.",
+      "question_highlight": "Trên cùng một máy chủ, một ứng dụng dùng <strong>TCP cổng 9000</strong> và ứng dụng khác dùng <strong>UDP cổng 9000</strong>. Về nguyên tắc giao thức, hai ứng dụng <strong>có thể dùng cùng số cổng như vậy không</strong>?",
+      "option_hints": [
+        "Sai: UDP vẫn dùng số cổng nguồn và cổng đích 16-bit để phân kênh tới tiến trình ứng dụng.",
+        "Đúng: Số cổng được phân biệt theo từng giao thức tầng giao vận (trường Protocol trong IP header tách riêng TCP và UDP), nên TCP:9000 và UDP:9000 hoàn toàn độc lập.",
+        "Sai: UDP truyền datagram trực tiếp trên IP mà không chuyển đổi thành TCP.",
+        "Sai: Hai giao thức quản lý hai không gian cổng tách biệt, không xung đột khi trùng số cổng."
+      ]
+    },
+    {
+      "number": 19,
+      "external_key": "mmt-made102-q19",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "Định tuyến & chuyển tiếp",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "OSPF thuộc nhóm giao thức định tuyến nào và sử dụng thuật toán nào để tính đường đi ngắn nhất?",
+      "options": [
+        "Định tuyến tĩnh; không cần thuật toán.",
+        "Distance-vector; thuật toán Bellman-Ford.",
+        "Chuyển mạch kênh; thuật toán CRC.",
+        "Link-state; thuật toán Dijkstra."
+      ],
+      "answer": "Link-state; thuật toán Dijkstra.",
+      "question_highlight": "<strong>OSPF</strong> thuộc nhóm giao thức định tuyến nào và sử dụng thuật toán nào để tính đường đi ngắn nhất?",
+      "option_hints": [
+        "Sai: OSPF là giao thức định tuyến động nội miền (IGP), không phải định tuyến tĩnh.",
+        "Sai: Distance-vector với Bellman-Ford là đặc trưng của RIP, không phải OSPF.",
+        "Sai: CRC là mã kiểm tra lỗi khung tầng 2, không phải thuật toán định tuyến.",
+        "Đúng: OSPF (Open Shortest Path First) là giao thức định tuyến trạng thái liên kết (Link-state) dùng thuật toán Dijkstra (SPF) để tính cây đường đi ngắn nhất."
+      ]
+    },
+    {
+      "number": 20,
+      "external_key": "mmt-made102-q20",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "CIDR, chia mạng con & VLSM",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Hai máy A và B lần lượt có IPv4 192.168.5.10/24 và 192.168.5.200/24. Xét theo địa chỉ và subnet mask, nhận định nào đúng?",
+      "options": [
+        "Hai máy thuộc hai subnet khác nhau vì byte cuối khác nhau.",
+        "Máy B dùng địa chỉ broadcast của subnet.",
+        "Hai máy thuộc cùng subnet 192.168.5.0/24.",
+        "Máy A dùng địa chỉ mạng của subnet."
+      ],
+      "answer": "Hai máy thuộc cùng subnet 192.168.5.0/24.",
+      "question_highlight": "Hai máy A và B lần lượt có IPv4 <strong>192.168.5.10/24</strong> và <strong>192.168.5.200/24</strong>. Xét theo địa chỉ và subnet mask, nhận định nào đúng?",
+      "option_hints": [
+        "Sai: Với prefix /24 (255.255.255.0), 3 octet đầu (192.168.5) xác định phần mạng, còn octet cuối là phần host.",
+        "Sai: Địa chỉ broadcast của subnet 192.168.5.0/24 là 192.168.5.255, không phải .200.",
+        "Đúng: Khi AND với mặt nạ /24 (255.255.255.0), cả hai địa chỉ đều cho ra cùng địa chỉ mạng 192.168.5.0/24.",
+        "Sai: Địa chỉ mạng của subnet này là 192.168.5.0, còn .10 là địa chỉ host hợp lệ."
+      ]
+    }
+  ]
+}
