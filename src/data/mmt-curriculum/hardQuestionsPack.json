@@ -1,0 +1,1091 @@
+{
+  "meta": {
+    "packId": "mmt-hard-2026",
+    "subjectName": "Mạng Máy tính",
+    "subjectId": "f6f612e5-23ba-4efe-8f39-4d49f3542dcf",
+    "totalQuestions": 45,
+    "purpose": "Bổ sung 45 câu hỏi mức Khó chuẩn thi giấy (tư duy đa bước, bẫy giao thức, tính toán) cho 5 chương cốt lõi"
+  },
+  "questions": [
+    {
+      "number": 1,
+      "external_key": "mmt-hard-2026-q01",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Hiệu năng, độ trễ và thông lượng",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một gói tin dài 10.000 bit đi từ máy A qua 1 router R tới máy B theo cơ chế lưu-và-chuyển (store-and-forward). Cả hai liên kết A–R và R–B đều có tốc độ 10 Mb/s, chiều dài 1.000 km và tốc độ lan truyền tín hiệu 2 × 10^8 m/s. Bỏ qua trễ xử lý và xếp hàng, tổng độ trễ đầu-cuối (end-to-end) là bao nhiêu?",
+      "options": [
+        "12 ms.",
+        "7 ms.",
+        "11 ms.",
+        "6 ms."
+      ],
+      "answer": "12 ms.",
+      "question_highlight": "Gói tin dài <strong>10.000 bit</strong> đi qua <strong>1 router R</strong> (store-and-forward). Hai liên kết cùng tốc độ <strong>10 Mb/s</strong>, dài <strong>1.000 km</strong>, tốc độ lan truyền <strong>2 × 10^8 m/s</strong>. Tổng độ trễ đầu-cuối là bao nhiêu?",
+      "option_hints": [
+        "Đúng: Mỗi chặng có trễ phát d_trans = 10.000 / 10^7 = 1 ms và trễ lan truyền d_prop = 10^6 / (2×10^8) = 5 ms. Qua 2 chặng (store-and-forward) tổng = 2 × (1 + 5) = 12 ms.",
+        "Sai: 7 ms chỉ tính trễ phát 2 chặng (2 ms) + trễ lan truyền 1 chặng (5 ms), bị thiếu 1 chặng lan truyền.",
+        "Sai: 11 ms là kết quả nếu bỏ qua bước phát lại tại router (2 × 5 + 1), không đúng với cơ chế store-and-forward.",
+        "Sai: 6 ms chỉ là tổng độ trễ của 1 chặng đơn (1 + 5 ms)."
+      ]
+    },
+    {
+      "number": 2,
+      "external_key": "mmt-hard-2026-q02",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Hiệu năng, độ trễ và thông lượng",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một tệp dung lượng 4 MB được truyền từ server tới client qua 3 liên kết nối tiếp có băng thông lần lượt là 20 Mb/s, 8 Mb/s và 40 Mb/s (không chia sẻ với luồng khác). Bỏ qua header và trễ lan truyền, thời gian truyền xong toàn bộ tệp xấp xỉ bao nhiêu giây (lấy 1 MB = 8 × 10^6 bit)?",
+      "options": [
+        "4 giây.",
+        "0,5 giây.",
+        "1,6 giây.",
+        "12 giây."
+      ],
+      "answer": "4 giây.",
+      "question_highlight": "Tệp <strong>4 MB</strong> truyền qua 3 liên kết nối tiếp: <strong>20 Mb/s, 8 Mb/s, 40 Mb/s</strong>. Thời gian truyền xong (1 MB = 8×10^6 bit) là bao nhiêu?",
+      "option_hints": [
+        "Đúng: Thông lượng nút cổ chai là min(20, 8, 40) = 8 Mb/s. Kích thước tệp = 4 × 8 = 32 Mb. Thời gian = 32 / 8 = 4 giây.",
+        "Sai: 0,5 giây là phép chia nhầm 4 MB / 8 Mb/s mà quên đổi đơn vị Byte sang bit (×8).",
+        "Sai: 1,6 giây là kết quả nếu lấy nhầm liên kết 20 Mb/s làm thông lượng toàn tuyến.",
+        "Sai: 12 giây không phải phép tính đúng (nút cổ chai quyết định tốc độ toàn tuyến)."
+      ]
+    },
+    {
+      "number": 3,
+      "external_key": "mmt-hard-2026-q03",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Hiệu năng, độ trễ và thông lượng",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Tại một liên kết ra của router có tốc độ R và kích thước gói trung bình L, các gói đến theo quy luật ngẫu nhiên với tốc độ trung bình a (gói/giây). Điều gì xảy ra với độ trễ xếp hàng trung bình khi cường độ lưu lượng La/R tiến dần tới 1?",
+      "options": [
+        "Độ trễ xếp hàng tiến tới vô cực (hàng đợi tràn và mất gói).",
+        "Độ trễ xếp hàng giảm về 0 vì liên kết được tận dụng 100%.",
+        "Độ trễ xếp hàng giữ nguyên bằng đúng L/R.",
+        "Độ trễ xếp hàng tăng tuyến tính tỉ lệ thuận với 1/R."
+      ],
+      "answer": "Độ trễ xếp hàng tiến tới vô cực (hàng đợi tràn và mất gói).",
+      "question_highlight": "Khi cường độ lưu lượng <strong>La/R tiến dần tới 1</strong> tại router, <strong>độ trễ xếp hàng trung bình</strong> diễn biến như thế nào?",
+      "option_hints": [
+        "Đúng: Theo lý thuyết hàng đợi (M/M/1), khi La/R → 1 (tốc độ đến bằng tốc độ phục vụ nhưng đến ngẫu nhiên thành cụm), hàng đợi phình vô hạn khiến trễ tăng vọt tới vô cực và gây tràn bộ đệm.",
+        "Sai: Tận dụng 100% đường truyền với luồng đến ngẫu nhiên gây tắc nghẽn nặng chứ không triệt tiêu hàng đợi.",
+        "Sai: L/R là thời gian phát 1 gói (trễ truyền), không phải giới hạn của độ trễ xếp hàng khi La/R → 1.",
+        "Sai: Độ trễ xếp hàng tăng phi tuyến rất nhanh theo 1/(1 - La/R), không tăng tuyến tính."
+      ]
+    },
+    {
+      "number": 4,
+      "external_key": "mmt-hard-2026-q04",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Hiệu năng, độ trễ và thông lượng",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một đường truyền vệ tinh có băng thông 10 Mb/s và độ trễ lan truyền một chiều là 250 ms. Tích băng thông – độ trễ (Bandwidth-Delay Product) của liên kết một chiều này bằng bao nhiêu bit?",
+      "options": [
+        "2.500.000 bit.",
+        "250.000 bit.",
+        "5.000.000 bit.",
+        "25.000.000 bit."
+      ],
+      "answer": "2.500.000 bit.",
+      "question_highlight": "Liên kết có băng thông <strong>10 Mb/s</strong> và trễ lan truyền một chiều <strong>250 ms</strong>. <strong>Tích băng thông – độ trễ (BDP)</strong> bằng bao nhiêu bit?",
+      "option_hints": [
+        "Đúng: BDP = R × d_prop = (10 × 10^6 bit/s) × 0,25 s = 2.500.000 bit (tối đa 2,5 triệu bit đang nằm trên đường truyền cùng lúc).",
+        "Sai: 250.000 bit bị thiếu một số 0 khi nhân 10^7 với 0,25.",
+        "Sai: 5.000.000 bit là giá trị tính theo RTT (2 chiều = 500 ms), không phải một chiều (250 ms).",
+        "Sai: 25.000.000 bit bị dư một số 0 (nhầm 250 ms thành 2,5 giây)."
+      ]
+    },
+    {
+      "number": 5,
+      "external_key": "mmt-hard-2026-q05",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Đóng gói, PDU và địa chỉ",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Gói tin đi từ máy chủ A (IP_A, MAC_A) qua Router R1, Router R2 rồi tới máy chủ B (IP_B, MAC_B) (không có NAT). Khi frame rời cổng ra của Router R1 để hướng tới R2, các địa chỉ nguồn và đích trong header Ethernet và header IP thay đổi như thế nào?",
+      "options": [
+        "MAC nguồn là cổng ra của R1, MAC đích là cổng vào của R2; IP nguồn vẫn là IP_A, IP đích vẫn là IP_B.",
+        "MAC nguồn vẫn là MAC_A, MAC đích là MAC_B; chỉ địa chỉ IP thay đổi theo từng router.",
+        "Cả MAC và IP nguồn đều đổi thành của R1; MAC đích đổi thành MAC_B.",
+        "MAC nguồn là cổng ra R1, MAC đích là MAC_B; IP đích đổi thành IP của R2."
+      ],
+      "answer": "MAC nguồn là cổng ra của R1, MAC đích là cổng vào của R2; IP nguồn vẫn là IP_A, IP đích vẫn là IP_B.",
+      "question_highlight": "Gói tin từ A qua R1, R2 tới B (không NAT). Khi rời <strong>R1 hướng tới R2</strong>, <strong>MAC và IP nguồn/đích</strong> có giá trị gì?",
+      "option_hints": [
+        "Đúng: Địa chỉ MAC mang tính chặng-tới-chặng (hop-by-hop) nên được R1 đóng khung lại (MAC nguồn = R1_out, MAC đích = R2_in); còn IP nguồn/đích là đầu-cuối (end-to-end) nên giữ nguyên IP_A → IP_B.",
+        "Sai: Ngược hoàn toàn: IP mới giữ nguyên từ đầu đến cuối, còn MAC phải thay đổi qua từng chặng LAN.",
+        "Sai: Router không thay đổi IP nguồn/đích khi không chạy NAT.",
+        "Sai: R1 không thể biết hay gửi trực tiếp tới MAC_B ở mạng khác, mà phải gửi tới MAC chặng kế tiếp (R2)."
+      ]
+    },
+    {
+      "number": 6,
+      "external_key": "mmt-hard-2026-q06",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Đóng gói, PDU và địa chỉ",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một thông điệp ứng dụng dài 1.400 byte được truyền qua TCP (header 20 byte), IPv4 (header 20 byte) và Ethernet (header 14 byte, FCS 4 byte). Hiệu suất sử dụng khung (tỷ lệ dữ liệu ứng dụng trên tổng số byte của Ethernet frame) bằng bao nhiêu?",
+      "options": [
+        "1400 / 1458 (≈ 96,0%).",
+        "1400 / 1440 (≈ 97,2%).",
+        "1400 / 1454 (≈ 96,3%).",
+        "1400 / 1400 (100%)."
+      ],
+      "answer": "1400 / 1458 (≈ 96,0%).",
+      "question_highlight": "Thông điệp <strong>1.400 byte</strong> bọc lần lượt qua <strong>TCP (20B), IPv4 (20B), Ethernet (14B header + 4B FCS)</strong>. Hiệu suất dữ liệu ứng dụng trên tổng frame là bao nhiêu?",
+      "option_hints": [
+        "Đúng: Tổng kích thước Ethernet frame = 1400 + 20 (TCP) + 20 (IPv4) + 14 (Ethernet header) + 4 (FCS) = 1.458 byte → hiệu suất = 1400 / 1458 ≈ 96,0%.",
+        "Sai: 1440 byte mới chỉ cộng TCP + IPv4, bỏ sót 18 byte header + FCS của tầng Ethernet.",
+        "Sai: 1454 byte đã quên cộng thêm 4 byte FCS ở cuối khung Ethernet.",
+        "Sai: Luôn có chi phí header qua các tầng nên hiệu suất không thể đạt 100%."
+      ]
+    },
+    {
+      "number": 7,
+      "external_key": "mmt-hard-2026-q07",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Kỹ thuật chuyển mạch",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một liên kết 1 Mb/s được chia sẻ cho nhiều người dùng. Mỗi người dùng khi hoạt động cần 100 kb/s, nhưng chỉ hoạt động 10% thời gian. So với chuyển mạch kênh (tối đa 10 người dùng), chuyển mạch gói cho phép tối đa khoảng bao nhiêu người dùng cùng xác suất nghẽn rất thấp (dưới 0,001)?",
+      "options": [
+        "35 người dùng.",
+        "10 người dùng.",
+        "100 người dùng.",
+        "5 người dùng."
+      ],
+      "answer": "35 người dùng.",
+      "question_highlight": "Liên kết <strong>1 Mb/s</strong>, mỗi người dùng <strong>100 kb/s</strong> trong <strong>10% thời gian</strong>. Chuyển mạch gói phục vụ được khoảng bao nhiêu người dùng (xác suất >10 người phát cùng lúc < 0,001)?",
+      "option_hints": [
+        "Đúng: Với 35 người dùng (p = 0,1), xác suất có > 10 người phát đồng thời theo phân phối nhị thức chỉ khoảng 0,0004 (< 0,001), tăng gấp 3,5 lần so với chuyển mạch kênh (chỉ cấp phát cố định 10 kênh).",
+        "Sai: 10 người dùng là giới hạn cứng của chuyển mạch kênh (1 Mb/s : 100 kb/s).",
+        "Sai: 100 người dùng có trung bình 10 người phát cùng lúc, nên xác suất vượt quá 10 người (gây nghẽn) lên tới gần 50%, không phải < 0,001.",
+        "Sai: 5 người dùng thấp hơn cả khả năng phục vụ chắc chắn 100% của chuyển mạch kênh."
+      ]
+    },
+    {
+      "number": 8,
+      "external_key": "mmt-hard-2026-q08",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Kỹ thuật chuyển mạch",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Cần gửi một thông điệp dài 6 Mb qua 3 liên kết nối tiếp (2 router ở giữa) đều có tốc độ 1,5 Mb/s. Nếu chia thông điệp thành 3 gói bằng nhau (mỗi gói 2 Mb) và truyền theo kiểu chuyển mạch gói có ống dẫn (pipelining), bỏ qua trễ lan truyền và header, tổng thời gian gửi xong toàn bộ thông điệp là bao nhiêu?",
+      "options": [
+        "6,67 giây.",
+        "12 giây.",
+        "4 giây.",
+        "8 giây."
+      ],
+      "answer": "6,67 giây.",
+      "question_highlight": "Thông điệp <strong>6 Mb</strong> chia thành <strong>3 gói (2 Mb/gói)</strong> gửi qua <strong>3 chặng 1,5 Mb/s</strong> (store-and-forward pipelining). Tổng thời gian truyền xong là bao nhiêu?",
+      "option_hints": [
+        "Đúng: Thời gian phát 1 gói trên 1 chặng = 2 / 1,5 = 4/3 s. Gói đầu tới đích sau 3 × (4/3) = 4 s; 2 gói còn lại nối đuôi tới đích mỗi gói cách nhau thêm 4/3 s → Tổng = 4 + 2 × (4/3) = 20/3 ≈ 6,67 giây.",
+        "Sai: 12 giây là thời gian nếu KHÔNG chia nhỏ thông điệp (gửi nguyên 1 khối 6 Mb qua 3 chặng: 3 × 4 = 12 s).",
+        "Sai: 4 giây mới chỉ là thời điểm gói thứ nhất vừa tới đích.",
+        "Sai: 8 giây không khớp công thức (k + n - 1) × (L_pkt / R) = (3 + 3 - 1) × 4/3 = 20/3 s."
+      ]
+    },
+    {
+      "number": 9,
+      "external_key": "mmt-hard-2026-q09",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "CRC và checksum",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Dữ liệu gốc D = 110100 và đa thức sinh CRC là G = 1011 (bậc r = 3). Sau khi thêm 3 bit 0 vào cuối D rồi chia modulo-2 (XOR) cho G, phần dư CRC (FCS) thu được bằng bao nhiêu?",
+      "options": [
+        "100.",
+        "011.",
+        "101.",
+        "001."
+      ],
+      "answer": "100.",
+      "question_highlight": "D = <strong>110100</strong>, đa thức sinh G = <strong>1011</strong> (r = 3). Phần dư CRC thu được bằng bao nhiêu?",
+      "option_hints": [
+        "Đúng: Thêm 3 bit 0 được 110100000. Chia XOR lần lượt cho 1011: 1101⊕1011=0110 → 1100⊕1011=0111 → 1110⊕1011=0101 → 1010⊕1011=0001 → hạ tiếp 00 được 100 (bậc nhỏ hơn 1011) → phần dư CRC = 100.",
+        "Sai: Kiểm tra lại từng bước phép chia XOR không nhớ (modulo-2), phần dư đúng là 100.",
+        "Sai: Kiểm tra lại bước chia cuối cùng 1010⊕1011 = 0001, hạ hai bit 0 cuối được 100.",
+        "Sai: 001 chưa hạ hai bit 0 cuối cùng của chuỗi 110100000."
+      ]
+    },
+    {
+      "number": 10,
+      "external_key": "mmt-hard-2026-q10",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "CRC và checksum",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Bên nhận thu được khung bit 110101111 và kiểm tra với đa thức sinh CRC G = 1011 (bậc 3). Khung này có hợp lệ (không phát hiện lỗi) hay bị lỗi?",
+      "options": [
+        "Không hợp lệ vì phép chia modulo-2 cho phần dư khác 0.",
+        "Hợp lệ vì số lượng bit 1 trong khung là số chẵn.",
+        "Hợp lệ vì phần dư chia modulo-2 bằng 000.",
+        "Không thể kiểm tra nếu không biết riêng tách phần dữ liệu và phần FCS."
+      ],
+      "answer": "Hợp lệ vì phần dư chia modulo-2 bằng 000.",
+      "question_highlight": "Bên nhận thu được khung <strong>110101111</strong> với đa thức sinh <strong>G = 1011</strong>. Kết luận kiểm tra CRC là gì?",
+      "option_hints": [
+        "Sai: Thực hiện chia XOR 110101111 cho 1011 lần lượt được 1100→1111→1001→1011→000, phần dư đúng bằng 000 nên khung hợp lệ.",
+        "Sai: CRC không kiểm tra dựa trên đếm chẵn/lẻ bit 1 (đó là bit parity).",
+        "Đúng: Chia modulo-2 khung nhận được 110101111 cho G = 1011 cho phần dư bằng 000 nên không phát hiện lỗi truyền.",
+        "Sai: Bên nhận chia trực tiếp cả khung (dữ liệu + FCS) cho G mà không cần tách trước."
+      ]
+    },
+    {
+      "number": 11,
+      "external_key": "mmt-hard-2026-q11",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Phát hiện và sửa lỗi",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một bộ mã khối có khoảng cách Hamming tối thiểu d_min = 5. Bộ mã này đảm bảo phát hiện được tối đa bao nhiêu bit lỗi và sửa được tối đa bao nhiêu bit lỗi trong một từ mã?",
+      "options": [
+        "Phát hiện tối đa 4 bit lỗi; sửa tối đa 2 bit lỗi.",
+        "Phát hiện tối đa 5 bit lỗi; sửa tối đa 2 bit lỗi.",
+        "Phát hiện tối đa 4 bit lỗi; sửa tối đa 1 bit lỗi.",
+        "Phát hiện tối đa 3 bit lỗi; sửa tối đa 2 bit lỗi."
+      ],
+      "answer": "Phát hiện tối đa 4 bit lỗi; sửa tối đa 2 bit lỗi.",
+      "question_highlight": "Bộ mã khối có khoảng cách Hamming tối thiểu <strong>d_min = 5</strong>. Có thể <strong>phát hiện tối đa</strong> và <strong>sửa tối đa</strong> bao nhiêu bit lỗi?",
+      "option_hints": [
+        "Đúng: Với khoảng cách d_min: phát hiện tối đa d_min − 1 = 5 − 1 = 4 bit lỗi; sửa tối đa ⌊(d_min − 1) / 2⌋ = ⌊4 / 2⌋ = 2 bit lỗi.",
+        "Sai: Nếu có 5 bit lỗi, từ mã có thể biến thành đúng một từ mã hợp lệ khác nên không phát hiện được.",
+        "Sai: ⌊(5 − 1)/2⌋ = 2 bit sửa lỗi, không phải 1.",
+        "Sai: Phát hiện được tới d_min − 1 = 4 bit lỗi."
+      ]
+    },
+    {
+      "number": 12,
+      "external_key": "mmt-hard-2026-q12",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Phát hiện và sửa lỗi",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong kỹ thuật Checksum 16-bit (dùng ở UDP/TCP/IP), trường hợp nào sau đây Checksum có thể KHÔNG phát hiện ra lỗi trên đường truyền?",
+      "options": [
+        "Hai từ 16-bit khác nhau bị lỗi đối xứng (một từ tăng thêm k, từ kia giảm đi đúng k).",
+        "Chỉ có đúng 1 bit duy nhất bị đảo từ 0 thành 1 trong toàn bộ gói tin.",
+        "Toàn bộ gói tin chỉ bị tráo đổi giá trị của một từ 16-bit khác 0xFFFF.",
+        "Một từ 16-bit bị đảo bit trọng số thấp nhất (LSB) làm tổng thay đổi 1."
+      ],
+      "answer": "Hai từ 16-bit khác nhau bị lỗi đối xứng (một từ tăng thêm k, từ kia giảm đi đúng k).",
+      "question_highlight": "Trường hợp nào kỹ thuật <strong>Checksum 16-bit có thể KHÔNG phát hiện ra lỗi</strong>?",
+      "option_hints": [
+        "Đúng: Vì Checksum chỉ cộng đại số các từ 16-bit, nếu một từ tăng +k và một từ khác giảm −k thì tổng cộng vẫn giữ nguyên y hệt ban đầu (khác với CRC dùng chia đa thức).",
+        "Sai: Đảo đúng 1 bit luôn làm tổng thay đổi ít nhất 1 đơn vị ở vị trí bit đó nên Checksum luôn phát hiện được.",
+        "Sai: Thay đổi giá trị chỉ 1 từ (trừ 0x0000 ↔ 0xFFFF trong bù 1) luôn làm thay đổi tổng cuối cùng.",
+        "Sai: Đảo LSB ở 1 từ làm tổng thay đổi ±1 nên phần bù tổng không khớp với Checksum gửi đi."
+      ]
+    },
+    {
+      "number": 13,
+      "external_key": "mmt-hard-2026-q13",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Switch và chuyển mạch LAN",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Một switch 4 cổng (cổng 1..4 nối lần lượt tới máy A, B, C, D) ban đầu có bảng MAC trống. Lần lượt xảy ra 2 sự kiện: (1) A gửi frame cho C; (2) C gửi frame trả lời cho A. Ở sự kiện (2), switch xử lý frame như thế nào?",
+      "options": [
+        "Ghi nhận MAC_C ở cổng 3, đồng thời chuyển thẳng frame ra duy nhất cổng 1 (Forwarding).",
+        "Ghi nhận MAC_C ở cổng 3, rồi phát tràn frame ra các cổng 1, 2, 4 (Flooding).",
+        "Hủy bỏ frame (Filtering) vì MAC_A đã có trong bảng từ sự kiện (1).",
+        "Ghi nhận MAC_A ở cổng 3 và phát tràn ra cổng 2 và 4."
+      ],
+      "answer": "Ghi nhận MAC_C ở cổng 3, đồng thời chuyển thẳng frame ra duy nhất cổng 1 (Forwarding).",
+      "question_highlight": "Switch 4 cổng (1:A, 2:B, 3:C, 4:D) bảng MAC trống. (1) A→C; (2) C→A. Ở <strong>sự kiện (2)</strong>, switch xử lý thế nào?",
+      "option_hints": [
+        "Đúng: Ở (1), switch học MAC_A → cổng 1 và flood ra 2,3,4. Ở (2), switch học MAC_C → cổng 3 và tra bảng thấy MAC_A đã ở cổng 1 nên chuyển thẳng (unicast forward) ra duy nhất cổng 1.",
+        "Sai: Chỉ flood khi chưa biết cổng của MAC đích; MAC_A đã được học từ sự kiện (1).",
+        "Sai: Filtering chỉ xảy ra khi cổng nguồn và cổng đích trùng nhau (nội bộ cùng 1 cổng).",
+        "Sai: Switch luôn học theo MAC NGUỒN (MAC_C ở cổng 3), không bao giờ gán MAC đích vào cổng nhận."
+      ]
+    },
+    {
+      "number": 14,
+      "external_key": "mmt-hard-2026-q14",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Switch và chuyển mạch LAN",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Switch tầng 2 kết nối 2 máy A và B cùng gắn qua một Hub vào cổng 1, còn máy C gắn trực tiếp vào cổng 2. Khi A gửi frame unicast tới B và bảng MAC của switch đã học đủ cả A, B, C đều có địa chỉ trong bảng, switch sẽ làm gì với frame từ A tới B?",
+      "options": [
+        "Loại bỏ (Filter/Drop) frame đó không cho đi qua cổng 2.",
+        "Chuyển tiếp frame ra cổng 2 tới máy C để dự phòng.",
+        "Đổi địa chỉ MAC đích thành broadcast rồi gửi lại vào cổng 1.",
+        "Gửi ngược lại cổng 1 để Hub chuyển tiếp cho B."
+      ],
+      "answer": "Loại bỏ (Filter/Drop) frame đó không cho đi qua cổng 2.",
+      "question_highlight": "A và B cùng nối qua Hub vào <strong>cổng 1</strong> switch; C ở <strong>cổng 2</strong>. Bảng MAC đã có A, B (cổng 1), C (cổng 2). Khi <strong>A gửi tới B</strong>, switch làm gì?",
+      "option_hints": [
+        "Đúng: Vì cả MAC nguồn (A) và MAC đích (B) đều nằm trên cùng cổng 1 (Hub đã phát frame tới B rồi), switch thực hiện lọc (Filter/Drop) để không gửi thừa sang cổng 2 hay dội ngược lại cổng 1.",
+        "Sai: Switch không gửi frame unicast của B sang cổng của C.",
+        "Sai: Switch tuyệt đối không sửa địa chỉ MAC đích của frame.",
+        "Sai: Switch không bao giờ phát lại frame ra chính cổng vừa nhận (cổng 1)."
+      ]
+    },
+    {
+      "number": 15,
+      "external_key": "mmt-hard-2026-q15",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đa truy cập kênh truyền",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Trong mạng Ethernet dùng CSMA/CD có tốc độ truyền 100 Mb/s, khoảng cách tối đa giữa hai nút là 2.500 m và tốc độ lan truyền tín hiệu trên cáp là 2 × 10^8 m/s. Độ dài khung tối thiểu (L_min = 2 × d_prop × R) cần thiết để phát hiện mọi xung đột là bao nhiêu?",
+      "options": [
+        "2.500 bit.",
+        "1.250 bit.",
+        "512 bit.",
+        "5.000 bit."
+      ],
+      "answer": "2.500 bit.",
+      "question_highlight": "CSMA/CD tốc độ <strong>100 Mb/s</strong>, khoảng cách tối đa <strong>2.500 m</strong>, tốc độ lan truyền <strong>2 × 10^8 m/s</strong>. Độ dài khung tối thiểu <strong>L_min</strong> bằng bao nhiêu?",
+      "option_hints": [
+        "Đúng: Trễ lan truyền một chiều d_prop = 2.500 / (2×10^8) = 12,5 µs. Thời gian khứ hồi 2 × d_prop = 25 µs. L_min = 25 × 10^-6 × 100 × 10^6 = 2.500 bit.",
+        "Sai: 1.250 bit chỉ nhân với d_prop một chiều, chưa nhân hệ số 2 cho thời gian tín hiệu xung đột quay về nơi gửi.",
+        "Sai: 512 bit (64 byte) là chuẩn cho Ethernet 10 Mb/s, nếu giữ 512 bit ở 100 Mb/s với chiều dài cáp 2.500 m sẽ không kịp phát hiện xung đột.",
+        "Sai: 5.000 bit bị nhân dư thêm 2 lần."
+      ]
+    },
+    {
+      "number": 16,
+      "external_key": "mmt-hard-2026-q16",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Điều khiển luồng và ARQ",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một giao thức ARQ sử dụng trường số thứ tự (Sequence Number) dài 4 bit (giá trị từ 0 đến 15). Kích thước cửa sổ gửi tối đa cho phép để tránh nhầm lẫn gói cũ và gói mới lần lượt đối với Go-Back-N và Selective Repeat là bao nhiêu?",
+      "options": [
+        "Go-Back-N: 15; Selective Repeat: 8.",
+        "Go-Back-N: 16; Selective Repeat: 8.",
+        "Go-Back-N: 8; Selective Repeat: 15.",
+        "Go-Back-N: 15; Selective Repeat: 15."
+      ],
+      "answer": "Go-Back-N: 15; Selective Repeat: 8.",
+      "question_highlight": "Trường số thứ tự dài <strong>4 bit</strong>. Kích thước cửa sổ gửi tối đa của <strong>Go-Back-N</strong> và <strong>Selective Repeat</strong> là bao nhiêu?",
+      "option_hints": [
+        "Đúng: Với k = 4 bit (2^4 = 16 số thứ tự): Go-Back-N có W_max = 2^k − 1 = 15; Selective Repeat cần W_send + W_recv ≤ 2^k nên W_max = 2^(k−1) = 8.",
+        "Sai: Nếu Go-Back-N dùng đủ 16 khung, khi mất cả 16 ACK bên nhận sẽ không phân biệt được 16 khung mới với 16 khung gửi lại.",
+        "Sai: Bị đảo ngược công thức giữa hai giao thức.",
+        "Sai: Selective Repeat nếu dùng cửa sổ 15 sẽ bị chồng lấn số thứ tự giữa khung cũ và khung mới tại bộ đệm bên nhận."
+      ]
+    },
+    {
+      "number": 17,
+      "external_key": "mmt-hard-2026-q17",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "CIDR, chia mạng con & VLSM",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Cho địa chỉ IPv4 192.168.12.140/26. Địa chỉ mạng (Network Address) và địa chỉ quảng bá (Broadcast Address) của mạng con chứa địa chỉ này lần lượt là gì?",
+      "options": [
+        "192.168.12.128 và 192.168.12.191.",
+        "192.168.12.0 và 192.168.12.255.",
+        "192.168.12.128 và 192.168.12.255.",
+        "192.168.12.64 và 192.168.12.127."
+      ],
+      "answer": "192.168.12.128 và 192.168.12.191.",
+      "question_highlight": "Cho địa chỉ IPv4 <strong>192.168.12.140/26</strong>. Tìm <strong>Network Address</strong> và <strong>Broadcast Address</strong> của subnet chứa địa chỉ này.",
+      "option_hints": [
+        "Đúng: /26 (255.255.255.192) có bước nhảy ở octet cuối là 256 − 192 = 64. Các subnet: .0, .64, .128, .192. Giá trị 140 nằm trong khoảng [128..191] → Network = .128, Broadcast = .191.",
+        "Sai: Đó là mạng /24, không phải /26.",
+        "Sai: Broadcast của subnet .128/26 là .191 (trước subnet .192), không phải .255.",
+        "Sai: Khoảng [.64..127] không chứa địa chỉ .140."
+      ]
+    },
+    {
+      "number": 18,
+      "external_key": "mmt-hard-2026-q18",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "CIDR, chia mạng con & VLSM",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một phòng ban cần tối thiểu 28 địa chỉ IP cho các máy trạm (host). Nếu chia mạng con VLSM tiết kiệm địa chỉ nhất, cần chọn mặt nạ tiền tố (prefix) nào và có tối đa bao nhiêu host khả dụng?",
+      "options": [
+        "/27 (30 host khả dụng).",
+        "/28 (14 host khả dụng).",
+        "/26 (62 host khả dụng).",
+        "/27 (32 host khả dụng)."
+      ],
+      "answer": "/27 (30 host khả dụng).",
+      "question_highlight": "Cần tối thiểu <strong>28 địa chỉ host</strong>. Chọn prefix VLSM tiết kiệm nhất và số host khả dụng tương ứng.",
+      "option_hints": [
+        "Đúng: Cần 2^h − 2 ≥ 28 → h = 5 bit host (2^5 − 2 = 30 host khả dụng). Prefix = 32 − 5 = /27.",
+        "Sai: /28 chỉ có 4 bit host → 2^4 − 2 = 14 host, không đủ cho 28 máy.",
+        "Sai: /26 (62 host) dư thừa địa chỉ so với mức tối ưu /27.",
+        "Sai: /27 có 32 địa chỉ tổng, nhưng phải trừ 2 địa chỉ (mạng và broadcast) nên chỉ còn 30 host khả dụng."
+      ]
+    },
+    {
+      "number": 19,
+      "external_key": "mmt-hard-2026-q19",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "CIDR, chia mạng con & VLSM",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Router biên cần gộp (summarize/aggregate) 4 mạng liền kề sau thành một tuyến duy nhất: 172.16.8.0/24, 172.16.9.0/24, 172.16.10.0/24 và 172.16.11.0/24. Tuyến tổng hợp chính xác nhất là gì?",
+      "options": [
+        "172.16.8.0/22.",
+        "172.16.8.0/23.",
+        "172.16.8.0/21.",
+        "172.16.0.0/16."
+      ],
+      "answer": "172.16.8.0/22.",
+      "question_highlight": "Gộp 4 mạng <strong>172.16.8.0/24 → 172.16.11.0/24</strong> thành một tuyến CIDR duy nhất.",
+      "option_hints": [
+        "Đúng: Gộp 4 khối /24 liên tiếp bắt đầu từ 8 (00001000 đến 00001011) cần mượn 2 bit sang trái: 24 − 2 = /22 → 172.16.8.0/22.",
+        "Sai: /23 chỉ gom được 2 mạng /24 (8.0 và 9.0).",
+        "Sai: /21 gom tới 8 mạng /24 (8.0 đến 15.0), vượt quá phạm vi 4 mạng cần gộp.",
+        "Sai: /16 gom toàn bộ 256 mạng /24, không chính xác nhất."
+      ]
+    },
+    {
+      "number": 20,
+      "external_key": "mmt-hard-2026-q20",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "Header IPv4 & phân mảnh",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một datagram IPv4 có tổng độ dài 3.000 byte (gồm 20 byte IP header và 2.980 byte dữ liệu) đi qua liên kết có MTU = 1.500 byte. Các mảnh phân tách (fragment) có giá trị Total Length và Fragment Offset (đơn vị 8 byte) ở mảnh thứ 2 lần lượt là bao nhiêu?",
+      "options": [
+        "Total Length = 1.500 byte; Fragment Offset = 185.",
+        "Total Length = 1.500 byte; Fragment Offset = 1.480.",
+        "Total Length = 1.496 byte; Fragment Offset = 185.",
+        "Total Length = 1.500 byte; Fragment Offset = 184."
+      ],
+      "answer": "Total Length = 1.500 byte; Fragment Offset = 185.",
+      "question_highlight": "Datagram IPv4 <strong>3.000 byte</strong> (20B header) qua <strong>MTU = 1.500 byte</strong>. Mảnh thứ 2 có <strong>Total Length</strong> và <strong>Fragment Offset</strong> bằng bao nhiêu?",
+      "option_hints": [
+        "Đúng: Payload tối đa mỗi mảnh = 1500 − 20 = 1480 byte (chia hết cho 8). Mảnh 1 mang 1480B (Offset = 0, MF = 1). Mảnh 2 mang 1480B (Total = 1500B, MF = 1) với Offset = 1480 / 8 = 185.",
+        "Sai: Trường Fragment Offset lưu theo đơn vị khối 8 byte (1480 / 8 = 185), không lưu trực tiếp số byte.",
+        "Sai: 1480 đã chia hết cho 8 nên không bị giảm xuống 1476 (Total 1496).",
+        "Sai: 1480 / 8 = 185, không phải 184."
+      ]
+    },
+    {
+      "number": 21,
+      "external_key": "mmt-hard-2026-q21",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "Header IPv4 & phân mảnh",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một datagram IPv4 dài 1.020 byte (gồm 20 byte header và 1.000 byte payload) đi qua liên kết có MTU = 500 byte. Vì payload mỗi mảnh (trừ mảnh cuối) phải là bội số của 8 byte, mảnh thứ nhất mang tối đa bao nhiêu byte payload và có trường Total Length bằng bao nhiêu?",
+      "options": [
+        "Payload = 480 byte; Total Length = 500 byte.",
+        "Payload = 472 byte; Total Length = 492 byte.",
+        "Payload = 480 byte; Total Length = 480 byte.",
+        "Payload = 488 byte; Total Length = 508 byte."
+      ],
+      "answer": "Payload = 480 byte; Total Length = 500 byte.",
+      "question_highlight": "Datagram <strong>1.020 byte</strong> (20B header) qua <strong>MTU = 500 byte</strong>. Mảnh 1 mang tối đa bao nhiêu payload và <strong>Total Length</strong> là bao nhiêu?",
+      "option_hints": [
+        "Đúng: Phần payload tối đa theo MTU là 500 − 20 = 480 byte. Vì 480 chia hết cho 8 (480 = 60 × 8) nên mảnh 1 mang đủ 480B payload và Total Length = 480 + 20 = 500 byte.",
+        "Sai: 480 đã chia hết cho 8, không cần hạ xuống 472.",
+        "Sai: Total Length phải tính cả 20 byte IP header (= 500 byte).",
+        "Sai: Total Length = 508 byte vượt quá MTU = 500 byte."
+      ]
+    },
+    {
+      "number": 22,
+      "external_key": "mmt-hard-2026-q22",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "Header IPv4 & phân mảnh",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Khi một router phải phân mảnh một gói tin IPv4 kích thước lớn thành 3 mảnh nhỏ hơn trên đường đi, thiết bị nào chịu trách nhiệm ghép lại (reassembly) các mảnh thành datagram ban đầu?",
+      "options": [
+        "Chỉ máy chủ đích (destination host) thực hiện ghép lại.",
+        "Router kế tiếp ngay sau liên kết có MTU nhỏ.",
+        "Mọi router nằm trên phần đường đi còn lại.",
+        "Switch tầng 2 ở mạng đích."
+      ],
+      "answer": "Chỉ máy chủ đích (destination host) thực hiện ghép lại.",
+      "question_highlight": "Khi gói IPv4 bị phân mảnh dọc đường, thiết bị nào thực hiện <strong>ghép lại (reassembly)</strong> các mảnh?",
+      "option_hints": [
+        "Đúng: Trong IPv4, việc ghép mảnh chỉ thực hiện một lần duy nhất tại máy đích (vì các mảnh có thể đi theo các đường khác nhau và giữ hiệu năng lõi mạng).",
+        "Sai: Router trung gian không ghép mảnh để tránh tốn bộ nhớ/CPU và tránh trường hợp mảnh đi đường khác nhau.",
+        "Sai: Chỉ nút đích cuối cùng mới ghép lại toàn bộ datagram.",
+        "Sai: Switch tầng 2 không đọc hay ghép phân mảnh IPv4 tầng 3."
+      ]
+    },
+    {
+      "number": 23,
+      "external_key": "mmt-hard-2026-q23",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "Định tuyến & chuyển tiếp",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Bảng định tuyến của một router gồm 4 tuyến: (1) 10.20.0.0/16 → Cổng A; (2) 10.20.16.0/20 → Cổng B; (3) 10.20.24.0/21 → Cổng C; (4) 0.0.0.0/0 → Cổng D. Khi nhận gói tin có IP đích 10.20.25.5, router chuyển tiếp ra cổng nào?",
+      "options": [
+        "Cổng C (10.20.24.0/21).",
+        "Cổng B (10.20.16.0/20).",
+        "Cổng A (10.20.0.0/16).",
+        "Cổng D (0.0.0.0/0)."
+      ],
+      "answer": "Cổng C (10.20.24.0/21).",
+      "question_highlight": "Bảng định tuyến có <code>10.20.0.0/16→A</code>, <code>10.20.16.0/20→B</code>, <code>10.20.24.0/21→C</code>, <code>0.0.0.0/0→D</code>. Gói đích <strong>10.20.25.5</strong> ra cổng nào?",
+      "option_hints": [
+        "Đúng: IP 10.20.25.5 khớp cả 4 tuyến (/0, /16, /20 [16..31], và /21 [24..31]). Theo quy tắc Longest Prefix Match, router chọn prefix dài nhất là /21 → Cổng C.",
+        "Sai: /20 khớp nhưng ngắn hơn /21.",
+        "Sai: /16 khớp nhưng ngắn hơn /20 và /21.",
+        "Sai: Tuyến mặc định /0 chỉ dùng khi không khớp bất kỳ tuyến cụ thể nào hơn."
+      ]
+    },
+    {
+      "number": 24,
+      "external_key": "mmt-hard-2026-q24",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "Định tuyến & chuyển tiếp",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong giao thức định tuyến Distance-Vector (như RIP dùng Bellman-Ford), hiện tượng 'đếm tới vô cực' (Count-to-infinity) xảy ra trong tình huống nào và kỹ thuật nào thường dùng để giảm thiểu?",
+      "options": [
+        "Khi một liên kết bị đứt nhưng tin xấu lan truyền chậm tạo vòng lặp quảng bá lẫn nhau; giảm thiểu bằng Split Horizon / Poison Reverse.",
+        "Khi các router đồng bộ toàn bộ đồ thị LSDB quá nhanh; giảm thiểu bằng thuật toán Dijkstra.",
+        "Khi một tuyến có prefix /0 bị xóa khỏi bảng định tuyến; giảm thiểu bằng ARP.",
+        "Khi hai máy tính cùng dùng chung một địa chỉ IP tĩnh; giảm thiểu bằng DHCP."
+      ],
+      "answer": "Khi một liên kết bị đứt nhưng tin xấu lan truyền chậm tạo vòng lặp quảng bá lẫn nhau; giảm thiểu bằng Split Horizon / Poison Reverse.",
+      "question_highlight": "Hiện tượng <strong>Count-to-infinity</strong> trong Distance-Vector xảy ra khi nào và giảm thiểu bằng kỹ thuật gì?",
+      "option_hints": [
+        "Đúng: Khi liên kết đứt, hai router láng giềng có thể quảng bá nhầm đường vòng qua nhau với chi phí tăng dần +1 tới vô cực; Split Horizon (không quảng bá lại tuyến ngược về nơi đã học) và Poison Reverse giúp ngăn vòng lặp này.",
+        "Sai: LSDB và Dijkstra thuộc về định tuyến Link-State (như OSPF), không bị Count-to-infinity.",
+        "Sai: ARP phân giải địa chỉ IP sang MAC, không liên quan đến vòng lặp định tuyến.",
+        "Sai: DHCP cấp IP động, không phải cơ chế xử lý Count-to-infinity."
+      ]
+    },
+    {
+      "number": 25,
+      "external_key": "mmt-hard-2026-q25",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "Định tuyến & chuyển tiếp",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Xét mạng gồm 3 router X, Y, Z với trọng số liên kết: X–Y = 4, X–Z = 10, Y–Z = 2. Áp dụng thuật toán Dijkstra từ nguồn X, tại bước thứ hai (sau khi chọn đỉnh gần nhất tiếp theo), khoảng cách ngắn nhất từ X tới Z và nút kế tiếp (next-hop) từ X đi Z là bao nhiêu?",
+      "options": [
+        "Khoảng cách = 6; next-hop từ X là Y.",
+        "Khoảng cách = 10; next-hop từ X là Z.",
+        "Khoảng cách = 8; next-hop từ X là Y.",
+        "Khoảng cách = 12; next-hop từ X là Y."
+      ],
+      "answer": "Khoảng cách = 6; next-hop từ X là Y.",
+      "question_highlight": "Đồ thị <strong>X–Y = 4, X–Z = 10, Y–Z = 2</strong>. Chạy Dijkstra từ X: khoảng cách ngắn nhất tới Z và next-hop là gì?",
+      "option_hints": [
+        "Đúng: Khởi tạo D(Y)=4, D(Z)=10. Bước 1 chọn Y (min=4) đưa vào tập N'. Cập nhật D(Z) = min(10, D(Y) + c(Y,Z)) = min(10, 4 + 2) = 6 qua Y.",
+        "Sai: Đường trực tiếp X→Z tốn 10, đắt hơn đường X→Y→Z (tổng = 6).",
+        "Sai: 4 + 2 = 6, không phải 8.",
+        "Sai: 12 là cộng nhầm 10 + 2."
+      ]
+    },
+    {
+      "number": 26,
+      "external_key": "mmt-hard-2026-q26",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "NAT & dịch địa chỉ",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Hai máy trong mạng nội bộ là H1 (192.168.1.10) và H2 (192.168.1.20) tình cờ đều dùng cổng nguồn TCP 5000 để mở kết nối tới cùng máy chủ web 93.184.216.34:80 qua một router chạy PAT (NAT Overload) có 1 IP công cộng 203.0.113.5. Router xử lý thế nào để không nhầm lẫn luồng trả về?",
+      "options": [
+        "Router ánh xạ hai kết nối sang hai số cổng nguồn công cộng khác nhau trên IP 203.0.113.5 trong bảng dịch NAT.",
+        "Router bắt buộc hủy kết nối của H2 vì trùng cổng nguồn 5000 với H1.",
+        "Router đổi địa chỉ IP đích 93.184.216.34 thành hai IP khác nhau.",
+        "Router ghép chung hai luồng dữ liệu vào một kết nối TCP duy nhất."
+      ],
+      "answer": "Router ánh xạ hai kết nối sang hai số cổng nguồn công cộng khác nhau trên IP 203.0.113.5 trong bảng dịch NAT.",
+      "question_highlight": "H1 và H2 cùng dùng <strong>cổng nguồn TCP 5000</strong> truy cập cùng Web server qua <strong>PAT (1 IP public)</strong>. Router xử lý thế nào?",
+      "option_hints": [
+        "Đúng: PAT (Port Address Translation) ghi nhận bộ 4 thông số vào bảng NAT và cấp hai cổng nguồn công cộng phân biệt (ví dụ 203.0.113.5:10001 cho H1 và 203.0.113.5:10002 cho H2) để phân biệt chiều về.",
+        "Sai: PAT hỗ trợ hàng nghìn kết nối trùng cổng nguồn nội bộ mà không cần hủy kết nối.",
+        "Sai: IP đích là địa chỉ máy chủ web công cộng, router NAT phía client không được phép thay đổi IP đích.",
+        "Sai: Hai kết nối TCP của H1 và H2 hoàn toàn độc lập, không thể gộp chung."
+      ]
+    },
+    {
+      "number": 27,
+      "external_key": "mmt-hard-2026-q27",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: segment, số thứ tự và cờ điều khiển",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Client A gửi liên tiếp 3 TCP segment tới Server B: Segment 1 (Seq=100, 50 byte), Segment 2 (Seq=150, 80 byte), Segment 3 (Seq=230, 40 byte). Giả sử Segment 2 bị mất trên đường truyền, còn Segment 1 và Segment 3 tới được Server B. Sau khi nhận Segment 3, Server B gửi lại gói ACK có số Ack bằng bao nhiêu?",
+      "options": [
+        "Ack = 150.",
+        "Ack = 270.",
+        "Ack = 230.",
+        "Ack = 151."
+      ],
+      "answer": "Ack = 150.",
+      "question_highlight": "Gửi 3 segment: <strong>S1(Seq=100, 50B)</strong>, <strong>S2(Seq=150, 80B - bị mất)</strong>, <strong>S3(Seq=230, 40B - tới nơi)</strong>. Server B gửi lại <strong>Ack</strong> bằng bao nhiêu?",
+      "option_hints": [
+        "Đúng: TCP sử dụng ACK tích lũy (Cumulative ACK): số Ack luôn là số thứ tự của byte kế tiếp còn thiếu theo đúng trình tự liên tục. Vì S1 (100..149) đã đủ còn S2 (bắt đầu từ 150) bị mất, B gửi lại Ack = 150.",
+        "Sai: 270 là trường hợp giả sử cả S2 cũng đã tới đích.",
+        "Sai: 230 là số bắt đầu của S3, không phải byte đầu tiên bị thiếu.",
+        "Sai: Không cộng thêm 1 vì đây là dữ liệu byte liên tục, không phải cờ SYN/FIN."
+      ]
+    },
+    {
+      "number": 28,
+      "external_key": "mmt-hard-2026-q28",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: segment, số thứ tự và cờ điều khiển",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Trong quá trình bắt tay 3 bước thiết lập kết nối TCP, Client gửi gói SYN với Seq = 5000 (không mang dữ liệu). Server đáp trả SYN-ACK với Seq = 9000. Giá trị Ack trong gói SYN-ACK của Server và giá trị Seq trong gói ACK thứ 3 của Client lần lượt là bao nhiêu?",
+      "options": [
+        "Ack = 5001; Seq = 5001.",
+        "Ack = 5000; Seq = 5000.",
+        "Ack = 5001; Seq = 5000.",
+        "Ack = 5000; Seq = 5001."
+      ],
+      "answer": "Ack = 5001; Seq = 5001.",
+      "question_highlight": "Bắt tay 3 bước TCP: Client gửi <strong>SYN (Seq = 5000)</strong>. Server gửi <strong>SYN-ACK (Seq = 9000)</strong>. Tìm <strong>Ack</strong> của Server và <strong>Seq</strong> gói ACK thứ 3 của Client.",
+      "option_hints": [
+        "Đúng: Cờ SYN tiêu tốn 1 số thứ tự (dù không mang dữ liệu), nên Server xác nhận Ack = 5000 + 1 = 5001, và byte đầu tiên Client gửi tiếp ở bước 3 có Seq = 5001.",
+        "Sai: Quên rằng cờ SYN tiêu tốn 1 số thứ tự trong không gian Seq của TCP.",
+        "Sai: Seq ở bước 3 của Client phải khớp với Ack = 5001 mà Server đang mong đợi.",
+        "Sai: Ack trong gói SYN-ACK phải bằng ISN_client + 1 = 5001."
+      ]
+    },
+    {
+      "number": 29,
+      "external_key": "mmt-hard-2026-q29",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: segment, số thứ tự và cờ điều khiển",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong quá trình đóng kết nối TCP (4 bước), bên chủ động đóng kết nối (gửi FIN trước) sau khi gửi gói ACK cuối cùng phải đợi một khoảng thời gian ở trạng thái TIME_WAIT (thường bằng 2 × MSL) nhằm mục đích chính nào?",
+      "options": [
+        "Đảm bảo gói ACK cuối cùng tới được bên kia (có thể gửi lại nếu bên kia phát lại FIN) và để các gói tin trễ của kết nối cũ biến mất khỏi mạng.",
+        "Để tăng tốc độ truyền thêm dữ liệu ứng dụng mới trên cùng socket.",
+        "Để router trung gian xóa bảng định tuyến OSPF.",
+        "Để bên nhận giải phóng địa chỉ IP đã thuê từ DHCP."
+      ],
+      "answer": "Đảm bảo gói ACK cuối cùng tới được bên kia (có thể gửi lại nếu bên kia phát lại FIN) và để các gói tin trễ của kết nối cũ biến mất khỏi mạng.",
+      "question_highlight": "Trạng thái <strong>TIME_WAIT (2 × MSL)</strong> khi đóng kết nối TCP có mục đích chính là gì?",
+      "option_hints": [
+        "Đúng: 2 × MSL bảo vệ hai việc: (1) nếu ACK cuối bị mất, bên kia gửi lại FIN và bên này vẫn còn trạng thái để ACK lại; (2) tránh gói tin đi lạc từ kết nối cũ làm nhiễu kết nối mới dùng lại cùng cặp IP:Port.",
+        "Sai: Khi đã ở TIME_WAIT, kết nối không còn truyền dữ liệu ứng dụng nữa.",
+        "Sai: TIME_WAIT là cơ chế đầu-cuối của TCP tầng 4, không liên quan bảng định tuyến router.",
+        "Sai: TCP không quản lý thời hạn thuê IP của DHCP."
+      ]
+    },
+    {
+      "number": 30,
+      "external_key": "mmt-hard-2026-q30",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: kiểm soát tắc nghẽn",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một kết nối TCP Reno đang có cửa sổ tắc nghẽn cwnd = 16 MSS. Ngay tại thời điểm này, bên gửi nhận được 3 Duplicate ACKs (Fast Retransmit). Giá trị của ssthresh và cwnd ngay sau phản ứng giảm nghẽn của TCP Reno là bao nhiêu?",
+      "options": [
+        "ssthresh = 8 MSS; cwnd = 8 MSS (hoặc 8 + 3 = 11 MSS trong Fast Recovery).",
+        "ssthresh = 8 MSS; cwnd = 1 MSS.",
+        "ssthresh = 16 MSS; cwnd = 8 MSS.",
+        "ssthresh = 1 MSS; cwnd = 8 MSS."
+      ],
+      "answer": "ssthresh = 8 MSS; cwnd = 8 MSS (hoặc 8 + 3 = 11 MSS trong Fast Recovery).",
+      "question_highlight": "<strong>TCP Reno</strong> đang có <strong>cwnd = 16 MSS</strong> thì nhận <strong>3 Duplicate ACKs</strong>. Giá trị <strong>ssthresh</strong> và <strong>cwnd</strong> ngay sau đó là bao nhiêu?",
+      "option_hints": [
+        "Đúng: Với 3 Dup ACKs, TCP Reno đặt ssthresh = cwnd/2 = 8 MSS và thực hiện Fast Recovery (cwnd giảm xuống một nửa là 8 MSS, cộng 3 MSS cho 3 dup ACK = 11 MSS rồi tiếp tục Congestion Avoidance, không tụt về 1 MSS).",
+        "Sai: Giảm cwnd về 1 MSS (Slow Start) là hành vi của TCP Tahoe hoặc khi xảy ra Timeout, không phải 3 Dup ACKs ở TCP Reno.",
+        "Sai: ssthresh phải cập nhật bằng một nửa cwnd trước khi giảm (= 8 MSS).",
+        "Sai: ssthresh không bao giờ đặt bằng 1 MSS (tối thiểu thường là 2 MSS và theo công thức là cwnd/2 = 8)."
+      ]
+    },
+    {
+      "number": 31,
+      "external_key": "mmt-hard-2026-q31",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: kiểm soát tắc nghẽn",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một kết nối TCP bắt đầu từ cwnd = 1 MSS và ngưỡng khởi đầu ssthresh = 6 MSS. Nếu không có mất gói, sau lần lượt 4 RTT đầu tiên, giá trị cwnd (tính theo MSS) bằng bao nhiêu?",
+      "options": [
+        "7 MSS.",
+        "16 MSS.",
+        "8 MSS.",
+        "6 MSS."
+      ],
+      "answer": "7 MSS.",
+      "question_highlight": "TCP bắt đầu <strong>cwnd = 1 MSS</strong>, <strong>ssthresh = 6 MSS</strong>, không mất gói. Sau <strong>4 RTT</strong>, <strong>cwnd</strong> bằng bao nhiêu?",
+      "option_hints": [
+        "Đúng: Trong Slow Start: ban đầu cwnd = 1 → sau RTT 1 = 2 → sau RTT 2 = 4 → sau RTT 3 chạm ngưỡng ssthresh = 6 (dừng nhân đôi, chuyển sang Congestion Avoidance) → sau RTT 4 tăng tuyến tính +1 = 7 MSS.",
+        "Sai: 16 MSS là nhân đôi liên tục (2^4) không dừng lại ở ngưỡng ssthresh = 6.",
+        "Sai: 8 MSS là nếu tăng vượt qua ngưỡng ssthresh = 6 tại RTT 3 mà không chuyển sang cộng tuyến tính.",
+        "Sai: 6 MSS là giá trị tại cuối RTT thứ 3, còn sang RTT thứ 4 đã tăng thêm 1 MSS."
+      ]
+    },
+    {
+      "number": 32,
+      "external_key": "mmt-hard-2026-q32",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: kiểm soát tắc nghẽn",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong TCP, vì sao khi xảy ra hết giờ (Timeout) cả TCP Tahoe và TCP Reno đều phải đưa cwnd về 1 MSS, còn khi gặp 3 Duplicate ACKs thì TCP Reno chỉ giảm cwnd đi một nửa?",
+      "options": [
+        "Vì 3 Dup ACKs chứng tỏ các gói sau vẫn đang tới được đích (mạng chưa tắc nghẽn hoàn toàn), còn Timeout báo hiệu mạng có thể đang nghẽn nặng.",
+        "Vì Timeout luôn xảy ra do lỗi phần cứng cáp quang, còn 3 Dup ACKs là do lỗi DNS.",
+        "Vì khi gặp 3 Dup ACKs, bên gửi được phép tắt hoàn toàn cơ chế điều khiển luồng.",
+        "Vì trong Timeout, bên nhận yêu cầu đóng kết nối ngay lập tức."
+      ],
+      "answer": "Vì 3 Dup ACKs chứng tỏ các gói sau vẫn đang tới được đích (mạng chưa tắc nghẽn hoàn toàn), còn Timeout báo hiệu mạng có thể đang nghẽn nặng.",
+      "question_highlight": "Vì sao <strong>Timeout</strong> buộc cwnd về 1 MSS, còn <strong>3 Duplicate ACKs</strong> ở TCP Reno chỉ giảm cwnd đi một nửa?",
+      "option_hints": [
+        "Đúng: Mỗi Dup ACK nghĩa là vẫn có 1 segment vừa đến được bên nhận nên đường truyền vẫn đang thông; ngược lại Timeout nghĩa là mất liên lạc phản hồi hoàn toàn, cần quay lại Slow Start từ 1 MSS.",
+        "Sai: Cả hai sự kiện đều do nghẽn hoặc mất gói trên mạng IP, không liên quan DNS.",
+        "Sai: Cơ chế điều khiển luồng (rwnd) luôn hoạt động độc lập và bắt buộc trong suốt phiên TCP.",
+        "Sai: Timeout chỉ kích hoạt truyền lại và thu nhỏ cwnd, không đóng kết nối ngay."
+      ]
+    },
+    {
+      "number": 33,
+      "external_key": "mmt-hard-2026-q33",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: kiểm soát luồng",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Tại một thời điểm, bên gửi TCP có LastByteSent = 5.000 và LastByteAcked = 3.200. Biết cửa sổ nhận của bên kia là rwnd = 2.500 byte và cửa sổ tắc nghẽn là cwnd = 3.000 byte. Bên gửi có thể phát tiếp tối đa bao nhiêu byte nữa mà chưa cần nhận thêm ACK?",
+      "options": [
+        "700 byte.",
+        "2.500 byte.",
+        "1.200 byte.",
+        "1.800 byte."
+      ],
+      "answer": "700 byte.",
+      "question_highlight": "<strong>LastByteSent = 5.000</strong>, <strong>LastByteAcked = 3.200</strong>, <strong>rwnd = 2.500B</strong>, <strong>cwnd = 3.000B</strong>. Được phép gửi thêm tối đa bao nhiêu byte?",
+      "option_hints": [
+        "Đúng: Cửa sổ hiệu dụng = min(rwnd, cwnd) = min(2.500, 3.000) = 2.500 byte. Lượng dữ liệu đang bay chưa có ACK = 5.000 − 3.200 = 1.800 byte. Được gửi thêm tối đa = 2.500 − 1.800 = 700 byte.",
+        "Sai: 2.500 byte là toàn bộ cửa sổ hiệu dụng, quên trừ đi 1.800 byte đang gửi chưa được ACK.",
+        "Sai: 1.200 byte là kết quả nếu lấy nhầm cwnd (3.000) trừ 1.800 mà bỏ qua giới hạn chặt hơn của rwnd (2.500).",
+        "Sai: 1.800 byte là số byte đã gửi nhưng chưa được xác nhận (Bytes-in-Flight)."
+      ]
+    },
+    {
+      "number": 34,
+      "external_key": "mmt-hard-2026-q34",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: kiểm soát luồng",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Khi bộ đệm nhận của bên thu đầy, bên thu gửi ACK báo rwnd = 0 khiến bên gửi tạm dừng truyền. Để tránh tình trạng bế tắc vĩnh viễn nếu gói ACK mở lại cửa sổ (rwnd > 0) sau đó bị mất trên đường truyền, TCP bên gửi làm gì?",
+      "options": [
+        "Định kỳ gửi gói thăm dò 1 byte (Zero Window Probe) để kích bên thu báo lại giá trị rwnd hiện tại.",
+        "Tự động hủy kết nối TCP sau đúng 1 lần nhận rwnd = 0.",
+        "Bỏ qua rwnd và cứ gửi tiếp theo kích thước cwnd.",
+        "Chuyển toàn bộ dữ liệu còn lại sang giao thức UDP."
+      ],
+      "answer": "Định kỳ gửi gói thăm dò 1 byte (Zero Window Probe) để kích bên thu báo lại giá trị rwnd hiện tại.",
+      "question_highlight": "Khi nhận <strong>rwnd = 0</strong>, bên gửi TCP dùng cơ chế nào để <strong>tránh bế tắc</strong> nếu gói mở lại cửa sổ bị mất?",
+      "option_hints": [
+        "Đúng: TCP bên gửi dùng Persist Timer định kỳ phát gói thăm dò 1 byte dữ liệu; bên thu bắt buộc phản hồi ACK chứa giá trị rwnd mới nhất.",
+        "Sai: rwnd = 0 là tình huống điều khiển luồng bình thường khi ứng dụng đọc chậm, không làm ngắt kết nối.",
+        "Sai: Gửi vượt quá rwnd sẽ làm tràn bộ đệm và mất dữ liệu tại bên nhận.",
+        "Sai: Kết nối TCP không thể tự chuyển đổi sang UDP."
+      ]
+    },
+    {
+      "number": 35,
+      "external_key": "mmt-hard-2026-q35",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: truyền tin cậy và ước lượng RTT",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Trong TCP, giá trị ước lượng hiện tại là EstimatedRTT = 100 ms. Hệ thống đo được một mẫu mới SampleRTT = 140 ms. Với hệ số chuẩn α = 0,125 (= 1/8), giá trị EstimatedRTT mới sau khi cập nhật là bao nhiêu?",
+      "options": [
+        "105 ms.",
+        "120 ms.",
+        "135 ms.",
+        "110 ms."
+      ],
+      "answer": "105 ms.",
+      "question_highlight": "<strong>EstimatedRTT = 100 ms</strong>, đo được <strong>SampleRTT = 140 ms</strong>, <strong>α = 0,125</strong>. Giá trị <strong>EstimatedRTT mới</strong> là bao nhiêu?",
+      "option_hints": [
+        "Đúng: Theo công thức EWMA: EstimatedRTT_new = (1 − 0,125) × 100 + 0,125 × 140 = 87,5 + 17,5 = 105 ms.",
+        "Sai: 120 ms là trung bình cộng đơn thuần (α = 0,5), không phải α = 0,125.",
+        "Sai: 135 ms bị đảo nhầm trọng số giữa (1 − α) và α.",
+        "Sai: 110 ms tương ứng với α = 0,25."
+      ]
+    },
+    {
+      "number": 36,
+      "external_key": "mmt-hard-2026-q36",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "UDP: cấu trúc, checksum và ứng dụng",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Giả sử phần dữ liệu cần tính Checksum chỉ gồm hai từ 16-bit là 1110011001100110 và 1101010101010101. Sau khi cộng hai từ có cộng vòng bit nhớ (wrap-around carry) rồi lấy bù 1 (đảo toàn bộ bit), giá trị Checksum 16-bit thu được là bao nhiêu?",
+      "options": [
+        "0100010001000011.",
+        "1011101110111100.",
+        "0100010001000100.",
+        "1011101110111011."
+      ],
+      "answer": "0100010001000011.",
+      "question_highlight": "Cộng 2 từ 16-bit <strong>1110011001100110</strong> và <strong>1101010101010101</strong> (có wrap-around carry) rồi lấy <strong>bù 1</strong> để ra Checksum.",
+      "option_hints": [
+        "Đúng: Cộng nhị phân 2 từ được 1 1011101110111011; cộng vòng bit nhớ (carry = 1) vào LSB được tổng 1011101110111100; đảo toàn bộ bit (bù 1) thu được Checksum = 0100010001000011.",
+        "Sai: 1011101110111100 mới là tổng sau wrap-around, chưa thực hiện bước lấy bù 1 (đảo bit).",
+        "Sai: 0100010001000100 bị quên cộng vòng bit nhớ (carry) trước khi đảo bit.",
+        "Sai: 1011101110111011 là tổng chưa cộng carry và chưa đảo bit."
+      ]
+    },
+    {
+      "number": 37,
+      "external_key": "mmt-hard-2026-q37",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "Web và HTTP",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một trang web gồm 1 tệp HTML cơ sở và 5 ảnh nhỏ tham chiếu trên cùng 1 server. Dùng HTTP/1.0 không bền vững (non-persistent) và mở kết nối tuần tự từng cái một (không song song), bỏ qua thời gian truyền file, cần tổng cộng bao nhiêu RTT để tải xong cả trang (mỗi kết nối TCP tốn 1 RTT bắt tay + 1 RTT gửi request/nhận object)?",
+      "options": [
+        "12 RTT.",
+        "7 RTT.",
+        "6 RTT.",
+        "2 RTT."
+      ],
+      "answer": "12 RTT.",
+      "question_highlight": "Tải <strong>1 HTML + 5 ảnh</strong> bằng <strong>HTTP non-persistent tuần tự</strong> (bỏ qua trễ truyền file) cần tổng cộng bao nhiêu <strong>RTT</strong>?",
+      "option_hints": [
+        "Đúng: Tổng cộng có 1 + 5 = 6 đối tượng. Với non-persistent tuần tự, mỗi đối tượng phải mở 1 kết nối TCP riêng (2 RTT/đối tượng) → 6 × 2 = 12 RTT.",
+        "Sai: 7 RTT là trường hợp HTTP Persistent không pipelining (1 RTT mở TCP + 1 RTT tải HTML + 5 RTT tải 5 ảnh).",
+        "Sai: 6 RTT mới chỉ tính 1 RTT mỗi đối tượng mà quên 1 RTT bắt tay TCP cho mỗi kết nối.",
+        "Sai: 2 RTT chỉ đủ cho HTML + 5 ảnh khi dùng HTTP Persistent CÓ pipelining (1 RTT mở TCP + 1 RTT tải HTML + 1 RTT gửi chung 5 request = 3 RTT, chứ không phải 2)."
+      ]
+    },
+    {
+      "number": 38,
+      "external_key": "mmt-hard-2026-q38",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "Web và HTTP",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Cũng với trang web gồm 1 tệp HTML và 5 ảnh trên cùng server, nhưng trình duyệt dùng HTTP/1.1 kết nối bền vững (Persistent) có hỗ trợ pipelining. Bỏ qua trễ truyền file, tổng số RTT tối thiểu để tải xong cả trang là bao nhiêu?",
+      "options": [
+        "3 RTT.",
+        "12 RTT.",
+        "7 RTT.",
+        "2 RTT."
+      ],
+      "answer": "3 RTT.",
+      "question_highlight": "Tải <strong>1 HTML + 5 ảnh</strong> bằng <strong>HTTP Persistent có pipelining</strong> cần tối thiểu bao nhiêu <strong>RTT</strong>?",
+      "option_hints": [
+        "Đúng: Tốn 1 RTT mở duy nhất 1 kết nối TCP, 1 RTT tải tệp HTML để biết danh sách 5 ảnh, rồi 1 RTT gửi dồn cả 5 request ảnh qua pipeline và nhận phản hồi → tổng 3 RTT.",
+        "Sai: 12 RTT là của HTTP non-persistent tuần tự.",
+        "Sai: 7 RTT là HTTP Persistent KHÔNG dùng pipelining (1 + 1 + 5).",
+        "Sai: Chưa đọc xong HTML thì trình duyệt chưa thể biết URL 5 ảnh để pipeline chung ngay từ RTT thứ 2."
+      ]
+    },
+    {
+      "number": 39,
+      "external_key": "mmt-hard-2026-q39",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "Web và HTTP",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong cơ chế Conditional GET của HTTP nhằm tiết kiệm băng thông, khi trình duyệt đã có bản sao tài nguyên trong cache và gửi kèm header If-Modified-Since, nếu tài nguyên trên server CHƯA bị thay đổi kể từ mốc thời gian đó thì server phản hồi mã trạng thái nào?",
+      "options": [
+        "304 Not Modified kèm phần thân (body) rỗng.",
+        "200 OK kèm toàn bộ nội dung tệp mới.",
+        "404 Not Found để yêu cầu xóa cache.",
+        "301 Moved Permanently kèm URL mới."
+      ],
+      "answer": "304 Not Modified kèm phần thân (body) rỗng.",
+      "question_highlight": "Khi trình duyệt gửi <strong>If-Modified-Since</strong> và tài nguyên <strong>chưa thay đổi</strong>, server trả về gì?",
+      "option_hints": [
+        "Đúng: Server trả về mã 304 Not Modified với body rỗng để báo trình duyệt dùng lại bản cache cục bộ, tiết kiệm hoàn toàn băng thông truyền nội dung.",
+        "Sai: 200 OK kèm toàn bộ body chỉ trả về khi tài nguyên đã có thay đổi mới hơn mốc If-Modified-Since.",
+        "Sai: 404 là không tìm thấy tài nguyên.",
+        "Sai: 301 là chuyển hướng vĩnh viễn sang địa chỉ URL khác."
+      ]
+    },
+    {
+      "number": 40,
+      "external_key": "mmt-hard-2026-q40",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "DNS",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong mô hình phân giải DNS kết hợp thông thường trên Internet (máy khách gửi truy vấn Đệ quy tới Local DNS Server, còn Local DNS thực hiện truy vấn Lặp - Iterative ra bên ngoài), khi Cache của Local DNS trống hoàn toàn, thứ tự các máy chủ DNS bên ngoài mà Local DNS lần lượt hỏi để tìm IP của www.example.edu là gì?",
+      "options": [
+        "Root DNS Server → TLD DNS Server (.edu) → Authoritative DNS Server (example.edu).",
+        "Authoritative DNS Server → TLD DNS Server (.edu) → Root DNS Server.",
+        "Root DNS Server → máy chủ web www.example.edu → TLD DNS Server.",
+        "TLD DNS Server (.edu) → Root DNS Server → Local DNS khác."
+      ],
+      "answer": "Root DNS Server → TLD DNS Server (.edu) → Authoritative DNS Server (example.edu).",
+      "question_highlight": "Local DNS (cache trống) thực hiện <strong>truy vấn Lặp (Iterative)</strong> để tìm <code>www.example.edu</code> theo thứ tự máy chủ nào?",
+      "option_hints": [
+        "Đúng: Truy vấn lặp đi từ trên xuống dưới theo cây phân cấp DNS: hỏi Root DNS lấy địa chỉ TLD (.edu) → hỏi TLD lấy địa chỉ Authoritative (example.edu) → hỏi Authoritative lấy bản ghi A của www.example.edu.",
+        "Sai: Thứ tự bị đảo ngược từ dưới lên.",
+        "Sai: Không thể hỏi thẳng máy chủ web khi chưa phân giải ra địa chỉ IP của nó.",
+        "Sai: Khi cache trống, Local DNS chưa biết địa chỉ TLD nên phải hỏi Root DNS trước tiên."
+      ]
+    },
+    {
+      "number": 41,
+      "external_key": "mmt-hard-2026-q41",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "DNS",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Khi máy chủ DNS cấp trên trả về bản ghi NS chỉ định tên máy chủ thẩm quyền (ví dụ: dns1.example.com) cho tên miền example.com, vì sao bản phản hồi thường đi kèm bản ghi A tương ứng của dns1.example.com (gọi là Glue Record)?",
+      "options": [
+        "Để phá vỡ vòng lặp phụ thuộc (tránh tình trạng muốn tìm IP của example.com lại phải đi phân giải tiếp chính tên miền dns1.example.com).",
+        "Để mã hóa gói tin UDP của DNS bằng TLS.",
+        "Để tự động cấp phát địa chỉ IP động cho máy khách trong LAN.",
+        "Để thay thế bản ghi MX cho dịch vụ gửi nhận thư điện tử."
+      ],
+      "answer": "Để phá vỡ vòng lặp phụ thuộc (tránh tình trạng muốn tìm IP của example.com lại phải đi phân giải tiếp chính tên miền dns1.example.com).",
+      "question_highlight": "Vì sao bản ghi <strong>NS</strong> trỏ tới <code>dns1.example.com</code> cần kèm <strong>Glue Record (bản ghi A)</strong>?",
+      "option_hints": [
+        "Đúng: Nếu Name Server nằm ngay bên trong miền con của tên miền đang hỏi, không có IP đi kèm (Glue Record) thì trình phân giải sẽ rơi vào vòng lặp vô tận không biết hỏi ai để lấy IP của chính dns1.example.com.",
+        "Sai: Glue Record là bản ghi A/AAAA thông thường để tránh vòng lặp phân giải, không liên quan mã hóa TLS.",
+        "Sai: Cấp IP động là việc của DHCP.",
+        "Sai: Bản ghi MX dùng cho máy chủ thư, không thể thay thế bởi Glue Record."
+      ]
+    },
+    {
+      "number": 42,
+      "external_key": "mmt-hard-2026-q42",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "DNS",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Khi một tên miền web sử dụng bản ghi CNAME trỏ shop.mybrand.com → mybrand.cdnprovider.net, trình phân giải DNS sẽ xử lý tiếp như thế nào để lấy được địa chỉ IPv4 cuối cùng?",
+      "options": [
+        "Lấy tên bí danh chuẩn (canonical name) mybrand.cdnprovider.net rồi thực hiện phân giải tiếp bản ghi A cho tên miền đó.",
+        "Dùng ngay chuỗi tên mybrand.cdnprovider.net làm địa chỉ IPv4 gắn vào gói tin IP.",
+        "Chuyển yêu cầu phân giải sang giao thức ARP.",
+        "Chỉ trả về địa chỉ IP của Root DNS Server."
+      ],
+      "answer": "Lấy tên bí danh chuẩn (canonical name) mybrand.cdnprovider.net rồi thực hiện phân giải tiếp bản ghi A cho tên miền đó.",
+      "question_highlight": "Khi nhận bản ghi <strong>CNAME</strong> (<code>shop.mybrand.com → mybrand.cdnprovider.net</code>), DNS resolver làm gì tiếp theo?",
+      "option_hints": [
+        "Đúng: CNAME chỉ ánh xạ bí danh sang tên miền chuẩn (canonical name); resolver phải tiếp tục phân giải tên miền chuẩn đó để thu về bản ghi A (IPv4).",
+        "Sai: Tầng mạng chỉ định tuyến bằng địa chỉ IP nhị phân 32-bit/128-bit, không dùng chuỗi tên miền.",
+        "Sai: ARP chỉ hoạt động trong mạng LAN từ IP sang MAC.",
+        "Sai: Root DNS chỉ trỏ tới TLD, không phải đích của tên miền web."
+      ]
+    },
+    {
+      "number": 43,
+      "external_key": "mmt-hard-2026-q43",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "FTP",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Vì sao khi FTP client nằm sau NAT/Firewall gia đình và dùng chế độ FTP Active Mode thì việc truyền danh sách thư mục hoặc tệp dữ liệu thường bị lỗi, trong khi chuyển sang Passive Mode (PASV) lại hoạt động bình thường?",
+      "options": [
+        "Ở Active Mode, FTP server (cổng 20) chủ động mở kết nối dữ liệu ngược vào cổng của client nên bị NAT/Firewall phía client chặn; còn Passive Mode để client chủ động mở kết nối ra server.",
+        "Ở Active Mode, FTP dùng giao thức UDP không tin cậy nên bị mất hết dữ liệu.",
+        "Ở Passive Mode, FTP gộp chung cả điều khiển và dữ liệu vào duy nhất cổng 21.",
+        "Ở Active Mode, mật khẩu đăng nhập không được phép gửi qua cổng 21."
+      ],
+      "answer": "Ở Active Mode, FTP server (cổng 20) chủ động mở kết nối dữ liệu ngược vào cổng của client nên bị NAT/Firewall phía client chặn; còn Passive Mode để client chủ động mở kết nối ra server.",
+      "question_highlight": "Vì sao <strong>FTP Active Mode</strong> hay lỗi sau NAT/Firewall phía client, còn <strong>Passive Mode (PASV)</strong> thì vượt qua được?",
+      "option_hints": [
+        "Đúng: Active Mode đảo chiều khởi tạo kết nối dữ liệu (server → client), dễ bị firewall/NAT chặn kết nối lạ đi vào; Passive Mode để client chủ động mở cả kênh điều khiển lẫn kênh dữ liệu đi ra server.",
+        "Sai: FTP luôn dùng TCP cho cả kết nối điều khiển và kết nối dữ liệu.",
+        "Sai: Cả Active và Passive Mode đều tách riêng 2 kết nối TCP (điều khiển trên cổng 21 và dữ liệu trên một cổng khác).",
+        "Sai: Xác thực USER/PASS luôn chạy trên kênh điều khiển cổng 21 ở cả hai chế độ."
+      ]
+    },
+    {
+      "number": 44,
+      "external_key": "mmt-hard-2026-q44",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "FTP",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Nhận định nào mô tả ĐÚNG đặc điểm 'lưu trạng thái' (stateful) và tách kênh của giao thức FTP so với HTTP?",
+      "options": [
+        "FTP duy trì kết nối điều khiển liên tục (out-of-band) và lưu giữ thư mục làm việc hiện hành cùng trạng thái đăng nhập suốt phiên; còn HTTP cơ bản là stateless và gửi header/dữ liệu chung trong kết nối (in-band).",
+        "FTP là giao thức stateless hoàn toàn, mỗi lệnh GET/RETR phải gửi lại mật khẩu.",
+        "FTP truyền lệnh điều khiển và nội dung tệp chung trên duy nhất một kết nối TCP cổng 21.",
+        "HTTP luôn bắt buộc duy trì hai kết nối TCP song song cho phần header và phần body."
+      ],
+      "answer": "FTP duy trì kết nối điều khiển liên tục (out-of-band) và lưu giữ thư mục làm việc hiện hành cùng trạng thái đăng nhập suốt phiên; còn HTTP cơ bản là stateless và gửi header/dữ liệu chung trong kết nối (in-band).",
+      "question_highlight": "So sánh đặc điểm <strong>stateful và out-of-band</strong> của FTP với HTTP?",
+      "option_hints": [
+        "Đúng: FTP giữ kết nối điều khiển cổng 21 xuyên suốt phiên để nhớ trạng thái người dùng/thư mục hiện tại (stateful) và truyền dữ liệu qua kênh TCP thứ 2 (out-of-band), trái ngược với HTTP là stateless và in-band.",
+        "Sai: Ngược lại, HTTP mới là stateless, còn FTP là stateful.",
+        "Sai: FTP tách riêng kênh điều khiển (cổng 21) và kênh dữ liệu.",
+        "Sai: HTTP truyền cả header và body trên cùng một kết nối TCP."
+      ]
+    },
+    {
+      "number": 45,
+      "external_key": "mmt-hard-2026-q45",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "Thư điện tử",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Alice (alice@a.com) gửi một email có đính kèm ảnh cho Bob (bob@b.com). Chuỗi giao thức nào diễn ra theo đúng trình tự từ lúc Alice bấm Gửi đến lúc Bob mở đọc thư trên máy tính?",
+      "options": [
+        "Alice → Mail Server A (SMTP) → Mail Server B (SMTP) → Bob kéo thư về đọc (IMAP hoặc POP3).",
+        "Alice → Mail Server A (POP3) → Mail Server B (IMAP) → Bob đọc trực tiếp bằng SMTP.",
+        "Alice gửi thẳng qua HTTP tới máy cá nhân của Bob mà không qua Mail Server.",
+        "Alice → Mail Server A (IMAP) → Mail Server B (POP3) → Bob kéo về bằng SMTP."
+      ],
+      "answer": "Alice → Mail Server A (SMTP) → Mail Server B (SMTP) → Bob kéo thư về đọc (IMAP hoặc POP3).",
+      "question_highlight": "Trình tự giao thức đúng khi <strong>Alice (a.com) gửi email cho Bob (b.com)</strong> và Bob mở đọc thư trên máy cá nhân?",
+      "option_hints": [
+        "Đúng: SMTP là giao thức ĐẨY (push) dùng từ UA của Alice lên Mail Server A và chuyển tiếp giữa Mail Server A sang Mail Server B; sau đó Bob dùng giao thức KÉO (pull) là IMAP hoặc POP3 để lấy thư từ Mail Server B về đọc.",
+        "Sai: POP3/IMAP dùng để người nhận kéo thư về, không dùng để đẩy thư đi; và SMTP không dùng để user agent kéo thư về.",
+        "Sai: Nếu gửi thẳng tới máy cá nhân thì khi Bob tắt máy sẽ mất thư — kiến trúc email bắt buộc đi qua Mail Server trung gian.",
+        "Sai: Đảo ngược vai trò của giao thức đẩy (SMTP) và giao thức kéo (IMAP/POP3)."
+      ]
+    }
+  ]
+}
