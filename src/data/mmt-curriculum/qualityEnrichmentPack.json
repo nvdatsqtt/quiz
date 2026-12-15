@@ -1,0 +1,1214 @@
+{
+  "meta": {
+    "packId": "mmt-enrich-2026",
+    "subjectName": "Mạng Máy tính",
+    "subjectId": "f6f612e5-23ba-4efe-8f39-4d49f3542dcf",
+    "totalQuestions": 50,
+    "easyCount": 20,
+    "mediumCount": 20,
+    "hardCount": 10,
+    "purpose": "Làm giàu ngân hàng với 50 câu chất lượng cao chuẩn thi giấy, cân bằng độ dài 4 phương án và phân bố đều Ch1-Ch5"
+  },
+  "questions": [
+    {
+      "number": 1,
+      "external_key": "mmt-enrich-2026-q01",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Phân loại mạng và topology",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Một mạng kết nối các máy tính trong phạm vi một tòa nhà văn phòng hoặc khuôn viên trường học thường được xếp vào loại mạng nào?",
+      "options": [
+        "LAN (Local Area Network).",
+        "WAN (Wide Area Network).",
+        "PAN (Personal Area Network).",
+        "MAN (Metropolitan Area Network)."
+      ],
+      "answer": "LAN (Local Area Network).",
+      "question_highlight": "Mạng trong phạm vi <strong>một tòa nhà văn phòng hoặc khuôn viên trường học</strong> thuộc loại mạng nào?",
+      "option_hints": [
+        "Đúng: LAN là mạng cục bộ phủ phạm vi một phòng, tòa nhà hoặc khuôn viên cơ quan.",
+        "Sai: WAN là mạng diện rộng nối các thành phố, quốc gia hoặc châu lục.",
+        "Sai: PAN là mạng cá nhân tầm rất gần (vài mét như Bluetooth).",
+        "Sai: MAN là mạng đô thị phủ phạm vi một thành phố."
+      ]
+    },
+    {
+      "number": 2,
+      "external_key": "mmt-enrich-2026-q02",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Phân loại mạng và topology",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một mạng lưới đầy đủ (Full Mesh) gồm 7 nút nối bằng liên kết song công điểm–điểm cần tổng cộng bao nhiêu liên kết?",
+      "options": [
+        "21 liên kết.",
+        "42 liên kết.",
+        "14 liên kết.",
+        "49 liên kết."
+      ],
+      "answer": "21 liên kết.",
+      "question_highlight": "Mạng <strong>Full Mesh gồm 7 nút</strong> nối song công cần bao nhiêu liên kết?",
+      "option_hints": [
+        "Đúng: Số liên kết song công E = N(N − 1)/2 = 7 × 6 / 2 = 21 liên kết.",
+        "Sai: 42 là giá trị N(N − 1) khi quên chia 2 cho liên kết song công.",
+        "Sai: 14 không khớp công thức Full Mesh.",
+        "Sai: 49 là N², chưa trừ tự nối và chưa chia 2."
+      ]
+    },
+    {
+      "number": 3,
+      "external_key": "mmt-enrich-2026-q03",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Mô hình ứng dụng mạng",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong mô hình Khách–Chủ (Client–Server), thành phần nào chủ động khởi tạo kết nối và gửi yêu cầu dịch vụ?",
+      "options": [
+        "Client (Máy khách).",
+        "Server (Máy chủ).",
+        "Repeater (Bộ lặp).",
+        "Switch tầng 2."
+      ],
+      "answer": "Client (Máy khách).",
+      "question_highlight": "Trong mô hình <strong>Client–Server</strong>, bên nào chủ động khởi tạo kết nối?",
+      "option_hints": [
+        "Đúng: Client chủ động mở kết nối tới địa chỉ IP và cổng lắng nghe của Server.",
+        "Sai: Server ở trạng thái thụ động lắng nghe và phản hồi yêu cầu từ Client.",
+        "Sai: Repeater chỉ khuếch đại tín hiệu tầng vật lý.",
+        "Sai: Switch tầng 2 chuyển tiếp frame trong mạng cục bộ."
+      ]
+    },
+    {
+      "number": 4,
+      "external_key": "mmt-enrich-2026-q04",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Mô hình ứng dụng mạng",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong hệ thống ứng dụng lai (Hybrid P2P + Client–Server), máy chủ trung tâm thường chỉ đảm nhiệm vai trò gì?",
+      "options": [
+        "Đăng ký và tra cứu vị trí các nút ngang hàng đang trực tuyến.",
+        "Lưu trữ và truyền tải toàn bộ nội dung tệp của mọi nút.",
+        "Thay thế giao thức IP để định tuyến gói tin trong Internet.",
+        "Cấp phát địa chỉ MAC cho từng card mạng mới."
+      ],
+      "answer": "Đăng ký và tra cứu vị trí các nút ngang hàng đang trực tuyến.",
+      "question_highlight": "Trong mô hình <strong>Hybrid P2P</strong>, máy chủ trung tâm thường giữ vai trò gì?",
+      "option_hints": [
+        "Đúng: Máy chủ chỉ giữ danh bạ chỉ mục (tracker/directory) giúp các peer tìm thấy nhau, còn dữ liệu truyền trực tiếp giữa các peer.",
+        "Sai: Việc truyền dữ liệu trực tiếp giữa các peer giúp tránh dồn tải về máy chủ trung tâm.",
+        "Sai: Ứng dụng vẫn chạy trên hạ tầng IP sẵn có.",
+        "Sai: Địa chỉ MAC do nhà sản xuất ghi trên phần cứng NIC."
+      ]
+    },
+    {
+      "number": 5,
+      "external_key": "mmt-enrich-2026-q05",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Kỹ thuật chuyển mạch",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Kỹ thuật chuyển mạch nào thiết lập và dành riêng một kênh truyền vật lý cố định suốt thời gian liên lạc giữa hai đầu mút (như mạng điện thoại PSTN truyền thống)?",
+      "options": [
+        "Chuyển mạch kênh (Circuit Switching).",
+        "Chuyển mạch gói (Packet Switching).",
+        "Định tuyến trạng thái liên kết (Link-State).",
+        "Đa truy cập tránh xung đột (CSMA/CA)."
+      ],
+      "answer": "Chuyển mạch kênh (Circuit Switching).",
+      "question_highlight": "Kỹ thuật nào <strong>dành riêng một kênh truyền cố định</strong> suốt cuộc gọi?",
+      "option_hints": [
+        "Đúng: Chuyển mạch kênh cấp phát băng thông riêng cố định từ đầu tới cuối trong suốt phiên liên lạc.",
+        "Sai: Chuyển mạch gói chia dữ liệu thành gói và chia sẻ động đường truyền theo nhu cầu.",
+        "Sai: Link-State là thuật toán định tuyến ở tầng mạng.",
+        "Sai: CSMA/CA là cơ chế đa truy cập tầng liên kết của Wi-Fi."
+      ]
+    },
+    {
+      "number": 6,
+      "external_key": "mmt-enrich-2026-q06",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Kỹ thuật chuyển mạch",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Nhược điểm chính của chuyển mạch kênh so với chuyển mạch gói khi phục vụ lưu lượng truy cập web có tính bùng nổ theo đợt (bursty traffic) là gì?",
+      "options": [
+        "Lãng phí băng thông trong các khoảng thời gian im lặng giữa hai đợt truyền.",
+        "Không thể đảm bảo thứ tự dữ liệu nhận được ở phía đích.",
+        "Mỗi gói dữ liệu phải mang theo địa chỉ IP đích đầy đủ.",
+        "Luôn bị mất gói tại hàng đợi của mọi router trung gian."
+      ],
+      "answer": "Lãng phí băng thông trong các khoảng thời gian im lặng giữa hai đợt truyền.",
+      "question_highlight": "Nhược điểm của <strong>chuyển mạch kênh</strong> đối với lưu lượng bùng nổ (bursty) là gì?",
+      "option_hints": [
+        "Đúng: Kênh được dành riêng suốt phiên nên khi người dùng đọc trang web mà không tải dữ liệu, băng thông vẫn bị giữ không cho người khác dùng.",
+        "Sai: Chuyển mạch kênh truyền theo luồng bit liên tục trên đường riêng nên luôn đúng thứ tự.",
+        "Sai: Mang địa chỉ đích trên từng gói là đặc trưng của chuyển mạch gói (datagram).",
+        "Sai: Chuyển mạch kênh đã cấp phát trước tài nguyên nên không có hàng đợi chia sẻ giữa các gói."
+      ]
+    },
+    {
+      "number": 7,
+      "external_key": "mmt-enrich-2026-q07",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Đóng gói, PDU và địa chỉ",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong quá trình đóng gói (Encapsulation) từ trên xuống tại máy gửi của mô hình TCP/IP, đơn vị dữ liệu đi qua các tầng theo thứ tự nào?",
+      "options": [
+        "Data → Segment → Packet (Datagram) → Frame → Bit.",
+        "Bit → Frame → Packet → Segment → Data.",
+        "Segment → Data → Frame → Packet → Bit.",
+        "Packet → Segment → Frame → Data → Bit."
+      ],
+      "answer": "Data → Segment → Packet (Datagram) → Frame → Bit.",
+      "question_highlight": "Thứ tự <strong>PDU khi đóng gói từ trên xuống</strong> tại máy gửi là gì?",
+      "option_hints": [
+        "Đúng: Dữ liệu ứng dụng (Data) → Giao vận (Segment) → Mạng (Packet) → Liên kết (Frame) → Vật lý (Bit).",
+        "Sai: Đó là chiều giải gói (Decapsulation) từ dưới lên tại máy nhận.",
+        "Sai: Đảo vị trí giữa Data/Segment và Frame/Packet.",
+        "Sai: Đảo vị trí giữa Packet và Segment."
+      ]
+    },
+    {
+      "number": 8,
+      "external_key": "mmt-enrich-2026-q08",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Đóng gói, PDU và địa chỉ",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Tại một router IP thông thường (không làm firewall ứng dụng), gói tin đi qua chỉ được xử lý tới tầng nào trước khi đóng khung gửi ra cổng kế tiếp?",
+      "options": [
+        "Tầng Mạng (Tầng 3).",
+        "Tầng Vật lý (Tầng 1).",
+        "Tầng Giao vận (Tầng 4).",
+        "Tầng Ứng dụng (Tầng 7)."
+      ],
+      "answer": "Tầng Mạng (Tầng 3).",
+      "question_highlight": "Router IP thông thường xử lý gói tin quá cảnh tới <strong>tầng nào</strong>?",
+      "option_hints": [
+        "Đúng: Router nhận bit (Tầng 1) → bóc Frame (Tầng 2) → đọc IP đích ở Tầng Mạng (Tầng 3) để tra bảng định tuyến, rồi đóng Frame mới gửi đi.",
+        "Sai: Tầng 1 chỉ nhận/phát tín hiệu vật lý, không đọc được địa chỉ IP.",
+        "Sai: Router IP thuần túy không cần bóc lên tới header TCP/UDP ở Tầng 4.",
+        "Sai: Tầng Ứng dụng chỉ xử lý ở máy đầu cuối (host)."
+      ]
+    },
+    {
+      "number": 9,
+      "external_key": "mmt-enrich-2026-q09",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Hiệu năng, độ trễ và thông lượng",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một liên kết tốc độ 100 Mb/s dài 2.000 km (tốc độ lan truyền 2 × 10^8 m/s). Kích thước gói tối thiểu L bằng bao nhiêu để độ trễ truyền (d_trans = L/R) bằng đúng độ trễ lan truyền (d_prop)?",
+      "options": [
+        "1.000.000 bit (1 Mb).",
+        "100.000 bit (100 kb).",
+        "2.000.000 bit (2 Mb).",
+        "500.000 bit (500 kb)."
+      ],
+      "answer": "1.000.000 bit (1 Mb).",
+      "question_highlight": "Liên kết <strong>100 Mb/s</strong>, dài <strong>2.000 km</strong> (s = 2×10^8 m/s). Kích thước gói <strong>L</strong> để <code>d_trans = d_prop</code> là bao nhiêu?",
+      "option_hints": [
+        "Đúng: d_prop = 2×10^6 / (2×10^8) = 0,01 s (10 ms). Để L / R = 0,01 s → L = 0,01 × 100 × 10^6 = 1.000.000 bit.",
+        "Sai: 100.000 bit chỉ cho d_trans = 1 ms.",
+        "Sai: 2.000.000 bit ứng với d_trans = 20 ms (= RTT).",
+        "Sai: 500.000 bit ứng với d_trans = 5 ms."
+      ]
+    },
+    {
+      "number": 10,
+      "external_key": "mmt-enrich-2026-q10",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Hiệu năng, độ trễ và thông lượng",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một tuyến lõi có băng thông 100 Mb/s được chia sẻ đồng thời cho 10 cặp truyền tải giống nhau qua một liên kết truy cập tốc độ 15 Mb/s ở mỗi đầu. Thông lượng tối đa mỗi kết nối đạt được là bao nhiêu?",
+      "options": [
+        "10 Mb/s.",
+        "15 Mb/s.",
+        "100 Mb/s.",
+        "1,5 Mb/s."
+      ],
+      "answer": "10 Mb/s.",
+      "question_highlight": "10 luồng dùng chung tuyến lõi <strong>100 Mb/s</strong>, mỗi đầu truy cập <strong>15 Mb/s</strong>. Thông lượng mỗi luồng là bao nhiêu?",
+      "option_hints": [
+        "Đúng: Chia đều tuyến lõi cho 10 luồng được 100 / 10 = 10 Mb/s. Vì 10 Mb/s < 15 Mb/s (liên kết truy cập) nên nút cổ chai nằm ở tuyến lõi → mỗi luồng đạt 10 Mb/s.",
+        "Sai: 15 Mb/s vượt quá phần băng thông tuyến lõi chia đều cho mỗi luồng.",
+        "Sai: 100 Mb/s là tổng băng thông tuyến lõi cho cả 10 luồng.",
+        "Sai: 1,5 Mb/s là chia nhầm 15 / 10."
+      ]
+    },
+    {
+      "number": 11,
+      "external_key": "mmt-enrich-2026-q11",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Ethernet và địa chỉ MAC",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Địa chỉ MAC (Media Access Control) chuẩn IEEE 802 có độ dài bao nhiêu bit và giá trị nào biểu diễn địa chỉ quảng bá (Broadcast) tầng 2?",
+      "options": [
+        "48 bit; địa chỉ FF:FF:FF:FF:FF:FF.",
+        "32 bit; địa chỉ 255.255.255.255.",
+        "128 bit; địa chỉ ::1.",
+        "64 bit; địa chỉ 00:00:00:00:00:00."
+      ],
+      "answer": "48 bit; địa chỉ FF:FF:FF:FF:FF:FF.",
+      "question_highlight": "Độ dài <strong>địa chỉ MAC</strong> và địa chỉ <strong>Broadcast tầng 2</strong> là gì?",
+      "option_hints": [
+        "Đúng: Địa chỉ MAC dài 48 bit (6 byte hex), khi toàn bộ 48 bit bằng 1 (FF:FF:FF:FF:FF:FF) là địa chỉ Broadcast tầng 2.",
+        "Sai: 32 bit và 255.255.255.255 là địa chỉ IPv4 tầng 3.",
+        "Sai: 128 bit và ::1 là địa chỉ Loopback của IPv6.",
+        "Sai: Địa chỉ MAC dài 48 bit, không phải 64 bit."
+      ]
+    },
+    {
+      "number": 12,
+      "external_key": "mmt-enrich-2026-q12",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Ethernet và địa chỉ MAC",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Khi nhiều máy tính trong Ethernet half-duplex phát hiện xung đột (collision) và phát tín hiệu nhiễu (jam signal), thuật toán Binary Exponential Backoff làm gì tiếp theo?",
+      "options": [
+        "Mỗi máy chọn ngẫu nhiên số khe thời gian chờ trong khoảng [0, 2^m − 1] tăng dần theo số lần va chạm m.",
+        "Tất cả máy gửi lại ngay lập tức sau đúng 0 giây.",
+        "Máy có địa chỉ MAC nhỏ hơn được giữ đường truyền mãi mãi.",
+        "Tất cả máy tắt card mạng và chờ người quản trị khởi động lại."
+      ],
+      "answer": "Mỗi máy chọn ngẫu nhiên số khe thời gian chờ trong khoảng [0, 2^m − 1] tăng dần theo số lần va chạm m.",
+      "question_highlight": "Thuật toán <strong>Binary Exponential Backoff</strong> sau xung đột CSMA/CD hoạt động thế nào?",
+      "option_hints": [
+        "Đúng: Tăng gấp đôi khoảng chọn ngẫu nhiên sau mỗi lần xung đột giúp giảm xác suất hai máy tiếp tục đụng độ nhau ở lần thử lại.",
+        "Sai: Gửi lại ngay sau 0 giây sẽ lập tức va chạm lại.",
+        "Sai: CSMA/CD không ưu tiên cố định theo MAC nhỏ hơn.",
+        "Sai: Card mạng tự động thử lại theo thuật toán backoff (tối đa 16 lần)."
+      ]
+    },
+    {
+      "number": 13,
+      "external_key": "mmt-enrich-2026-q13",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Switch và chuyển mạch LAN",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Bảng địa chỉ MAC (MAC Table) của một Switch tầng 2 được xây dựng bằng cách nào trong hoạt động thông thường?",
+      "options": [
+        "Tự động học (self-learning) từ địa chỉ MAC nguồn và cổng đến của mỗi frame nhận được.",
+        "Nhập thủ công bắt buộc cho từng máy tính bởi quản trị viên.",
+        "Hỏi trực tiếp máy chủ DNS trung tâm.",
+        "Lấy từ trường TTL trong header của gói tin IP."
+      ],
+      "answer": "Tự động học (self-learning) từ địa chỉ MAC nguồn và cổng đến của mỗi frame nhận được.",
+      "question_highlight": "<strong>Switch tầng 2</strong> xây dựng bảng địa chỉ MAC bằng cơ chế nào?",
+      "option_hints": [
+        "Đúng: Switch là thiết bị plug-and-play tự động học cặp (MAC nguồn, cổng nhận) kèm thời gian sống (aging time).",
+        "Sai: Không cần cấu hình tĩnh từng MAC khi vận hành thông thường.",
+        "Sai: DNS phân giải tên miền sang IP, không lưu bảng cổng MAC của switch.",
+        "Sai: TTL nằm ở header IPv4 tầng 3."
+      ]
+    },
+    {
+      "number": 14,
+      "external_key": "mmt-enrich-2026-q14",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Switch và chuyển mạch LAN",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Nếu một mạng LAN nối nhiều Switch thành vòng kín (loop) mà không chạy giao thức Spanning Tree (STP), hậu quả nghiêm trọng nào dễ xảy ra nhất?",
+      "options": [
+        "Bão quảng bá (Broadcast Storm) do các frame broadcast/unknown-unicast lặp vô tận qua vòng switch.",
+        "Địa chỉ IP của các máy tự động đổi sang IPv6.",
+        "Switch tự động xóa toàn bộ mật khẩu Wi-Fi.",
+        "Tốc độ đường truyền tăng lên gấp đôi nhờ đi song song."
+      ],
+      "answer": "Bão quảng bá (Broadcast Storm) do các frame broadcast/unknown-unicast lặp vô tận qua vòng switch.",
+      "question_highlight": "Hậu quả khi nối vòng các Switch mà <strong>không bật STP (Spanning Tree)</strong> là gì?",
+      "option_hints": [
+        "Đúng: Frame tầng 2 không có trường TTL nên khi có vòng lặp vật lý, các gói broadcast sẽ xoay vòng vô tận làm nghẽn sập toàn mạng (Broadcast Storm).",
+        "Sai: Lỗi vòng lặp tầng 2 không đổi IPv4 sang IPv6.",
+        "Sai: Không ảnh hưởng cấu hình bảo mật Wi-Fi.",
+        "Sai: Các frame nhân bản lặp lại gây bão lưu lượng làm tê liệt mạng chứ không tăng tốc."
+      ]
+    },
+    {
+      "number": 15,
+      "external_key": "mmt-enrich-2026-q15",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Phát hiện và sửa lỗi",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Bit kiểm tra chẵn lẻ đơn giản (Single Parity Bit) có khả năng phát hiện chắc chắn loại lỗi nào sau đây?",
+      "options": [
+        "Mọi lỗi làm đảo một số LẺ bit (1, 3, 5... bit).",
+        "Mọi lỗi làm đảo một số CHẴN bit (2, 4... bit).",
+        "Mọi lỗi cụm liên tiếp dài 8 bit bất kỳ.",
+        "Sửa chính xác vị trí 1 bit bị lỗi."
+      ],
+      "answer": "Mọi lỗi làm đảo một số LẺ bit (1, 3, 5... bit).",
+      "question_highlight": "<strong>Single Parity Bit</strong> phát hiện chắc chắn loại lỗi nào?",
+      "option_hints": [
+        "Đúng: Đảo số lẻ bit làm đổi tính chẵn/lẻ của tổng số bit 1 nên luôn bị phát hiện.",
+        "Sai: Nếu có số chẵn bit bị đảo (ví dụ 2 bit), tính chẵn/lẻ không đổi nên bit parity bỏ sót.",
+        "Sai: Lỗi cụm 8 bit có thể đảo số chẵn bit và không bị phát hiện.",
+        "Sai: Parity 1 chiều chỉ phát hiện lỗi, không xác định được vị trí để sửa."
+      ]
+    },
+    {
+      "number": 16,
+      "external_key": "mmt-enrich-2026-q16",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Phát hiện và sửa lỗi",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một khối dữ liệu dùng mã Parity hai chiều (2D Parity) gồm 3 hàng và 4 cột. Nếu có đúng 2 bit nằm trên cùng một hàng bị đảo giá trị khi truyền, kỹ thuật 2D Parity có phát hiện được lỗi không và có sửa được không?",
+      "options": [
+        "Phát hiện được lỗi (nhờ bit parity của 2 cột tương ứng), nhưng không đủ thông tin sửa chính xác.",
+        "Không phát hiện được lỗi vì 2 bit đều nằm trên cùng 1 hàng.",
+        "Vừa phát hiện được vừa sửa chính xác cả 2 bit lỗi.",
+        "Chỉ phát hiện được nếu cả 4 cột đều bị lỗi cùng lúc."
+      ],
+      "answer": "Phát hiện được lỗi (nhờ bit parity của 2 cột tương ứng), nhưng không đủ thông tin sửa chính xác.",
+      "question_highlight": "Trong <strong>2D Parity</strong>, nếu <strong>2 bit cùng một hàng</strong> bị lỗi thì kết quả phát hiện/sửa là gì?",
+      "option_hints": [
+        "Đúng: Parity hàng đó không đổi (vì lỗi 2 bit trên cùng hàng), nhưng parity của 2 cột chứa 2 bit đó đều báo sai nên vẫn phát hiện được có lỗi, tuy nhiên không xác định duy nhất hàng nào bị lỗi để tự sửa.",
+        "Sai: Dù parity hàng không báo, hai bit parity cột tương ứng vẫn phát hiện ra lỗi.",
+        "Sai: 2D Parity chỉ tự sửa chính xác được lỗi 1 bit đơn.",
+        "Sai: Chỉ cần 1 bit parity cột sai là đã phát hiện lỗi."
+      ]
+    },
+    {
+      "number": 17,
+      "external_key": "mmt-enrich-2026-q17",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "CRC và checksum",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong phép toán CRC (Cyclic Redundancy Check), nếu đa thức sinh G(x) có bậc r thì độ dài chuỗi phần dư CRC (FCS) gắn thêm vào cuối dữ liệu là bao nhiêu bit?",
+      "options": [
+        "r bit.",
+        "r + 1 bit.",
+        "2r bit.",
+        "r − 1 bit."
+      ],
+      "answer": "r bit.",
+      "question_highlight": "Đa thức sinh CRC bậc <strong>r</strong> tạo ra phần dư FCS dài bao nhiêu bit?",
+      "option_hints": [
+        "Đúng: Đa thức sinh bậc r có r + 1 bit hệ số, khi chia modulo-2 luôn cho phần dư dài đúng r bit.",
+        "Sai: r + 1 là số bit của chính đa thức sinh G, không phải phần dư.",
+        "Sai: Không nhân đôi số bit r.",
+        "Sai: Phần dư phải đủ r bit (bằng số bit 0 đệm thêm)."
+      ]
+    },
+    {
+      "number": 18,
+      "external_key": "mmt-enrich-2026-q18",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "CRC và checksum",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong phép chia đa thức modulo-2 của thuật toán CRC, phép cộng và phép trừ từng bit được thực hiện bằng phép toán logic nào?",
+      "options": [
+        "Phép XOR (không nhớ).",
+        "Phép AND có nhớ.",
+        "Phép OR nhị phân.",
+        "Phép cộng số nguyên có nhớ (carry)."
+      ],
+      "answer": "Phép XOR (không nhớ).",
+      "question_highlight": "Phép cộng/trừ trong chia <strong>CRC modulo-2</strong> dùng phép toán logic nào?",
+      "option_hints": [
+        "Đúng: Trên trường GF(2), cả phép cộng lẫn phép trừ từng bit đều tương đương phép XOR không nhớ (0⊕0=0, 1⊕1=0, 1⊕0=1).",
+        "Sai: Phép AND không phải phép trừ modulo-2.",
+        "Sai: Phép OR không triệt tiêu hai bit 1 giống nhau.",
+        "Sai: CRC không dùng bit nhớ (carry) như phép cộng số học thông thường."
+      ]
+    },
+    {
+      "number": 19,
+      "external_key": "mmt-enrich-2026-q19",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Điều khiển luồng và ARQ",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Điểm hạn chế lớn nhất về hiệu năng của giao thức truyền tin cậy Stop-and-Wait ARQ trên đường truyền có độ trễ lan truyền lớn là gì?",
+      "options": [
+        "Bên gửi phải dừng chờ ACK của từng khung một mới được gửi khung tiếp theo, gây lãng phí băng thông.",
+        "Bên nhận không thể kiểm tra lỗi khung.",
+        "Không thể sử dụng số thứ tự 1 bit (0 và 1).",
+        "Chỉ truyền được gói tin có kích thước đúng 1 byte."
+      ],
+      "answer": "Bên gửi phải dừng chờ ACK của từng khung một mới được gửi khung tiếp theo, gây lãng phí băng thông.",
+      "question_highlight": "Hạn chế hiệu năng của <strong>Stop-and-Wait ARQ</strong> trên đường truyền trễ lớn là gì?",
+      "option_hints": [
+        "Đúng: Chỉ gửi 1 khung mỗi RTT khiến hiệu suất sử dụng đường truyền rất thấp (cần pipelining như Go-Back-N hoặc Selective Repeat).",
+        "Sai: Stop-and-Wait vẫn kiểm tra lỗi khung bình thường (bằng CRC/checksum).",
+        "Sai: Stop-and-Wait dùng đúng 1 bit số thứ tự (0 và 1).",
+        "Sai: Kích thước khung không bị giới hạn 1 byte."
+      ]
+    },
+    {
+      "number": 20,
+      "external_key": "mmt-enrich-2026-q20",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Điều khiển luồng và ARQ",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "So sánh hành động khi mất đúng 1 khung dữ liệu ở giữa cửa sổ giữa Go-Back-N (GBN) và Selective Repeat (SR), phát biểu nào đúng?",
+      "options": [
+        "GBN gửi lại khung bị mất cùng toàn bộ các khung sau nó trong cửa sổ; SR chỉ gửi lại đúng khung bị mất.",
+        "GBN chỉ gửi lại khung bị mất; SR phải gửi lại toàn bộ cửa sổ.",
+        "Cả GBN và SR đều bỏ qua khung mất mà không truyền lại.",
+        "SR không cần bộ đệm lưu các khung đến sai thứ tự ở bên nhận."
+      ],
+      "answer": "GBN gửi lại khung bị mất cùng toàn bộ các khung sau nó trong cửa sổ; SR chỉ gửi lại đúng khung bị mất.",
+      "question_highlight": "Khi mất 1 khung ở giữa cửa sổ, <strong>Go-Back-N</strong> và <strong>Selective Repeat</strong> xử lý khác nhau thế nào?",
+      "option_hints": [
+        "Đúng: GBN không lưu các khung đến sai thứ tự nên khi timeout phải lùi lại phát từ khung mất trở đi; SR đệm lại các khung đúng sau đó và chỉ phát lại riêng khung bị mất.",
+        "Sai: Bị đảo ngược cơ chế giữa hai giao thức.",
+        "Sai: Cả hai đều là giao thức ARQ truyền tin cậy có phát lại khung mất.",
+        "Sai: Selective Repeat BẮT BUỘC có bộ đệm ở bên nhận để giữ các khung đến trước thứ tự."
+      ]
+    },
+    {
+      "number": 21,
+      "external_key": "mmt-enrich-2026-q21",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "IPv6 & chuyển đổi IPv4/IPv6",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong quy tắc viết tắt địa chỉ IPv6, ký hiệu hai dấu hai chấm liên tiếp (::) có ý nghĩa gì và được phép xuất hiện tối đa bao nhiêu lần trong một địa chỉ?",
+      "options": [
+        "Thay thế một dãy các nhóm số 0 liên tiếp; chỉ được xuất hiện tối đa 1 lần.",
+        "Thay thế một dãy các nhóm số F liên tiếp; được dùng không giới hạn số lần.",
+        "Ngăn cách phần địa chỉ IPv6 và số cổng TCP; dùng tối đa 2 lần.",
+        "Thay thế cho subnet mask /24 của IPv4."
+      ],
+      "answer": "Thay thế một dãy các nhóm số 0 liên tiếp; chỉ được xuất hiện tối đa 1 lần.",
+      "question_highlight": "Ký hiệu <strong><code>::</code> trong IPv6</strong> dùng để làm gì và xuất hiện tối đa mấy lần?",
+      "option_hints": [
+        "Đúng: Dấu :: nén một chuỗi các nhóm 0000 liền nhau và chỉ được dùng duy nhất 1 lần trong một địa chỉ để khôi phục chính xác đủ 8 nhóm 16-bit.",
+        "Sai: Chỉ nén các nhóm 0 và chỉ được dùng tối đa 1 lần.",
+        "Sai: IPv6 khi kèm cổng thường bọc địa chỉ trong ngoặc vuông [2001:db8::1]:80.",
+        "Sai: Không liên quan subnet mask /24."
+      ]
+    },
+    {
+      "number": 22,
+      "external_key": "mmt-enrich-2026-q22",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "IPv6 & chuyển đổi IPv4/IPv6",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Địa chỉ IPv6 dạng Link-Local (chỉ có giá trị giao tiếp trong một phân đoạn mạng cục bộ, router không chuyển tiếp ra ngoài) luôn bắt đầu bằng tiền tố nào?",
+      "options": [
+        "fe80::/10.",
+        "ff00::/8.",
+        "2000::/3.",
+        "::1/128."
+      ],
+      "answer": "fe80::/10.",
+      "question_highlight": "Địa chỉ <strong>IPv6 Link-Local</strong> bắt đầu bằng tiền tố nào?",
+      "option_hints": [
+        "Đúng: Tiền tố fe80::/10 dành riêng cho địa chỉ Link-Local tự cấu hình trên mỗi giao diện IPv6.",
+        "Sai: ff00::/8 là tiền tố dành cho địa chỉ Multicast IPv6.",
+        "Sai: 2000::/3 là dải Global Unicast định tuyến được trên Internet.",
+        "Sai: ::1/128 là địa chỉ Loopback."
+      ]
+    },
+    {
+      "number": 23,
+      "external_key": "mmt-enrich-2026-q23",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "IPv6 & chuyển đổi IPv4/IPv6",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "So với header IPv4, header cơ bản của IPv6 đã loại bỏ trường nào để router xử lý gói tin nhanh hơn (để việc kiểm tra lỗi cho tầng liên kết và tầng giao vận)?",
+      "options": [
+        "Header Checksum (tổng kiểm tra header).",
+        "Source Address (địa chỉ nguồn).",
+        "Destination Address (địa chỉ đích).",
+        "Next Header (giao thức tầng trên)."
+      ],
+      "answer": "Header Checksum (tổng kiểm tra header).",
+      "question_highlight": "Header cơ bản của <strong>IPv6 đã loại bỏ trường nào</strong> so với IPv4 để tăng tốc router?",
+      "option_hints": [
+        "Đúng: IPv6 bỏ Header Checksum (vì tầng 2 và tầng 4 đã kiểm tra lỗi) giúp router không phải tính lại checksum mỗi khi giảm Hop Limit.",
+        "Sai: Địa chỉ nguồn 128-bit vẫn bắt buộc có trong header IPv6.",
+        "Sai: Địa chỉ đích 128-bit vẫn bắt buộc có trong header IPv6.",
+        "Sai: Next Header thay thế trường Protocol của IPv4 để chỉ loại header kế tiếp."
+      ]
+    },
+    {
+      "number": 24,
+      "external_key": "mmt-enrich-2026-q24",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "ARP, DHCP, ICMP & IGMP",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong mạng LAN, bản tin ARP Request (hỏi địa chỉ MAC của một IP) và ARP Reply (trả lời) được gửi theo phương thức nào?",
+      "options": [
+        "ARP Request gửi Broadcast; ARP Reply gửi Unicast.",
+        "Cả ARP Request và ARP Reply đều gửi Unicast.",
+        "ARP Request gửi Unicast; ARP Reply gửi Broadcast.",
+        "Cả ARP Request và ARP Reply đều gửi qua router ra Internet."
+      ],
+      "answer": "ARP Request gửi Broadcast; ARP Reply gửi Unicast.",
+      "question_highlight": "Phương thức gửi của <strong>ARP Request</strong> và <strong>ARP Reply</strong> trong LAN là gì?",
+      "option_hints": [
+        "Đúng: Người hỏi chưa biết MAC đích nên phải phát Broadcast (FF:FF:FF:FF:FF:FF); máy đích đã biết MAC nguồn của người hỏi nên trả lời riêng Unicast.",
+        "Sai: Khi gửi Request ban đầu chưa có MAC đích nên không thể gửi Unicast.",
+        "Sai: Ngược hoàn toàn.",
+        "Sai: ARP hoạt động nội bộ trong một miền broadcast LAN, không đi qua router ra Internet."
+      ]
+    },
+    {
+      "number": 25,
+      "external_key": "mmt-enrich-2026-q25",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "ARP, DHCP, ICMP & IGMP",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Khi giá trị TTL (Time To Live) của một gói tin IPv4 giảm về 0 tại một router trung gian, router hủy gói tin và thường gửi lại máy nguồn bản tin ICMP nào (cơ chế nền của traceroute)?",
+      "options": [
+        "ICMP Time Exceeded.",
+        "ICMP Echo Reply.",
+        "ICMP Redirect.",
+        "ARP Request."
+      ],
+      "answer": "ICMP Time Exceeded.",
+      "question_highlight": "Khi <strong>TTL giảm về 0</strong> tại router, router gửi lại bản tin <strong>ICMP</strong> nào?",
+      "option_hints": [
+        "Đúng: ICMP Time Exceeded (Type 11) báo gói tin đã hết thời gian sống; công cụ traceroute tận dụng cơ chế này bằng cách tăng dần TTL 1, 2, 3...",
+        "Sai: ICMP Echo Reply (Type 0) là phản hồi của lệnh ping.",
+        "Sai: ICMP Redirect báo host dùng một gateway tốt hơn trong cùng mạng.",
+        "Sai: ARP Request không phải bản tin ICMP."
+      ]
+    },
+    {
+      "number": 26,
+      "external_key": "mmt-enrich-2026-q26",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "ARP, DHCP, ICMP & IGMP",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Lệnh chẩn đoán kết nối mạng 'ping' sử dụng cặp bản tin nào của giao thức ICMP?",
+      "options": [
+        "Echo Request và Echo Reply.",
+        "Time Exceeded và Source Quench.",
+        "Discover và Offer.",
+        "SYN và ACK."
+      ],
+      "answer": "Echo Request và Echo Reply.",
+      "question_highlight": "Lệnh <strong>ping</strong> sử dụng cặp bản tin ICMP nào?",
+      "option_hints": [
+        "Đúng: Máy nguồn gửi ICMP Echo Request (Type 8), máy đích phản hồi ICMP Echo Reply (Type 0).",
+        "Sai: Time Exceeded dùng khi TTL = 0.",
+        "Sai: Discover và Offer là hai bước đầu của giao thức DHCP.",
+        "Sai: SYN và ACK là cờ điều khiển của giao thức TCP."
+      ]
+    },
+    {
+      "number": 27,
+      "external_key": "mmt-enrich-2026-q27",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "Địa chỉ IPv4 & phân lớp",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Dải địa chỉ IPv4 127.0.0.0/8 (phổ biến nhất là 127.0.0.1) được dành riêng cho mục đích nào?",
+      "options": [
+        "Địa chỉ Loopback để kiểm tra nội bộ ngăn xếp mạng trên chính máy cục bộ.",
+        "Địa chỉ Broadcast toàn cầu trên Internet.",
+        "Địa chỉ Multicast cho truyền hình trực tuyến.",
+        "Địa chỉ mặc định của mọi máy chủ DNS."
+      ],
+      "answer": "Địa chỉ Loopback để kiểm tra nội bộ ngăn xếp mạng trên chính máy cục bộ.",
+      "question_highlight": "Dải IPv4 <strong>127.0.0.0/8 (127.0.0.1)</strong> dùng cho mục đích gì?",
+      "option_hints": [
+        "Đúng: Gói gửi tới 127.x.x.x quay vòng ngay trong nhân hệ điều hành (localhost), không đi ra card mạng vật lý.",
+        "Sai: Broadcast toàn mạng là 255.255.255.255.",
+        "Sai: Dải Multicast IPv4 là lớp D (224.0.0.0 – 239.255.255.255).",
+        "Sai: Không phải địa chỉ DNS server."
+      ]
+    },
+    {
+      "number": 28,
+      "external_key": "mmt-enrich-2026-q28",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "Địa chỉ IPv4 & phân lớp",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Vì sao kiến trúc định địa chỉ không phân lớp (CIDR) ra đời thay thế cho việc chia lớp A, B, C cứng nhắc trước đây?",
+      "options": [
+        "Để cấp phát kích thước khối địa chỉ linh hoạt theo nhu cầu thực tế và cho phép gộp tuyến (route aggregation) thu nhỏ bảng định tuyến.",
+        "Để tăng độ dài địa chỉ IPv4 từ 32 bit lên 128 bit.",
+        "Để loại bỏ hoàn toàn nhu cầu dùng subnet mask.",
+        "Để chuyển toàn bộ địa chỉ IPv4 sang dạng chữ cái."
+      ],
+      "answer": "Để cấp phát kích thước khối địa chỉ linh hoạt theo nhu cầu thực tế và cho phép gộp tuyến (route aggregation) thu nhỏ bảng định tuyến.",
+      "question_highlight": "Vì sao <strong>CIDR</strong> ra đời thay thế phân lớp A, B, C truyền thống?",
+      "option_hints": [
+        "Đúng: Chia lớp cũ gây lãng phí lớn (lớp B quá to, lớp C quá nhỏ) và làm phình bảng định tuyến lõi; CIDR dùng độ dài prefix tùy ý /x khắc phục cả hai.",
+        "Sai: Địa chỉ 128 bit là của IPv6, CIDR vẫn dùng trên IPv4 32-bit.",
+        "Sai: CIDR vẫn dùng mặt nạ tiền tố (/prefix) để phân tách phần mạng và phần host.",
+        "Sai: Địa chỉ IPv4 vẫn biểu diễn bằng 4 số thập phân."
+      ]
+    },
+    {
+      "number": 29,
+      "external_key": "mmt-enrich-2026-q29",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "Header IPv4 & phân mảnh",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một datagram IPv4 có Total Length = 2.000 byte (20 byte header + 1.980 byte payload) đi qua liên kết có MTU = 800 byte. Số mảnh (fragment) được tạo ra và giá trị cờ MF, Fragment Offset của mảnh CUỐI CÙNG lần lượt là bao nhiêu?",
+      "options": [
+        "3 mảnh; MF = 0; Fragment Offset = 194.",
+        "3 mảnh; MF = 1; Fragment Offset = 194.",
+        "2 mảnh; MF = 0; Fragment Offset = 97.",
+        "3 mảnh; MF = 0; Fragment Offset = 195."
+      ],
+      "answer": "3 mảnh; MF = 0; Fragment Offset = 194.",
+      "question_highlight": "Datagram <strong>2.000B (20B header)</strong> qua <strong>MTU = 800B</strong>. Tìm số mảnh, <strong>MF</strong> và <strong>Fragment Offset</strong> của mảnh cuối.",
+      "option_hints": [
+        "Đúng: Payload tối đa theo MTU = 800 − 20 = 780 byte. Làm tròn xuống bội số của 8: 776 byte (776 = 97 × 8). Mảnh 1: 776B (Offset 0); Mảnh 2: 776B (Offset 97); Mảnh 3 (cuối): còn 1980 − 2×776 = 428B, MF = 0, Offset = 1552 / 8 = 194.",
+        "Sai: Mảnh cuối cùng luôn có cờ MF = 0.",
+        "Sai: 2 mảnh chỉ mang tối đa 2 × 776 = 1.552 byte, không đủ 1.980 byte.",
+        "Sai: 780 không chia hết cho 8 nên phải làm tròn xuống 776 (Offset tăng 97 mỗi mảnh → mảnh 3 là 194)."
+      ]
+    },
+    {
+      "number": 30,
+      "external_key": "mmt-enrich-2026-q30",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "Header IPv4 & phân mảnh",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Khi các mảnh IPv4 đi tới máy đích, máy đích dùng bộ trường nào trong header IPv4 để phân biệt mảnh nào thuộc cùng một datagram gốc và xếp lại đúng thứ tự?",
+      "options": [
+        "Identification (cùng IP nguồn), Flag MF và Fragment Offset.",
+        "Source Port, Destination Port và Sequence Number.",
+        "TTL, Protocol và Header Checksum.",
+        "Địa chỉ MAC nguồn và cổng Ethernet."
+      ],
+      "answer": "Identification (cùng IP nguồn), Flag MF và Fragment Offset.",
+      "question_highlight": "Máy đích dùng những trường nào trong header IPv4 để <strong>ghép lại đúng các mảnh</strong>?",
+      "option_hints": [
+        "Đúng: Trường Identification định danh các mảnh cùng gói gốc, còn Fragment Offset và cờ MF xác định vị trí ghép và điểm kết thúc.",
+        "Sai: Port và Sequence Number thuộc header tầng giao vận (TCP/UDP), chỉ có ở mảnh đầu tiên.",
+        "Sai: TTL thay đổi theo số chặng từng mảnh đi qua, không dùng để ghép mảnh.",
+        "Sai: MAC nguồn thuộc tầng 2 và thay đổi qua từng router."
+      ]
+    },
+    {
+      "number": 31,
+      "external_key": "mmt-enrich-2026-q31",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "UDP: cấu trúc, checksum và ứng dụng",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Vì sao các ứng dụng thời gian thực như gọi thoại VoIP hoặc truyền video trực tiếp thường ưu tiên dùng UDP thay vì TCP?",
+      "options": [
+        "Vì UDP không tốn thời gian bắt tay, không dừng chờ truyền lại gói mất và không tự bóp băng thông đột ngột.",
+        "Vì UDP đảm bảo không bao giờ mất bất kỳ gói tin nào trên Internet.",
+        "Vì UDP có header dài 40 byte chứa sẵn dữ liệu âm thanh.",
+        "Vì UDP tự động mã hóa toàn bộ luồng video."
+      ],
+      "answer": "Vì UDP không tốn thời gian bắt tay, không dừng chờ truyền lại gói mất và không tự bóp băng thông đột ngột.",
+      "question_highlight": "Vì sao ứng dụng thời gian thực (VoIP, live stream) thường ưu tiên <strong>UDP</strong>?",
+      "option_hints": [
+        "Đúng: Ứng dụng thời gian thực chấp nhận mất ít gói nhưng rất nhạy cảm với độ trễ và giật (jitter), nên phù hợp với sự gọn nhẹ của UDP.",
+        "Sai: UDP là giao thức không tin cậy, không đảm bảo không mất gói.",
+        "Sai: UDP header cố định chỉ 8 byte.",
+        "Sai: UDP không tự động mã hóa dữ liệu."
+      ]
+    },
+    {
+      "number": 32,
+      "external_key": "mmt-enrich-2026-q32",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "UDP: cấu trúc, checksum và ứng dụng",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Khi tính trường Checksum cho UDP (và TCP), ngoài phần header và dữ liệu của chính segment/datagram, tầng giao vận còn gắn thêm 'Pseudo-header' chứa IP nguồn và IP đích nhằm mục đích gì?",
+      "options": [
+        "Phát hiện lỗi nếu gói tin bị giao nhầm địa chỉ IP hoặc hỏng các trường cốt lõi ở tầng mạng.",
+        "Thay thế hoàn toàn header IPv4 khi truyền qua Ethernet.",
+        "Giảm kích thước gói tin UDP xuống còn 4 byte.",
+        "Cấp phát cổng nguồn ngẫu nhiên cho client."
+      ],
+      "answer": "Phát hiện lỗi nếu gói tin bị giao nhầm địa chỉ IP hoặc hỏng các trường cốt lõi ở tầng mạng.",
+      "question_highlight": "Mục đích của <strong>Pseudo-header</strong> khi tính Checksum ở UDP/TCP là gì?",
+      "option_hints": [
+        "Đúng: Pseudo-header giúp kiểm tra tính toàn vẹn chéo tầng (IP nguồn, IP đích, Protocol, Length) để đảm bảo gói giao tới đúng máy và đúng giao thức.",
+        "Sai: Pseudo-header chỉ dùng tạm khi tính toán Checksum, không truyền thực sự trên đường dây để thay thế IP header.",
+        "Sai: Không làm giảm kích thước gói UDP.",
+        "Sai: Không liên quan việc chọn cổng nguồn."
+      ]
+    },
+    {
+      "number": 33,
+      "external_key": "mmt-enrich-2026-q33",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "UDP: cấu trúc, checksum và ứng dụng",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong phần đầu (header) cố định 8 byte của UDP gồm 4 trường, mỗi trường có kích thước 2 byte. Bốn trường đó là gì?",
+      "options": [
+        "Source Port, Destination Port, Length, Checksum.",
+        "Sequence Number, Ack Number, Window Size, Flags.",
+        "Source IP, Destination IP, TTL, Protocol.",
+        "MAC nguồn, MAC đích, Type, FCS."
+      ],
+      "answer": "Source Port, Destination Port, Length, Checksum.",
+      "question_highlight": "4 trường trong <strong>UDP header (8 byte)</strong> gồm những trường nào?",
+      "option_hints": [
+        "Đúng: UDP header cực kỳ tối giản, gồm đúng 4 trường 16-bit: Source Port, Destination Port, Length và Checksum.",
+        "Sai: Đây là các trường thuộc TCP header.",
+        "Sai: Đây là các trường thuộc IPv4 header.",
+        "Sai: Đây là các trường thuộc Ethernet frame."
+      ]
+    },
+    {
+      "number": 34,
+      "external_key": "mmt-enrich-2026-q34",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: kiểm soát tắc nghẽn",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Cơ chế tăng dần đều +1 MSS mỗi RTT trong giai đoạn Congestion Avoidance và giảm một nửa khi phát hiện nghẽn (3 Dup ACKs) của TCP được gọi là quy luật gì?",
+      "options": [
+        "AIMD (Additive Increase, Multiplicative Decrease — Tăng cộng tính, giảm nhân tính).",
+        "Slow Start theo cấp số nhân.",
+        "Stop-and-Wait ARQ.",
+        "Shortest Path First (Dijkstra)."
+      ],
+      "answer": "AIMD (Additive Increase, Multiplicative Decrease — Tăng cộng tính, giảm nhân tính).",
+      "question_highlight": "Quy luật <strong>tăng +1 MSS mỗi RTT và giảm một nửa khi nghẽn</strong> của TCP gọi là gì?",
+      "option_hints": [
+        "Đúng: AIMD tăng tuyến tính thăm dò thêm băng thông nhưng giảm nhanh theo hệ số nhân (÷2) để giải tỏa nghẽn và chia sẻ công bằng giữa các luồng.",
+        "Sai: Slow Start tăng theo hàm mũ (nhân đôi mỗi RTT), không phải +1 MSS.",
+        "Sai: Stop-and-Wait là cơ chế truyền từng gói đơn lẻ.",
+        "Sai: Dijkstra là thuật toán định tuyến đường đi ngắn nhất."
+      ]
+    },
+    {
+      "number": 35,
+      "external_key": "mmt-enrich-2026-q35",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: kiểm soát tắc nghẽn",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong giai đoạn Khởi đầu chậm (Slow Start) của TCP khi chưa chạm ngưỡng ssthresh, kích thước cửa sổ tắc nghẽn cwnd tăng như thế nào sau mỗi RTT (khi nhận đủ ACK)?",
+      "options": [
+        "Tăng gấp đôi (tăng theo hàm mũ: 1, 2, 4, 8... MSS).",
+        "Tăng thêm đúng 1 MSS sau mỗi RTT.",
+        "Giữ nguyên cố định ở 1 MSS suốt cả phiên.",
+        "Giảm đi một nửa sau mỗi RTT."
+      ],
+      "answer": "Tăng gấp đôi (tăng theo hàm mũ: 1, 2, 4, 8... MSS).",
+      "question_highlight": "Trong giai đoạn <strong>Slow Start</strong>, <code>cwnd</code> tăng thế nào sau mỗi RTT?",
+      "option_hints": [
+        "Đúng: Mỗi ACK nhận được trong Slow Start cộng thêm 1 MSS vào cwnd, nên sau 1 RTT toàn bộ cửa sổ được nhân đôi.",
+        "Sai: Tăng +1 MSS mỗi RTT là hành vi của giai đoạn Congestion Avoidance (sau khi vượt ssthresh).",
+        "Sai: Chỉ khởi điểm từ 1 MSS (hoặc IW nhỏ), rồi tăng rất nhanh để dò băng thông khả dụng.",
+        "Sai: Giảm một nửa chỉ xảy ra khi phát hiện mất gói."
+      ]
+    },
+    {
+      "number": 36,
+      "external_key": "mmt-enrich-2026-q36",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: kiểm soát tắc nghẽn",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một kết nối TCP Reno đang ở trạng thái cwnd = 20 MSS và ssthresh = 12 MSS thì xảy ra sự kiện HẾT GIỜ (Timeout). Giá trị ssthresh mới và cwnd mới ngay sau sự kiện Timeout lần lượt là bao nhiêu?",
+      "options": [
+        "ssthresh = 10 MSS; cwnd = 1 MSS.",
+        "ssthresh = 10 MSS; cwnd = 10 MSS.",
+        "ssthresh = 12 MSS; cwnd = 1 MSS.",
+        "ssthresh = 20 MSS; cwnd = 10 MSS."
+      ],
+      "answer": "ssthresh = 10 MSS; cwnd = 1 MSS.",
+      "question_highlight": "TCP Reno đang có <strong>cwnd = 20 MSS</strong>, ssthresh = 12 MSS thì bị <strong>Timeout</strong>. Tìm <strong>ssthresh</strong> và <strong>cwnd</strong> mới.",
+      "option_hints": [
+        "Đúng: Khi xảy ra Timeout, TCP cập nhật ssthresh = cwnd / 2 = 20 / 2 = 10 MSS và đưa cwnd về lại 1 MSS để bắt đầu Slow Start.",
+        "Sai: Giảm cwnd về cwnd/2 (10 MSS) là phản ứng với 3 Duplicate ACKs, không phải Timeout.",
+        "Sai: ssthresh phải được cập nhật lại bằng một nửa cwnd hiện tại (= 10 MSS).",
+        "Sai: Bị sai cả hai giá trị."
+      ]
+    },
+    {
+      "number": 37,
+      "external_key": "mmt-enrich-2026-q37",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: segment, số thứ tự và cờ điều khiển",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong cấu trúc segment của TCP, cờ điều khiển nào dùng để báo hiệu gói tin mang số xác nhận (Acknowledgement Number) hợp lệ?",
+      "options": [
+        "ACK.",
+        "SYN.",
+        "FIN.",
+        "PSH."
+      ],
+      "answer": "ACK.",
+      "question_highlight": "Cờ nào báo hiệu trường <strong>Acknowledgement Number</strong> trong TCP header hợp lệ?",
+      "option_hints": [
+        "Đúng: Cờ ACK = 1 cho biết giá trị trong trường Acknowledgement Number là hợp lệ (hầu hết mọi segment sau gói SYN đầu đều bật ACK = 1).",
+        "Sai: SYN dùng để đồng bộ số thứ tự khởi tạo khi mở kết nối.",
+        "Sai: FIN dùng để báo kết thúc dữ liệu chiều gửi.",
+        "Sai: PSH yêu cầu đẩy dữ liệu lên tiến trình ứng dụng ngay."
+      ]
+    },
+    {
+      "number": 38,
+      "external_key": "mmt-enrich-2026-q38",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: segment, số thứ tự và cờ điều khiển",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Máy A gửi cho máy B một segment có Seq = 400, Ack = 1.200 và mang 100 byte dữ liệu. Nếu máy B không gửi dữ liệu ngược lại và nhận đủ segment này, máy B gửi lại gói ACK có Seq và Ack lần lượt là bao nhiêu?",
+      "options": [
+        "Seq = 1.200; Ack = 500.",
+        "Seq = 500; Ack = 1.200.",
+        "Seq = 1.200; Ack = 499.",
+        "Seq = 1.201; Ack = 500."
+      ],
+      "answer": "Seq = 1.200; Ack = 500.",
+      "question_highlight": "A gửi <strong>Seq = 400, Ack = 1.200, dài 100B</strong>. B không gửi dữ liệu, chỉ ACK lại thì <strong>Seq</strong> và <strong>Ack</strong> của B bằng bao nhiêu?",
+      "option_hints": [
+        "Đúng: A kỳ vọng byte kế tiếp của B là 1.200 nên Seq của B = 1.200; B vừa nhận 100 byte (400..499) từ A nên Ack của B = 400 + 100 = 500.",
+        "Sai: Bị đảo ngược hai giá trị Seq và Ack của B.",
+        "Sai: Ack phải chỉ tới byte kế tiếp (500), không phải byte cuối vừa nhận (499).",
+        "Sai: B không gửi dữ liệu và không bật SYN/FIN nên Seq của B giữ nguyên 1.200."
+      ]
+    },
+    {
+      "number": 39,
+      "external_key": "mmt-enrich-2026-q39",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: thiết lập và đóng kết nối",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Khi Client muốn kết thúc chiều truyền dữ liệu từ phía mình tới Server trong kết nối TCP, Client gửi đi segment có bật cờ nào?",
+      "options": [
+        "FIN.",
+        "SYN.",
+        "URG.",
+        "RST."
+      ],
+      "answer": "FIN.",
+      "question_highlight": "Cờ nào được gửi để <strong>kết thúc lịch sự một chiều truyền dữ liệu TCP</strong>?",
+      "option_hints": [
+        "Đúng: Cờ FIN (Finish) báo bên kia rằng bên gửi đã hết dữ liệu muốn truyền trên chiều này (half-close).",
+        "Sai: SYN dùng để khởi tạo kết nối.",
+        "Sai: URG báo dữ liệu khẩn cấp.",
+        "Sai: RST dùng để ngắt kết nối đột ngột khi có sự cố, không phải đóng lịch sự."
+      ]
+    },
+    {
+      "number": 40,
+      "external_key": "mmt-enrich-2026-q40",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: thiết lập và đóng kết nối",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong kết nối TCP, khái niệm 'bán đóng' (half-close) khi bên A gửi FIN và nhận ACK từ bên B có ý nghĩa gì?",
+      "options": [
+        "Bên A ngừng gửi dữ liệu sang B, nhưng vẫn có thể tiếp tục nhận dữ liệu do B gửi sang A cho tới khi B gửi FIN.",
+        "Cả hai bên đều bị cấm gửi và nhận dữ liệu ngay lập tức.",
+        "Kết nối tự động chuyển sang chế độ truyền Broadcast.",
+        "Bên A được gửi thêm 1.000 byte dữ liệu mới sau khi gửi FIN."
+      ],
+      "answer": "Bên A ngừng gửi dữ liệu sang B, nhưng vẫn có thể tiếp tục nhận dữ liệu do B gửi sang A cho tới khi B gửi FIN.",
+      "question_highlight": "Ý nghĩa của trạng thái <strong>half-close (bán đóng)</strong> trong TCP là gì?",
+      "option_hints": [
+        "Đúng: Vì hai chiều dữ liệu của TCP độc lập, gửi FIN chỉ đóng chiều đi từ A→B, chiều B→A vẫn hoạt động bình thường cho tới khi B gửi FIN.",
+        "Sai: Chiều B→A vẫn mở nếu B chưa gửi FIN.",
+        "Sai: TCP là kết nối điểm–điểm, không hỗ trợ Broadcast.",
+        "Sai: Sau khi đã gửi FIN, bên A không được phép gửi thêm dữ liệu ứng dụng mới trên chiều đó."
+      ]
+    },
+    {
+      "number": 41,
+      "external_key": "mmt-enrich-2026-q41",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "DNS",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong hệ thống DNS, bản ghi loại A và bản ghi loại AAAA lần lượt ánh xạ tên miền sang loại địa chỉ nào?",
+      "options": [
+        "Bản ghi A ánh xạ sang IPv4 (32-bit); bản ghi AAAA ánh xạ sang IPv6 (128-bit).",
+        "Bản ghi A ánh xạ sang IPv6; bản ghi AAAA ánh xạ sang địa chỉ MAC.",
+        "Bản ghi A ánh xạ sang máy chủ thư; bản ghi AAAA ánh xạ sang bí danh CNAME.",
+        "Cả A và AAAA đều chỉ dùng để ánh xạ ngược từ IP sang tên miền."
+      ],
+      "answer": "Bản ghi A ánh xạ sang IPv4 (32-bit); bản ghi AAAA ánh xạ sang IPv6 (128-bit).",
+      "question_highlight": "<strong>Bản ghi A</strong> và <strong>bản ghi AAAA</strong> trong DNS ánh xạ tên miền sang gì?",
+      "option_hints": [
+        "Đúng: A (Address) lưu địa chỉ IPv4 32-bit, còn AAAA (Quad-A) lưu địa chỉ IPv6 128-bit.",
+        "Sai: Bị sai cả hai ánh xạ.",
+        "Sai: Máy chủ thư là bản ghi MX, bí danh là CNAME.",
+        "Sai: Ánh xạ ngược từ IP sang tên miền là nhiệm vụ của bản ghi PTR."
+      ]
+    },
+    {
+      "number": 42,
+      "external_key": "mmt-enrich-2026-q42",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "DNS",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Khi máy chủ DNS lưu bản ghi vào bộ nhớ đệm (DNS Cache), thông số TTL (Time To Live) đi kèm bản ghi có vai trò gì?",
+      "options": [
+        "Quy định khoảng thời gian tối đa (giây) bản ghi được giữ trong cache trước khi phải xóa để hỏi lại bản mới.",
+        "Giới hạn số router tối đa mà gói DNS được phép đi qua.",
+        "Quy định kích thước tối đa của trang web tính bằng kilobyte.",
+        "Xác định mật khẩu đăng nhập vào máy chủ DNS."
+      ],
+      "answer": "Quy định khoảng thời gian tối đa (giây) bản ghi được giữ trong cache trước khi phải xóa để hỏi lại bản mới.",
+      "question_highlight": "Thông số <strong>TTL</strong> của một bản ghi trong <strong>DNS Cache</strong> có vai trò gì?",
+      "option_hints": [
+        "Đúng: TTL của bản ghi DNS (tính bằng giây) quyết định thời gian bản ghi được phép lưu tạm trong cache, cân bằng giữa tốc độ truy vấn và khả năng cập nhật khi IP thay đổi.",
+        "Sai: Giới hạn số bước nhảy router là trường TTL trong header gói IPv4, khác với TTL của bản ghi DNS.",
+        "Sai: Không liên quan dung lượng trang web.",
+        "Sai: TTL không phải thông tin xác thực."
+      ]
+    },
+    {
+      "number": 43,
+      "external_key": "mmt-enrich-2026-q43",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "DNS",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Thông thường DNS dùng UDP cổng 53 cho các truy vấn ngắn để giảm độ trễ, nhưng DNS chuyển sang dùng TCP cổng 53 trong trường hợp chính nào?",
+      "options": [
+        "Khi đồng bộ dữ liệu vùng giữa các DNS server (Zone Transfer) hoặc khi bản tin phản hồi vượt quá giới hạn kích thước UDP (512 byte chuẩn cũ / bị cắt cờ TC).",
+        "Khi người dùng truy cập bất kỳ trang web HTTPS nào.",
+        "Khi địa chỉ IPv4 của máy khách thuộc lớp C.",
+        "Khi truy vấn bản ghi A có độ dài dưới 64 byte."
+      ],
+      "answer": "Khi đồng bộ dữ liệu vùng giữa các DNS server (Zone Transfer) hoặc khi bản tin phản hồi vượt quá giới hạn kích thước UDP (512 byte chuẩn cũ / bị cắt cờ TC).",
+      "question_highlight": "Khi nào <strong>DNS</strong> sử dụng <strong>TCP cổng 53</strong> thay cho UDP?",
+      "option_hints": [
+        "Đúng: Zone Transfer (AXFR/IXFR) đòi hỏi truyền khối dữ liệu lớn tin cậy, và khi gói UDP bị cắt (Truncated bit TC=1) client tự động hỏi lại qua TCP.",
+        "Sai: Truy cập HTTPS vẫn phân giải tên miền qua UDP/53 bình thường.",
+        "Sai: Lớp địa chỉ IP không quyết định dùng TCP hay UDP cho DNS.",
+        "Sai: Truy vấn nhỏ dưới 64 byte dùng UDP để nhanh gọn."
+      ]
+    },
+    {
+      "number": 44,
+      "external_key": "mmt-enrich-2026-q44",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "Thư điện tử",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Giao thức SMTP sử dụng giao thức tầng giao vận nào và cổng mặc định truyền thống giữa các Mail Server là bao nhiêu?",
+      "options": [
+        "TCP, cổng 25.",
+        "UDP, cổng 25.",
+        "TCP, cổng 110.",
+        "TCP, cổng 143."
+      ],
+      "answer": "TCP, cổng 25.",
+      "question_highlight": "<strong>SMTP</strong> dùng giao thức tầng giao vận nào và cổng truyền thống giữa các Mail Server là bao nhiêu?",
+      "option_hints": [
+        "Đúng: SMTP chạy trên TCP tin cậy tại cổng 25 (cổng 587 cho submission có xác thực từ client).",
+        "Sai: SMTP dùng TCP để đảm bảo gửi thư tin cậy, không dùng UDP.",
+        "Sai: TCP cổng 110 là của giao thức POP3.",
+        "Sai: TCP cổng 143 là của giao thức IMAP."
+      ]
+    },
+    {
+      "number": 45,
+      "external_key": "mmt-enrich-2026-q45",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "Thư điện tử",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Vì sao người dùng sử dụng email trên cả điện thoại, máy tính bảng và laptop thường chọn giao thức IMAP thay cho POP3 ở chế độ mặc định?",
+      "options": [
+        "Vì IMAP giữ thư và cấu trúc thư mục trên máy chủ, đồng bộ trạng thái đã đọc/chưa đọc nhất quán trên mọi thiết bị.",
+        "Vì IMAP không cần mật khẩu đăng nhập.",
+        "Vì POP3 chỉ hỗ trợ gửi thư đi mà không tải được thư về.",
+        "Vì IMAP chạy trên giao thức UDP nhanh gấp 10 lần."
+      ],
+      "answer": "Vì IMAP giữ thư và cấu trúc thư mục trên máy chủ, đồng bộ trạng thái đã đọc/chưa đọc nhất quán trên mọi thiết bị.",
+      "question_highlight": "Vì sao người dùng nhiều thiết bị thường chọn <strong>IMAP</strong> thay cho <strong>POP3</strong>?",
+      "option_hints": [
+        "Đúng: IMAP quản lý hộp thư tập trung trên server (thư mục, cờ đã đọc/gắn sao) nên mọi thiết bị luôn thấy cùng một trạng thái.",
+        "Sai: IMAP vẫn yêu cầu xác thực tài khoản/mật khẩu bình thường.",
+        "Sai: POP3 là giao thức kéo/tải thư về từ server (mặc định tải về rồi xóa trên server).",
+        "Sai: Cả POP3 và IMAP đều chạy trên TCP."
+      ]
+    },
+    {
+      "number": 46,
+      "external_key": "mmt-enrich-2026-q46",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "Thư điện tử",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong kiến trúc thư điện tử, vì sao phần thân (body) của giao thức SMTP truyền thống chỉ hỗ trợ trực tiếp bảng mã ASCII 7-bit, dẫn đến cần mở rộng chuẩn MIME?",
+      "options": [
+        "Để đảm bảo các tệp nhị phân (ảnh, PDF) và văn bản tiếng Việt có dấu được mã hóa an toàn (như Base64) sang ký tự ASCII 7-bit khi đi qua SMTP.",
+        "Để tăng tốc độ quay số modem điện thoại.",
+        "Để nén mọi hình ảnh xuống độ phân giải 1×1 pixel.",
+        "Để thay thế hoàn toàn địa chỉ email bằng địa chỉ IP."
+      ],
+      "answer": "Để đảm bảo các tệp nhị phân (ảnh, PDF) và văn bản tiếng Việt có dấu được mã hóa an toàn (như Base64) sang ký tự ASCII 7-bit khi đi qua SMTP.",
+      "question_highlight": "Vì sao cần chuẩn <strong>MIME</strong> khi gửi tệp đính kèm/Unicode qua <strong>SMTP</strong>?",
+      "option_hints": [
+        "Đúng: SMTP gốc chỉ chuyển được văn bản ASCII 7-bit; MIME bổ sung header mô tả kiểu nội dung (Content-Type) và mã hóa nhị phân sang ASCII (Base64 / Quoted-Printable).",
+        "Sai: Không liên quan modem điện thoại.",
+        "Sai: MIME giữ nguyên nội dung ảnh gốc chứ không giảm độ phân giải.",
+        "Sai: Email vẫn dùng địa chỉ dạng user@domain."
+      ]
+    },
+    {
+      "number": 47,
+      "external_key": "mmt-enrich-2026-q47",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "Web và HTTP",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Bản thân giao thức HTTP là phi trạng thái (stateless). Công nghệ nào phổ biến nhất giúp các website nhận diện phiên đăng nhập và giỏ hàng của người dùng qua nhiều yêu cầu liên tiếp?",
+      "options": [
+        "HTTP Cookies (kèm Session ID lưu ở trình duyệt và máy chủ).",
+        "Giao thức ARP.",
+        "Cờ Fragment Offset trong IPv4.",
+        "Bản ghi PTR của DNS."
+      ],
+      "answer": "HTTP Cookies (kèm Session ID lưu ở trình duyệt và máy chủ).",
+      "question_highlight": "Thành phần nào giúp website duy trì <strong>trạng thái phiên đăng nhập / giỏ hàng</strong> trên nền HTTP stateless?",
+      "option_hints": [
+        "Đúng: Server cấp header Set-Cookie cho trình duyệt; ở các request sau trình duyệt tự gửi lại header Cookie để server nhận diện người dùng.",
+        "Sai: ARP phân giải IP sang MAC trong mạng LAN.",
+        "Sai: Fragment Offset dùng cho phân mảnh gói tin IPv4.",
+        "Sai: PTR dùng để tra cứu ngược từ IP sang tên miền."
+      ]
+    },
+    {
+      "number": 48,
+      "external_key": "mmt-enrich-2026-q48",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "Web và HTTP",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong mã trạng thái phản hồi HTTP, sự khác biệt chính giữa mã 401 Unauthorized và mã 403 Forbidden là gì?",
+      "options": [
+        "401 báo chưa xác thực danh tính (hoặc thông tin xác thực không hợp lệ); 403 báo đã biết danh tính nhưng tài khoản không có quyền truy cập.",
+        "401 là lỗi cú pháp HTML; 403 là máy chủ quá tải.",
+        "401 là chuyển hướng tạm thời; 403 là chuyển hướng vĩnh viễn.",
+        "401 chỉ dùng cho FTP; 403 chỉ dùng cho DNS."
+      ],
+      "answer": "401 báo chưa xác thực danh tính (hoặc thông tin xác thực không hợp lệ); 403 báo đã biết danh tính nhưng tài khoản không có quyền truy cập.",
+      "question_highlight": "Phân biệt hai mã trạng thái HTTP <strong>401</strong> và <strong>403</strong>:",
+      "option_hints": [
+        "Đúng: 401 yêu cầu đăng nhập/xác thực (Authentication), còn 403 từ chối cấp phép (Authorization) dù đã đăng nhập hoặc biết danh tính.",
+        "Sai: Quá tải server là mã 503 Service Unavailable.",
+        "Sai: Chuyển hướng tạm thời/vĩnh viễn là 302 và 301.",
+        "Sai: Cả 401 và 403 đều là mã trạng thái chuẩn của HTTP."
+      ]
+    },
+    {
+      "number": 49,
+      "external_key": "mmt-enrich-2026-q49",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "Web và HTTP",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Việc đặt một máy chủ Web Cache (Proxy Cache) ở biên mạng của một trường đại học mang lại lợi ích chính nào?",
+      "options": [
+        "Giảm thời gian phản hồi cho các đối tượng được truy cập lặp lại và giảm lưu lượng băng thông ra đường truyền Internet ngoài.",
+        "Tăng dung lượng ổ cứng của mọi máy tính sinh viên.",
+        "Thay thế hoàn toàn giao thức TCP bằng UDP cho trình duyệt.",
+        "Tự động cấp địa chỉ MAC mới cho sinh viên."
+      ],
+      "answer": "Giảm thời gian phản hồi cho các đối tượng được truy cập lặp lại và giảm lưu lượng băng thông ra đường truyền Internet ngoài.",
+      "question_highlight": "Lợi ích chính của <strong>Web Cache (Proxy Cache)</strong> đặt tại mạng cơ quan/trường học là gì?",
+      "option_hints": [
+        "Đúng: Đối tượng phổ biến được phục vụ trực tiếp từ cache nội bộ với độ trễ rất nhỏ và tiết kiệm đáng kể lưu lượng trên đường kết nối Internet đắt tiền.",
+        "Sai: Web Cache lưu dữ liệu trên máy chủ proxy, không tăng dung lượng ổ cứng máy cá nhân.",
+        "Sai: HTTP/1.1 vẫn dùng TCP bình thường qua Proxy.",
+        "Sai: Không liên quan địa chỉ MAC."
+      ]
+    },
+    {
+      "number": 50,
+      "external_key": "mmt-enrich-2026-q50",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "Lập trình socket",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Sự khác biệt cơ bản về ranh giới thông điệp khi truyền dữ liệu qua TCP Socket so với UDP Socket là gì?",
+      "options": [
+        "TCP Socket truyền theo luồng byte liên tục (không giữ ranh giới từng lần ghi); UDP Socket bảo toàn ranh giới từng datagram độc lập.",
+        "TCP Socket luôn tách riêng từng thông điệp như gói bưu kiện; UDP Socket gộp tất cả thành một luồng byte.",
+        "Cả TCP và UDP Socket đều không sử dụng số cổng.",
+        "UDP Socket bắt buộc phải thiết lập bắt tay 3 bước trước khi gửi."
+      ],
+      "answer": "TCP Socket truyền theo luồng byte liên tục (không giữ ranh giới từng lần ghi); UDP Socket bảo toàn ranh giới từng datagram độc lập.",
+      "question_highlight": "Khác biệt về <strong>ranh giới thông điệp</strong> giữa <strong>TCP Socket</strong> và <strong>UDP Socket</strong> là gì?",
+      "option_hints": [
+        "Đúng: TCP là byte-stream (bên nhận có thể đọc gộp nhiều lần send() hoặc tách một lần send() lớn), còn UDP đọc đúng từng datagram rời rạc (message-oriented).",
+        "Sai: Bị đảo ngược bản chất giữa TCP và UDP.",
+        "Sai: Cả hai loại socket đều dùng số cổng 16-bit.",
+        "Sai: UDP không thiết lập kết nối bằng bắt tay 3 bước."
+      ]
+    }
+  ]
+}
