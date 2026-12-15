@@ -11,6 +11,7 @@ import path from "path";
 import crypto from "crypto";
 import { createClient } from "@libsql/client";
 import { MMT_CURRICULUM, getTopicTheory } from "../src/data/mmt-curriculum/index.js";
+import { selectBestPrinciple } from "../src/lib/principleMatcher.js";
 
 const MMT_SUBJECT_ID = "f6f612e5-23ba-4efe-8f39-4d49f3542dcf";
 
@@ -556,9 +557,7 @@ async function run() {
     const isDuplicated4 = uniqueBodies.size === 1 && alignedOptions.length === 4;
 
     const topicTheoryObj = getTopicTheory(MMT_CURRICULUM, q.chapter, q.topic);
-    const principleBridge = topicTheoryObj?.topicData?.corePrinciples?.[0]
-      ? stripHTML(topicTheoryObj.topicData.corePrinciples[0])
-      : "";
+    const corePrinciples = topicTheoryObj?.topicData?.corePrinciples || [];
 
     if (isDuplicated4) {
       fixedDuplicatedHints++;
@@ -569,10 +568,19 @@ async function run() {
       }
     }
 
-    // Bổ sung cầu nối nguyên lý đầy đủ cho đáp án đúng nếu lời giải quá cụt (< 90 ký tự)
+    // Bổ sung cầu nối nguyên lý phù hợp nhất theo từ khóa nếu lời giải quá cụt (< 90 ký tự)
     const correctObj = alignedOptions.find((o) => o.isCorrect);
-    if (correctObj && stripHTML(correctObj.hint).length < 90 && principleBridge) {
-      correctObj.hint = `${correctObj.hint}\n💡 Nguyên lý gốc (${q.topic}): ${principleBridge}`;
+    const matchedPrinciple =
+      correctObj && stripHTML(correctObj.hint).length < 90
+        ? selectBestPrinciple({
+            question: q.question,
+            answer: q.answer,
+            directHint: correctObj.hint,
+            corePrinciples,
+          })
+        : null;
+    if (correctObj && matchedPrinciple) {
+      correctObj.hint = `${correctObj.hint}\n💡 Nguyên lý gốc (${q.topic}): ${matchedPrinciple}`;
       enrichedShortHints++;
     }
 
