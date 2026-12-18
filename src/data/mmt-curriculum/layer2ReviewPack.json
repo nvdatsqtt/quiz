@@ -1,0 +1,1489 @@
+{
+  "meta": {
+    "packId": "mmt-layer2-review-20261218",
+    "subjectName": "Mạng Máy tính",
+    "subjectId": "f6f612e5-23ba-4efe-8f39-4d49f3542dcf",
+    "totalQuestions": 59,
+    "sourceQuestionCount": 54,
+    "sourceTitle": "54 câu chuẩn - Mạng máy tính (Layer 2)",
+    "sourceUrl": "https://docs.google.com/document/d/1rxnWsCP2eqJsUT7Ywv-0hr6opbgiRfbUwMxe1jQ66jc/edit?usp=sharing",
+    "purpose": "Bổ sung nội dung ôn tập Layer 2 do giáo viên tổ chức; ba câu nguồn có nhiều ý/bài tập con được tách thành câu trắc nghiệm riêng để kiểm tra đủ từng ý."
+  },
+  "questions": [
+    {
+      "number": 1,
+      "source_number": 1,
+      "external_key": "mmt-layer2-review-20261218-q01",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Tổng quan tầng liên kết",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Khi xét truyền thông ở tầng Liên kết dữ liệu, hai đầu cuối giao tiếp trực tiếp với nhau là gì?",
+      "options": [
+        "Hai tiến trình trên hai máy ở xa nhau.",
+        "Hai nút kề nhau trên cùng một liên kết.",
+        "Hai ứng dụng ở hai đầu của Internet.",
+        "Hai host bất kỳ qua nhiều bộ định tuyến."
+      ],
+      "answer": "Hai nút kề nhau trên cùng một liên kết.",
+      "question_highlight": "Khi xét truyền thông ở tầng Liên kết dữ liệu, hai đầu cuối giao tiếp trực tiếp với nhau là gì?",
+      "option_hints": [
+        "Sai: tiến trình với tiến trình là phạm vi của tầng Giao vận.",
+        "Đúng: tầng Liên kết chuyển khung giữa hai nút kề nhau, tức node-to-node hoặc hop-to-hop.",
+        "Sai: ứng dụng với ứng dụng là phạm vi của tầng Ứng dụng.",
+        "Sai: host với host qua nhiều chặng là phạm vi của tầng Mạng."
+      ]
+    },
+    {
+      "number": 2,
+      "source_number": 2,
+      "external_key": "mmt-layer2-review-20261218-q02",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Tổng quan tầng liên kết",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Để chuyển một datagram tới nút kế tiếp, nút gửi và nút nhận ở tầng Liên kết dữ liệu lần lượt làm gì?",
+      "options": [
+        "Nút gửi bóc datagram khỏi khung; nút nhận đóng gói datagram vào khung mới.",
+        "Nút gửi mã hóa datagram; nút nhận giải mã rồi chuyển xuống tầng Vật lý.",
+        "Nút gửi đóng gói datagram vào khung; nút nhận bóc khung lấy datagram chuyển lên tầng Mạng.",
+        "Nút gửi chia datagram thành segment; nút nhận ghép segment thành thông điệp ứng dụng."
+      ],
+      "answer": "Nút gửi đóng gói datagram vào khung; nút nhận bóc khung lấy datagram chuyển lên tầng Mạng.",
+      "question_highlight": "Để chuyển một datagram tới nút kế tiếp, nút gửi và nút nhận ở tầng Liên kết dữ liệu lần lượt làm gì?",
+      "option_hints": [
+        "Sai: thứ tự đóng gói và bóc tách đã bị đảo ngược.",
+        "Sai: mã hóa không phải công việc cốt lõi được mô tả ở đây.",
+        "Đúng: bên gửi tạo khung chứa datagram, bên nhận tách datagram khỏi khung và chuyển lên tầng Mạng.",
+        "Sai: segment và thông điệp thuộc tầng Giao vận/Ứng dụng."
+      ]
+    },
+    {
+      "number": 3,
+      "source_number": 3,
+      "external_key": "mmt-layer2-review-20261218-q03",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Điều khiển luồng và ARQ",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Điều khiển luồng ở tầng Liên kết dữ liệu chủ yếu giải quyết vấn đề nào?",
+      "options": [
+        "Bên gửi không gửi khung vượt quá khả năng xử lý của bên nhận.",
+        "Bên nhận luôn sửa được mọi bit lỗi trong khung nhận được mà không cần gửi lại.",
+        "Hai trạm không bao giờ phải cạnh tranh khi dùng chung một kênh truyền vật lý.",
+        "Địa chỉ MAC đích luôn được thay bằng địa chỉ IP đích."
+      ],
+      "answer": "Bên gửi không gửi khung vượt quá khả năng xử lý của bên nhận.",
+      "question_highlight": "Điều khiển luồng ở tầng Liên kết dữ liệu chủ yếu giải quyết vấn đề nào?",
+      "option_hints": [
+        "Đúng: điều khiển luồng đồng bộ tốc độ gửi với khả năng nhận/xử lý để tránh quá tải.",
+        "Sai: truyền chính xác và xử lý bit lỗi thuộc kiểm soát lỗi.",
+        "Sai: điều phối kênh dùng chung thuộc lớp con MAC/đa truy nhập.",
+        "Sai: MAC và IP là hai loại địa chỉ ở hai tầng khác nhau."
+      ]
+    },
+    {
+      "number": 4,
+      "source_number": 4,
+      "external_key": "mmt-layer2-review-20261218-q04",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Điều khiển luồng và ARQ",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Khi tầng Liên kết dữ liệu phát hiện một khung bị lỗi, cách xử lý nào sau đây có thể xảy ra tùy cơ chế của giao thức?",
+      "options": [
+        "Chỉ được giữ nguyên khung lỗi và chuyển thẳng dữ liệu lên tầng Ứng dụng phía trên.",
+        "Loại bỏ khung, yêu cầu truyền lại, hoặc sửa lỗi tại bên nhận nếu có mã sửa lỗi.",
+        "Đổi địa chỉ IP nguồn của datagram rồi gửi lại khung theo một tuyến hoàn toàn khác.",
+        "Tăng kích thước khung bằng dữ liệu đệm để phần lỗi trở thành không đáng kể."
+      ],
+      "answer": "Loại bỏ khung, yêu cầu truyền lại, hoặc sửa lỗi tại bên nhận nếu có mã sửa lỗi.",
+      "question_highlight": "Khi tầng Liên kết dữ liệu phát hiện một khung bị lỗi, cách xử lý nào sau đây có thể xảy ra tùy cơ chế của giao thức?",
+      "option_hints": [
+        "Sai: khung lỗi không được chuyển lên như dữ liệu đúng.",
+        "Đúng: tùy giao thức, bên nhận có thể bỏ khung, yêu cầu gửi lại hoặc dùng mã sửa lỗi để sửa tại chỗ.",
+        "Sai: đổi IP nguồn không xử lý lỗi bit trong khung.",
+        "Sai: tăng kích thước khung không làm mất lỗi."
+      ]
+    },
+    {
+      "number": 5,
+      "source_number": 5,
+      "external_key": "mmt-layer2-review-20261218-q05",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Tổng quan tầng liên kết",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Lớp con nào của tầng Liên kết dữ liệu điều phối nhiều trạm cùng dùng chung một liên kết?",
+      "options": [
+        "Lớp con LLC (Logical Link Control).",
+        "Lớp con MAC (Media Access Control).",
+        "Lớp con IP (Internet Protocol).",
+        "Lớp con TCP (Transmission Control Protocol)."
+      ],
+      "answer": "Lớp con MAC (Media Access Control).",
+      "question_highlight": "Lớp con nào của tầng Liên kết dữ liệu điều phối nhiều trạm cùng dùng chung một liên kết?",
+      "option_hints": [
+        "Sai: LLC là lớp con phía trên, liên quan điều khiển liên kết logic với tầng Mạng.",
+        "Đúng: MAC điều khiển truy nhập môi trường dùng chung và địa chỉ vật lý.",
+        "Sai: IP thuộc tầng Mạng.",
+        "Sai: TCP thuộc tầng Giao vận."
+      ]
+    },
+    {
+      "number": 6,
+      "source_number": 6,
+      "external_key": "mmt-layer2-review-20261218-q06",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Ethernet và địa chỉ MAC",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Đặc điểm nào mô tả đúng địa chỉ MAC so với địa chỉ IP?",
+      "options": [
+        "MAC là định danh logic toàn cục để định tuyến qua Internet.",
+        "MAC là định danh vật lý của giao diện trong phạm vi một liên kết cục bộ.",
+        "MAC thay đổi mỗi khi máy mở một kết nối TCP mới tới một máy chủ khác.",
+        "MAC chỉ dùng để xác định tiến trình nhận dữ liệu trên máy đích cuối cùng."
+      ],
+      "answer": "MAC là định danh vật lý của giao diện trong phạm vi một liên kết cục bộ.",
+      "question_highlight": "Đặc điểm nào mô tả đúng địa chỉ MAC so với địa chỉ IP?",
+      "option_hints": [
+        "Sai: định tuyến liên mạng là vai trò chính của địa chỉ IP.",
+        "Đúng: MAC định danh giao diện mạng trên liên kết cục bộ.",
+        "Sai: MAC gắn với giao diện, không đổi theo kết nối TCP.",
+        "Sai: tiến trình được xác định bằng cổng ở tầng Giao vận."
+      ]
+    },
+    {
+      "number": 7,
+      "source_number": 7,
+      "external_key": "mmt-layer2-review-20261218-q07",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Ethernet và địa chỉ MAC",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong ARP, gói Request và gói Reply thường được gửi theo cách nào?",
+      "options": [
+        "Request gửi đơn hướng; Reply gửi quảng bá.",
+        "Request gửi quảng bá; Reply gửi đơn hướng về máy hỏi.",
+        "Cả Request và Reply đều gửi quảng bá.",
+        "Cả Request và Reply đều gửi đa hướng tới một nhóm cố định."
+      ],
+      "answer": "Request gửi quảng bá; Reply gửi đơn hướng về máy hỏi.",
+      "question_highlight": "Trong ARP, gói Request và gói Reply thường được gửi theo cách nào?",
+      "option_hints": [
+        "Sai: máy hỏi chưa biết MAC đích nên không thể gửi Request đơn hướng theo MAC đó.",
+        "Đúng: Request broadcast để hỏi toàn mạng cục bộ, máy có IP trùng khớp trả Reply unicast.",
+        "Sai: Reply chỉ cần gửi cho máy đã hỏi.",
+        "Sai: ARP Request dùng broadcast, không phải một nhóm multicast cố định."
+      ]
+    },
+    {
+      "number": 8,
+      "source_number": 8,
+      "external_key": "mmt-layer2-review-20261218-q08",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Ethernet và địa chỉ MAC",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Vì sao chỉ dùng địa chỉ IP là chưa đủ để chuyển datagram qua từng liên kết trên đường đi?",
+      "options": [
+        "Vì IP chỉ xác định đầu cuối liên mạng, còn mỗi liên kết cần địa chỉ tầng liên kết để tới nút kế tiếp.",
+        "Vì địa chỉ IP không thể xuất hiện trong gói tin khi gói tin đi qua bộ định tuyến trung gian.",
+        "Vì mọi liên kết trên đường đi đều bắt buộc dùng cùng một địa chỉ MAC quảng bá cho khung.",
+        "Vì tầng Mạng không tham gia định tuyến datagram giữa các mạng khác nhau trên đường đi."
+      ],
+      "answer": "Vì IP chỉ xác định đầu cuối liên mạng, còn mỗi liên kết cần địa chỉ tầng liên kết để tới nút kế tiếp.",
+      "question_highlight": "Vì sao chỉ dùng địa chỉ IP là chưa đủ để chuyển datagram qua từng liên kết trên đường đi?",
+      "option_hints": [
+        "Đúng: IP giúp xác định đích cuối và định tuyến, MAC giúp giao khung đúng nút trên từng liên kết cụ thể.",
+        "Sai: datagram chứa IP nguồn và IP đích khi qua router.",
+        "Sai: khung unicast dùng MAC của nút đích trên chặng hiện tại.",
+        "Sai: định tuyến là chức năng chính của tầng Mạng."
+      ]
+    },
+    {
+      "number": 9,
+      "source_number": 9,
+      "external_key": "mmt-layer2-review-20261218-q09",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Tổng quan tầng liên kết",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Một bộ định tuyến có n giao diện mạng thì vì sao thường cần n địa chỉ IP?",
+      "options": [
+        "Vì mỗi giao diện là một điểm kết nối tới một liên kết/mạng khác nhau.",
+        "Vì mỗi giao diện mạng của bộ định tuyến chỉ được dùng cho một ứng dụng duy nhất.",
+        "Vì địa chỉ IP của giao diện phải trùng hoàn toàn với địa chỉ MAC vật lý của giao diện đó.",
+        "Vì bộ định tuyến phải đổi IP nguồn sau mỗi chặng truyền."
+      ],
+      "answer": "Vì mỗi giao diện là một điểm kết nối tới một liên kết/mạng khác nhau.",
+      "question_highlight": "Một bộ định tuyến có n giao diện mạng thì vì sao thường cần n địa chỉ IP?",
+      "option_hints": [
+        "Đúng: mỗi giao diện nối tới một mạng con hoặc liên kết riêng nên cần địa chỉ IP thuộc mạng đó.",
+        "Sai: một giao diện phục vụ nhiều ứng dụng và nhiều luồng dữ liệu.",
+        "Sai: IP và MAC là hai không gian địa chỉ khác nhau.",
+        "Sai: router thông thường không đổi IP nguồn/đích của datagram."
+      ]
+    },
+    {
+      "number": 10,
+      "source_number": 10,
+      "external_key": "mmt-layer2-review-20261218-q10",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Ethernet và địa chỉ MAC",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "scenario_cli",
+      "question": "Máy A gửi gói tin tới B qua R1 rồi R2. Trên liên kết A → R1, địa chỉ MAC đích trong khung là địa chỉ của thiết bị nào?",
+      "options": [
+        "Máy B, vì B là đích cuối của gói tin và là nơi nhận dữ liệu.",
+        "Bộ định tuyến R2, vì R2 là thiết bị trung gian gần máy B nhất.",
+        "Bộ định tuyến R1, vì R1 là nút kế tiếp trên chặng đầu.",
+        "Địa chỉ quảng bá FF:FF:FF:FF:FF:FF của toàn bộ mạng cục bộ."
+      ],
+      "answer": "Bộ định tuyến R1, vì R1 là nút kế tiếp trên chặng đầu.",
+      "question_highlight": "Máy A gửi gói tin tới B qua R1 rồi R2. Trên liên kết A → R1, địa chỉ MAC đích trong khung là địa chỉ của thiết bị nào?",
+      "option_hints": [
+        "Sai: B là đích IP cuối, nhưng không nằm trên liên kết A–R1.",
+        "Sai: R2 chưa phải nút nhận khung ở chặng đầu.",
+        "Đúng: MAC đích luôn chỉ nút kế tiếp trên liên kết hiện tại, ở đây là giao diện của R1 nối với A.",
+        "Sai: đây là khung unicast tới R1, không phải broadcast."
+      ]
+    },
+    {
+      "number": 11,
+      "source_number": 10,
+      "external_key": "mmt-layer2-review-20261218-q11",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Ethernet và địa chỉ MAC",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "scenario_cli",
+      "question": "Máy A gửi gói tin tới B qua R1 rồi R2. Khi khung đang đi trên liên kết R2 → B, địa chỉ IP nguồn của gói tin là gì?",
+      "options": [
+        "Địa chỉ IP của R2.",
+        "Địa chỉ IP của B.",
+        "Địa chỉ IP của R1.",
+        "Địa chỉ IP của A."
+      ],
+      "answer": "Địa chỉ IP của A.",
+      "question_highlight": "Máy A gửi gói tin tới B qua R1 rồi R2. Khi khung đang đi trên liên kết R2 → B, địa chỉ IP nguồn của gói tin là gì?",
+      "option_hints": [
+        "Sai: R2 chỉ tạo khung mới cho chặng cuối, không thay IP nguồn gốc.",
+        "Sai: B là IP đích.",
+        "Sai: R1 là router trung gian ở chặng trước.",
+        "Đúng: IP nguồn vẫn là A trong suốt đường đi thông thường; chỉ MAC nguồn/đích thay đổi theo từng chặng."
+      ]
+    },
+    {
+      "number": 12,
+      "source_number": 11,
+      "external_key": "mmt-layer2-review-20261218-q12",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Tổng quan tầng liên kết",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Vì sao router trung gian phải bóc khung nhận được rồi đóng gói lại thành khung mới cho chặng kế tiếp?",
+      "options": [
+        "Vì mỗi liên kết có thể dùng giao thức và địa chỉ tầng liên kết khác nhau.",
+        "Vì router luôn phải thay đổi IP nguồn và IP đích của datagram.",
+        "Vì router thường nén mọi khung để giảm kích thước dữ liệu.",
+        "Vì tầng Liên kết không được phép đọc địa chỉ MAC đích."
+      ],
+      "answer": "Vì mỗi liên kết có thể dùng giao thức và địa chỉ tầng liên kết khác nhau.",
+      "question_highlight": "Vì sao router trung gian phải bóc khung nhận được rồi đóng gói lại thành khung mới cho chặng kế tiếp?",
+      "option_hints": [
+        "Đúng: khung và địa chỉ MAC chỉ có ý nghĩa trên một liên kết; chặng sau cần khung phù hợp với liên kết đó.",
+        "Sai: router thông thường giữ nguyên IP nguồn và IP đích.",
+        "Sai: nén không phải lý do đóng gói lại.",
+        "Sai: tầng Liên kết phải đọc MAC đích để nhận khung."
+      ]
+    },
+    {
+      "number": 13,
+      "source_number": 12,
+      "external_key": "mmt-layer2-review-20261218-q13",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Phát hiện và sửa lỗi",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Lỗi cụm (burst error) xảy ra khi nào?",
+      "options": [
+        "Chỉ đúng một bit trong đơn vị dữ liệu bị đảo.",
+        "Từ hai bit trở lên trong đơn vị dữ liệu bị lỗi.",
+        "Toàn bộ khung bị mất trước khi tới bên nhận.",
+        "Khung tới đúng nhưng bị chậm hơn thời gian chờ."
+      ],
+      "answer": "Từ hai bit trở lên trong đơn vị dữ liệu bị lỗi.",
+      "question_highlight": "Lỗi cụm (burst error) xảy ra khi nào?",
+      "option_hints": [
+        "Sai: đúng một bit đảo là lỗi đơn bit.",
+        "Đúng: lỗi cụm là trường hợp có từ hai bit lỗi trở lên.",
+        "Sai: mất khung là một dạng lỗi truyền khác.",
+        "Sai: chậm trễ không đồng nghĩa bit bị đảo."
+      ]
+    },
+    {
+      "number": 14,
+      "source_number": 13,
+      "external_key": "mmt-layer2-review-20261218-q14",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Phát hiện và sửa lỗi",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Vì sao sửa lỗi thường khó hơn phát hiện lỗi?",
+      "options": [
+        "Vì sửa lỗi cần biết chính xác vị trí bit bị lỗi, còn phát hiện lỗi chỉ cần biết có lỗi.",
+        "Vì phát hiện lỗi luôn cần thêm nhiều bit kiểm tra và thông tin dư thừa hơn sửa lỗi.",
+        "Vì sửa lỗi chỉ thực hiện được ở tầng Ứng dụng sau khi dữ liệu đã được chuyển lên trên.",
+        "Vì bên nhận không thể lưu lại khung đã nhận để xử lý."
+      ],
+      "answer": "Vì sửa lỗi cần biết chính xác vị trí bit bị lỗi, còn phát hiện lỗi chỉ cần biết có lỗi.",
+      "question_highlight": "Vì sao sửa lỗi thường khó hơn phát hiện lỗi?",
+      "option_hints": [
+        "Đúng: muốn khôi phục dữ liệu phải xác định được bit nào sai; phát hiện lỗi chỉ cần nhận ra dữ liệu không hợp lệ.",
+        "Sai: sửa lỗi thường cần nhiều thông tin dư thừa hơn.",
+        "Sai: sửa lỗi có thể thực hiện ở tầng Liên kết bằng mã sửa lỗi.",
+        "Sai: bên nhận có thể đệm và xử lý khung."
+      ]
+    },
+    {
+      "number": 15,
+      "source_number": 14,
+      "external_key": "mmt-layer2-review-20261218-q15",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Phát hiện và sửa lỗi",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Nhược điểm chính của kiểm tra chẵn lẻ một bit (parity check) là gì?",
+      "options": [
+        "Không phát hiện được bất kỳ lỗi đơn bit nào trong đơn vị dữ liệu đã truyền.",
+        "Không phát hiện được khi số bit bị lỗi là số chẵn.",
+        "Luôn sửa nhầm một bit đúng thành bit sai khi khung nhận được có lỗi.",
+        "Chỉ hoạt động khi dữ liệu gốc có đúng 8 bit và không có bit đệm."
+      ],
+      "answer": "Không phát hiện được khi số bit bị lỗi là số chẵn.",
+      "question_highlight": "Nhược điểm chính của kiểm tra chẵn lẻ một bit (parity check) là gì?",
+      "option_hints": [
+        "Sai: parity phát hiện tốt lỗi một bit.",
+        "Đúng: parity chỉ phát hiện chắc chắn lỗi có số bit đảo là số lẻ; số chẵn bit đảo giữ nguyên tính chẵn/lẻ.",
+        "Sai: parity đơn giản chỉ phát hiện, không tự sửa.",
+        "Sai: parity áp dụng cho nhiều độ dài dữ liệu."
+      ]
+    },
+    {
+      "number": 16,
+      "source_number": 15,
+      "external_key": "mmt-layer2-review-20261218-q16",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "CRC và checksum",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Phương pháp phát hiện lỗi nào thường được dùng ở tầng Mạng và tầng Giao vận?",
+      "options": [
+        "Mã vòng CRC (Cyclic Redundancy Check).",
+        "Tổng kiểm tra Checksum.",
+        "Nhồi bit Bit Stuffing trong đóng khung hướng bit.",
+        "Thăm dò Polling trong truy cập có điều khiển."
+      ],
+      "answer": "Tổng kiểm tra Checksum.",
+      "question_highlight": "Phương pháp phát hiện lỗi nào thường được dùng ở tầng Mạng và tầng Giao vận?",
+      "option_hints": [
+        "Sai: CRC thường dùng ở tầng Liên kết dữ liệu.",
+        "Đúng: IP/TCP/UDP dùng dạng checksum để kiểm tra lỗi.",
+        "Sai: nhồi bit dùng để tránh trùng cờ đóng khung.",
+        "Sai: polling là phương pháp đa truy nhập có điều khiển."
+      ]
+    },
+    {
+      "number": 17,
+      "source_number": 16,
+      "external_key": "mmt-layer2-review-20261218-q17",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Phát hiện và sửa lỗi",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Khoảng cách Hamming giữa hai từ mã cùng độ dài được định nghĩa thế nào?",
+      "options": [
+        "Tổng số bit 1 trong cả hai từ mã.",
+        "Số vị trí bit mà hai từ mã có giá trị khác nhau.",
+        "Hiệu độ dài giữa từ mã dài hơn và từ mã ngắn hơn.",
+        "Số bit kiểm tra được thêm vào dữ liệu gốc."
+      ],
+      "answer": "Số vị trí bit mà hai từ mã có giá trị khác nhau.",
+      "question_highlight": "Khoảng cách Hamming giữa hai từ mã cùng độ dài được định nghĩa thế nào?",
+      "option_hints": [
+        "Sai: tổng số bit 1 là trọng số cộng dồn, không phải khoảng cách.",
+        "Đúng: đếm các vị trí tương ứng có bit khác nhau.",
+        "Sai: hai từ mã được so sánh có cùng độ dài.",
+        "Sai: số bit kiểm tra là phần dư thừa của mã."
+      ]
+    },
+    {
+      "number": 18,
+      "source_number": 17,
+      "external_key": "mmt-layer2-review-20261218-q18",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "CRC và checksum",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Khi kiểm tra khung bằng CRC, điều kiện nào khiến bên nhận chấp nhận khung là không phát hiện lỗi?",
+      "options": [
+        "Phần dư syndrome khi chia khung nhận được cho đa thức sinh bằng 0.",
+        "Phần dư syndrome bằng đúng chuỗi dữ liệu gốc mà bên gửi đã truyền đi ban đầu.",
+        "Đa thức sinh được chọn có bậc bằng 0 và không tạo bit kiểm tra.",
+        "Khung nhận được không chứa bất kỳ bit 1 nào trong toàn bộ chuỗi bit."
+      ],
+      "answer": "Phần dư syndrome khi chia khung nhận được cho đa thức sinh bằng 0.",
+      "question_highlight": "Khi kiểm tra khung bằng CRC, điều kiện nào khiến bên nhận chấp nhận khung là không phát hiện lỗi?",
+      "option_hints": [
+        "Đúng: syndrome bằng 0 nghĩa là khung nhận được chia hết cho đa thức sinh.",
+        "Sai: syndrome là phần dư, không phải dữ liệu gốc.",
+        "Sai: đa thức sinh bậc 0 không tạo bit kiểm tra hữu ích.",
+        "Sai: khung hợp lệ vẫn có thể chứa nhiều bit 1."
+      ]
+    },
+    {
+      "number": 19,
+      "source_number": 18,
+      "external_key": "mmt-layer2-review-20261218-q19",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "CRC và checksum",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Đa thức sinh CRC có bậc r thì tạo bao nhiêu bit kiểm tra và đảm bảo phát hiện lỗi cụm tới độ dài nào?",
+      "options": [
+        "r bit kiểm tra; mọi lỗi cụm có độ dài không vượt quá r.",
+        "r + 1 bit kiểm tra; mọi lỗi cụm có độ dài đúng bằng r + 1 bit.",
+        "1 bit kiểm tra; mọi lỗi cụm có độ dài bất kỳ trong khung dữ liệu.",
+        "2r bit kiểm tra; chỉ các lỗi cụm dài hơn 2r bit mới được phát hiện."
+      ],
+      "answer": "r bit kiểm tra; mọi lỗi cụm có độ dài không vượt quá r.",
+      "question_highlight": "Đa thức sinh CRC có bậc r thì tạo bao nhiêu bit kiểm tra và đảm bảo phát hiện lỗi cụm tới độ dài nào?",
+      "option_hints": [
+        "Đúng: bậc r cho r bit FCS và đảm bảo phát hiện mọi burst có độ dài ≤ r.",
+        "Sai: số bit kiểm tra bằng bậc của đa thức sinh.",
+        "Sai: một bit parity không đảm bảo phát hiện mọi burst.",
+        "Sai: không cần 2r bit và bảo đảm không chỉ áp dụng cho burst dài hơn."
+      ]
+    },
+    {
+      "number": 20,
+      "source_number": 19,
+      "external_key": "mmt-layer2-review-20261218-q20",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Phát hiện và sửa lỗi",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Dữ liệu 7 bit là 1010101. Nếu thêm một bit parity ở cuối, cặp bit parity cho kiểm tra chẵn và kiểm tra lẻ lần lượt là gì?",
+      "options": [
+        "Chẵn: 1; lẻ: 0.",
+        "Chẵn: 0; lẻ: 1.",
+        "Chẵn: 0; lẻ: 0.",
+        "Chẵn: 1; lẻ: 1."
+      ],
+      "answer": "Chẵn: 0; lẻ: 1.",
+      "question_highlight": "Dữ liệu 7 bit là 1010101. Nếu thêm một bit parity ở cuối, cặp bit parity cho kiểm tra chẵn và kiểm tra lẻ lần lượt là gì?",
+      "option_hints": [
+        "Sai: dữ liệu đã có 4 bit 1, là số chẵn.",
+        "Đúng: kiểm tra chẵn thêm 0 để giữ tổng 4 bit 1; kiểm tra lẻ thêm 1 để tổng thành 5 bit 1.",
+        "Sai: kiểm tra lẻ cần tổng số bit 1 là số lẻ.",
+        "Sai: kiểm tra chẵn cần tổng số bit 1 là số chẵn."
+      ]
+    },
+    {
+      "number": 21,
+      "source_number": 19,
+      "external_key": "mmt-layer2-review-20261218-q21",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Phát hiện và sửa lỗi",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Bộ mã gồm {00000, 01011, 10101, 11110}. Khoảng cách Hamming tối thiểu và số bit lỗi tối đa đảm bảo phát hiện được là bao nhiêu?",
+      "options": [
+        "dmin = 2; phát hiện tối đa 1 bit lỗi.",
+        "dmin = 3; phát hiện tối đa 2 bit lỗi.",
+        "dmin = 4; phát hiện tối đa 3 bit lỗi.",
+        "dmin = 5; phát hiện tối đa 4 bit lỗi."
+      ],
+      "answer": "dmin = 3; phát hiện tối đa 2 bit lỗi.",
+      "question_highlight": "Bộ mã gồm {00000, 01011, 10101, 11110}. Khoảng cách Hamming tối thiểu và số bit lỗi tối đa đảm bảo phát hiện được là bao nhiêu?",
+      "option_hints": [
+        "Sai: khoảng cách nhỏ nhất giữa các cặp từ mã là 3.",
+        "Đúng: dmin = 3 nên đảm bảo phát hiện tối đa dmin − 1 = 2 bit lỗi.",
+        "Sai: có cặp từ mã chỉ khác nhau ở 3 vị trí.",
+        "Sai: độ dài từ mã là 5 nhưng dmin không bằng 5."
+      ]
+    },
+    {
+      "number": 22,
+      "source_number": 19,
+      "external_key": "mmt-layer2-review-20261218-q22",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "CRC và checksum",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Dữ liệu là 1101, đa thức sinh CRC là 1011. Từ mã CRC gửi đi là chuỗi nào?",
+      "options": [
+        "1101001.",
+        "1101110.",
+        "1101000.",
+        "1101011."
+      ],
+      "answer": "1101001.",
+      "question_highlight": "Dữ liệu là 1101, đa thức sinh CRC là 1011. Từ mã CRC gửi đi là chuỗi nào?",
+      "option_hints": [
+        "Đúng: thêm 000 vào dữ liệu, chia modulo-2 cho 1011 được phần dư 001; thay vào cuối được 1101001.",
+        "Sai: 110 là phần dư của một dữ liệu khác.",
+        "Sai: 000 là phần đệm trước khi chia, chưa phải FCS.",
+        "Sai: phần dư đúng là 001, không phải 011."
+      ]
+    },
+    {
+      "number": 23,
+      "source_number": 19,
+      "external_key": "mmt-layer2-review-20261218-q23",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "CRC và checksum",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Bên nhận thu được 1101001 và dùng đa thức sinh CRC 1011 để kiểm tra. Kết luận đúng là gì?",
+      "options": [
+        "Khung bị lỗi vì phần dư bằng 001.",
+        "Khung được chấp nhận vì phần dư bằng 000.",
+        "Khung bị lỗi vì phần dư bằng 101.",
+        "Không thể kiểm tra vì khung ngắn hơn đa thức sinh."
+      ],
+      "answer": "Khung được chấp nhận vì phần dư bằng 000.",
+      "question_highlight": "Bên nhận thu được 1101001 và dùng đa thức sinh CRC 1011 để kiểm tra. Kết luận đúng là gì?",
+      "option_hints": [
+        "Sai: chia 1101001 cho 1011 cho phần dư 000.",
+        "Đúng: syndrome bằng 000 nên không phát hiện lỗi.",
+        "Sai: phần dư tính được không phải 101.",
+        "Sai: khung dài 7 bit, dài hơn đa thức sinh 4 bit."
+      ]
+    },
+    {
+      "number": 24,
+      "source_number": 20,
+      "external_key": "mmt-layer2-review-20261218-q24",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "CRC và checksum",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Vì sao đa thức sinh x³ + 1 (1001) phát hiện lỗi hai bit kém hơn x³ + x + 1 (1011), dù cùng tạo 3 bit kiểm tra?",
+      "options": [
+        "Vì đa thức 1001 không tạo đủ 3 bit kiểm tra như đa thức 1011 trong cùng điều kiện.",
+        "Vì x^(3k) + 1 chia hết cho x³ + 1, nên một số lỗi hai bit cách nhau bội số của 3 bị bỏ sót.",
+        "Vì đa thức 1011 dùng cơ chế checksum còn đa thức 1001 dùng kiểm tra chẵn lẻ parity.",
+        "Vì đa thức 1001 chỉ áp dụng được cho dữ liệu gốc có đúng 3 bit thông tin."
+      ],
+      "answer": "Vì x^(3k) + 1 chia hết cho x³ + 1, nên một số lỗi hai bit cách nhau bội số của 3 bị bỏ sót.",
+      "question_highlight": "Vì sao đa thức sinh x³ + 1 (1001) phát hiện lỗi hai bit kém hơn x³ + x + 1 (1011), dù cùng tạo 3 bit kiểm tra?",
+      "option_hints": [
+        "Sai: cả hai đa thức đều bậc 3 nên đều tạo 3 bit kiểm tra.",
+        "Đúng: lỗi hai bit cách nhau 3, 6, 9... vị trí có thể tạo đa thức lỗi chia hết cho x³ + 1.",
+        "Sai: cả hai đều là đa thức sinh CRC.",
+        "Sai: CRC áp dụng cho nhiều độ dài dữ liệu."
+      ]
+    },
+    {
+      "number": 25,
+      "source_number": 21,
+      "external_key": "mmt-layer2-review-20261218-q25",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đóng khung và nhồi bit/byte",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Vì sao nên chia dữ liệu thành nhiều khung nhỏ thay vì đóng gói tất cả trong một khung rất lớn?",
+      "options": [
+        "Khi có lỗi, chỉ phải truyền lại khung nhỏ bị lỗi thay vì toàn bộ dữ liệu.",
+        "Khung nhỏ không cần địa chỉ MAC nguồn và địa chỉ MAC đích trong phần đầu khung.",
+        "Khung nhỏ tự động bỏ qua mọi cơ chế kiểm soát lỗi ở tầng Liên kết dữ liệu.",
+        "Khung nhỏ luôn đi qua bộ định tuyến mà không cần bóc tách và đóng gói lại."
+      ],
+      "answer": "Khi có lỗi, chỉ phải truyền lại khung nhỏ bị lỗi thay vì toàn bộ dữ liệu.",
+      "question_highlight": "Vì sao nên chia dữ liệu thành nhiều khung nhỏ thay vì đóng gói tất cả trong một khung rất lớn?",
+      "option_hints": [
+        "Đúng: chia nhỏ giới hạn lượng dữ liệu phải gửi lại khi một phần bị hỏng.",
+        "Sai: khung vẫn cần địa chỉ để giao đúng nút.",
+        "Sai: khung nhỏ vẫn cần phát hiện lỗi.",
+        "Sai: router vẫn đóng gói lại theo từng chặng."
+      ]
+    },
+    {
+      "number": 26,
+      "source_number": 22,
+      "external_key": "mmt-layer2-review-20261218-q26",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đóng khung và nhồi bit/byte",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong đóng khung hướng ký tự, khi dữ liệu chứa byte trùng ký tự cờ FLAG, bên gửi dùng kỹ thuật nào?",
+      "options": [
+        "Chèn thêm byte ESC ngay trước byte dữ liệu trùng FLAG.",
+        "Xóa byte dữ liệu trùng với ký tự cờ FLAG khỏi nội dung khung trước khi gửi.",
+        "Đổi toàn bộ dữ liệu người dùng thành địa chỉ IP của máy đích cuối cùng.",
+        "Gửi lại khung cho tới khi dữ liệu không còn FLAG."
+      ],
+      "answer": "Chèn thêm byte ESC ngay trước byte dữ liệu trùng FLAG.",
+      "question_highlight": "Trong đóng khung hướng ký tự, khi dữ liệu chứa byte trùng ký tự cờ FLAG, bên gửi dùng kỹ thuật nào?",
+      "option_hints": [
+        "Đúng: byte stuffing chèn ESC để bên nhận phân biệt FLAG dữ liệu với FLAG ranh giới.",
+        "Sai: xóa byte sẽ làm mất dữ liệu gốc.",
+        "Sai: đổi sang IP không giải quyết trùng cờ.",
+        "Sai: dữ liệu gốc vẫn chứa FLAG dù gửi lại."
+      ]
+    },
+    {
+      "number": 27,
+      "source_number": 23,
+      "external_key": "mmt-layer2-review-20261218-q27",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đóng khung và nhồi bit/byte",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Mẫu cờ đánh dấu đầu và cuối khung trong đóng khung hướng bit là chuỗi nào?",
+      "options": [
+        "01010101.",
+        "01111110.",
+        "11111111.",
+        "00000000."
+      ],
+      "answer": "01111110.",
+      "question_highlight": "Mẫu cờ đánh dấu đầu và cuối khung trong đóng khung hướng bit là chuỗi nào?",
+      "option_hints": [
+        "Sai: mẫu này không có sáu bit 1 liên tiếp ở giữa.",
+        "Đúng: cờ gồm bit 0, sáu bit 1 liên tiếp, rồi bit 0.",
+        "Sai: tám bit 1 không phải cờ chuẩn.",
+        "Sai: tám bit 0 không phải cờ chuẩn."
+      ]
+    },
+    {
+      "number": 28,
+      "source_number": 24,
+      "external_key": "mmt-layer2-review-20261218-q28",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Điều khiển luồng và ARQ",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Theo cơ chế bỏ qua im lặng, khi bên nhận phát hiện khung bị lỗi thì điều gì xảy ra?",
+      "options": [
+        "Bên nhận gửi ngay ACK dương để bên gửi biết khung đã đúng và chuyển khung tiếp theo.",
+        "Bên nhận loại bỏ khung lỗi mà không thông báo; bên gửi truyền lại sau timeout.",
+        "Bên nhận tự sửa mọi lỗi trong khung rồi gửi lại khung đã sửa cho bên gửi.",
+        "Bên nhận đổi địa chỉ MAC đích và chuyển khung đi nơi khác."
+      ],
+      "answer": "Bên nhận loại bỏ khung lỗi mà không thông báo; bên gửi truyền lại sau timeout.",
+      "question_highlight": "Theo cơ chế bỏ qua im lặng, khi bên nhận phát hiện khung bị lỗi thì điều gì xảy ra?",
+      "option_hints": [
+        "Sai: ACK dương chỉ gửi khi nhận đúng.",
+        "Đúng: khung lỗi bị bỏ lặng, bên gửi không nhận ACK nên hết thời gian chờ sẽ gửi lại.",
+        "Sai: bỏ qua im lặng không đồng nghĩa sửa được mọi lỗi.",
+        "Sai: đổi MAC đích không phải cơ chế xử lý lỗi này."
+      ]
+    },
+    {
+      "number": 29,
+      "source_number": 25,
+      "external_key": "mmt-layer2-review-20261218-q29",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Điều khiển luồng và ARQ",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Giao thức đơn giản ở tầng Liên kết dữ liệu cho kênh lý tưởng có đặc điểm nào?",
+      "options": [
+        "Có điều khiển luồng nhưng không có kiểm soát lỗi.",
+        "Không có điều khiển luồng và không có kiểm soát lỗi.",
+        "Có kiểm soát lỗi nhưng không đóng gói dữ liệu thành khung.",
+        "Chỉ gửi dữ liệu sau khi nhận ACK của khung trước."
+      ],
+      "answer": "Không có điều khiển luồng và không có kiểm soát lỗi.",
+      "question_highlight": "Giao thức đơn giản ở tầng Liên kết dữ liệu cho kênh lý tưởng có đặc điểm nào?",
+      "option_hints": [
+        "Sai: giao thức đơn giản giả thiết kênh lý tưởng nên không cần cả hai cơ chế.",
+        "Đúng: nhận dữ liệu, đóng khung và gửi ngay; không chờ ACK, không xử lý lỗi.",
+        "Sai: giao thức vẫn đóng khung dữ liệu.",
+        "Sai: chờ ACK là đặc điểm của Stop-and-Wait."
+      ]
+    },
+    {
+      "number": 30,
+      "source_number": 26,
+      "external_key": "mmt-layer2-review-20261218-q30",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Điều khiển luồng và ARQ",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong giao thức Dừng và Đợi (Stop-and-Wait), bên gửi hoạt động thế nào?",
+      "options": [
+        "Gửi liên tục nhiều khung dữ liệu rồi mới chờ ACK xác nhận của tất cả các khung đó.",
+        "Gửi một khung, dừng chờ ACK, rồi mới gửi khung tiếp theo.",
+        "Chỉ gửi khung dữ liệu khi bên nhận đã gửi một khung dữ liệu theo chiều ngược lại.",
+        "Gửi khung quảng bá tới mọi nút trên mọi liên kết."
+      ],
+      "answer": "Gửi một khung, dừng chờ ACK, rồi mới gửi khung tiếp theo.",
+      "question_highlight": "Trong giao thức Dừng và Đợi (Stop-and-Wait), bên gửi hoạt động thế nào?",
+      "option_hints": [
+        "Sai: gửi nhiều khung chưa ACK là giao thức cửa sổ trượt.",
+        "Đúng: Stop-and-Wait chỉ có tối đa một khung dữ liệu đang chờ xác nhận.",
+        "Sai: ACK có thể là khung điều khiển riêng, không cần dữ liệu ngược.",
+        "Sai: Stop-and-Wait là giao thức điểm-điểm giữa hai nút."
+      ]
+    },
+    {
+      "number": 31,
+      "source_number": 27,
+      "external_key": "mmt-layer2-review-20261218-q31",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đóng khung và nhồi bit/byte",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Quy tắc nhồi bit ở bên gửi và giải nhồi ở bên nhận trong đóng khung hướng bit là gì?",
+      "options": [
+        "Gửi: chèn bit 1 sau năm bit 0 liên tiếp; nhận: xóa bit 1 đã chèn đó.",
+        "Gửi: chèn 0 sau năm bit 1 liên tiếp; nhận: xóa bit 0 chèn sau năm bit 1.",
+        "Gửi: chèn bit 0 sau sáu bit 1 liên tiếp; nhận: giữ nguyên mọi bit 0 trong dữ liệu.",
+        "Gửi: xóa bit 0 sau năm bit 1 liên tiếp; nhận: chèn lại bit 0 đã xóa."
+      ],
+      "answer": "Gửi: chèn 0 sau năm bit 1 liên tiếp; nhận: xóa bit 0 chèn sau năm bit 1.",
+      "question_highlight": "Quy tắc nhồi bit ở bên gửi và giải nhồi ở bên nhận trong đóng khung hướng bit là gì?",
+      "option_hints": [
+        "Sai: quy tắc áp dụng cho chuỗi năm bit 1, không phải năm bit 0.",
+        "Đúng: chèn 0 ngăn dữ liệu tạo mẫu cờ 01111110; bên nhận loại bỏ bit 0 đã chèn.",
+        "Sai: phải chèn trước khi xuất hiện sáu bit 1 liên tiếp.",
+        "Sai: bên gửi chèn thêm, bên nhận loại bỏ."
+      ]
+    },
+    {
+      "number": 32,
+      "source_number": 28,
+      "external_key": "mmt-layer2-review-20261218-q32",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Điều khiển luồng và ARQ",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "scenario_cli",
+      "question": "Trong Stop-and-Wait, khung dữ liệu tới bên nhận an toàn nhưng ACK bị mất. Bên gửi sẽ làm gì sau timeout?",
+      "options": [
+        "Bỏ qua và coi như khung đã được xác nhận.",
+        "Gửi lại khung dữ liệu đó.",
+        "Đổi sang địa chỉ MAC quảng bá rồi gửi khung mới.",
+        "Xóa toàn bộ hàng đợi dữ liệu còn lại."
+      ],
+      "answer": "Gửi lại khung dữ liệu đó.",
+      "question_highlight": "Trong Stop-and-Wait, khung dữ liệu tới bên nhận an toàn nhưng ACK bị mất. Bên gửi sẽ làm gì sau timeout?",
+      "option_hints": [
+        "Sai: bên gửi không biết ACK đã mất hay khung đã mất.",
+        "Đúng: hết thời gian chờ mà không có ACK, bên gửi truyền lại khung; số thứ tự giúp bên nhận nhận ra bản trùng.",
+        "Sai: mất ACK không làm thay đổi địa chỉ đích.",
+        "Sai: hàng đợi còn lại vẫn phải được gửi."
+      ]
+    },
+    {
+      "number": 33,
+      "source_number": 29,
+      "external_key": "mmt-layer2-review-20261218-q33",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Điều khiển luồng và ARQ",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "scenario_cli",
+      "question": "Bộ đệm máy nhận sắp đầy trong khi máy gửi vẫn gửi liên tục. Theo cơ chế điều khiển luồng, máy nhận nên làm gì?",
+      "options": [
+        "Gửi tín hiệu yêu cầu máy gửi tạm dừng hoặc giảm tốc độ gửi.",
+        "Gửi quảng bá toàn bộ dữ liệu đang nằm trong bộ đệm tới mọi máy trong mạng cục bộ.",
+        "Tăng tốc độ gửi dữ liệu của chính nó để bộ đệm nhận đầy nhanh hơn nữa.",
+        "Đổi địa chỉ MAC của máy gửi thành địa chỉ quảng bá."
+      ],
+      "answer": "Gửi tín hiệu yêu cầu máy gửi tạm dừng hoặc giảm tốc độ gửi.",
+      "question_highlight": "Bộ đệm máy nhận sắp đầy trong khi máy gửi vẫn gửi liên tục. Theo cơ chế điều khiển luồng, máy nhận nên làm gì?",
+      "option_hints": [
+        "Đúng: điều khiển luồng yêu cầu bên gửi chậm lại hoặc tạm dừng để tránh tràn bộ đệm.",
+        "Sai: quảng bá dữ liệu đệm không giải quyết quá tải.",
+        "Sai: vấn đề nằm ở tốc độ dữ liệu đến so với khả năng xử lý.",
+        "Sai: đổi MAC không điều tiết tốc độ gửi."
+      ]
+    },
+    {
+      "number": 34,
+      "source_number": 30,
+      "external_key": "mmt-layer2-review-20261218-q34",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đa truy cập kênh truyền",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Ba nhóm giao thức đa truy nhập chính là những nhóm nào?",
+      "options": [
+        "Truy cập ngẫu nhiên, truy cập có điều khiển và kênh hóa.",
+        "Định tuyến tĩnh, định tuyến động và định tuyến mặc định.",
+        "Đóng khung, nhồi bit và kiểm tra chẵn lẻ.",
+        "Đơn hướng, quảng bá và đa hướng."
+      ],
+      "answer": "Truy cập ngẫu nhiên, truy cập có điều khiển và kênh hóa.",
+      "question_highlight": "Ba nhóm giao thức đa truy nhập chính là những nhóm nào?",
+      "option_hints": [
+        "Đúng: ba nhóm là random access, controlled access và channelization.",
+        "Sai: đây là các cách cấu hình/học tuyến ở tầng Mạng.",
+        "Sai: đây là kỹ thuật đóng khung và phát hiện lỗi.",
+        "Sai: đây là kiểu gửi địa chỉ, không phải nhóm đa truy nhập."
+      ]
+    },
+    {
+      "number": 35,
+      "source_number": 31,
+      "external_key": "mmt-layer2-review-20261218-q35",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đa truy cập kênh truyền",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Đặc điểm cốt lõi của phương pháp truy cập ngẫu nhiên là gì?",
+      "options": [
+        "Một trạm trung tâm luôn cấp quyền phát lần lượt cho từng trạm trong mạng cục bộ.",
+        "Không trạm nào có ưu tiên cố định; các trạm cạnh tranh quyền dùng kênh.",
+        "Mỗi trạm được cấp một dải tần riêng cố định và không bao giờ phải cạnh tranh kênh.",
+        "Chỉ trạm có địa chỉ MAC nhỏ nhất trong mạng mới được quyền gửi dữ liệu lên kênh."
+      ],
+      "answer": "Không trạm nào có ưu tiên cố định; các trạm cạnh tranh quyền dùng kênh.",
+      "question_highlight": "Đặc điểm cốt lõi của phương pháp truy cập ngẫu nhiên là gì?",
+      "option_hints": [
+        "Sai: cấp quyền tập trung thuộc truy cập có điều khiển.",
+        "Đúng: các trạm tự quyết định gửi và có thể xảy ra xung đột.",
+        "Sai: cấp dải tần riêng là kênh hóa FDMA.",
+        "Sai: địa chỉ MAC không tạo quyền ưu tiên cố định như vậy."
+      ]
+    },
+    {
+      "number": 36,
+      "source_number": 32,
+      "external_key": "mmt-layer2-review-20261218-q36",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đa truy cập kênh truyền",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Nguyên tắc cơ bản của CSMA là gì?",
+      "options": [
+        "Gửi ngay khi có dữ liệu rồi chỉ kiểm tra trạng thái kênh sau khi đã gửi xong khung.",
+        "Nghe kênh trước khi gửi; nếu kênh rảnh mới bắt đầu truyền.",
+        "Chờ trạm trung tâm thăm dò và cấp quyền rồi mới được bắt đầu gửi dữ liệu.",
+        "Chia kênh truyền thành các khe thời gian cố định dành riêng cho từng trạm."
+      ],
+      "answer": "Nghe kênh trước khi gửi; nếu kênh rảnh mới bắt đầu truyền.",
+      "question_highlight": "Nguyên tắc cơ bản của CSMA là gì?",
+      "option_hints": [
+        "Sai: CSMA cảm nhận sóng mang trước khi phát.",
+        "Đúng: carrier sense nghĩa là kiểm tra kênh đang bận hay rảnh trước khi gửi.",
+        "Sai: thăm dò là polling thuộc truy cập có điều khiển.",
+        "Sai: chia khe cố định là TDMA thuộc kênh hóa."
+      ]
+    },
+    {
+      "number": 37,
+      "source_number": 33,
+      "external_key": "mmt-layer2-review-20261218-q37",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đa truy cập kênh truyền",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Phương pháp CSMA nào kiểm tra kênh liên tục và gửi ngay khi kênh vừa rảnh, nên dễ xung đột khi nhiều trạm cùng chờ?",
+      "options": [
+        "Kiên trì với xác suất bằng 1 (1-persistent).",
+        "Không kiên trì (non-persistent), chờ ngẫu nhiên khi kênh bận.",
+        "Kiên trì với xác suất p, trong đó p nhỏ hơn 1.",
+        "Thăm dò vòng tròn (polling) do trạm chính điều khiển."
+      ],
+      "answer": "Kiên trì với xác suất bằng 1 (1-persistent).",
+      "question_highlight": "Phương pháp CSMA nào kiểm tra kênh liên tục và gửi ngay khi kênh vừa rảnh, nên dễ xung đột khi nhiều trạm cùng chờ?",
+      "option_hints": [
+        "Đúng: 1-persistent gửi ngay với xác suất 1 khi kênh rảnh.",
+        "Sai: non-persistent chờ một khoảng ngẫu nhiên nếu kênh bận.",
+        "Sai: p-persistent chỉ gửi với xác suất p trong khe rảnh.",
+        "Sai: polling không phải một biến thể CSMA."
+      ]
+    },
+    {
+      "number": 38,
+      "source_number": 34,
+      "external_key": "mmt-layer2-review-20261218-q38",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đa truy cập kênh truyền",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Khi phát hiện xung đột trong CSMA/CD, trạm phát gửi tín hiệu nào để báo cho các trạm khác?",
+      "options": [
+        "Tín hiệu ACK xác nhận đã nhận đúng.",
+        "Tín hiệu gây nhiễu Jamming signal.",
+        "Gói ARP Reply đơn hướng.",
+        "Khung NAK của phương pháp thăm dò."
+      ],
+      "answer": "Tín hiệu gây nhiễu Jamming signal.",
+      "question_highlight": "Khi phát hiện xung đột trong CSMA/CD, trạm phát gửi tín hiệu nào để báo cho các trạm khác?",
+      "option_hints": [
+        "Sai: ACK dùng để xác nhận nhận đúng, không báo xung đột.",
+        "Đúng: jam signal bảo đảm mọi trạm đều nhận biết xung đột đã xảy ra.",
+        "Sai: ARP Reply dùng phân giải địa chỉ.",
+        "Sai: NAK trong polling báo trạm phụ không có dữ liệu."
+      ]
+    },
+    {
+      "number": 39,
+      "source_number": 35,
+      "external_key": "mmt-layer2-review-20261218-q39",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đa truy cập kênh truyền",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Ba cơ chế chính giúp CSMA/CA tránh và xử lý xung đột là gì?",
+      "options": [
+        "IFS, cửa sổ tranh chấp và ACK.",
+        "CRC, parity và checksum.",
+        "Polling, token passing và reservation.",
+        "FDMA, TDMA và CDMA."
+      ],
+      "answer": "IFS, cửa sổ tranh chấp và ACK.",
+      "question_highlight": "Ba cơ chế chính giúp CSMA/CA tránh và xử lý xung đột là gì?",
+      "option_hints": [
+        "Đúng: chờ IFS, quay lui ngẫu nhiên trong contention window và dùng ACK để xác nhận thành công.",
+        "Sai: đây là các kỹ thuật phát hiện lỗi.",
+        "Sai: đây là các phương pháp truy cập có điều khiển.",
+        "Sai: đây là các kỹ thuật kênh hóa."
+      ]
+    },
+    {
+      "number": 40,
+      "source_number": 36,
+      "external_key": "mmt-layer2-review-20261218-q40",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đa truy cập kênh truyền",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong phương pháp thăm dò Polling, nếu thiết bị phụ được hỏi nhưng không có dữ liệu để gửi, nó phản hồi bằng khung nào?",
+      "options": [
+        "Khung ACK.",
+        "Khung NAK.",
+        "Khung ARP Request.",
+        "Tín hiệu Jamming."
+      ],
+      "answer": "Khung NAK.",
+      "question_highlight": "Trong phương pháp thăm dò Polling, nếu thiết bị phụ được hỏi nhưng không có dữ liệu để gửi, nó phản hồi bằng khung nào?",
+      "option_hints": [
+        "Sai: ACK xác nhận nhận đúng dữ liệu.",
+        "Đúng: NAK báo cho thiết bị chính biết trạm phụ chưa có dữ liệu gửi.",
+        "Sai: ARP dùng phân giải IP sang MAC.",
+        "Sai: jamming dùng trong CSMA/CD khi có xung đột."
+      ]
+    },
+    {
+      "number": 41,
+      "source_number": 37,
+      "external_key": "mmt-layer2-review-20261218-q41",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đa truy cập kênh truyền",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Vì sao CSMA giảm xung đột nhưng không loại bỏ hoàn toàn xung đột?",
+      "options": [
+        "Vì độ trễ lan truyền khiến tín hiệu của một trạm chưa tới trạm khác khi trạm đó nghe kênh.",
+        "Vì địa chỉ MAC quá ngắn nên không đủ để phân biệt các trạm trong cùng một mạng cục bộ.",
+        "Vì mọi khung Ethernet truyền trên kênh dùng chung đều là khung quảng bá tới toàn mạng.",
+        "Vì CSMA không kiểm tra trạng thái kênh truyền trước khi một trạm bắt đầu gửi dữ liệu."
+      ],
+      "answer": "Vì độ trễ lan truyền khiến tín hiệu của một trạm chưa tới trạm khác khi trạm đó nghe kênh.",
+      "question_highlight": "Vì sao CSMA giảm xung đột nhưng không loại bỏ hoàn toàn xung đột?",
+      "option_hints": [
+        "Đúng: hai trạm ở xa nhau có thể cùng thấy kênh rảnh trong khoảng tín hiệu chưa lan tới.",
+        "Sai: MAC 48 bit đủ phân biệt giao diện trong LAN.",
+        "Sai: phần lớn khung là unicast.",
+        "Sai: nghe kênh trước khi gửi chính là nguyên tắc CSMA."
+      ]
+    },
+    {
+      "number": 42,
+      "source_number": 38,
+      "external_key": "mmt-layer2-review-20261218-q42",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đa truy cập kênh truyền",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Khung dài 1000 bit được gửi trên kênh 1 Mbps. Thời gian dễ bị xung đột của ALOHA thuần và ALOHA chia khe lần lượt là bao nhiêu?",
+      "options": [
+        "ALOHA thuần 1 ms; ALOHA chia khe 2 ms.",
+        "ALOHA thuần 2 ms; ALOHA chia khe 1 ms.",
+        "Cả hai đều bằng 0,5 ms.",
+        "Cả hai đều bằng 2 ms."
+      ],
+      "answer": "ALOHA thuần 2 ms; ALOHA chia khe 1 ms.",
+      "question_highlight": "Khung dài 1000 bit được gửi trên kênh 1 Mbps. Thời gian dễ bị xung đột của ALOHA thuần và ALOHA chia khe lần lượt là bao nhiêu?",
+      "option_hints": [
+        "Sai: hai giá trị đã bị đảo ngược.",
+        "Đúng: thời gian truyền khung là 1 ms; vulnerable time của pure ALOHA là 2Tfr = 2 ms, slotted ALOHA là Tfr = 1 ms.",
+        "Sai: thời gian truyền một khung đã là 1 ms.",
+        "Sai: slotted ALOHA giảm vulnerable time xuống còn một thời gian khung."
+      ]
+    },
+    {
+      "number": 43,
+      "source_number": 38,
+      "external_key": "mmt-layer2-review-20261218-q43",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đa truy cập kênh truyền",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "ALOHA thuần truyền khung 1000 bit trên kênh 1 Mbps, hệ thống sinh 2000 khung/giây. Thông lượng S = G·e^(−2G) xấp xỉ bao nhiêu?",
+      "options": [
+        "Khoảng 18,4%.",
+        "Khoảng 36,8%.",
+        "Khoảng 3,7%.",
+        "Khoảng 73,6%."
+      ],
+      "answer": "Khoảng 3,7%.",
+      "question_highlight": "ALOHA thuần truyền khung 1000 bit trên kênh 1 Mbps, hệ thống sinh 2000 khung/giây. Thông lượng S = G·e^(−2G) xấp xỉ bao nhiêu?",
+      "option_hints": [
+        "Sai: 18,4% là thông lượng cực đại của pure ALOHA tại G = 0,5.",
+        "Sai: 36,8% là cực đại của slotted ALOHA tại G = 1.",
+        "Đúng: Tfr = 1 ms nên G = 2000 × 0,001 = 2; S = 2e^(−4) ≈ 0,037 = 3,7%.",
+        "Sai: giá trị này vượt xa giới hạn thông lượng của pure ALOHA."
+      ]
+    },
+    {
+      "number": 44,
+      "source_number": 39,
+      "external_key": "mmt-layer2-review-20261218-q44",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đa truy cập kênh truyền",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một trạm dùng CSMA kiên trì với xác suất p = 0,2. Khi thấy kênh rảnh, trạm hành động thế nào?",
+      "options": [
+        "Gửi chắc chắn ngay và không chờ khe tiếp theo.",
+        "Gửi với xác suất 0,2; chờ khe tiếp theo với xác suất 0,8.",
+        "Gửi với xác suất 0,8; chờ khe tiếp theo với xác suất 0,2.",
+        "Không gửi cho tới khi nhận được token."
+      ],
+      "answer": "Gửi với xác suất 0,2; chờ khe tiếp theo với xác suất 0,8.",
+      "question_highlight": "Một trạm dùng CSMA kiên trì với xác suất p = 0,2. Khi thấy kênh rảnh, trạm hành động thế nào?",
+      "option_hints": [
+        "Sai: gửi chắc chắn là 1-persistent.",
+        "Đúng: p-persistent gửi với xác suất p và trì hoãn với xác suất 1 − p.",
+        "Sai: hai xác suất đã bị đảo ngược.",
+        "Sai: token thuộc truy cập có điều khiển."
+      ]
+    },
+    {
+      "number": 45,
+      "source_number": 40,
+      "external_key": "mmt-layer2-review-20261218-q45",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đa truy cập kênh truyền",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Vì sao CSMA/CA cần ACK từ trạm đích, còn CSMA/CD trên mạng có dây thường không cần ACK ở tầng liên kết?",
+      "options": [
+        "Vì CSMA/CA không dùng địa chỉ MAC đích trong khung dữ liệu không dây.",
+        "Vì trạm không dây khó tự phát hiện xung đột do tín hiệu phản hồi suy hao; trạm có dây có thể phát hiện xung đột khi phát.",
+        "Vì CSMA/CD trên mạng có dây không bao giờ xảy ra xung đột giữa các trạm.",
+        "Vì ACK chỉ dùng để phân giải địa chỉ IP của máy đích sang địa chỉ MAC."
+      ],
+      "answer": "Vì trạm không dây khó tự phát hiện xung đột do tín hiệu phản hồi suy hao; trạm có dây có thể phát hiện xung đột khi phát.",
+      "question_highlight": "Vì sao CSMA/CA cần ACK từ trạm đích, còn CSMA/CD trên mạng có dây thường không cần ACK ở tầng liên kết?",
+      "option_hints": [
+        "Sai: khung 802.11 vẫn có địa chỉ đích.",
+        "Đúng: bên phát không dây khó nghe va chạm trong lúc phát nên cần ACK để biết khung đã tới; Ethernet bán song công có thể phát hiện xung đột trực tiếp.",
+        "Sai: CSMA/CD vẫn có xung đột và phải xử lý backoff.",
+        "Sai: phân giải IP sang MAC là ARP."
+      ]
+    },
+    {
+      "number": 46,
+      "source_number": 41,
+      "external_key": "mmt-layer2-review-20261218-q46",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Ethernet và địa chỉ MAC",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Ethernet cung cấp loại dịch vụ nào ở tầng Liên kết dữ liệu?",
+      "options": [
+        "Có kết nối và tin cậy, luôn xác nhận từng khung.",
+        "Không kết nối và không tin cậy.",
+        "Có kết nối nhưng không dùng địa chỉ MAC.",
+        "Không kết nối nhưng đảm bảo mọi khung đều tới đúng thứ tự."
+      ],
+      "answer": "Không kết nối và không tin cậy.",
+      "question_highlight": "Ethernet cung cấp loại dịch vụ nào ở tầng Liên kết dữ liệu?",
+      "option_hints": [
+        "Sai: Ethernet không thiết lập kết nối và không ACK từng khung dữ liệu.",
+        "Đúng: Ethernet gửi khung không cần bắt tay trước và không đảm bảo giao thành công ở tầng 2.",
+        "Sai: Ethernet dùng địa chỉ MAC.",
+        "Sai: tính tin cậy và thứ tự thường do tầng trên như TCP đảm bảo."
+      ]
+    },
+    {
+      "number": 47,
+      "source_number": 42,
+      "external_key": "mmt-layer2-review-20261218-q47",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Ethernet và địa chỉ MAC",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trường Type trong khung Ethernet cho biết điều gì?",
+      "options": [
+        "Giao thức tầng trên của dữ liệu được đóng gói, ví dụ IP hay ARP.",
+        "Số lần khung đã bị truyền lại do xung đột trên kênh truyền dùng chung.",
+        "Địa chỉ IP của bộ định tuyến kế tiếp trên đường đi tới máy đích.",
+        "Thời gian còn lại trước khi khung dữ liệu hết hạn và bị loại bỏ."
+      ],
+      "answer": "Giao thức tầng trên của dữ liệu được đóng gói, ví dụ IP hay ARP.",
+      "question_highlight": "Trường Type trong khung Ethernet cho biết điều gì?",
+      "option_hints": [
+        "Đúng: Type/EtherType giúp bên nhận chuyển payload cho đúng giao thức tầng trên.",
+        "Sai: số lần truyền lại không nằm trong trường Type.",
+        "Sai: IP router kế tiếp không phải nội dung của Type.",
+        "Sai: thời gian sống TTL thuộc header IP."
+      ]
+    },
+    {
+      "number": 48,
+      "source_number": 43,
+      "external_key": "mmt-layer2-review-20261218-q48",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Ethernet và địa chỉ MAC",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Trường dữ liệu (payload) của khung Ethernet chuẩn có độ dài tối thiểu và tối đa là bao nhiêu?",
+      "options": [
+        "Tối thiểu 42 byte; tối đa 1518 byte.",
+        "Tối thiểu 46 byte; tối đa 1500 byte.",
+        "Tối thiểu 64 byte; tối đa 1518 byte.",
+        "Tối thiểu 46 byte; tối đa 9000 byte."
+      ],
+      "answer": "Tối thiểu 46 byte; tối đa 1500 byte.",
+      "question_highlight": "Trường dữ liệu (payload) của khung Ethernet chuẩn có độ dài tối thiểu và tối đa là bao nhiêu?",
+      "option_hints": [
+        "Sai: 42 byte dữ liệu cần thêm padding để đạt mức tối thiểu.",
+        "Đúng: payload Ethernet chuẩn dài từ 46 đến 1500 byte.",
+        "Sai: 64 byte là độ dài khung tối thiểu tính cả header và FCS, không phải payload tối thiểu.",
+        "Sai: 9000 byte thuộc jumbo frame, không phải Ethernet chuẩn đang xét."
+      ]
+    },
+    {
+      "number": 49,
+      "source_number": 44,
+      "external_key": "mmt-layer2-review-20261218-q49",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Ethernet và địa chỉ MAC",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Địa chỉ nguồn trong khung Ethernet thuộc loại địa chỉ nào?",
+      "options": [
+        "Unicast, chỉ một giao diện cụ thể phát khung.",
+        "Multicast, chỉ một nhóm giao diện nhận khung.",
+        "Broadcast, chỉ mọi giao diện trong LAN.",
+        "Anycast, chỉ giao diện gần nhất trong một nhóm."
+      ],
+      "answer": "Unicast, chỉ một giao diện cụ thể phát khung.",
+      "question_highlight": "Địa chỉ nguồn trong khung Ethernet thuộc loại địa chỉ nào?",
+      "option_hints": [
+        "Đúng: MAC nguồn luôn là địa chỉ unicast của giao diện đã phát khung.",
+        "Sai: multicast dùng cho địa chỉ đích nhóm.",
+        "Sai: broadcast dùng cho địa chỉ đích toàn mạng cục bộ.",
+        "Sai: anycast là khái niệm địa chỉ IP, không phải MAC nguồn Ethernet."
+      ]
+    },
+    {
+      "number": 50,
+      "source_number": 45,
+      "external_key": "mmt-layer2-review-20261218-q50",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Ethernet và địa chỉ MAC",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Địa chỉ quảng bá Broadcast trong Ethernet là địa chỉ nào?",
+      "options": [
+        "00:00:00:00:00:00.",
+        "FF:FF:FF:FF:FF:FF.",
+        "01:00:5E:00:00:01.",
+        "FE:80:00:00:00:01."
+      ],
+      "answer": "FF:FF:FF:FF:FF:FF.",
+      "question_highlight": "Địa chỉ quảng bá Broadcast trong Ethernet là địa chỉ nào?",
+      "option_hints": [
+        "Sai: địa chỉ toàn 0 không phải broadcast Ethernet.",
+        "Đúng: cả 48 bit của địa chỉ broadcast đều bằng 1.",
+        "Sai: đây là dạng MAC multicast cho IPv4.",
+        "Sai: đây là dạng địa chỉ IPv6 link-local, không phải MAC broadcast."
+      ]
+    },
+    {
+      "number": 51,
+      "source_number": 46,
+      "external_key": "mmt-layer2-review-20261218-q51",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Ethernet và địa chỉ MAC",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Để phân biệt MAC đích là unicast hay multicast, cần xét bit nào?",
+      "options": [
+        "Bit có trọng số thấp nhất của byte đầu tiên.",
+        "Bit có trọng số cao nhất của byte cuối cùng.",
+        "Bit đầu tiên của trường Type.",
+        "Bit cuối cùng của trường FCS."
+      ],
+      "answer": "Bit có trọng số thấp nhất của byte đầu tiên.",
+      "question_highlight": "Để phân biệt MAC đích là unicast hay multicast, cần xét bit nào?",
+      "option_hints": [
+        "Đúng: bit I/G là bit thấp nhất của byte đầu; 0 là unicast, 1 là multicast/broadcast.",
+        "Sai: byte cuối không quyết định loại địa chỉ đích.",
+        "Sai: Type cho biết giao thức tầng trên.",
+        "Sai: FCS dùng kiểm tra lỗi."
+      ]
+    },
+    {
+      "number": 52,
+      "source_number": 47,
+      "external_key": "mmt-layer2-review-20261218-q52",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "WLAN và VLAN",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong WLAN, hiện tượng máy thu nhận nhiều bản sao tín hiệu ở các pha khác nhau do sóng phản xạ được gọi là gì?",
+      "options": [
+        "Truyền đa đường (Multipath).",
+        "Thăm dò (Polling).",
+        "Kênh hóa (Channelization).",
+        "Bỏ qua im lặng (Silent discard)."
+      ],
+      "answer": "Truyền đa đường (Multipath).",
+      "question_highlight": "Trong WLAN, hiện tượng máy thu nhận nhiều bản sao tín hiệu ở các pha khác nhau do sóng phản xạ được gọi là gì?",
+      "option_hints": [
+        "Đúng: tín hiệu đi theo nhiều đường phản xạ tới máy thu với độ trễ và pha khác nhau.",
+        "Sai: polling là phương pháp truy cập có điều khiển.",
+        "Sai: kênh hóa là chia tài nguyên kênh truyền.",
+        "Sai: bỏ qua im lặng là cách xử lý khung lỗi."
+      ]
+    },
+    {
+      "number": 53,
+      "source_number": 48,
+      "external_key": "mmt-layer2-review-20261218-q53",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "WLAN và VLAN",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Thiết bị nào kết nối WLAN với mạng có dây hoặc một mạng khác?",
+      "options": [
+        "Điểm truy cập Access Point (AP).",
+        "Bộ lặp Repeater của Ethernet có dây.",
+        "Máy chủ DHCP.",
+        "Cổng console của switch."
+      ],
+      "answer": "Điểm truy cập Access Point (AP).",
+      "question_highlight": "Thiết bị nào kết nối WLAN với mạng có dây hoặc một mạng khác?",
+      "option_hints": [
+        "Đúng: AP là cầu nối giữa các trạm không dây và hệ thống phân phối/mạng có dây.",
+        "Sai: repeater có dây không làm điểm truy cập WLAN.",
+        "Sai: DHCP cấp cấu hình IP, không kết nối vật lý WLAN.",
+        "Sai: cổng console dùng quản trị thiết bị."
+      ]
+    },
+    {
+      "number": 54,
+      "source_number": 49,
+      "external_key": "mmt-layer2-review-20261218-q54",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "WLAN và VLAN",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "VLAN là gì?",
+      "options": [
+        "Một mạng LAN logic cấu hình bằng phần mềm, không phụ thuộc vị trí vật lý của thiết bị.",
+        "Một loại cáp xoắn đôi đặc biệt chỉ dùng riêng cho các máy của phòng kế toán.",
+        "Một giao thức phân giải địa chỉ IP của máy đích sang địa chỉ MAC tương ứng.",
+        "Một phương pháp sửa lỗi bit bằng mã Hamming trong tầng Liên kết dữ liệu."
+      ],
+      "answer": "Một mạng LAN logic cấu hình bằng phần mềm, không phụ thuộc vị trí vật lý của thiết bị.",
+      "question_highlight": "VLAN là gì?",
+      "option_hints": [
+        "Đúng: VLAN nhóm các cổng/thiết bị thành miền quảng bá logic bằng cấu hình.",
+        "Sai: VLAN không phải loại cáp.",
+        "Sai: phân giải IP sang MAC là ARP.",
+        "Sai: mã Hamming thuộc kiểm soát lỗi."
+      ]
+    },
+    {
+      "number": 55,
+      "source_number": 50,
+      "external_key": "mmt-layer2-review-20261218-q55",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Ethernet và địa chỉ MAC",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Địa chỉ MAC 23:5A:10:2B:3C:4D thuộc loại nào?",
+      "options": [
+        "Unicast, vì byte đầu tiên của địa chỉ là một số lẻ trong hệ thập lục phân.",
+        "Multicast, vì bit thấp nhất của byte đầu tiên bằng 1.",
+        "Broadcast, vì mọi byte trong địa chỉ đều có giá trị khác nhau.",
+        "Không hợp lệ, vì địa chỉ MAC chuẩn chỉ có 5 byte dữ liệu."
+      ],
+      "answer": "Multicast, vì bit thấp nhất của byte đầu tiên bằng 1.",
+      "question_highlight": "Địa chỉ MAC 23:5A:10:2B:3C:4D thuộc loại nào?",
+      "option_hints": [
+        "Sai: byte đầu 0x23 có bit thấp nhất bằng 1 nên không phải unicast.",
+        "Đúng: 0x23 = 00100011, bit I/G bằng 1 nên đây là địa chỉ multicast.",
+        "Sai: broadcast phải là FF:FF:FF:FF:FF:FF.",
+        "Sai: địa chỉ có đủ 6 byte."
+      ]
+    },
+    {
+      "number": 56,
+      "source_number": 51,
+      "external_key": "mmt-layer2-review-20261218-q56",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Ethernet và địa chỉ MAC",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một host Ethernet nhận 42 byte dữ liệu từ tầng trên. Cần thêm bao nhiêu byte đệm vào trường dữ liệu?",
+      "options": [
+        "2 byte.",
+        "4 byte.",
+        "6 byte.",
+        "8 byte."
+      ],
+      "answer": "4 byte.",
+      "question_highlight": "Một host Ethernet nhận 42 byte dữ liệu từ tầng trên. Cần thêm bao nhiêu byte đệm vào trường dữ liệu?",
+      "option_hints": [
+        "Sai: 42 + 2 = 44 byte, chưa đạt payload tối thiểu.",
+        "Đúng: payload tối thiểu là 46 byte nên cần 46 − 42 = 4 byte padding.",
+        "Sai: thêm 6 byte sẽ vượt mức tối thiểu cần thiết.",
+        "Sai: thêm 8 byte không phải lượng đệm tối thiểu."
+      ]
+    },
+    {
+      "number": 57,
+      "source_number": 52,
+      "external_key": "mmt-layer2-review-20261218-q57",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Switch và chuyển mạch LAN",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một switch nối 4 máy tính, mỗi máy ở một cổng riêng và không chia VLAN. Mô hình có bao nhiêu miền xung đột và miền quảng bá?",
+      "options": [
+        "1 miền xung đột và 4 miền quảng bá.",
+        "4 miền xung đột và 1 miền quảng bá.",
+        "4 miền xung đột và 4 miền quảng bá.",
+        "1 miền xung đột và 1 miền quảng bá."
+      ],
+      "answer": "4 miền xung đột và 1 miền quảng bá.",
+      "question_highlight": "Một switch nối 4 máy tính, mỗi máy ở một cổng riêng và không chia VLAN. Mô hình có bao nhiêu miền xung đột và miền quảng bá?",
+      "option_hints": [
+        "Sai: mỗi cổng switch là một miền xung đột riêng; broadcast vẫn lan toàn LAN.",
+        "Đúng: 4 cổng tạo 4 miền xung đột, nhưng không chia VLAN nên chỉ có 1 miền quảng bá.",
+        "Sai: switch không tự tạo 4 miền quảng bá nếu không có VLAN/router.",
+        "Sai: đó là mô hình hub dùng chung một miền xung đột."
+      ]
+    },
+    {
+      "number": 58,
+      "source_number": 53,
+      "external_key": "mmt-layer2-review-20261218-q58",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Switch và chuyển mạch LAN",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "scenario_cli",
+      "question": "Bảng MAC của switch đã có A ở cổng 1 và B ở cổng 2. A gửi khung có MAC đích FF:FF:FF:FF:FF:FF. Switch xử lý thế nào?",
+      "options": [
+        "Chỉ chuyển khung ra cổng 2 vì B đã có trong bảng MAC.",
+        "Chuyển khung ra mọi cổng còn lại trừ cổng 1.",
+        "Loại bỏ khung vì địa chỉ đích không thuộc riêng máy nào.",
+        "Gửi khung ngược lại duy nhất cổng 1."
+      ],
+      "answer": "Chuyển khung ra mọi cổng còn lại trừ cổng 1.",
+      "question_highlight": "Bảng MAC của switch đã có A ở cổng 1 và B ở cổng 2. A gửi khung có MAC đích FF:FF:FF:FF:FF:FF. Switch xử lý thế nào?",
+      "option_hints": [
+        "Sai: broadcast không chỉ gửi cho một máy đã biết.",
+        "Đúng: khung broadcast được flood ra mọi cổng trong cùng miền quảng bá trừ cổng nhận vào.",
+        "Sai: FF:FF:FF:FF:FF:FF là địa chỉ broadcast hợp lệ.",
+        "Sai: switch không gửi broadcast ngược lại cổng nguồn."
+      ]
+    },
+    {
+      "number": 59,
+      "source_number": 54,
+      "external_key": "mmt-layer2-review-20261218-q59",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "WLAN và VLAN",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "scenario_cli",
+      "question": "Máy của phòng Kế toán nằm ở hai tầng, mỗi tầng dùng một switch. Muốn chúng thuộc cùng một nhóm và miền quảng bá riêng mà không đi lại dây, giải pháp phù hợp là gì?",
+      "options": [
+        "Cấu hình VLAN cho các máy phòng Kế toán trên các switch.",
+        "Đổi mọi máy của phòng Kế toán sang cùng một địa chỉ MAC unicast.",
+        "Tắt switch ở một trong hai tầng để giảm số miền quảng bá trong mạng.",
+        "Dùng gói ARP Request thay cho mọi khung dữ liệu của phòng Kế toán."
+      ],
+      "answer": "Cấu hình VLAN cho các máy phòng Kế toán trên các switch.",
+      "question_highlight": "Máy của phòng Kế toán nằm ở hai tầng, mỗi tầng dùng một switch. Muốn chúng thuộc cùng một nhóm và miền quảng bá riêng mà không đi lại dây, giải pháp phù hợp là gì?",
+      "option_hints": [
+        "Đúng: VLAN tạo nhóm logic xuyên qua các switch mà không phụ thuộc vị trí vật lý.",
+        "Sai: các giao diện không được dùng trùng một MAC unicast.",
+        "Sai: tắt switch làm mất kết nối của một tầng.",
+        "Sai: ARP chỉ phân giải địa chỉ, không tạo miền quảng bá riêng."
+      ]
+    }
+  ]
+}
