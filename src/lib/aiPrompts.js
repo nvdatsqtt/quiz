@@ -193,3 +193,158 @@ export function buildAssessmentAnalysisMessages({
     { role: "user", content: userContent },
   ];
 }
+
+/**
+ * Xây dựng mảng `messages` cho AI Gia sư ngay trong màn hình Lý thuyết & Công thức.
+ * @param {Object} params `{ subject, chapter, topicData, history, userMessage }`.
+ * @returns {Array<{role: string, content: string}>}
+ */
+export function buildTheoryTutorMessages({
+  subject = "",
+  chapter = "",
+  topicData = null,
+  history = [],
+  userMessage = "",
+}) {
+  const principles = Array.isArray(topicData?.corePrinciples)
+    ? topicData.corePrinciples.map((p, i) => `${i + 1}. ${stripHtmlForPrompt(p)}`).join("\n")
+    : "";
+  const traps = Array.isArray(topicData?.examTraps)
+    ? topicData.examTraps.map((t) => `- ${stripHtmlForPrompt(t)}`).join("\n")
+    : "";
+  const formulas = topicData?.quickFormulas
+    ? stripHtmlForPrompt(topicData.quickFormulas).slice(0, 1500)
+    : "";
+
+  const systemContent = [
+    `Bạn là Gia sư AI chuyên sâu môn ${subject || "Mạng máy tính"} hỗ trợ học viên hiểu sâu phần Lý thuyết.`,
+    "Hãy trả lời ngắn gọn, dễ hiểu, đúng trọng tâm bằng tiếng Việt.",
+    "Dùng cú pháp LaTeX ($...$ cho nội dòng, $$...$$ cho công thức khối) khi viết công thức toán/kỹ thuật.",
+    "Nếu học viên hỏi mở rộng ngoài nội dung có sẵn, hãy giải thích chính xác và gợi ý cách tóm tắt bổ sung vào bài học.",
+    "",
+    "---",
+    `CHƯƠNG: ${chapter || "(không rõ)"}`,
+    `CHUYÊN ĐỀ: ${topicData?.topic || "(không rõ)"}`,
+    topicData?.inheritsFrom ? `KẾ THỪA / DẪN NHẬP:\n${stripHtmlForPrompt(topicData.inheritsFrom)}` : "",
+    principles ? `NGUYÊN LÝ CỐT LÕI:\n${principles}` : "",
+    formulas ? `BẢNG CÔNG THỨC / GHI CHÚ:\n${formulas}` : "",
+    traps ? `BẪY THI THƯỜNG GẶP:\n${traps}` : "",
+  ]
+    .filter((line) => line !== "")
+    .join("\n");
+
+  const safeHistory = Array.isArray(history)
+    ? history
+        .filter(
+          (m) =>
+            m &&
+            (m.role === "user" || m.role === "assistant") &&
+            typeof m.content === "string" &&
+            m.content.trim().length > 0
+        )
+        .slice(-MAX_HISTORY_MESSAGES)
+        .map((m) => ({ role: m.role, content: m.content.trim() }))
+    : [];
+
+  return [
+    { role: "system", content: systemContent },
+    ...safeHistory,
+    { role: "user", content: String(userMessage || "").trim() },
+  ];
+}
+
+/**
+ * Xây dựng prompt yêu cầu AI đề xuất bản chỉnh sửa/bổ sung Lý thuyết dạng JSON có cấu trúc.
+ * @param {Object} params `{ subject, chapter, topicData, instruction, chatContext }`.
+ * @returns {Array<{role: string, content: string}>}
+ */
+export function buildTheoryEditSuggestionMessages({
+  subject = "",
+  chapter = "",
+  topicData = null,
+  instruction = "",
+  chatContext = "",
+}) {
+  const currentJson = JSON.stringify(
+    {
+      inheritsFrom: topicData?.inheritsFrom || "",
+      corePrinciples: Array.isArray(topicData?.corePrinciples) ? topicData.corePrinciples : [],
+      quickFormulas: topicData?.quickFormulas || "",
+      examTraps: Array.isArray(topicData?.examTraps) ? topicData.examTraps : [],
+    },
+    null,
+    2
+  );
+
+  const systemContent = [
+    `Bạn là Biên tập viên học thuật môn ${subject || "Mạng máy tính"}.`,
+    "Nhiệm vụ: dựa trên nội dung lý thuyết hiện tại, yêu cầu của Admin (và ngữ cảnh trao đổi nếu có), hãy đề xuất bản cập nhật lý thuyết chính xác, dễ học bằng tiếng Việt.",
+    "QUAN TRỌNG: Chỉ trả về DUY NHẤT một đối tượng JSON hợp lệ (không giải thích ngoài JSON) theo đúng cấu trúc:",
+    `{
+  "inheritsFrom": "chuỗi dẫn nhập / kế thừa",
+  "corePrinciples": ["ý 1", "ý 2", "..."],
+  "quickFormulas": "chuỗi HTML/KaTeX (giữ nguyên bảng nếu có, dùng $...$ hoặc $$...$$)",
+  "examTraps": ["bẫy 1", "bẫy 2", "..."],
+  "changeSummary": "tóm tắt ngắn gọn 1-2 câu về những điểm đã bổ sung/sửa"
+}`,
+    "Giữ lại đầy đủ kiến thức đúng đã có, chỉ chỉnh sửa hoặc bổ sung phần cần làm rõ hơn.",
+  ].join("\n");
+
+  const userParts = [
+    `Chương: ${chapter || ""}`,
+    `Chuyên đề: ${topicData?.topic || ""}`,
+    `Nội dung hiện tại (JSON):\n${currentJson}`,
+    chatContext ? `Tóm tắt thảo luận gần nhất:\n${String(chatContext).slice(0, 2000)}` : "",
+    instruction
+      ? `Yêu cầu chỉnh sửa của Admin:\n${String(instruction).trim()}`
+      : "Yêu cầu: Rà soát, làm rõ hơn các ý khó hiểu và bổ sung mẹo nhớ/ví dụ ngắn nếu cần.",
+  ].filter(Boolean);
+
+  return [
+    { role: "system", content: systemContent },
+    { role: "user", content: userParts.join("\n\n") },
+  ];
+}
+
+/**
+ * Trích xuất và chuẩn hóa đối tượng JSON đề xuất sửa lý thuyết từ phản hồi AI.
+ * Hỗ trợ cả JSON thuần lẫn JSON được bọc trong khối markdown ```json ... ```.
+ * @param {string} rawText Chuỗi văn bản AI trả về.
+ * @returns {{inheritsFrom: string, corePrinciples: string[], quickFormulas: string, examTraps: string[], changeSummary: string}|null}
+ */
+export function parseTheorySuggestionJson(rawText) {
+  if (!rawText) return null;
+  let text = String(rawText).trim();
+
+  // Gỡ markdown code fence nếu mô hình bọc JSON trong ```json ... ```
+  const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenceMatch) {
+    text = fenceMatch[1].trim();
+  }
+
+  // Fallback lấy đoạn nằm giữa cặp dấu ngoặc nhọn đầu và cuối
+  const firstBrace = text.indexOf("{");
+  const lastBrace = text.lastIndexOf("}");
+  if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) return null;
+
+  try {
+    const parsed = JSON.parse(text.slice(firstBrace, lastBrace + 1));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+
+    const toStringList = (val) =>
+      Array.isArray(val) ? val.map((x) => String(x ?? "").trim()).filter(Boolean) : [];
+
+    return {
+      inheritsFrom: typeof parsed.inheritsFrom === "string" ? parsed.inheritsFrom.trim() : "",
+      corePrinciples: toStringList(parsed.corePrinciples),
+      quickFormulas: typeof parsed.quickFormulas === "string" ? parsed.quickFormulas.trim() : "",
+      examTraps: toStringList(parsed.examTraps),
+      changeSummary:
+        typeof parsed.changeSummary === "string"
+          ? parsed.changeSummary.trim()
+          : "Đã đề xuất cập nhật nội dung lý thuyết.",
+    };
+  } catch {
+    return null;
+  }
+}

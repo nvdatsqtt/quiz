@@ -32,6 +32,12 @@ import {
   makeTopicReadKey,
 } from "@/lib/learningPath";
 import {
+  applyTheoryOverrides,
+  mergeQuickChecksMaps,
+  mergeQuizSessionEntries,
+  mergeReadTopicsMaps,
+} from "@/lib/theorySync";
+import {
   createQuizSessionSnapshot,
   listQuizSessions,
   quizSessionStorageKey,
@@ -80,8 +86,11 @@ const Quiz = ({ params }) => {
   const [orderMode, setOrderMode] = useState("progressive"); // "progressive" | "random"
   const [cumulativeReview, setCumulativeReview] = useState(true); // Pha 20% câu ôn kế thừa khi học từ Chặng 2 trở đi
   const [readTopicsMap, setReadTopicsMap] = useState({}); // Đánh dấu các chuyên đề đã đọc Lý thuyết Bước 1
+  const [quickChecksMap, setQuickChecksMap] = useState({}); // Lựa chọn câu hỏi kiểm tra nhanh đồng bộ đa thiết bị
+  const [theoryOverrides, setTheoryOverrides] = useState([]); // Bản chỉnh sửa Lý thuyết lâu dài từ Turso DB
   const [theoryModalState, setTheoryModalState] = useState({ open: false, chapter: "", topic: "" });
   const [isAiTutorOpen, setIsAiTutorOpen] = useState(false);
+  const sessionSyncTimerRef = useRef(null);
   const [statsLoading, setStatsLoading] = useState(false); // Trạng thái tải thống kê từ database
   const [flaggedQuestions, setFlaggedQuestions] = useState({}); // Đánh dấu câu nghi ngờ khi thi thử
   const [examTimeLeft, setExamTimeLeft] = useState(0); // Số giây còn lại của phiên thi thử
@@ -445,23 +454,95 @@ const Quiz = ({ params }) => {
   }, []);
 
   const decodedSubject = decodeURIComponent(subject || "");
-  const subjectCurriculum = useMemo(() => getCurriculumForSubject(decodedSubject), [decodedSubject]);
+  const baseCurriculum = useMemo(() => getCurriculumForSubject(decodedSubject), [decodedSubject]);
+  const subjectCurriculum = useMemo(
+    () => applyTheoryOverrides(baseCurriculum, theoryOverrides),
+    [baseCurriculum, theoryOverrides]
+  );
   const theoryStorageKey = useMemo(
     () => `quiz-theory-read-v1:${encodeURIComponent(user?.username || "guest")}:${encodeURIComponent(decodedSubject.trim().toLowerCase())}`,
     [user?.username, decodedSubject]
   );
+  const quickChecksStorageKey = useMemo(
+    () => `quiz-theory-checks-v1:${encodeURIComponent(user?.username || "guest")}:${encodeURIComponent(decodedSubject.trim().toLowerCase())}`,
+    [user?.username, decodedSubject]
+  );
 
-  // Nạp trạng thái đã đọc Lý thuyết Bước 1 từ LocalStorage và đặt mặc định thông minh cho môn có lộ trình
+  // Tải các bản chỉnh sửa Lý thuyết lâu dài từ Turso DB (áp dụng chung cho mọi tài khoản)
   useEffect(() => {
-    if (typeof window === "undefined" || !user?.username) return;
+    if (!baseCurriculum || !decodedSubject) return;
+    let cancelled = false;
+    fetch(`/api/theory/overrides?subject=${encodeURIComponent(decodedSubject)}`)
+      .then((res) => (res.ok ? res.json() : { overrides: [] }))
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.overrides)) {
+          setTheoryOverrides(data.overrides);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [baseCurriculum, decodedSubject]);
+
+  // Nạp & đồng bộ 2 chiều tiến độ Lý thuyết (readTopicsMap + quickChecksMap) giữa localStorage và Turso DB
+  useEffect(() => {
+    if (typeof window === "undefined" || !user?.username || !decodedSubject) return;
+    let cancelled = false;
+
+    let localRead = {};
+    let localChecks = {};
     try {
-      const raw = window.localStorage.getItem(theoryStorageKey);
-      const parsed = raw ? JSON.parse(raw) : {};
-      setReadTopicsMap(parsed && typeof parsed === "object" ? parsed : {});
-    } catch {
-      setReadTopicsMap({});
-    }
-  }, [theoryStorageKey, user?.username]);
+      const rawRead = window.localStorage.getItem(theoryStorageKey);
+      const parsedRead = rawRead ? JSON.parse(rawRead) : {};
+      localRead = parsedRead && typeof parsedRead === "object" ? parsedRead : {};
+    } catch {}
+    try {
+      const rawChecks = window.localStorage.getItem(quickChecksStorageKey);
+      const parsedChecks = rawChecks ? JSON.parse(rawChecks) : {};
+      localChecks = parsedChecks && typeof parsedChecks === "object" ? parsedChecks : {};
+    } catch {}
+
+    setReadTopicsMap(localRead);
+    setQuickChecksMap(localChecks);
+
+    fetch(
+      `/api/theory/progress?username=${encodeURIComponent(user.username)}&subject=${encodeURIComponent(decodedSubject)}`
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((remote) => {
+        if (cancelled || !remote) return;
+        const mergedRead = mergeReadTopicsMaps(localRead, remote.readTopicsMap || {});
+        const mergedChecks = mergeQuickChecksMaps(localChecks, remote.quickChecksMap || {});
+        setReadTopicsMap(mergedRead);
+        setQuickChecksMap(mergedChecks);
+        try {
+          window.localStorage.setItem(theoryStorageKey, JSON.stringify(mergedRead));
+          window.localStorage.setItem(quickChecksStorageKey, JSON.stringify(mergedChecks));
+        } catch {}
+
+        // Nếu thiết bị hiện tại có dữ liệu cũ chưa có trên DB thì tự đẩy lên đồng bộ
+        const hasNewLocalRead = Object.keys(mergedRead).some((k) => !remote.readTopicsMap?.[k]);
+        const hasNewLocalCheck = Object.keys(mergedChecks).some((k) => !remote.quickChecksMap?.[k]);
+        if (hasNewLocalRead || hasNewLocalCheck) {
+          fetch("/api/theory/progress", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              username: user.username,
+              subject: decodedSubject,
+              readTopicsMap: mergedRead,
+              quickChecksMap: mergedChecks,
+            }),
+          }).catch(() => {});
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [theoryStorageKey, quickChecksStorageKey, user?.username, decodedSubject]);
 
   // Đặt mặc định phạm vi Lớp 1+2 và thứ tự Dễ -> Khó cho môn Mạng Máy tính để tránh ngợp kiến thức ngoài giáo trình
   const defaultFilterAppliedRef = useRef(false);
@@ -471,6 +552,23 @@ const Quiz = ({ params }) => {
     setSourceFilter("tier1_2");
     setOrderMode("progressive");
   }, [subjectCurriculum]);
+
+  const syncTheoryProgressRemote = useCallback(
+    (nextReadMap, nextChecksMap) => {
+      if (!user?.username || !decodedSubject) return;
+      fetch("/api/theory/progress", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: user.username,
+          subject: decodedSubject,
+          readTopicsMap: nextReadMap,
+          quickChecksMap: nextChecksMap,
+        }),
+      }).catch(() => {});
+    },
+    [user?.username, decodedSubject]
+  );
 
   const handleToggleReadTopic = useCallback(
     (chapterName, topicName, forceValue = null) => {
@@ -482,10 +580,72 @@ const Quiz = ({ params }) => {
         try {
           window.localStorage.setItem(theoryStorageKey, JSON.stringify(updated));
         } catch {}
+        syncTheoryProgressRemote(updated, quickChecksMap);
         return updated;
       });
     },
-    [theoryStorageKey]
+    [theoryStorageKey, quickChecksMap, syncTheoryProgressRemote]
+  );
+
+  const handleQuickChecksChange = useCallback(
+    (nextChecksMap) => {
+      setQuickChecksMap(nextChecksMap);
+      try {
+        window.localStorage.setItem(quickChecksStorageKey, JSON.stringify(nextChecksMap));
+      } catch {}
+      syncTheoryProgressRemote(readTopicsMap, nextChecksMap);
+    },
+    [quickChecksStorageKey, readTopicsMap, syncTheoryProgressRemote]
+  );
+
+  const handleSaveTheoryOverride = useCallback(
+    async ({ chapter, topic, inheritsFrom, corePrinciples, quickFormulas, examTraps }) => {
+      const res = await fetch("/api/theory/overrides", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          actorUsername: user?.username || "",
+          subject: decodedSubject,
+          chapter,
+          topic,
+          inheritsFrom,
+          corePrinciples,
+          quickFormulas,
+          examTraps,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Không thể lưu nội dung lý thuyết.");
+      }
+      if (data.override) {
+        setTheoryOverrides((prev) => [
+          ...prev.filter((ov) => ov.id !== data.override.id),
+          data.override,
+        ]);
+      }
+    },
+    [user?.username, decodedSubject]
+  );
+
+  const handleResetTheoryOverride = useCallback(
+    async (chapter, topic) => {
+      const qs = new URLSearchParams({
+        actorUsername: user?.username || "",
+        subject: decodedSubject,
+        chapter,
+        topic,
+      });
+      const res = await fetch(`/api/theory/overrides?${qs.toString()}`, {
+        method: "DELETE",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Không thể khôi phục nội dung gốc.");
+      }
+      setTheoryOverrides((prev) => prev.filter((ov) => ov.id !== data.id));
+    },
+    [user?.username, decodedSubject]
   );
 
   const openTheoryModal = useCallback((chapterName = "", topicName = "") => {
@@ -493,13 +653,24 @@ const Quiz = ({ params }) => {
   }, []);
 
   const clearActiveSavedSession = useCallback(() => {
-    if (typeof window !== "undefined" && activeSessionKeyRef.current) {
-      removeQuizSession(window.localStorage, activeSessionKeyRef.current);
+    if (sessionSyncTimerRef.current) {
+      clearTimeout(sessionSyncTimerRef.current);
+      sessionSyncTimerRef.current = null;
+    }
+    const keyToRemove = activeSessionKeyRef.current;
+    if (typeof window !== "undefined" && keyToRemove) {
+      removeQuizSession(window.localStorage, keyToRemove);
+    }
+    if (user?.username && keyToRemove) {
+      fetch(
+        `/api/quiz-sessions?username=${encodeURIComponent(user.username)}&key=${encodeURIComponent(keyToRemove)}`,
+        { method: "DELETE" }
+      ).catch(() => {});
     }
     activeSessionKeyRef.current = "";
     activeSessionIdRef.current = "";
     setRestoredNotice(false);
-  }, []);
+  }, [user?.username]);
 
   const applySavedSession = useCallback((entry) => {
     const restoredQuestions = restoreSessionQuestions(entry.session, rawQuestions);
@@ -543,25 +714,52 @@ const Quiz = ({ params }) => {
     return true;
   }, [rawQuestions, setPoints]);
 
-  // Khôi phục phiên gần nhất sau reload/đóng mở lại trình duyệt.
+  // Khôi phục phiên gần nhất bằng cách hợp nhất localStorage và Turso DB (ưu tiên bản cập nhật mới nhất).
   useEffect(() => {
     if (sessionHydratedRef.current || !user?.username || rawQuestions.length === 0) return;
     sessionHydratedRef.current = true;
-    const entries = listQuizSessions(window.localStorage, {
+
+    const localEntries = listQuizSessions(window.localStorage, {
       username: user.username,
       subject: decodedSubject,
     });
-    const validEntries = entries.filter((entry) =>
+    const validLocal = localEntries.filter((entry) =>
       restoreSessionQuestions(entry.session, rawQuestions)
     );
-    entries
-      .filter((entry) => !validEntries.includes(entry))
+    localEntries
+      .filter((entry) => !validLocal.includes(entry))
       .forEach((entry) => removeQuizSession(window.localStorage, entry.key));
-    setSavedSessions(validEntries);
-    if (validEntries[0]) applySavedSession(validEntries[0]);
+
+    if (validLocal[0]) {
+      setSavedSessions(validLocal);
+      applySavedSession(validLocal[0]);
+    }
+
+    fetch(
+      `/api/quiz-sessions?username=${encodeURIComponent(user.username)}&subject=${encodeURIComponent(decodedSubject)}`
+    )
+      .then((res) => (res.ok ? res.json() : { entries: [] }))
+      .then((data) => {
+        const remoteValid = (data?.entries || []).filter((entry) =>
+          restoreSessionQuestions(entry.session, rawQuestions)
+        );
+        const merged = mergeQuizSessionEntries(validLocal, remoteValid);
+        if (merged.length === 0) return;
+        setSavedSessions(merged);
+
+        // Nếu chưa mở phiên nào hoặc bản trên server mới hơn bản local thì áp dụng ngay
+        const top = merged[0];
+        const localTopTs = validLocal[0]?.session?.updatedAt || 0;
+        const topTs = top?.session?.updatedAt || 0;
+        if (top && (!validLocal[0] || topTs > localTopTs)) {
+          saveQuizSession(window.localStorage, top.key, top.session);
+          applySavedSession(top);
+        }
+      })
+      .catch(() => {});
   }, [user?.username, rawQuestions, decodedSubject, applySavedSession]);
 
-  // Ghi tiến trình mỗi khi trạng thái làm bài thay đổi.
+  // Ghi tiến trình tức thì vào localStorage và đồng bộ debounce lên Turso DB (1.5s) để tránh spam API.
   useEffect(() => {
     if (!sessionHydratedRef.current || !isConfigured || showResults || questions.length === 0 || !user?.username) return;
     const key = activeSessionKeyRef.current || quizSessionStorageKey({
@@ -603,7 +801,22 @@ const Quiz = ({ params }) => {
       examTotalDuration,
       examTimeLeft,
     });
-    if (snapshot) saveQuizSession(window.localStorage, key, snapshot);
+    if (snapshot) {
+      saveQuizSession(window.localStorage, key, snapshot);
+      if (sessionSyncTimerRef.current) clearTimeout(sessionSyncTimerRef.current);
+      sessionSyncTimerRef.current = setTimeout(() => {
+        fetch("/api/quiz-sessions", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            key,
+            username: user.username,
+            subject: decodedSubject,
+            session: snapshot,
+          }),
+        }).catch(() => {});
+      }, 1500);
+    }
   }, [
     isConfigured, showResults, questions, user?.username, decodedSubject, studyMode,
     practiceMode, selectedQuestionCount, selectedChapters, selectedTopics, sourceFilter, qTypeFilter,
@@ -1514,7 +1727,22 @@ const Quiz = ({ params }) => {
                       {entry.session.studyMode === "exam" ? "Thi thử" : entry.session.studyMode === "flashcard" ? "Flashcard" : "Ôn luyện"} · Câu {entry.session.currentQuestionIndex + 1}/{entry.session.questionKeys.length} · Đã chọn {Object.values(entry.session.quizProgress).filter((item) => item.isAnswered).length} câu
                     </p>
                     <button type="button" onClick={() => applySavedSession(entry)} className="min-h-11 rounded-lg bg-blue-600 px-4 text-sm font-black text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2">Tiếp tục</button>
-                    <button type="button" onClick={() => { removeQuizSession(window.localStorage, entry.key); setSavedSessions((prev) => prev.filter((item) => item.key !== entry.key)); }} className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">Xóa tiến trình</button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        removeQuizSession(window.localStorage, entry.key);
+                        if (user?.username) {
+                          fetch(
+                            `/api/quiz-sessions?username=${encodeURIComponent(user.username)}&key=${encodeURIComponent(entry.key)}`,
+                            { method: "DELETE" }
+                          ).catch(() => {});
+                        }
+                        setSavedSessions((prev) => prev.filter((item) => item.key !== entry.key));
+                      }}
+                      className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                    >
+                      Xóa tiến trình
+                    </button>
                   </div>
                 ))}
               </div>
@@ -1716,6 +1944,13 @@ const Quiz = ({ params }) => {
             onToggleReadTopic={handleToggleReadTopic}
             onPracticeTopic={handleSelectRoadmapTopic}
             inQuizQuickLookup={false}
+            subject={decodedSubject}
+            username={user?.username || ""}
+            isAdmin={Boolean(user?.isAdmin)}
+            initialCheckSelections={quickChecksMap}
+            onQuickChecksChange={handleQuickChecksChange}
+            onSaveTheoryOverride={handleSaveTheoryOverride}
+            onResetTheoryOverride={handleResetTheoryOverride}
           />
 
           <div className="flex flex-col mb-5 sm:mb-8">
@@ -2959,6 +3194,13 @@ const Quiz = ({ params }) => {
           onToggleReadTopic={handleToggleReadTopic}
           onPracticeTopic={handleSelectRoadmapTopic}
           inQuizQuickLookup={isConfigured && !showResults}
+          subject={decodedSubject}
+          username={user?.username || ""}
+          isAdmin={Boolean(user?.isAdmin)}
+          initialCheckSelections={quickChecksMap}
+          onQuickChecksChange={handleQuickChecksChange}
+          onSaveTheoryOverride={handleSaveTheoryOverride}
+          onResetTheoryOverride={handleResetTheoryOverride}
         />
       )}
     </div>

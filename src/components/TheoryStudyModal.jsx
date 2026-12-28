@@ -17,9 +17,11 @@ import {
   FaCheckCircle,
   FaExclamationTriangle,
   FaLink,
+  FaPen,
   FaPlay,
   FaProjectDiagram,
   FaRedo,
+  FaRobot,
   FaSearch,
   FaTimes,
   FaTimesCircle,
@@ -27,6 +29,7 @@ import {
 import RichContent from "@/components/RichContent";
 import TheoryDiagram from "@/components/TheoryDiagram";
 import QuestionImageGallery from "@/components/QuestionImageGallery";
+import TheoryAiPanel from "@/components/TheoryAiPanel";
 import { makeTopicReadKey } from "@/lib/learningPath";
 
 const OPTION_LETTERS = ["A", "B", "C", "D"];
@@ -42,15 +45,42 @@ export default function TheoryStudyModal({
   onToggleReadTopic,
   onPracticeTopic,
   inQuizQuickLookup = false,
+  subject = "",
+  username = "",
+  isAdmin = false,
+  initialCheckSelections = {},
+  onQuickChecksChange,
+  onSaveTheoryOverride,
+  onResetTheoryOverride,
 }) {
   const [activeStageNum, setActiveStageNum] = useState(1);
   const [activeTopicName, setActiveTopicName] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [showChapterMasterSheet, setShowChapterMasterSheet] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [aiPanelOpen, setAiPanelOpen] = useState(false);
+  // State chỉnh sửa lâu dài dành cho Admin
+  const [isEditingTheory, setIsEditingTheory] = useState(false);
+  const [editDraft, setEditDraft] = useState({
+    inheritsFrom: "",
+    corePrinciplesText: "",
+    quickFormulas: "",
+    examTrapsText: "",
+    changeSummary: "",
+  });
+  const [savingTheory, setSavingTheory] = useState(false);
+  const [saveNotice, setSaveNotice] = useState("");
+  const [saveError, setSaveError] = useState("");
   // Lưu lựa chọn kiểm tra nhanh theo từng chuyên đề: { [readKey]: { [qIdx]: selectedOptIdx } }
   const [checkSelections, setCheckSelections] = useState({});
   const mainScrollRef = useRef(null);
+
+  // Đồng bộ lựa chọn kiểm tra nhanh khi dữ liệu từ Turso DB được tải về
+  useEffect(() => {
+    if (initialCheckSelections && typeof initialCheckSelections === "object") {
+      setCheckSelections(initialCheckSelections);
+    }
+  }, [initialCheckSelections]);
 
   // Tự động đóng sidebar trên màn hình nhỏ (< 768px) để dành 100% chiều rộng cho vùng đọc
   useEffect(() => {
@@ -81,6 +111,9 @@ export default function TheoryStudyModal({
 
   // Cuộn vùng đọc lên đầu mỗi khi chuyển chuyên đề hoặc mở bảng công thức chương
   useEffect(() => {
+    setIsEditingTheory(false);
+    setSaveNotice("");
+    setSaveError("");
     if (mainScrollRef.current) {
       mainScrollRef.current.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -166,7 +199,11 @@ export default function TheoryStudyModal({
   const handleSelectQuickCheck = (qIdx, optIdx) => {
     if (!currentReadKey) return;
     const nextTopicSel = { ...topicSelections, [qIdx]: optIdx };
-    setCheckSelections((prev) => ({ ...prev, [currentReadKey]: nextTopicSel }));
+    setCheckSelections((prev) => {
+      const updated = { ...prev, [currentReadKey]: nextTopicSel };
+      if (onQuickChecksChange) onQuickChecksChange(updated);
+      return updated;
+    });
 
     // Tự động ghi nhận đã nắm vững lý thuyết ngay khi trả lời đúng đủ 100% câu kiểm tra nhanh
     const nextCorrectCount = quickChecks.reduce((acc, qc, idx) => {
@@ -187,8 +224,75 @@ export default function TheoryStudyModal({
     setCheckSelections((prev) => {
       const next = { ...prev };
       delete next[currentReadKey];
+      if (onQuickChecksChange) onQuickChecksChange(next);
       return next;
     });
+  };
+
+  const openEditorWithData = (sourceData, changeSummary = "") => {
+    if (!sourceData) return;
+    setEditDraft({
+      inheritsFrom: sourceData.inheritsFrom || "",
+      corePrinciplesText: Array.isArray(sourceData.corePrinciples)
+        ? sourceData.corePrinciples.join("\n")
+        : "",
+      quickFormulas: sourceData.quickFormulas || "",
+      examTrapsText: Array.isArray(sourceData.examTraps)
+        ? sourceData.examTraps.join("\n")
+        : "",
+      changeSummary,
+    });
+    setSaveNotice("");
+    setSaveError("");
+    setShowChapterMasterSheet(false);
+    setIsEditingTheory(true);
+  };
+
+  const handleSaveTheory = async () => {
+    if (!isAdmin || !onSaveTheoryOverride || !activeTopicData || savingTheory) return;
+    setSavingTheory(true);
+    setSaveError("");
+    setSaveNotice("");
+    try {
+      const payload = {
+        chapter: activeStage.chapter,
+        topic: activeTopicData.topic,
+        inheritsFrom: editDraft.inheritsFrom.trim(),
+        corePrinciples: editDraft.corePrinciplesText
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .filter(Boolean),
+        quickFormulas: editDraft.quickFormulas.trim(),
+        examTraps: editDraft.examTrapsText
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .filter(Boolean),
+      };
+      await onSaveTheoryOverride(payload);
+      setIsEditingTheory(false);
+      setSaveNotice("Đã lưu nội dung lý thuyết lâu dài lên cơ sở dữ liệu.");
+    } catch (err) {
+      setSaveError(err?.message || "Không thể lưu nội dung lý thuyết.");
+    } finally {
+      setSavingTheory(false);
+    }
+  };
+
+  const handleResetTheory = async () => {
+    if (!isAdmin || !onResetTheoryOverride || !activeTopicData || savingTheory) return;
+    if (!window.confirm("Khôi phục chuyên đề này về nội dung gốc ban đầu?")) return;
+    setSavingTheory(true);
+    setSaveError("");
+    setSaveNotice("");
+    try {
+      await onResetTheoryOverride(activeStage.chapter, activeTopicData.topic);
+      setIsEditingTheory(false);
+      setSaveNotice("Đã khôi phục về nội dung gốc.");
+    } catch (err) {
+      setSaveError(err?.message || "Không thể khôi phục nội dung gốc.");
+    } finally {
+      setSavingTheory(false);
+    }
   };
 
   return (
@@ -292,6 +396,57 @@ export default function TheoryStudyModal({
               {showChapterMasterSheet ? "Về bài học" : "Công thức chương"}
             </span>
           </button>
+
+          {/* Nút Sửa lý thuyết (chỉ Admin) */}
+          {isAdmin && activeTopicData && !showChapterMasterSheet && (
+            <button
+              type="button"
+              onClick={() => {
+                if (isEditingTheory) {
+                  setIsEditingTheory(false);
+                } else {
+                  openEditorWithData(activeTopicData);
+                }
+              }}
+              className={`h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0 ${
+                isEditingTheory
+                  ? "bg-emerald-600 text-white"
+                  : "bg-slate-800 text-emerald-300 hover:bg-slate-700 border border-slate-700"
+              }`}
+              title="Chỉnh sửa nội dung lý thuyết lâu dài (lưu DB chung)"
+            >
+              <FaPen className="text-[11px]" />
+              <span className="hidden md:inline">
+                {isEditingTheory ? "Đang sửa" : "Sửa"}
+              </span>
+            </button>
+          )}
+
+          {/* Nút bật/tắt cột Hỏi AI bên phải */}
+          {activeTopicData && (
+            <button
+              type="button"
+              aria-pressed={aiPanelOpen}
+              onClick={() => {
+                setAiPanelOpen((prev) => {
+                  const next = !prev;
+                  if (next && typeof window !== "undefined" && window.innerWidth < 1280) {
+                    setSidebarOpen(false);
+                  }
+                  return next;
+                });
+              }}
+              className={`h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition shrink-0 ${
+                aiPanelOpen
+                  ? "bg-indigo-600 text-white hover:bg-indigo-500"
+                  : "bg-slate-800 text-indigo-200 hover:bg-slate-700 border border-slate-700"
+              }`}
+              title="Mở cột Hỏi AI bên phải"
+            >
+              <FaRobot className={`text-[11px] ${aiPanelOpen ? "text-yellow-300" : ""}`} />
+              <span className="hidden sm:inline">Hỏi AI</span>
+            </button>
+          )}
 
           {/* Tiến độ gọn & Nút đóng */}
           {!inQuizQuickLookup && (
@@ -417,15 +572,32 @@ export default function TheoryStudyModal({
                   {/* Tiêu đề chuyên đề cô đọng (1 khối gọn, không chiếm nhiều chiều cao) */}
                   <div className="border-b border-slate-200 pb-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h4 className="text-xl sm:text-2xl font-black text-slate-900 leading-tight">
-                        {activeTopicData.order}. {activeTopicData.topic}
-                      </h4>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h4 className="text-xl sm:text-2xl font-black text-slate-900 leading-tight">
+                          {activeTopicData.order}. {activeTopicData.topic}
+                        </h4>
+                        {activeTopicData._isCustomized && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[11px] font-bold">
+                            Đã tùy chỉnh{activeTopicData._updatedBy ? ` · ${activeTopicData._updatedBy}` : ""}
+                          </span>
+                        )}
+                      </div>
                       {isCurrentTopicRead && (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold shrink-0">
                           <FaCheckCircle /> Đã vượt qua kiểm tra nhanh
                         </span>
                       )}
                     </div>
+                    {saveNotice && (
+                      <p className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800">
+                        {saveNotice}
+                      </p>
+                    )}
+                    {saveError && (
+                      <p className="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700">
+                        {saveError}
+                      </p>
+                    )}
                     <p className="mt-1.5 text-xs sm:text-sm text-slate-600 flex items-start gap-1.5">
                       <FaLink className="mt-1 shrink-0 text-blue-600 text-[11px]" />
                       <span>
@@ -434,6 +606,115 @@ export default function TheoryStudyModal({
                       </span>
                     </p>
                   </div>
+
+                  {/* Form chỉnh sửa Lý thuyết lâu dài (chỉ Admin) */}
+                  {isAdmin && isEditingTheory && (
+                    <section className="rounded-2xl border-2 border-emerald-300 bg-emerald-50/50 p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h5 className="text-sm font-black text-emerald-950 flex items-center gap-2">
+                          <FaPen className="text-emerald-700" /> Trình chỉnh sửa Lý thuyết lâu dài (Lưu Turso DB chung)
+                        </h5>
+                        {activeTopicData._isCustomized && (
+                          <button
+                            type="button"
+                            disabled={savingTheory}
+                            onClick={handleResetTheory}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-2.5 py-1 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                          >
+                            <FaRedo className="text-[10px]" /> Khôi phục bản gốc
+                          </button>
+                        )}
+                      </div>
+
+                      {editDraft.changeSummary && (
+                        <div className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-900">
+                          Đề xuất từ AI: {editDraft.changeSummary}
+                        </div>
+                      )}
+
+                      <div>
+                        <label className="block text-xs font-black text-slate-700 mb-1">
+                          Kế thừa / Dẫn nhập
+                        </label>
+                        <input
+                          type="text"
+                          value={editDraft.inheritsFrom}
+                          onChange={(e) =>
+                            setEditDraft((prev) => ({ ...prev, inheritsFrom: e.target.value }))
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-emerald-400"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-black text-slate-700 mb-1">
+                          Nguyên lý cốt lõi (mỗi dòng 1 ý, hỗ trợ HTML &amp; KaTeX $...$)
+                        </label>
+                        <textarea
+                          rows={5}
+                          value={editDraft.corePrinciplesText}
+                          onChange={(e) =>
+                            setEditDraft((prev) => ({ ...prev, corePrinciplesText: e.target.value }))
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 outline-none focus:ring-2 focus:ring-emerald-400"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-black text-slate-700 mb-1">
+                          Bảng công thức &amp; Quy tắc giải nhanh (HTML / KaTeX)
+                        </label>
+                        <textarea
+                          rows={5}
+                          value={editDraft.quickFormulas}
+                          onChange={(e) =>
+                            setEditDraft((prev) => ({ ...prev, quickFormulas: e.target.value }))
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-slate-900 outline-none focus:ring-2 focus:ring-emerald-400"
+                        />
+                        {editDraft.quickFormulas && (
+                          <div className="mt-2 rounded-lg border border-amber-200 bg-white p-3">
+                            <p className="text-[10px] font-black uppercase text-amber-700 mb-1">
+                              Xem trước bảng công thức
+                            </p>
+                            <RichContent as="div" content={editDraft.quickFormulas} className="text-xs sm:text-sm" />
+                          </div>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-black text-slate-700 mb-1">
+                          Bẫy trắc nghiệm thường gặp (mỗi dòng 1 ý)
+                        </label>
+                        <textarea
+                          rows={3}
+                          value={editDraft.examTrapsText}
+                          onChange={(e) =>
+                            setEditDraft((prev) => ({ ...prev, examTrapsText: e.target.value }))
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 outline-none focus:ring-2 focus:ring-emerald-400"
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setIsEditingTheory(false)}
+                          className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                        >
+                          Hủy
+                        </button>
+                        <button
+                          type="button"
+                          disabled={savingTheory}
+                          onClick={handleSaveTheory}
+                          className="rounded-lg bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-black text-white shadow-sm disabled:opacity-50"
+                        >
+                          {savingTheory ? "Đang lưu..." : "Lưu lâu dài lên DB"}
+                        </button>
+                      </div>
+                    </section>
+                  )}
 
                   {/* Khối 1: Nguyên lý cốt lõi */}
                   <section className="p-3.5 sm:p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
@@ -664,6 +945,23 @@ export default function TheoryStudyModal({
               ) : null}
             </div>
           </main>
+
+          {/* Cột Hỏi AI bên phải (không che nội dung bài học) */}
+          {aiPanelOpen && activeTopicData && (
+            <aside className="absolute lg:static inset-y-0 right-0 z-30 w-full sm:w-[380px] xl:w-[420px] shrink-0 shadow-2xl lg:shadow-none">
+              <TheoryAiPanel
+                onClose={() => setAiPanelOpen(false)}
+                subject={subject}
+                chapter={activeStage.chapter}
+                topicData={activeTopicData}
+                username={username}
+                isAdmin={isAdmin}
+                onApplySuggestion={(suggestion) =>
+                  openEditorWithData(suggestion, suggestion.changeSummary || "")
+                }
+              />
+            </aside>
+          )}
         </div>
       </div>
     </div>

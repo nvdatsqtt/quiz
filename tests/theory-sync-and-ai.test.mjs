@@ -1,0 +1,133 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  makeTheoryOverrideId,
+  applyTheoryOverrides,
+  mergeReadTopicsMaps,
+  mergeQuickChecksMaps,
+  mergeQuizSessionEntries,
+} from "../src/lib/theorySync.js";
+import {
+  buildTheoryTutorMessages,
+  buildTheoryEditSuggestionMessages,
+  parseTheorySuggestionJson,
+} from "../src/lib/aiPrompts.js";
+
+test("makeTheoryOverrideId chuẩn hóa subject và giữ nguyên chapter/topic", () => {
+  assert.equal(
+    makeTheoryOverrideId("  Mạng Máy Tính ", "Chương 1", "Nút cổ chai"),
+    "mạng máy tính|||Chương 1|||Nút cổ chai"
+  );
+});
+
+test("applyTheoryOverrides ghi đè đúng chuyên đề và giữ bản gốc _original", () => {
+  const curriculum = [
+    {
+      stage: 1,
+      chapter: "Chương 1",
+      topics: [
+        {
+          topic: "Thông lượng",
+          order: 1,
+          inheritsFrom: "Gốc",
+          corePrinciples: ["Ý gốc"],
+          quickFormulas: "$R$",
+          examTraps: ["Bẫy gốc"],
+        },
+      ],
+    },
+  ];
+
+  const merged = applyTheoryOverrides(curriculum, [
+    {
+      chapter: "Chương 1",
+      topic: "Thông lượng",
+      inherits_from: "Đã cập nhật",
+      core_principles: JSON.stringify(["Ý mới 1", "Ý mới 2"]),
+      quick_formulas: "$\\min(R_1, R_2)$",
+      exam_traps: JSON.stringify(["Bẫy mới"]),
+      updated_by: "Admin",
+      updated_at: "2026-12-28T10:00:00.000Z",
+    },
+  ]);
+
+  const item = merged[0].topics[0];
+  assert.equal(item.inheritsFrom, "Đã cập nhật");
+  assert.deepEqual(item.corePrinciples, ["Ý mới 1", "Ý mới 2"]);
+  assert.equal(item.quickFormulas, "$\\min(R_1, R_2)$");
+  assert.equal(item._isCustomized, true);
+  assert.equal(item._updatedBy, "Admin");
+  assert.equal(item._original.inheritsFrom, "Gốc");
+  // Không biến đổi object gốc
+  assert.equal(curriculum[0].topics[0].inheritsFrom, "Gốc");
+});
+
+test("mergeReadTopicsMaps, mergeQuickChecksMaps và mergeQuizSessionEntries hợp nhất đúng", () => {
+  const mergedRead = mergeReadTopicsMaps({ a: true, b: false }, { c: true });
+  assert.deepEqual(mergedRead, { c: true, a: true });
+
+  const mergedChecks = mergeQuickChecksMaps(
+    { t1: { 0: 2 }, t2: { 0: 1 } },
+    { t1: { 0: 0, 1: 3 } }
+  );
+  assert.deepEqual(mergedChecks, { t1: { 0: 0, 1: 3 }, t2: { 0: 1 } });
+
+  const mergedSessions = mergeQuizSessionEntries(
+    [{ key: "k1", session: { updatedAt: 100 }, updatedAt: 100 }],
+    [
+      { key: "k1", session: { updatedAt: 250 }, updatedAt: 250 },
+      { key: "k2", session: { updatedAt: 200 }, updatedAt: 200 },
+    ]
+  );
+  assert.equal(mergedSessions.length, 2);
+  assert.equal(mergedSessions[0].key, "k1");
+  assert.equal(mergedSessions[0].session.updatedAt, 250);
+  assert.equal(mergedSessions[1].key, "k2");
+});
+
+test("buildTheoryTutorMessages và buildTheoryEditSuggestionMessages chèn đúng ngữ cảnh", () => {
+  const topicData = {
+    topic: "Thông lượng",
+    inheritsFrom: "Chuyển mạch gói",
+    corePrinciples: ["Tính theo nút cổ chai."],
+    quickFormulas: "$T = F / \\min(R)$",
+    examTraps: ["Nhầm MB với Mb"],
+  };
+
+  const tutorMsgs = buildTheoryTutorMessages({
+    subject: "Mạng máy tính",
+    chapter: "Chương 1",
+    topicData,
+    userMessage: "Giải thích dễ hiểu hơn",
+  });
+  assert.ok(tutorMsgs[0].content.includes("Thông lượng"));
+  assert.ok(tutorMsgs[0].content.includes("Nhầm MB với Mb"));
+  assert.equal(tutorMsgs[1].content, "Giải thích dễ hiểu hơn");
+
+  const editMsgs = buildTheoryEditSuggestionMessages({
+    subject: "Mạng máy tính",
+    chapter: "Chương 1",
+    topicData,
+    instruction: "Thêm ví dụ 4 MB",
+  });
+  assert.ok(editMsgs[0].content.includes("changeSummary"));
+  assert.ok(editMsgs[1].content.includes("Thêm ví dụ 4 MB"));
+});
+
+test("parseTheorySuggestionJson đọc được JSON thuần, markdown fence và từ chối chuỗi lỗi", () => {
+  const fenced = "```json\n" + JSON.stringify({
+    inheritsFrom: "Kế thừa",
+    corePrinciples: ["A", "  B  ", ""],
+    quickFormulas: "$x$",
+    examTraps: ["Trap 1"],
+    changeSummary: "Thêm ví dụ",
+  }) + "\n```";
+
+  const parsed = parseTheorySuggestionJson(fenced);
+  assert.equal(parsed.inheritsFrom, "Kế thừa");
+  assert.deepEqual(parsed.corePrinciples, ["A", "B"]);
+  assert.equal(parsed.changeSummary, "Thêm ví dụ");
+
+  assert.equal(parseTheorySuggestionJson("không phải json"), null);
+});

@@ -255,6 +255,49 @@ export async function initDb() {
         console.error("[Turso Database Migration Error]: Lỗi khi chạy migration:", migError);
       }
 
+      // 3 bảng mới phục vụ chỉnh sửa Lý thuyết lâu dài & đồng bộ đa thiết bị (100% additive)
+      await client.execute(`
+        CREATE TABLE IF NOT EXISTS theory_overrides (
+          id TEXT PRIMARY KEY,
+          subject TEXT NOT NULL,
+          chapter TEXT NOT NULL,
+          topic TEXT NOT NULL,
+          inherits_from TEXT,
+          core_principles TEXT,
+          quick_formulas TEXT,
+          exam_traps TEXT,
+          updated_by TEXT NOT NULL DEFAULT '',
+          updated_at TEXT NOT NULL DEFAULT ''
+        );
+      `);
+      await client.execute(
+        "CREATE INDEX IF NOT EXISTS idx_theory_overrides_subject ON theory_overrides(subject);"
+      );
+
+      await client.execute(`
+        CREATE TABLE IF NOT EXISTS user_theory_progress (
+          username TEXT NOT NULL,
+          subject TEXT NOT NULL,
+          read_topics_json TEXT NOT NULL DEFAULT '{}',
+          quick_checks_json TEXT NOT NULL DEFAULT '{}',
+          updated_at TEXT NOT NULL DEFAULT '',
+          PRIMARY KEY (username, subject)
+        );
+      `);
+
+      await client.execute(`
+        CREATE TABLE IF NOT EXISTS user_quiz_sessions (
+          session_key TEXT PRIMARY KEY,
+          username TEXT NOT NULL,
+          subject TEXT NOT NULL,
+          session_json TEXT NOT NULL,
+          updated_at TEXT NOT NULL DEFAULT ''
+        );
+      `);
+      await client.execute(
+        "CREATE INDEX IF NOT EXISTS idx_user_quiz_sessions_user_subj ON user_quiz_sessions(username, subject);"
+      );
+
       // Đánh dấu đã khởi tạo thành công
       global.isDbInitialized = true;
     } catch (err) {
