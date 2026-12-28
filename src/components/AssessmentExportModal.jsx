@@ -1,7 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { FaChartBar, FaCopy, FaCheck, FaDownload, FaTimes, FaRobot } from "react-icons/fa";
+import { useEffect, useRef, useState } from "react";
+import {
+  FaBolt,
+  FaChartBar,
+  FaCheck,
+  FaCopy,
+  FaDownload,
+  FaRedoAlt,
+  FaRobot,
+  FaStopCircle,
+  FaTimes,
+} from "react-icons/fa";
+import RichContent from "@/components/RichContent";
+import { markdownToHtml } from "@/lib/markdownToHtml";
 
 /**
  * Tạo tên tệp tải về an toàn không dấu kèm ngày tháng hiện tại.
@@ -46,6 +58,19 @@ export default function AssessmentExportModal({ isOpen, onClose, username, subje
   const [reportData, setReportData] = useState(null);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [copiedMd, setCopiedMd] = useState(false);
+  const [aiAnalysis, setAiAnalysis] = useState("");
+  const [aiAnalyzing, setAiAnalyzing] = useState(false);
+  const [aiError, setAiError] = useState("");
+  const [copiedAi, setCopiedAi] = useState(false);
+  const aiAbortRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen && aiAbortRef.current) {
+      aiAbortRef.current.abort();
+      aiAbortRef.current = null;
+      setAiAnalyzing(false);
+    }
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || !username || !subject) return;
@@ -77,6 +102,93 @@ export default function AssessmentExportModal({ isOpen, onClose, username, subje
   }, [isOpen, username, subject]);
 
   if (!isOpen) return null;
+
+  const handleStopAiAnalysis = () => {
+    if (aiAbortRef.current) {
+      aiAbortRef.current.abort();
+      aiAbortRef.current = null;
+    }
+    setAiAnalyzing(false);
+  };
+
+  const handleCopyAiAnalysis = async () => {
+    if (!aiAnalysis) return;
+    await navigator.clipboard.writeText(aiAnalysis);
+    setCopiedAi(true);
+    setTimeout(() => setCopiedAi(false), 2000);
+  };
+
+  const handleRunAiAnalysis = async () => {
+    if (!reportData?.markdown_report || aiAnalyzing) return;
+    setAiError("");
+    setAiAnalysis("");
+
+    const controller = new AbortController();
+    aiAbortRef.current = controller;
+    setAiAnalyzing(true);
+
+    try {
+      const res = await fetch("/api/ai/assessment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          subject,
+          username,
+          markdownReport: reportData.markdown_report,
+          shortPrompt: reportData.short_prompt || "",
+        }),
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `Lỗi máy chủ AI (HTTP ${res.status}).`);
+      }
+
+      if (!res.body) {
+        throw new Error("Không nhận được luồng phản hồi từ máy chủ AI.");
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split(/\r?\n/);
+        buffer = lines.pop() || "";
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith("data:")) continue;
+          const raw = trimmed.slice(5).trim();
+          if (!raw) continue;
+          try {
+            const event = JSON.parse(raw);
+            if (event.type === "token" && event.text) {
+              setAiAnalysis((prev) => prev + event.text);
+            } else if (event.type === "error") {
+              setAiError(event.message || "Lỗi khi phân tích bằng AI.");
+            }
+          } catch {
+            // Bỏ qua chunk không phải JSON hợp lệ
+          }
+        }
+      }
+      reader.releaseLock();
+    } catch (err) {
+      if (err?.name !== "AbortError") {
+        setAiError(err?.message || "Không thể kết nối máy chủ AI.");
+      }
+    } finally {
+      if (aiAbortRef.current === controller) {
+        aiAbortRef.current = null;
+      }
+      setAiAnalyzing(false);
+    }
+  };
 
   const handleCopyPrompt = async () => {
     if (!reportData?.short_prompt) return;
@@ -214,6 +326,66 @@ export default function AssessmentExportModal({ isOpen, onClose, username, subje
                   {copiedMd ? <FaCheck className="text-emerald-600" /> : <FaCopy />}
                   {copiedMd ? "Đã chép Markdown" : "Copy toàn bộ MD"}
                 </button>
+              </div>
+
+              {/* Phân tích trực tiếp bằng AI (SSE Streaming) */}
+              <div className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-black uppercase text-indigo-900 flex items-center gap-1.5">
+                    <FaBolt className="text-indigo-600" /> Chẩn đoán trực tiếp bằng AI
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {aiAnalysis && !aiAnalyzing && (
+                      <button
+                        type="button"
+                        onClick={handleCopyAiAnalysis}
+                        className="px-3 py-1.5 rounded-lg bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold flex items-center gap-1.5 transition"
+                      >
+                        {copiedAi ? <FaCheck className="text-emerald-600" /> : <FaCopy />}
+                        {copiedAi ? "Đã chép" : "Copy phân tích"}
+                      </button>
+                    )}
+                    {aiAnalyzing ? (
+                      <button
+                        type="button"
+                        onClick={handleStopAiAnalysis}
+                        className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-black flex items-center gap-1.5 transition shadow-sm"
+                      >
+                        <FaStopCircle /> Dừng
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleRunAiAnalysis}
+                        className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black flex items-center gap-1.5 transition shadow-sm"
+                      >
+                        {aiAnalysis ? <FaRedoAlt /> : <FaRobot />}
+                        {aiAnalysis ? "Phân tích lại" : "Phân tích trực tiếp bằng AI"}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {aiError && (
+                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold">
+                    {aiError}
+                  </div>
+                )}
+
+                {aiAnalysis ? (
+                  <div className="max-h-72 overflow-y-auto rounded-xl bg-white border border-indigo-100 p-3.5 text-sm text-slate-800">
+                    <RichContent content={markdownToHtml(aiAnalysis)} as="div" />
+                  </div>
+                ) : aiAnalyzing ? (
+                  <div className="rounded-xl bg-white border border-indigo-100 p-4 text-xs font-bold text-indigo-700 flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-indigo-600 animate-pulse" />
+                    AI đang đọc dữ liệu và phân tích lỗ hổng tư duy...
+                  </div>
+                ) : (
+                  <p className="text-xs text-indigo-800/80">
+                    Bấm nút phía trên để AI chỉ ra lỗ hổng tư duy gốc, lộ trình 3 phiên tiếp theo và mẹo tránh bẫy thi ngay trong cửa sổ này.
+                  </p>
+                )}
               </div>
 
               {/* Khung riêng chứa Prompt ngắn gọn để tự copy */}

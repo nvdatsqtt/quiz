@@ -1,0 +1,248 @@
+/**
+ * Module kết nối LLM API chuẩn OpenAI-compatible (mặc định trỏ tới Muse2API,
+ * có thể đổi sang DeepSeek hoặc bất kỳ nhà cung cấp nào qua biến môi trường).
+ * Thiết kế thuần JavaScript để dùng chung trong Route Handler và kiểm thử độc lập.
+ */
+
+/**
+ * Chuẩn hóa URL cơ sở bằng cách bỏ dấu gạch chéo ở cuối.
+ * @param {string} url Chuỗi URL đầu vào.
+ * @returns {string} URL đã bỏ dấu `/` thừa ở cuối.
+ */
+function trimTrailingSlash(url) {
+  return String(url || "").trim().replace(/\/+$/, "");
+}
+
+/**
+ * Đọc và chuẩn hóa cấu hình AI chính & dự phòng từ biến môi trường.
+ * @param {Object} env Biến môi trường (mặc định `process.env`).
+ * @returns {{primary: {baseUrl: string, apiKey: string, model: string}|null, fallback: {baseUrl: string, apiKey: string, model: string}|null}}
+ */
+export function resolveAiConfig(env = process.env) {
+  const baseUrl = trimTrailingSlash(env.AI_BASE_URL || env.DEEPSEEK_BASE_URL || "");
+  const apiKey = String(env.AI_API_KEY || env.DEEPSEEK_API_KEY || "").trim();
+  const model = String(env.AI_MODEL || env.DEEPSEEK_MODEL || "muse-spark").trim();
+
+  const fbBaseUrl = trimTrailingSlash(env.AI_FALLBACK_BASE_URL || "");
+  const fbApiKey = String(env.AI_FALLBACK_API_KEY || "").trim();
+  const fbModel = String(env.AI_FALLBACK_MODEL || "deepseek-chat").trim();
+
+  return {
+    primary: baseUrl && apiKey ? { baseUrl, apiKey, model } : null,
+    fallback: fbBaseUrl && fbApiKey ? { baseUrl: fbBaseUrl, apiKey: fbApiKey, model: fbModel } : null,
+  };
+}
+
+/**
+ * Phân tích một dòng SSE chuẩn OpenAI (`/v1/chat/completions` với `stream: true`).
+ * @param {string} line Một dòng dữ liệu nhận từ luồng SSE.
+ * @returns {{done: boolean, content: string, reasoning: string}|null}
+ */
+export function parseSseLine(line) {
+  const trimmed = String(line || "").trim();
+  if (!trimmed || !trimmed.startsWith("data:")) return null;
+
+  const payload = trimmed.slice(5).trim();
+  if (!payload) return null;
+  if (payload === "[DONE]") {
+    return { done: true, content: "", reasoning: "" };
+  }
+
+  try {
+    const parsed = JSON.parse(payload);
+    const delta = parsed?.choices?.[0]?.delta || {};
+    const content = typeof delta.content === "string" ? delta.content : "";
+    const reasoning =
+      typeof delta.reasoning_content === "string"
+        ? delta.reasoning_content
+        : typeof delta.reasoning === "string"
+        ? delta.reasoning
+        : "";
+    return { done: false, content, reasoning };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Đóng gói một sự kiện SSE chuẩn hóa của ứng dụng để gửi về trình duyệt.
+ * @param {Object} payload Đối tượng JSON cần phát.
+ * @returns {Uint8Array}
+ */
+function encodeSseEvent(encoder, payload) {
+  return encoder.encode(`data: ${JSON.stringify(payload)}\n\n`);
+}
+
+/**
+ * Gọi endpoint OpenAI-compatible có bật streaming.
+ * @param {Object} provider Cấu hình `{ baseUrl, apiKey, model }`.
+ * @param {Object} options `{ messages, sessionId, temperature, signal }`.
+ * @returns {Promise<Response>}
+ */
+async function requestProviderStream(provider, { messages, sessionId, temperature, signal }) {
+  const headers = {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${provider.apiKey}`,
+  };
+  if (sessionId) {
+    headers["X-Session-Id"] = String(sessionId).slice(0, 128);
+  }
+
+  return fetch(`${provider.baseUrl}/chat/completions`, {
+    method: "POST",
+    headers,
+    signal,
+    body: JSON.stringify({
+      model: provider.model,
+      messages,
+      stream: true,
+      temperature,
+    }),
+  });
+}
+
+/**
+ * Thực thi yêu cầu chat completion dạng SSE streaming kèm cơ chế dự phòng tự động.
+ * Trả về `ReadableStream` phát các sự kiện: `token`, `reasoning`, `done`, `error`.
+ * @param {Object} params `{ messages, sessionId, temperature, signal, env }`.
+ * @returns {Promise<ReadableStream<Uint8Array>>}
+ */
+export async function streamChatCompletion({
+  messages,
+  sessionId = "",
+  temperature = 0.4,
+  signal,
+  env = process.env,
+}) {
+  const { primary, fallback } = resolveAiConfig(env);
+  if (!primary && !fallback) {
+    const err = new Error("Chưa cấu hình AI_BASE_URL và AI_API_KEY trên máy chủ.");
+    err.statusCode = 503;
+    throw err;
+  }
+
+  const providers = [primary, fallback].filter(Boolean);
+  let upstreamResponse = null;
+  let lastError = null;
+
+  for (let i = 0; i < providers.length; i += 1) {
+    const provider = providers[i];
+    try {
+      const res = await requestProviderStream(provider, {
+        messages,
+        sessionId,
+        temperature,
+        signal,
+      });
+
+      if (res.ok && res.body) {
+        upstreamResponse = res;
+        break;
+      }
+
+      const detail = await res.text().catch(() => "");
+      lastError = new Error(
+        `Máy chủ AI trả lỗi HTTP ${res.status}${detail ? `: ${detail.slice(0, 200)}` : ""}`
+      );
+      lastError.statusCode = res.status >= 500 ? 502 : res.status;
+
+      // Chỉ chuyển sang nhà cung cấp dự phòng khi lỗi phía máy chủ (5xx)
+      if (res.status < 500 && i < providers.length - 1) {
+        break;
+      }
+    } catch (e) {
+      if (signal?.aborted) throw e;
+      lastError = e;
+    }
+  }
+
+  if (!upstreamResponse) {
+    const err = lastError || new Error("Không thể kết nối tới máy chủ AI.");
+    if (!err.statusCode) err.statusCode = 502;
+    throw err;
+  }
+
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
+  const reader = upstreamResponse.body.getReader();
+
+  return new ReadableStream({
+    async start(controller) {
+      let buffer = "";
+      let sentDone = false;
+
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split(/\r?\n/);
+          buffer = lines.pop() || "";
+
+          for (const line of lines) {
+            const parsed = parseSseLine(line);
+            if (!parsed) continue;
+            if (parsed.done) {
+              if (!sentDone) {
+                controller.enqueue(encodeSseEvent(encoder, { type: "done" }));
+                sentDone = true;
+              }
+              continue;
+            }
+            if (parsed.reasoning) {
+              controller.enqueue(
+                encodeSseEvent(encoder, { type: "reasoning", text: parsed.reasoning })
+              );
+            }
+            if (parsed.content) {
+              controller.enqueue(
+                encodeSseEvent(encoder, { type: "token", text: parsed.content })
+              );
+            }
+          }
+        }
+
+        // Xử lý phần dữ liệu còn sót lại trong bộ đệm nếu luồng kết thúc không có dấu xuống dòng
+        if (buffer.trim()) {
+          const parsed = parseSseLine(buffer);
+          if (parsed && !parsed.done) {
+            if (parsed.reasoning) {
+              controller.enqueue(
+                encodeSseEvent(encoder, { type: "reasoning", text: parsed.reasoning })
+              );
+            }
+            if (parsed.content) {
+              controller.enqueue(
+                encodeSseEvent(encoder, { type: "token", text: parsed.content })
+              );
+            }
+          }
+        }
+
+        if (!sentDone) {
+          controller.enqueue(encodeSseEvent(encoder, { type: "done" }));
+        }
+      } catch (err) {
+        if (!signal?.aborted) {
+          controller.enqueue(
+            encodeSseEvent(encoder, {
+              type: "error",
+              message: err?.message || "Mất kết nối trong khi nhận phản hồi từ AI.",
+            })
+          );
+        }
+      } finally {
+        try {
+          reader.releaseLock();
+        } catch {
+          // Bỏ qua nếu reader đã được giải phóng
+        }
+        controller.close();
+      }
+    },
+    cancel() {
+      reader.cancel().catch(() => {});
+    },
+  });
+}

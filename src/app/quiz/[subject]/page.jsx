@@ -22,6 +22,7 @@ import RichContent from "@/components/RichContent";
 import QuestionImageGallery from "@/components/QuestionImageGallery";
 import AssessmentExportModal from "@/components/AssessmentExportModal";
 import TheoryStudyModal from "@/components/TheoryStudyModal";
+import AiTutorDrawer from "@/components/AiTutorDrawer";
 import { parseHint, stripHTMLTags } from "@/lib/hintUtils";
 import { getCurriculumForSubject } from "@/data/mmt-curriculum";
 import {
@@ -39,7 +40,7 @@ import {
   saveQuizSession,
 } from "@/lib/quizSessionStorage";
 import { applySkipIfUnanswered } from "@/lib/quizProgressUtils";
-import { FaPen, FaCheckCircle, FaTimesCircle, FaUser, FaSlidersH, FaPlay, FaHistory, FaBookOpen, FaFilter, FaLayerGroup, FaClock, FaFlag, FaBolt, FaEye, FaEyeSlash, FaChartBar, FaBookmark, FaRegBookmark, FaRedoAlt, FaForward, FaChevronDown, FaChevronLeft, FaChevronRight, FaStopCircle } from "react-icons/fa";
+import { FaPen, FaCheckCircle, FaTimesCircle, FaUser, FaSlidersH, FaPlay, FaHistory, FaBookOpen, FaFilter, FaLayerGroup, FaClock, FaFlag, FaBolt, FaEye, FaEyeSlash, FaChartBar, FaBookmark, FaRegBookmark, FaRedoAlt, FaForward, FaChevronDown, FaChevronLeft, FaChevronRight, FaStopCircle, FaRobot } from "react-icons/fa";
 
 // Component chỉnh sửa nội dung tối ưu hóa hiệu năng, triệt tiêu hoàn toàn re-render khi bôi đen
 // Tác giả: Nguyễn Văn Đạt | Giúp bảo toàn selection và cursor của trình duyệt
@@ -80,6 +81,7 @@ const Quiz = ({ params }) => {
   const [cumulativeReview, setCumulativeReview] = useState(true); // Pha 20% câu ôn kế thừa khi học từ Chặng 2 trở đi
   const [readTopicsMap, setReadTopicsMap] = useState({}); // Đánh dấu các chuyên đề đã đọc Lý thuyết Bước 1
   const [theoryModalState, setTheoryModalState] = useState({ open: false, chapter: "", topic: "" });
+  const [isAiTutorOpen, setIsAiTutorOpen] = useState(false);
   const [statsLoading, setStatsLoading] = useState(false); // Trạng thái tải thống kê từ database
   const [flaggedQuestions, setFlaggedQuestions] = useState({}); // Đánh dấu câu nghi ngờ khi thi thử
   const [examTimeLeft, setExamTimeLeft] = useState(0); // Số giây còn lại của phiên thi thử
@@ -1098,7 +1100,7 @@ const Quiz = ({ params }) => {
   useEffect(() => {
     const handleKeyDown = (e) => {
       // Khóa phím tắt hoàn toàn khi form sửa gợi ý đang hiển thị, chưa cấu hình, đang ở trang kết quả hoặc đang mở Lightbox ảnh
-      if (showResults || !isConfigured || showHintForm || selectedOptionForEdit !== null || isEditingHint || theoryModalState.open || document.querySelector('[data-image-lightbox="true"]')) return;
+      if (showResults || !isConfigured || showHintForm || selectedOptionForEdit !== null || isEditingHint || theoryModalState.open || isAiTutorOpen || document.querySelector('[data-image-lightbox="true"]')) return;
 
       // Khóa phím tắt khi đang nhập liệu trong bất kỳ input, textarea hoặc phần tử contenteditable nào khác
       const activeEl = document.activeElement;
@@ -1153,7 +1155,7 @@ const Quiz = ({ params }) => {
     isConfigured, showResults, currentQuestionIndex, questions,
     autoNextCountdown, isAnswered, selectedOption,
     handleAnswer, handleNext, handlePrevious, cancelAutoNext,
-    showHintForm, selectedOptionForEdit, isEditingHint, theoryModalState.open
+    showHintForm, selectedOptionForEdit, isEditingHint, theoryModalState.open, isAiTutorOpen
   ]);
 
   const handleContainerClick = (e) => {
@@ -2588,6 +2590,21 @@ const Quiz = ({ params }) => {
                           <FaChevronDown aria-hidden="true" className={`shrink-0 transition-transform ${metadataExpanded ? "rotate-180" : ""}`} />
                         </button>
                       ) : <span className="flex-1" />}
+                      {studyMode !== "exam" && questions[currentQuestionIndex] && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            cancelAutoNext();
+                            setIsAiTutorOpen(true);
+                          }}
+                          className="flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-indigo-300 bg-indigo-50 px-3 text-xs font-black text-indigo-800 transition hover:bg-indigo-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2"
+                          title="Mở AI Gia sư hỏi đáp ngay về câu hỏi này"
+                        >
+                          <FaRobot aria-hidden="true" className="text-indigo-600" />
+                          <span className="hidden sm:inline">Hỏi AI</span>
+                        </button>
+                      )}
                       {subjectCurriculum && studyMode !== "exam" && (
                         <button
                           type="button"
@@ -2914,6 +2931,17 @@ const Quiz = ({ params }) => {
           onToggleReadTopic={handleToggleReadTopic}
           onPracticeTopic={handleSelectRoadmapTopic}
           inQuizQuickLookup={isConfigured && !showResults}
+        />
+      )}
+      {isConfigured && !showResults && questions[currentQuestionIndex] && (
+        <AiTutorDrawer
+          isOpen={isAiTutorOpen}
+          onClose={() => setIsAiTutorOpen(false)}
+          subject={decodeURIComponent(subject || "")}
+          username={user?.username || "anon"}
+          question={questions[currentQuestionIndex]}
+          selectedOption={selectedOption}
+          isAnswered={isAnswered}
         />
       )}
     </div>
