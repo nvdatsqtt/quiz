@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   FaArrowRight,
   FaExclamationCircle,
@@ -84,7 +84,10 @@ export default function AiTutorDrawer({
   const abortRef = useRef(null);
   const bottomRef = useRef(null);
 
-  const messages = threadsByQuestion[questionKey] || [];
+  const messages = useMemo(
+    () => threadsByQuestion[questionKey] || [],
+    [threadsByQuestion, questionKey]
+  );
   const quickPrompts = isAnswered ? QUICK_PROMPTS_ANSWERED : QUICK_PROMPTS_UNANSWERED;
 
   // Tự cuộn xuống tin nhắn mới nhất khi AI đang stream phản hồi
@@ -242,18 +245,11 @@ export default function AiTutorDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-slate-900/50 backdrop-blur-[2px]"
-      onClick={(e) => {
-        e.stopPropagation();
-        onClose();
-      }}
+      className="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:shadow-lg"
+      onClick={(e) => e.stopPropagation()}
       data-ai-tutor-drawer="true"
     >
-      <div
-        className="flex h-full w-full max-w-lg flex-col bg-white shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
+      {/* Header */}
         <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-indigo-600 to-blue-600 px-4 py-3.5 text-white">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/20">
@@ -424,7 +420,6 @@ export default function AiTutorDrawer({
             )}
           </div>
         </div>
-      </div>
     </div>
   );
 }

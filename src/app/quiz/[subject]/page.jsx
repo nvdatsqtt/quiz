@@ -1100,7 +1100,7 @@ const Quiz = ({ params }) => {
   useEffect(() => {
     const handleKeyDown = (e) => {
       // Khóa phím tắt hoàn toàn khi form sửa gợi ý đang hiển thị, chưa cấu hình, đang ở trang kết quả hoặc đang mở Lightbox ảnh
-      if (showResults || !isConfigured || showHintForm || selectedOptionForEdit !== null || isEditingHint || theoryModalState.open || isAiTutorOpen || document.querySelector('[data-image-lightbox="true"]')) return;
+      if (showResults || !isConfigured || showHintForm || selectedOptionForEdit !== null || isEditingHint || theoryModalState.open || document.querySelector('[data-image-lightbox="true"]')) return;
 
       // Khóa phím tắt khi đang nhập liệu trong bất kỳ input, textarea hoặc phần tử contenteditable nào khác
       const activeEl = document.activeElement;
@@ -1155,7 +1155,7 @@ const Quiz = ({ params }) => {
     isConfigured, showResults, currentQuestionIndex, questions,
     autoNextCountdown, isAnswered, selectedOption,
     handleAnswer, handleNext, handlePrevious, cancelAutoNext,
-    showHintForm, selectedOptionForEdit, isEditingHint, theoryModalState.open, isAiTutorOpen
+    showHintForm, selectedOptionForEdit, isEditingHint, theoryModalState.open
   ]);
 
   const handleContainerClick = (e) => {
@@ -2212,7 +2212,12 @@ const Quiz = ({ params }) => {
   return (
     <div onClick={handleContainerClick} className="min-h-screen bg-slate-50 px-2 py-2 sm:p-6 flex items-start justify-center">
       {!showResults ? (
-        <div className="relative w-full max-w-5xl rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition-all duration-300 sm:p-8 sm:shadow-lg">
+        <div
+          className={`w-full flex flex-col lg:flex-row items-start justify-center gap-4 transition-all duration-300 ${
+            isAiTutorOpen && studyMode !== "exam" ? "max-w-[1440px]" : "max-w-5xl"
+          }`}
+        >
+        <div className="relative w-full min-w-0 flex-1 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition-all duration-300 sm:p-8 sm:shadow-lg">
           <div className="absolute top-0 left-0 right-0 h-5 bg-slate-100 rounded-t-2xl overflow-hidden border-b border-slate-200 flex">
             <div
               className="h-full bg-gradient-to-r from-blue-500 to-blue-600 transition-all duration-300 flex items-center justify-center text-white text-[11px] font-black tracking-widest min-w-[55px] shadow-inner"
@@ -2593,15 +2598,20 @@ const Quiz = ({ params }) => {
                       {studyMode !== "exam" && questions[currentQuestionIndex] && (
                         <button
                           type="button"
+                          aria-pressed={isAiTutorOpen}
                           onClick={(e) => {
                             e.stopPropagation();
                             cancelAutoNext();
-                            setIsAiTutorOpen(true);
+                            setIsAiTutorOpen((prev) => !prev);
                           }}
-                          className="flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-indigo-300 bg-indigo-50 px-3 text-xs font-black text-indigo-800 transition hover:bg-indigo-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2"
-                          title="Mở AI Gia sư hỏi đáp ngay về câu hỏi này"
+                          className={`flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-black transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 ${
+                            isAiTutorOpen
+                              ? "border-indigo-600 bg-indigo-600 text-white hover:bg-indigo-700"
+                              : "border-indigo-300 bg-indigo-50 text-indigo-800 hover:bg-indigo-100"
+                          }`}
+                          title={isAiTutorOpen ? "Ẩn cột AI Gia sư" : "Mở cột AI Gia sư bên phải"}
                         >
-                          <FaRobot aria-hidden="true" className="text-indigo-600" />
+                          <FaRobot aria-hidden="true" className={isAiTutorOpen ? "text-yellow-300" : "text-indigo-600"} />
                           <span className="hidden sm:inline">Hỏi AI</span>
                         </button>
                       )}
@@ -2901,6 +2911,24 @@ const Quiz = ({ params }) => {
           </div>
           )}
         </div>
+        {isAiTutorOpen && studyMode !== "exam" && questions[currentQuestionIndex] && (
+          <aside
+            data-ai-tutor-panel="true"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full lg:w-[400px] xl:w-[440px] shrink-0 lg:sticky lg:top-4 h-[70vh] lg:h-[calc(100vh-3rem)]"
+          >
+            <AiTutorDrawer
+              isOpen={isAiTutorOpen}
+              onClose={() => setIsAiTutorOpen(false)}
+              subject={decodeURIComponent(subject || "")}
+              username={user?.username || "anon"}
+              question={questions[currentQuestionIndex]}
+              selectedOption={selectedOption}
+              isAnswered={isAnswered}
+            />
+          </aside>
+        )}
+        </div>
       ) : (
         <Results
           score={points}
@@ -2931,17 +2959,6 @@ const Quiz = ({ params }) => {
           onToggleReadTopic={handleToggleReadTopic}
           onPracticeTopic={handleSelectRoadmapTopic}
           inQuizQuickLookup={isConfigured && !showResults}
-        />
-      )}
-      {isConfigured && !showResults && questions[currentQuestionIndex] && (
-        <AiTutorDrawer
-          isOpen={isAiTutorOpen}
-          onClose={() => setIsAiTutorOpen(false)}
-          subject={decodeURIComponent(subject || "")}
-          username={user?.username || "anon"}
-          question={questions[currentQuestionIndex]}
-          selectedOption={selectedOption}
-          isAnswered={isAnswered}
         />
       )}
     </div>
