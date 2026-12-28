@@ -17,8 +17,9 @@ export async function POST(request) {
   try {
     const body = await request.json();
     const actorUsername = String(body?.actorUsername || "").trim();
+    const actorRole = String(body?.actorRole || "").trim();
 
-    const auth = await verifyAdminActor(actorUsername);
+    const auth = await verifyAdminActor(actorUsername, actorRole);
     if (!auth.ok) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }

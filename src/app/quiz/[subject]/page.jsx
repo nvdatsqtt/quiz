@@ -605,6 +605,7 @@ const Quiz = ({ params }) => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           actorUsername: user?.username || "",
+          actorRole: user?.isAdmin ? "Admin" : user?.role || "User",
           subject: decodedSubject,
           chapter,
           topic,
@@ -625,13 +626,14 @@ const Quiz = ({ params }) => {
         ]);
       }
     },
-    [user?.username, decodedSubject]
+    [user?.username, user?.isAdmin, user?.role, decodedSubject]
   );
 
   const handleResetTheoryOverride = useCallback(
     async (chapter, topic) => {
       const qs = new URLSearchParams({
         actorUsername: user?.username || "",
+        actorRole: user?.isAdmin ? "Admin" : user?.role || "User",
         subject: decodedSubject,
         chapter,
         topic,
@@ -645,7 +647,7 @@ const Quiz = ({ params }) => {
       }
       setTheoryOverrides((prev) => prev.filter((ov) => ov.id !== data.id));
     },
-    [user?.username, decodedSubject]
+    [user?.username, user?.isAdmin, user?.role, decodedSubject]
   );
 
   const openTheoryModal = useCallback((chapterName = "", topicName = "") => {

@@ -226,6 +226,7 @@ export default function TheoryAiPanel({
         signal: controller.signal,
         body: JSON.stringify({
           actorUsername: username || "",
+          actorRole: isAdmin ? "Admin" : "User",
           subject: subject || "",
           chapter: chapter || "",
           topicData,
