@@ -2148,85 +2148,74 @@ const Quiz = ({ params }) => {
             </section>
           )}
 
-          {/* Dải 4 Ô KPI Tương tác Gọn — bấm để chọn ngay chế độ ôn tương ứng */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-5">
-            <button
-              type="button"
-              onClick={() => handleModeChange(unseenQuestionsList.length > 0 ? "unseen" : "normal")}
-              className={`p-3 rounded-2xl border text-left transition ${
-                practiceMode === "normal" || practiceMode === "unseen"
-                  ? "bg-indigo-50/70 border-indigo-400 ring-1 ring-indigo-300"
-                  : "bg-slate-50/70 border-slate-200 hover:border-indigo-300"
-              }`}
-            >
-              <p className="text-[10px] font-black uppercase tracking-wider text-indigo-700">Độ phủ bộ lọc</p>
-              <div className="mt-1 flex items-baseline justify-between gap-1">
-                <span className="text-lg sm:text-xl font-black text-slate-900 tabular-nums">
-                  {answeredQuestionsCount}/{totalInFilter}
-                </span>
-                <span className="text-xs font-black text-indigo-600 tabular-nums">{progressPercentage}%</span>
+          {/* Thanh Tổng quan tiến độ gọn (1 hàng thay cho 4 ô KPI lớn bị trùng lặp) */}
+          <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5">
+            <div className="flex min-w-[180px] flex-1 items-center gap-2.5">
+              <span className="shrink-0 text-[11px] font-black uppercase tracking-wider text-indigo-700">
+                Độ phủ
+              </span>
+              <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
+                <div
+                  className="h-full rounded-full bg-indigo-600 transition-all"
+                  style={{ width: `${progressPercentage}%` }}
+                />
               </div>
-              <div className="mt-1.5 h-1.5 w-full bg-slate-200 rounded-full overflow-hidden">
-                <div className="h-full bg-indigo-600 rounded-full transition-all" style={{ width: `${progressPercentage}%` }} />
-              </div>
-            </button>
+              <span className="shrink-0 text-xs font-black tabular-nums text-slate-800">
+                {answeredQuestionsCount}/{totalInFilter}{" "}
+                <span className="text-indigo-600">({progressPercentage}%)</span>
+              </span>
+            </div>
 
-            <button
-              type="button"
-              disabled={wrongQuestionsList.length === 0}
-              onClick={() => handleModeChange("wrong")}
-              className={`p-3 rounded-2xl border text-left transition disabled:opacity-60 disabled:cursor-not-allowed ${
-                practiceMode === "wrong"
-                  ? "bg-rose-50 border-rose-400 ring-1 ring-rose-300"
-                  : "bg-rose-50/40 border-rose-100 hover:border-rose-300"
-              }`}
-            >
-              <p className="text-[10px] font-black uppercase tracking-wider text-rose-700">Câu từng làm sai</p>
-              <p className="mt-1 text-lg sm:text-xl font-black text-rose-700 tabular-nums">
-                {wrongQuestionsList.length} <span className="text-xs font-semibold text-slate-500">câu</span>
-              </p>
-              <p className="text-[11px] font-semibold text-slate-500 truncate">
-                {wrongQuestionsList.length > 0 ? "Bấm để ôn điểm yếu" : "Chưa có câu sai"}
-              </p>
-            </button>
-
-            <button
-              type="button"
-              disabled={dueTodayQuestionsList.length === 0}
-              onClick={() => handleModeChange("due_today")}
-              className={`p-3 rounded-2xl border text-left transition disabled:opacity-60 disabled:cursor-not-allowed ${
-                practiceMode === "due_today"
-                  ? "bg-blue-50 border-blue-500 ring-1 ring-blue-300"
-                  : "bg-blue-50/40 border-blue-100 hover:border-blue-300"
-              }`}
-            >
-              <p className="text-[10px] font-black uppercase tracking-wider text-blue-700">Đến hạn SM-2</p>
-              <p className="mt-1 text-lg sm:text-xl font-black text-blue-800 tabular-nums">
-                {dueTodayQuestionsList.length} <span className="text-xs font-semibold text-slate-500">câu</span>
-              </p>
-              <p className="text-[11px] font-semibold text-slate-500 truncate">
-                {dueTodayQuestionsList.length > 0 ? "Lặp lại ngắt quãng" : "Đã hoàn tất hôm nay"}
-              </p>
-            </button>
-
-            <button
-              type="button"
-              disabled={deepDiveQuestionsList.length === 0}
-              onClick={() => handleModeChange("deep_dive")}
-              className={`p-3 rounded-2xl border text-left transition disabled:opacity-60 disabled:cursor-not-allowed ${
-                practiceMode === "deep_dive"
-                  ? "bg-amber-50 border-amber-500 ring-1 ring-amber-300"
-                  : "bg-amber-50/40 border-amber-100 hover:border-amber-300"
-              }`}
-            >
-              <p className="text-[10px] font-black uppercase tracking-wider text-amber-800">Cần tìm hiểu thêm</p>
-              <p className="mt-1 text-lg sm:text-xl font-black text-amber-900 tabular-nums">
-                {deepDiveQuestionsList.length} <span className="text-xs font-semibold text-slate-500">câu</span>
-              </p>
-              <p className="text-[11px] font-semibold text-slate-500 truncate">
-                {deepDiveQuestionsList.length > 0 ? "Ôn câu đã gắn nhãn" : "Chưa gắn nhãn"}
-              </p>
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                disabled={wrongQuestionsList.length === 0}
+                onClick={() => {
+                  if (studyMode === "exam") setStudyMode("practice");
+                  handleModeChange("wrong");
+                }}
+                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                  studyMode !== "exam" && practiceMode === "wrong"
+                    ? "border-rose-500 bg-rose-600 text-white"
+                    : "border-rose-200 bg-white text-rose-700 hover:bg-rose-50"
+                }`}
+              >
+                <span>Hay sai</span>
+                <span className="tabular-nums font-black">{wrongQuestionsList.length}</span>
+              </button>
+              <button
+                type="button"
+                disabled={dueTodayQuestionsList.length === 0}
+                onClick={() => {
+                  if (studyMode === "exam") setStudyMode("practice");
+                  handleModeChange("due_today");
+                }}
+                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                  studyMode !== "exam" && practiceMode === "due_today"
+                    ? "border-indigo-600 bg-indigo-600 text-white"
+                    : "border-indigo-200 bg-white text-indigo-700 hover:bg-indigo-50"
+                }`}
+              >
+                <span>SM-2</span>
+                <span className="tabular-nums font-black">{dueTodayQuestionsList.length}</span>
+              </button>
+              <button
+                type="button"
+                disabled={deepDiveQuestionsList.length === 0}
+                onClick={() => {
+                  if (studyMode === "exam") setStudyMode("practice");
+                  handleModeChange("deep_dive");
+                }}
+                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                  studyMode !== "exam" && practiceMode === "deep_dive"
+                    ? "border-amber-500 bg-amber-500 text-white"
+                    : "border-amber-200 bg-white text-amber-800 hover:bg-amber-50"
+                }`}
+              >
+                <span>Đánh dấu</span>
+                <span className="tabular-nums font-black">{deepDiveQuestionsList.length}</span>
+              </button>
+            </div>
           </div>
 
           <div className="mb-4 flex flex-wrap justify-stretch sm:justify-end gap-2">
@@ -2445,8 +2434,8 @@ const Quiz = ({ params }) => {
           <div className="flex flex-col mb-4">
             <div className="space-y-4 border-slate-100">
 
-              {/* 🗂️ BỘ LỌC CHƯƠNG / NGUỒN / DẠNG CÂU HỎI (Thu gọn Progressive Disclosure để gọn tầm mắt) */}
-              {(showChapterFilter || showSourceFilter || showTypeFilter) && (
+              {/* 🗂️ BỘ LỌC CHƯƠNG / NGUỒN / DẠNG CÂU HỎI (Ẩn khi Thi thử chuẩn đề cương để tránh nhầm lẫn) */}
+              {!(studyMode === "exam" && subjectCurriculum) && (showChapterFilter || showSourceFilter || showTypeFilter) && (
                 <div className="p-3 sm:p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <button
@@ -2710,251 +2699,28 @@ const Quiz = ({ params }) => {
                 </div>
               )}
 
-              {/* ⚡ CHỌN CHẾ ĐỘ ÔN TẬP */}
+              {/* BƯỚC 1: CHỌN HÌNH THỨC HỌC TẬP */}
               <div>
-                <label className="flex items-center gap-2 text-slate-700 font-bold mb-3">
-                  <FaBookOpen className="text-blue-600 text-lg" />
-                  Chọn chế độ làm bài:
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-                  {/* Chế độ 1: Ôn luyện thông minh */}
-                  <button
-                    type="button"
-                    onClick={() => handleModeChange("normal")}
-                    className={`min-h-11 p-4 sm:p-5 rounded-2xl border-2 text-left transition-all duration-300 flex gap-3 hover:shadow-md ${
-                      practiceMode === "normal"
-                        ? "border-blue-600 bg-blue-50/40 shadow-sm"
-                        : "border-slate-200 bg-white hover:border-blue-300"
-                    }`}
-                  >
-                    <div className={`w-8 h-8 rounded-full shrink-0 flex items-center justify-center font-bold ${
-                      practiceMode === "normal" ? "bg-blue-600 text-white animate-pulse" : "bg-slate-100 text-slate-500"
-                    }`}>
-                      1
-                    </div>
-                    <div>
-                      <h5 className="font-black text-slate-800 text-sm md:text-base">Ôn tập thông minh</h5>
-                      <p className="text-xs text-slate-500 mt-1 font-medium leading-relaxed">
-                        Ưu tiên hiển thị các câu hỏi ít gặp hơn để phủ đều kiến thức.
-                      </p>
-                    </div>
-                  </button>
-
-                  {/* Chế độ 2: Chỉ làm câu chưa gặp */}
-                  <button
-                    type="button"
-                    disabled={unseenQuestionsList.length === 0}
-                    onClick={() => handleModeChange("unseen")}
-                    className={`min-h-11 p-4 sm:p-5 rounded-2xl border-2 text-left transition-all duration-300 flex gap-3 ${
-                      unseenQuestionsList.length === 0
-                        ? "border-slate-100 bg-slate-50 text-slate-400 cursor-not-allowed opacity-60"
-                        : practiceMode === "unseen"
-                        ? "border-emerald-600 bg-emerald-50/40 shadow-sm hover:shadow-md"
-                        : "border-slate-200 bg-white hover:border-emerald-300 hover:shadow-md"
-                    }`}
-                  >
-                    <div className={`w-8 h-8 rounded-full shrink-0 flex items-center justify-center font-bold ${
-                      unseenQuestionsList.length === 0
-                        ? "bg-slate-200 text-slate-300"
-                        : practiceMode === "unseen"
-                        ? "bg-emerald-600 text-white animate-pulse"
-                        : "bg-slate-100 text-slate-500"
-                    }`}>
-                      2
-                    </div>
-                    <div className="flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <h5 className={`font-black text-sm md:text-base ${unseenQuestionsList.length === 0 ? "text-slate-400" : "text-slate-800"}`}>
-                          Câu chưa gặp
-                        </h5>
-                        {unseenQuestionsList.length > 0 && (
-                          <span className="text-[10px] bg-emerald-600 text-white font-extrabold px-1.5 py-0.5 rounded-full shadow-sm">
-                            {unseenQuestionsList.length}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-slate-500 mt-1 font-medium leading-relaxed">
-                        {unseenQuestionsList.length === 0
-                          ? "Bạn đã gặp hết câu hỏi trong bộ lọc này."
-                          : "Chỉ chọn những câu mới chưa làm lần nào trong bộ lọc."}
-                      </p>
-                    </div>
-                  </button>
-
-                  {/* Chế độ 3: Ôn tập câu hỏi hay sai */}
-                  <button
-                    type="button"
-                    disabled={wrongQuestionsList.length === 0}
-                    onClick={() => handleModeChange("wrong")}
-                    className={`min-h-11 p-4 sm:p-5 rounded-2xl border-2 text-left transition-all duration-300 flex gap-3 ${
-                      wrongQuestionsList.length === 0
-                        ? "border-slate-100 bg-slate-50 text-slate-400 cursor-not-allowed opacity-60"
-                        : practiceMode === "wrong"
-                        ? "border-rose-500 bg-rose-50/40 shadow-sm hover:shadow-md"
-                        : "border-slate-200 bg-white hover:border-rose-300 hover:shadow-md"
-                    }`}
-                  >
-                    <div className={`w-8 h-8 rounded-full shrink-0 flex items-center justify-center font-bold ${
-                      wrongQuestionsList.length === 0
-                        ? "bg-slate-200 text-slate-300"
-                        : practiceMode === "wrong"
-                        ? "bg-rose-500 text-white animate-pulse"
-                        : "bg-slate-100 text-slate-500"
-                    }`}>
-                      3
-                    </div>
-                    <div className="flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <h5 className={`font-black text-sm md:text-base ${wrongQuestionsList.length === 0 ? "text-slate-400" : "text-slate-800"}`}>
-                          Khắc phục điểm yếu
-                        </h5>
-                        {wrongQuestionsList.length > 0 && (
-                          <span className="text-[10px] bg-rose-600 text-white font-extrabold px-1.5 py-0.5 rounded-full shadow-sm animate-pulse">
-                            {wrongQuestionsList.length}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-slate-500 mt-1 font-medium leading-relaxed">
-                        {wrongQuestionsList.length === 0
-                          ? "Bạn chưa có câu hỏi nào trả lời sai trong bộ lọc."
-                          : "Làm lại các câu đã trả lời sai, ưu tiên câu sai nhiều nhất."}
-                      </p>
-                    </div>
-                  </button>
-
-                  {/* Chế độ 4: Câu hỏi gắn nhãn Cần tìm hiểu thêm */}
-                  <button
-                    type="button"
-                    disabled={deepDiveQuestionsList.length === 0}
-                    onClick={() => handleModeChange("deep_dive")}
-                    className={`min-h-11 p-4 sm:p-5 rounded-2xl border-2 text-left transition-all duration-300 flex gap-3 ${
-                      deepDiveQuestionsList.length === 0
-                        ? "border-slate-100 bg-slate-50 text-slate-400 cursor-not-allowed opacity-60"
-                        : practiceMode === "deep_dive"
-                        ? "border-amber-500 bg-amber-50/50 shadow-sm hover:shadow-md"
-                        : "border-slate-200 bg-white hover:border-amber-300 hover:shadow-md"
-                    }`}
-                  >
-                    <div className={`w-8 h-8 rounded-full shrink-0 flex items-center justify-center font-bold ${
-                      deepDiveQuestionsList.length === 0
-                        ? "bg-slate-200 text-slate-300"
-                        : practiceMode === "deep_dive"
-                        ? "bg-amber-500 text-white animate-pulse"
-                        : "bg-slate-100 text-slate-500"
-                    }`}>
-                      4
-                    </div>
-                    <div className="flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <h5 className={`font-black text-sm md:text-base ${deepDiveQuestionsList.length === 0 ? "text-slate-400" : "text-slate-800"}`}>
-                          Cần tìm hiểu thêm
-                        </h5>
-                        {deepDiveQuestionsList.length > 0 && (
-                          <span className="text-[10px] bg-amber-500 text-white font-extrabold px-1.5 py-0.5 rounded-full shadow-sm">
-                            {deepDiveQuestionsList.length}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-slate-500 mt-1 font-medium leading-relaxed">
-                        {deepDiveQuestionsList.length === 0
-                          ? "Chưa có câu nào được gắn nhãn trong bộ lọc này."
-                          : "Ôn lại các câu bạn đã đánh dấu để nghiên cứu sâu."}
-                      </p>
-                    </div>
-                  </button>
-
-                  {/* Chế độ 5: Ôn đến hạn hôm nay (SM-2 Spaced Repetition) */}
-                  <button
-                    type="button"
-                    disabled={dueTodayQuestionsList.length === 0}
-                    onClick={() => handleModeChange("due_today")}
-                    className={`min-h-11 p-4 sm:p-5 rounded-2xl border-2 text-left transition-all duration-300 flex gap-3 ${
-                      dueTodayQuestionsList.length === 0
-                        ? "border-slate-100 bg-slate-50 text-slate-400 cursor-not-allowed opacity-60"
-                        : practiceMode === "due_today"
-                        ? "border-indigo-600 bg-indigo-50/50 shadow-sm hover:shadow-md"
-                        : "border-slate-200 bg-white hover:border-indigo-300 hover:shadow-md"
-                    }`}
-                  >
-                    <div className={`w-8 h-8 rounded-full shrink-0 flex items-center justify-center font-bold ${
-                      dueTodayQuestionsList.length === 0
-                        ? "bg-slate-200 text-slate-300"
-                        : practiceMode === "due_today"
-                        ? "bg-indigo-600 text-white animate-pulse"
-                        : "bg-slate-100 text-slate-500"
-                    }`}>
-                      <FaCalendarAlt className="text-xs" />
-                    </div>
-                    <div className="flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <h5 className={`font-black text-sm md:text-base ${dueTodayQuestionsList.length === 0 ? "text-slate-400" : "text-slate-800"}`}>
-                          Đến hạn SM-2
-                        </h5>
-                        {dueTodayQuestionsList.length > 0 && (
-                          <span className="text-[10px] bg-indigo-600 text-white font-extrabold px-1.5 py-0.5 rounded-full shadow-sm">
-                            {dueTodayQuestionsList.length}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-slate-500 mt-1 font-medium leading-relaxed">
-                        {dueTodayQuestionsList.length === 0
-                          ? "Không có câu nào đến hạn ôn tập hôm nay."
-                          : "Lặp lại ngắt quãng các câu quá hạn hoặc dễ quên."}
-                      </p>
-                    </div>
-                  </button>
+                <div className="mb-2.5 flex items-center gap-2">
+                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-[11px] font-black text-white">1</span>
+                  <span className="text-sm font-black text-slate-800">Chọn hình thức học tập</span>
                 </div>
-              </div>
-
-              {/* 🎚️ SLIDER CHỌN SỐ LƯỢNG CÂU HỎI */}
-              <div>
-                <label className="flex items-center justify-between text-slate-700 font-bold mb-3">
-                  <span className="flex items-center gap-2">
-                    <FaSlidersH className="text-blue-600 text-lg" />
-                    Số lượng câu hỏi:
-                  </span>
-                  <span className="bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-extrabold shadow-sm">
-                    {selectedQuestionCount} / {maxSelectCount} Câu
-                  </span>
-                </label>
-                <div className="flex items-center gap-4 mt-2">
-                  <span className="text-xs font-bold text-slate-400">
-                    {maxSelectCount === 0 ? 0 : Math.min(5, maxSelectCount)}
-                  </span>
-                  <input
-                    type="range"
-                    min={maxSelectCount === 0 ? 0 : Math.min(5, maxSelectCount)}
-                    max={maxSelectCount}
-                    value={selectedQuestionCount}
-                    disabled={maxSelectCount === 0}
-                    onChange={(e) => setSelectedQuestionCount(parseInt(e.target.value))}
-                    className="w-full h-2.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600 disabled:opacity-50"
-                  />
-                  <span className="text-xs font-bold text-slate-400">{maxSelectCount}</span>
-                </div>
-              </div>
-
-              {/* 🎯 CHỌN HÌNH THỨC HỌC TẬP */}
-              <div>
-                <label className="flex items-center gap-2 text-slate-700 font-bold mb-3">
-                  <FaClock className="text-indigo-600 text-lg" />
-                  Hình thức học tập:
-                </label>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <button
                     type="button"
                     onClick={() => setStudyMode("practice")}
-                    className={`min-h-11 p-4 rounded-2xl border-2 text-left transition ${
+                    className={`min-h-11 rounded-2xl border-2 p-3.5 text-left transition ${
                       studyMode === "practice"
-                        ? "border-blue-600 bg-blue-50/50 shadow-sm"
+                        ? "border-blue-600 bg-blue-50/60 shadow-sm"
                         : "border-slate-200 bg-white hover:border-blue-300"
                     }`}
                   >
-                    <div className="font-black text-slate-800 text-sm flex items-center gap-2">
-                      <FaBolt className="text-blue-600" /> Luyện tập nhanh
+                    <div className="flex items-center gap-2 text-sm font-black text-slate-900">
+                      <FaBolt className="text-blue-600 shrink-0" />
+                      <span>Luyện tập nhanh</span>
                     </div>
-                    <p className="text-xs text-slate-500 mt-1">
-                      Chọn xong hiện ngay đáp án &amp; giải thích Hint v3 từng phương án.
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                      Chọn xong tô đỏ/xanh ngay, bấm để mở giải thích Hint v3.
                     </p>
                   </button>
                   <button
@@ -2972,39 +2738,233 @@ const Quiz = ({ params }) => {
                         setSelectedQuestionCount(Math.min(40, coreCount || rawQuestions.length));
                       }
                     }}
-                    className={`min-h-11 p-4 rounded-2xl border-2 text-left transition ${
+                    className={`min-h-11 rounded-2xl border-2 p-3.5 text-left transition ${
                       studyMode === "exam"
-                        ? "border-purple-600 bg-purple-50/50 shadow-sm"
+                        ? "border-purple-600 bg-purple-50/60 shadow-sm"
                         : "border-slate-200 bg-white hover:border-purple-300"
                     }`}
                   >
-                    <div className="font-black text-slate-800 text-sm flex items-center gap-2">
-                      <FaClock className="text-purple-600" /> Thi thử bấm giờ
+                    <div className="flex items-center gap-2 text-sm font-black text-slate-900">
+                      <FaClock className="text-purple-600 shrink-0" />
+                      <span>Thi thử bấm giờ</span>
                     </div>
-                    <p className="text-xs text-slate-500 mt-1">
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500">
                       {subjectCurriculum
-                        ? "Chuẩn 40 câu / 40 phút dàn đều 5 chương đề cương chính thức (8 câu/chương)."
-                        : "Đếm ngược thời gian, bảng điều hướng câu, cắm cờ & chấm điểm cuối giờ."}
+                        ? "Chuẩn 40 câu / 40 phút, dàn đều 5 chương đề cương."
+                        : "Đếm ngược thời gian, cắm cờ & chấm điểm cuối giờ."}
                     </p>
                   </button>
                   <button
                     type="button"
                     onClick={() => setStudyMode("flashcard")}
-                    className={`min-h-11 p-4 rounded-2xl border-2 text-left transition ${
+                    className={`min-h-11 rounded-2xl border-2 p-3.5 text-left transition ${
                       studyMode === "flashcard"
-                        ? "border-teal-600 bg-teal-50/50 shadow-sm"
+                        ? "border-teal-600 bg-teal-50/60 shadow-sm"
                         : "border-slate-200 bg-white hover:border-teal-300"
                     }`}
                   >
-                    <div className="font-black text-slate-800 text-sm flex items-center gap-2">
-                      <FaEye className="text-teal-600" /> Thẻ ghi nhớ (Flashcard)
+                    <div className="flex items-center gap-2 text-sm font-black text-slate-900">
+                      <FaEye className="text-teal-600 shrink-0" />
+                      <span>Thẻ ghi nhớ</span>
                     </div>
-                    <p className="text-xs text-slate-500 mt-1">
-                      Lật xem đáp án &amp; giải thích nhanh để ôn trước giờ thi (không lưu điểm).
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                      Lật xem đáp án &amp; tự đánh giá SM-2 (không lưu điểm).
                     </p>
                   </button>
                 </div>
               </div>
+
+              {/* BƯỚC 2: CHỌN TẬP CÂU HỎI CẦN ÔN (hoặc tóm tắt cấu trúc đề khi Thi thử chuẩn) */}
+              {studyMode === "exam" && subjectCurriculum ? (
+                <div className="rounded-2xl border border-purple-200 bg-purple-50/50 p-3.5 text-xs sm:text-sm text-purple-900">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-black">Cấu trúc đề thi thử chuẩn đề cương</span>
+                    <span className="rounded-full bg-purple-600 px-2.5 py-0.5 text-xs font-black text-white tabular-nums">
+                      {selectedQuestionCount} câu · {selectedQuestionCount} phút
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-purple-800/90">
+                    Hệ thống tự lấy đều từ 5 chương cốt lõi (8 câu/chương) và bỏ qua phần ngoài đề cương (`tier4`).
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <div className="mb-2.5 flex items-center gap-2">
+                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-[11px] font-black text-white">2</span>
+                      <span className="text-sm font-black text-slate-800">Chọn tập câu hỏi cần ôn</span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {[
+                        {
+                          key: "normal",
+                          label: "Ôn tập thông minh",
+                          count: null,
+                          disabled: false,
+                          activeCls: "border-blue-600 bg-blue-600 text-white shadow-sm",
+                          badgeCls: "bg-white/20 text-white",
+                          desc: "Ưu tiên các câu ít gặp hơn để phủ đều kiến thức trong bộ lọc hiện tại.",
+                        },
+                        {
+                          key: "unseen",
+                          label: "Chưa gặp",
+                          count: unseenQuestionsList.length,
+                          disabled: unseenQuestionsList.length === 0,
+                          activeCls: "border-emerald-600 bg-emerald-600 text-white shadow-sm",
+                          badgeCls: "bg-emerald-100 text-emerald-800",
+                          desc:
+                            unseenQuestionsList.length === 0
+                              ? "Bạn đã gặp hết câu hỏi trong bộ lọc này."
+                              : "Chỉ lấy những câu mới chưa làm lần nào trong bộ lọc.",
+                        },
+                        {
+                          key: "wrong",
+                          label: "Hay sai",
+                          count: wrongQuestionsList.length,
+                          disabled: wrongQuestionsList.length === 0,
+                          activeCls: "border-rose-600 bg-rose-600 text-white shadow-sm",
+                          badgeCls: "bg-rose-100 text-rose-800",
+                          desc:
+                            wrongQuestionsList.length === 0
+                              ? "Bạn chưa có câu hỏi nào trả lời sai trong bộ lọc."
+                              : "Làm lại các câu đã trả lời sai, ưu tiên câu sai nhiều nhất.",
+                        },
+                        {
+                          key: "due_today",
+                          label: "Đến hạn SM-2",
+                          count: dueTodayQuestionsList.length,
+                          disabled: dueTodayQuestionsList.length === 0,
+                          activeCls: "border-indigo-600 bg-indigo-600 text-white shadow-sm",
+                          badgeCls: "bg-indigo-100 text-indigo-800",
+                          desc:
+                            dueTodayQuestionsList.length === 0
+                              ? "Không có câu nào đến hạn ôn tập hôm nay."
+                              : "Lặp lại ngắt quãng các câu quá hạn hoặc dễ quên theo thuật toán SM-2.",
+                        },
+                        {
+                          key: "deep_dive",
+                          label: "Cần tìm hiểu",
+                          count: deepDiveQuestionsList.length,
+                          disabled: deepDiveQuestionsList.length === 0,
+                          activeCls: "border-amber-500 bg-amber-500 text-white shadow-sm",
+                          badgeCls: "bg-amber-100 text-amber-900",
+                          desc:
+                            deepDiveQuestionsList.length === 0
+                              ? "Chưa có câu nào được gắn nhãn trong bộ lọc này."
+                              : "Ôn lại các câu bạn đã đánh dấu để nghiên cứu sâu.",
+                        },
+                      ].map((mode) => {
+                        const isActive = practiceMode === mode.key;
+                        return (
+                          <button
+                            key={mode.key}
+                            type="button"
+                            disabled={mode.disabled}
+                            onClick={() => handleModeChange(mode.key)}
+                            className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 py-2 text-xs sm:text-sm font-bold transition whitespace-nowrap ${
+                              mode.disabled
+                                ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400"
+                                : isActive
+                                  ? mode.activeCls
+                                  : "border-slate-300 bg-white text-slate-700 hover:border-blue-400 hover:bg-blue-50/40"
+                            }`}
+                          >
+                            <span>{mode.label}</span>
+                            {mode.count !== null && (
+                              <span
+                                className={`rounded-full px-1.5 py-0.5 text-[11px] font-black tabular-nums ${
+                                  mode.disabled
+                                    ? "bg-slate-200 text-slate-400"
+                                    : isActive
+                                      ? "bg-white/25 text-white"
+                                      : mode.badgeCls
+                                }`}
+                              >
+                                {mode.count}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="mt-2 text-xs font-medium text-slate-500">
+                      {practiceMode === "unseen"
+                        ? unseenQuestionsList.length === 0
+                          ? "Bạn đã gặp hết câu hỏi trong bộ lọc này."
+                          : "Chỉ lấy những câu mới chưa làm lần nào trong bộ lọc."
+                        : practiceMode === "wrong"
+                          ? wrongQuestionsList.length === 0
+                            ? "Bạn chưa có câu hỏi nào trả lời sai trong bộ lọc."
+                            : "Làm lại các câu đã trả lời sai, ưu tiên câu sai nhiều nhất."
+                          : practiceMode === "due_today"
+                            ? dueTodayQuestionsList.length === 0
+                              ? "Không có câu nào đến hạn ôn tập hôm nay."
+                              : "Lặp lại ngắt quãng các câu quá hạn hoặc dễ quên theo thuật toán SM-2."
+                            : practiceMode === "deep_dive"
+                              ? deepDiveQuestionsList.length === 0
+                                ? "Chưa có câu nào được gắn nhãn trong bộ lọc này."
+                                : "Ôn lại các câu bạn đã đánh dấu để nghiên cứu sâu."
+                              : "Ưu tiên các câu ít gặp hơn để phủ đều kiến thức trong bộ lọc hiện tại."}
+                    </p>
+                  </div>
+
+                  {/* BƯỚC 3: SỐ LƯỢNG CÂU HỎI (Slider + Nút chọn nhanh 1 chạm) */}
+                  <div>
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-[11px] font-black text-white">3</span>
+                        <span className="text-sm font-black text-slate-800">Số lượng câu hỏi</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {[10, 20, 40].filter((n) => n < maxSelectCount).map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => setSelectedQuestionCount(preset)}
+                            className={`h-7 rounded-full border px-2.5 text-xs font-bold tabular-nums transition ${
+                              selectedQuestionCount === preset
+                                ? "border-blue-600 bg-blue-600 text-white"
+                                : "border-slate-300 bg-white text-slate-600 hover:border-blue-400"
+                            }`}
+                          >
+                            {preset}
+                          </button>
+                        ))}
+                        {maxSelectCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedQuestionCount(maxSelectCount)}
+                            className={`h-7 rounded-full border px-2.5 text-xs font-bold tabular-nums transition ${
+                              selectedQuestionCount === maxSelectCount
+                                ? "border-blue-600 bg-blue-600 text-white"
+                                : "border-slate-300 bg-white text-slate-600 hover:border-blue-400"
+                            }`}
+                          >
+                            Tất cả ({maxSelectCount})
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs font-bold tabular-nums text-slate-400">
+                        {maxSelectCount === 0 ? 0 : Math.min(5, maxSelectCount)}
+                      </span>
+                      <input
+                        type="range"
+                        min={maxSelectCount === 0 ? 0 : Math.min(5, maxSelectCount)}
+                        max={maxSelectCount}
+                        value={selectedQuestionCount}
+                        disabled={maxSelectCount === 0}
+                        onChange={(e) => setSelectedQuestionCount(parseInt(e.target.value))}
+                        className="h-2.5 w-full cursor-pointer appearance-none rounded-lg bg-slate-200 accent-blue-600 disabled:opacity-50"
+                      />
+                      <span className="shrink-0 rounded-full bg-blue-600 px-2.5 py-0.5 text-xs font-black tabular-nums text-white shadow-sm">
+                        {selectedQuestionCount}/{maxSelectCount}
+                      </span>
+                    </div>
+                  </div>
+                </>
+              )}
 
               {/* Thanh hành động dính đáy khung Cấu hình — luôn sẵn sàng bắt đầu không cần cuộn */}
               <div className="sticky bottom-2 z-30 rounded-2xl border border-slate-200 bg-white/95 backdrop-blur-md p-3 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -3019,18 +2979,22 @@ const Quiz = ({ params }) => {
                       ? "Thẻ ghi nhớ"
                       : "Luyện tập nhanh"}
                   </span>
-                  <span>·</span>
-                  <span>
-                    {practiceMode === "wrong"
-                      ? "Khắc phục điểm yếu"
-                      : practiceMode === "due_today"
-                      ? "Đến hạn SM-2"
-                      : practiceMode === "unseen"
-                      ? "Câu chưa gặp"
-                      : practiceMode === "deep_dive"
-                      ? "Cần tìm hiểu thêm"
-                      : "Ôn tập thông minh"}
-                  </span>
+                  {!(studyMode === "exam" && subjectCurriculum) && (
+                    <>
+                      <span>·</span>
+                      <span>
+                        {practiceMode === "wrong"
+                          ? "Hay sai"
+                          : practiceMode === "due_today"
+                          ? "Đến hạn SM-2"
+                          : practiceMode === "unseen"
+                          ? "Chưa gặp"
+                          : practiceMode === "deep_dive"
+                          ? "Cần tìm hiểu"
+                          : "Ôn tập thông minh"}
+                      </span>
+                    </>
+                  )}
                 </div>
                 <button
                   type="button"
