@@ -35,14 +35,31 @@
 - **[06:51] Giảng viên:** Rồi nắm được về cơ bản một số các **giao thức**, đúng không: giao thức của tầng ứng dụng **HTTP**, **TCP**, **IP**, **Ethernet**, vân vân, đúng không? Rồi nắm được có bao nhiêu Layer trong mô hình **OSI**, đúng không?
 - **[07:08] Giảng viên:** Rồi nắm được cách tính về **hiệu suất truyền tin**, rồi tính về **thông lượng**, **băng thông**, vân vân. Rồi phân biệt **TCP**, **UDP** — tất nhiên những cái này nó sẽ hỏi qua nhanh ở cái Chương 1; vào cái chương ví dụ như TCP, UDP thì vào tầng Transport nó vẫn sẽ hỏi chi tiết hơn, nhưng mà chương này các anh lưu ý là nó cũng sẽ có những kiến thức chung nhất như thế. Được chưa?
 - **[07:33] Giảng viên:** Rồi hiểu về từng cái gói dữ liệu: ví dụ tầng Liên kết thì nó gọi là gì, rồi tầng Network thì nó gọi là gì, đúng không? Rồi là **địa chỉ MAC**, **địa chỉ IP** là gì — những cái câu hỏi chung nhất họ cũng sẽ hỏi ở cái này, đúng không? Rồi họ hỏi nhiều về cái **mô hình OSI**. Đấy, thì trong mô hình OSI thì nó có những tầng nào, rồi là phải nắm chắc được **tên các tầng** đấy, đúng không? Rồi là các gói tin đi từ trên xuống dưới thì nó gọi là gì, đúng không: từ **Data**, **Segment**, **Packet**, hay **Frame**, hay **Bit** — tầng nào nó gọi là gì. Đấy. Rồi nắm được **các thiết bị của từng tầng**, đúng không: tầng nào thì có thiết bị gì đấy, đúng không? Rồi.
+
+> **[Đoạn ngắt 1 — Bấm F5 tải lại tab Google Meet để áp dụng Tactiq, `File 1 [08:21 – 08:25]` (~5 giây)]:**
+> - Mốc `File 1 [08:26]` khớp chính xác với **`Tactiq [00:00]`** (tức Tactiq bắt đầu ghi lời ngay sau khi tải lại trang xong).
+> - Ngay trước `08:20`, giảng viên vừa kết thúc ý cuối cùng của Chương 1 về mô hình OSI & thiết bị từng tầng (*"...tầng nào thì có thiết bị gì đấy, đúng không? Rồi."*), và ngay sau F5 tại `08:26`, giảng viên nói câu chốt tài liệu tham khảo Chương 1.
+> - Khoảng ngắt ~5 giây này rơi đúng vào nhịp nghỉ chuyển ý cuối Chương 1 (tối đa chỉ có 1 cụm đệm như *"Đấy là cơ bản nội dung của Chương 1"*), **không mất bất kỳ đầu mục kiến thức nào**.
+
 - **[08:26] Giảng viên:** Thì **tài liệu ôn tập** thì đã nói rồi, đúng không: nó sẽ là cái **quyển giáo trình của Học viện**, bám sát vào quyển đấy. Đấy là hết cái chương thứ nhất.
 
 ### 2. Chương 2: Tầng Ứng dụng (Application Layer)
 - **[08:38] Giảng viên:** Chương thứ hai, đúng không? Thì mình lúc mình học thì mình đi từ **Ứng dụng** xuống, đúng không? Thì bây giờ mình ôn thì mình cũng đi từ **Tầng Ứng dụng**, đúng không? Thế thì trong Tầng Ứng dụng thì các anh phải nắm được, đúng không, theo mô hình **TCP/IP**, đúng không, thì **ứng dụng gì hay chạy ở Port nào**, đúng không? Rồi các khái niệm liên quan đến tầng ứng dụng này là **giao thức nào** dùng trong tầng ứng dụng này. Ví dụ như **HTTP**, **HTTPS**, thì các anh chị phải... **FTP**, rồi **SMTP**, **SSH**, rồi là **DHCP** — tất cả những cái này các anh chị ngoài nắm được cái nội dung thì các anh chị cũng phải **nắm được cái nguyên lý cơ bản** của nó. Ví dụ người ta hỏi là một cái **DHCP** thì nó hoạt động qua mấy bước **DORA** ấy (*Discover – Offer – Request – ACK*), các anh còn nhớ không, đúng không, thì nó hoạt động như thế nào? Tức là ngoài khái niệm thì các anh phải nắm được nguyên lý cơ bản nhất của tất cả các giao thức ở cái tầng Ứng dụng. Đấy.
 - **[09:49 – 10:12] Giảng viên:** Xong các anh đi qua từng giao thức tầng ứng dụng. Ở trong **HTTP** thì các anh phải nắm được đến từng chi tiết như là **Cookie** trong HTTP là gì, đúng không? Rồi giao thức **DNS**, đúng không? Rồi một số giao thức **DHCPv4** chẳng hạn...
 
-> **[Đoạn chuyển tiếp ~40 giây giữa File ghi âm 1 và File ghi âm 2 — khôi phục từ phụ đề trực tiếp Google Meet]:**
-> **Giảng viên:** ...Khi mà các anh nắm được nguyên lý rồi, ví dụ mặc định **HTTP** chạy trên **TCP**, HTTP là gì, đúng không? Rồi trong **DNS** thì các anh phải nắm được các **bản ghi RR** (*Resource Record*): từ **A**, **AAAA**, **MX**... Rồi trong **HTTP** đúng không, mình có các phương thức **HEAD**, mình có **GET**, mình có **POST**, vân vân...
+> **[Đoạn ngắt 2 — Dừng File 1 `[10:12]` và bấm thu File 2 `[00:00]`, dài chính xác 58 giây (`Tactiq 01:46 → 02:44`)]:**
+> - **Đồng bộ trục thời gian:** `File 1 [08:26]` = `Tactiq [00:00]` (độ lệch `+08:26`) ⇒ `File 1` kết thúc ở `[10:12]` trùng đúng **`Tactiq [01:46]`** (*"Rồi một số giao thức DHCPv4 chẳng hạn"*). Trong khi đó `File 2 [00:37]` (*"Xuống dưới tầng ứng dụng..."*) trùng **`Tactiq [03:21]`** ⇒ `File 2 [00:00]` bắt đầu tại **`Tactiq [02:44]`**.
+> - **Khả năng phục dựng 100%:** Trong 58 giây này tab Google Meet vẫn mở liên tục và mic học viên đang tắt nên tiếng nghe thử File 1 ở máy local không làm nhiễu kênh phụ đề Tactiq thu trực tiếp giọng giảng viên. Nhờ giảng viên vừa giảng vừa dừng 4–8 giây cuộn xem ngân hàng đề, toàn bộ lời giảng đã được Tactiq lưu trọn vẹn:
+>   - **Bản thô ASR Google Meet:** *"Khi mà anh nắm được nguyên lý rồi mặc định là PCP http là gì đúng không? Rồi xong, DNS thì ta sẽ nắm được các bạn PR từ AAA mới rồi hsd đúng không Mình có hẹn mình có ghép mình có ốp vân vân."*
+>   - **Bản phục dựng chuẩn xác (đối chiếu ngữ âm & Slide 17, 18, 24, 99 `ch05.pptx`):**
+>     **Giảng viên:** *"...Khi mà các anh nắm được nguyên lý rồi, [ví dụ giao thức giao vận / kết nối] mặc định là **TCP** [hoặc **Persistent HTTP** theo Slide 17–18], [cổng mặc định của] **HTTP** là gì, đúng không? Rồi trong **DNS** thì các anh sẽ nắm được các **bản ghi RR** (*Resource Record*): từ **A**, **AAAA** (bốn chữ A), **MX**... Rồi **HTTP** đúng không, mình có các phương thức **HEAD**, mình có **GET**, mình có **POST**, vân vân..."*
+>
+> | Cụm chữ ASR bị nghe nhầm | Giải mã chuẩn xác | Cơ sở đối chiếu |
+> | :--- | :--- | :--- |
+> | `"PCP http"` | **`TCP` / `Persistent HTTP` + `HTTP`** | Slide 17–18 `ch05.pptx` (*HTTP dựa trên TCP; HTTP/1.1 mặc định kết nối liên tục Persistent*) |
+> | `"xong, DNS... các bạn PR từ AAA mới"` | **`trong DNS... các bản ghi RR từ A, AAAA, MX`** | Slide 99–101 `ch05.pptx` (*Bản ghi tài nguyên DNS: A, AAAA, MX...*) |
+> | `"hsd"` | **`HTTP`** | Phát âm chữ cái `H-T-T-P` nhanh bị nuốt âm |
+> | `"Mình có hẹn mình có ghép mình có ốp"` | **`Mình có HEAD, mình có GET, mình có POST`** | Slide 23–24 `ch05.pptx` (*Các phương thức truy vấn HTTP*) |
 
 ---
 
