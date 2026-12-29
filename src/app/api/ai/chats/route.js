@@ -24,7 +24,7 @@ export async function GET(request) {
 
     if (!username || !ALLOWED_AI_CHAT_SCOPES.has(scope)) {
       return NextResponse.json(
-        { error: "Thiếu username hợp lệ hoặc scope không hợp lệ (quiz | theory)." },
+        { error: "Thiếu username hợp lệ hoặc scope không hợp lệ (quiz | theory | coach)." },
         { status: 400 }
       );
     }
@@ -164,7 +164,7 @@ export async function DELETE(request) {
 
     if (!username || !ALLOWED_AI_CHAT_SCOPES.has(scope)) {
       return NextResponse.json(
-        { error: "Thiếu username hợp lệ hoặc scope không hợp lệ (quiz | theory)." },
+        { error: "Thiếu username hợp lệ hoặc scope không hợp lệ (quiz | theory | coach)." },
         { status: 400 }
       );
     }

@@ -740,3 +740,221 @@ export function parseFeynmanEvalJson(rawText) {
     return null;
   }
 }
+
+/**
+ * Xây dựng mảng `messages` cho Chatbot Tổng (AI Coach) không gắn với câu hỏi cụ thể.
+ * Nạp trực tiếp hồ sơ năng lực thực tế (5 nhóm nắm kiến thức, chuỗi đúng/sai/tái sai, chủ đề hay hỏi AI).
+ * @param {Object} params Ngữ cảnh học viên, hồ sơ Markdown và lịch sử hội thoại.
+ * @returns {Array<{role: string, content: string}>}
+ */
+export function buildGlobalCoachMessages({
+  subject = "all",
+  username = "",
+  fullName = "",
+  learningSummaryMarkdown = "",
+  history = [],
+  userMessage = "",
+} = {}) {
+  const scopeLabel = subject && subject !== "all" ? `môn ${subject}` : "tất cả các môn học";
+  const safeSummary = String(learningSummaryMarkdown || "").trim().slice(0, 10000);
+
+  const systemLines = [
+    `Bạn là Cố vấn Học tập AI Tổng (Personal Learning Coach) đồng hành cùng học viên trong hệ thống trắc nghiệm (${scopeLabel}).`,
+    buildUserMemoryContextBlock({ username, fullName }),
+    "QUY TẮC TRẢ LỜI:",
+    "1. Luôn trả lời bằng tiếng Việt rõ ràng, súc tích, thực tế và mang tính hành động.",
+    "2. CHỈ dẫn chứng số liệu, tên Chương, Chuyên đề, câu sai/tái sai và câu hỏi AI có trong HỒ SƠ HỌC TẬP dưới đây; tuyệt đối KHÔNG tự bịa số liệu.",
+    "3. Phân biệt rạch ròi giữa: (a) Sai dai dẳng (sai liên tục/chưa từng đúng), (b) Nắm chưa chắc / Tái sai (từng làm đúng rồi sau lại sai hoặc hỏi AI nhiều lần), và (c) Đang khắc phục (đã từng sai và mới làm đúng lại).",
+    "4. Khi học viên hỏi về lộ trình ôn tập, hãy đề xuất cụ thể tên Chuyên đề, thứ tự ưu tiên và số lượng câu nên luyện.",
+    "5. Dùng Markdown gọn gàng và LaTeX ($...$, $$...$$) khi nhắc tới công thức toán/kỹ thuật.",
+    "",
+    "---",
+    "HỒ SƠ HỌC TẬP THỰC TẾ CỦA HỌC VIÊN:",
+    safeSummary || "(Chưa có dữ liệu lịch sử làm bài cho phạm vi này.)",
+  ];
+
+  const safeHistory = Array.isArray(history)
+    ? history
+        .filter(
+          (m) =>
+            m &&
+            (m.role === "user" || m.role === "assistant") &&
+            typeof m.content === "string" &&
+            m.content.trim().length > 0
+        )
+        .slice(-MAX_HISTORY_MESSAGES)
+        .map((m) => ({
+          role: m.role,
+          content: m.content.trim().slice(0, MAX_SINGLE_HISTORY_LENGTH),
+        }))
+    : [];
+
+  return [
+    { role: "system", content: systemLines.join("\n") },
+    ...safeHistory,
+    { role: "user", content: String(userMessage || "").trim() },
+  ];
+}
+
+/**
+ * Xây dựng prompt yêu cầu AI sinh bộ câu hỏi trắc nghiệm ôn luyện trọng tâm
+ * bám sát các lỗ hổng kiến thức & câu hay tái sai của học viên.
+ * @param {Object} params Cấu hình sinh đề.
+ * @returns {Array<{role: string, content: string}>}
+ */
+export function buildTargetedPracticeMessages({
+  subject = "",
+  username = "",
+  fullName = "",
+  focusLabel = "Tất cả phần chưa tốt",
+  targetTopics = [],
+  weakExamples = [],
+  fragileExamples = [],
+  aiQuestions = [],
+  questionCount = 5,
+  style = "mixed",
+  customNote = "",
+} = {}) {
+  const safeCount = Math.min(12, Math.max(3, Number(questionCount) || 5));
+  const styleDesc =
+    style === "calculation"
+      ? "Ưu tiên câu tính toán, đổi số liệu và tình huống định lượng."
+      : style === "theory"
+        ? "Ưu tiên câu bản chất lý thuyết, phân biệt khái niệm dễ nhầm và bẫy thi."
+        : "Kết hợp cân đối giữa lý thuyết phân biệt bẫy thi và câu vận dụng/tính toán.";
+
+  const systemContent = [
+    `Bạn là Giảng viên ra đề chuyên môn ${subject || "Mạng máy tính"}.`,
+    buildUserMemoryContextBlock({ username, fullName }),
+    `Nhiệm vụ: Tạo MỚI đúng ${safeCount} câu hỏi trắc nghiệm 4 phương án (A, B, C, D) bằng tiếng Việt để giúp học viên khắc phục trọng tâm: "${focusLabel}".`,
+    styleDesc,
+    "Yêu cầu quan trọng:",
+    "- KHÔNG chép nguyên văn câu hỏi mẫu; hãy đổi tình huống, đổi số liệu hoặc đổi góc hỏi để chống học vẹt.",
+    "- Mỗi câu có đúng 4 phương án hợp lý, 1 đáp án đúng duy nhất (`answer` phải khớp 100% nội dung một phần tử trong `options`).",
+    "- Giải thích (`explanation`) ngắn gọn, chỉ thẳng bản chất và bẫy thường gặp.",
+    "- Hỗ trợ LaTeX ($...$) cho công thức toán/kỹ thuật.",
+    "CHỈ trả về DUY NHẤT một đối tượng JSON hợp lệ (không thêm văn bản ngoài JSON) theo cấu trúc:",
+    `{
+  "title": "Tên ngắn gọn của bộ đề ôn trọng tâm",
+  "focusSummary": "Tóm tắt 1-2 câu bộ đề đang xử lý điểm yếu nào",
+  "questions": [
+    {
+      "question": "Nội dung câu hỏi",
+      "options": ["Phương án 1", "Phương án 2", "Phương án 3", "Phương án 4"],
+      "answer": "Phương án 1",
+      "explanation": "Giải thích vì sao đúng và bẫy cần tránh",
+      "chapter": "Tên chương",
+      "topic": "Tên chuyên đề",
+      "q_type": "theory",
+      "difficulty": "medium",
+      "targetWeakness": "Điểm yếu cụ thể câu này đang kiểm tra"
+    }
+  ]
+}`,
+  ].join("\n");
+
+  const parts = [
+    `Môn học: ${subject || "Chung"}`,
+    `Số câu cần sinh: ${safeCount}`,
+    targetTopics.length > 0 ? `Chuyên đề trọng tâm: ${targetTopics.join(", ")}` : "",
+    weakExamples.length > 0
+      ? `Các câu học viên đang SAI DAI DẲNG (tham chiếu lỗ hổng):\n${weakExamples
+          .slice(0, 6)
+          .map((q, i) => `${i + 1}. [${q.chapter} — ${q.topic}] ${q.questionPlain}`)
+          .join("\n")}`
+      : "",
+    fragileExamples.length > 0
+      ? `Các câu học viên NẮM CHƯA CHẮC / TÁI SAI (từng đúng rồi lại sai):\n${fragileExamples
+          .slice(0, 6)
+          .map((q, i) => `${i + 1}. [${q.chapter} — ${q.topic}] ${q.questionPlain}`)
+          .join("\n")}`
+      : "",
+    aiQuestions.length > 0
+      ? `Những thắc mắc học viên hay hỏi AI gần đây:\n${aiQuestions
+          .slice(0, 5)
+          .map((txt, i) => `${i + 1}. "${txt}"`)
+          .join("\n")}`
+      : "",
+    customNote ? `Yêu cầu thêm của học viên: ${String(customNote).trim()}` : "",
+  ].filter(Boolean);
+
+  return [
+    { role: "system", content: systemContent },
+    { role: "user", content: parts.join("\n\n") },
+  ];
+}
+
+/**
+ * Phân tích và chuẩn hóa JSON bộ câu hỏi ôn luyện trọng tâm do AI trả về.
+ * Tự động ánh xạ nếu AI trả `answer` dạng chữ cái ("A".."D").
+ * @param {string} rawText Văn bản thô từ mô hình AI.
+ * @returns {{title: string, focusSummary: string, questions: Array<Object>}|null}
+ */
+export function parseTargetedPracticeJson(rawText) {
+  if (!rawText) return null;
+  let text = String(rawText).trim();
+  const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenceMatch) {
+    text = fenceMatch[1].trim();
+  }
+  const firstBrace = text.indexOf("{");
+  const lastBrace = text.lastIndexOf("}");
+  if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) return null;
+
+  try {
+    const parsed = JSON.parse(text.slice(firstBrace, lastBrace + 1));
+    if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.questions)) return null;
+
+    const normalizedQuestions = [];
+    for (let i = 0; i < parsed.questions.length; i += 1) {
+      const q = parsed.questions[i];
+      if (!q || typeof q !== "object") continue;
+      const questionText = String(q.question || "").trim();
+      const options = Array.isArray(q.options)
+        ? q.options.map((o) => String(o ?? "").trim()).filter(Boolean)
+        : [];
+      if (!questionText || options.length < 2) continue;
+
+      let answerText = String(q.answer || "").trim();
+      if (!options.includes(answerText)) {
+        // Hỗ trợ trường hợp mô hình trả về chữ cái "A"/"B"/"C"/"D" thay vì nội dung
+        const letterIdx = OPTION_LABELS.indexOf(answerText.toUpperCase());
+        if (letterIdx >= 0 && options[letterIdx]) {
+          answerText = options[letterIdx];
+        } else {
+          const stripped = stripHtmlForPrompt(answerText).toLowerCase();
+          const matchedOpt = options.find(
+            (opt) => stripHtmlForPrompt(opt).toLowerCase() === stripped
+          );
+          if (matchedOpt) answerText = matchedOpt;
+          else continue;
+        }
+      }
+
+      normalizedQuestions.push({
+        id: `ai-q-${i + 1}`,
+        question: questionText,
+        options,
+        answer: answerText,
+        explanation: String(q.explanation || "").trim(),
+        chapter: String(q.chapter || "").trim(),
+        topic: String(q.topic || "").trim(),
+        q_type: String(q.q_type || "theory").trim().toLowerCase(),
+        difficulty: ["easy", "medium", "hard"].includes(String(q.difficulty || "").toLowerCase())
+          ? String(q.difficulty).toLowerCase()
+          : "medium",
+        targetWeakness: String(q.targetWeakness || "").trim(),
+      });
+    }
+
+    if (normalizedQuestions.length === 0) return null;
+
+    return {
+      title: String(parsed.title || "Bộ đề ôn luyện trọng tâm").trim().slice(0, 120),
+      focusSummary: String(parsed.focusSummary || "").trim().slice(0, 400),
+      questions: normalizedQuestions,
+    };
+  } catch {
+    return null;
+  }
+}

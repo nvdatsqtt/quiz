@@ -103,7 +103,13 @@ export async function POST(request) {
     await ensureDb();
     const data = await request.json();
 
-    const { username, stats: clientStats } = data;
+    const {
+      username,
+      stats: clientStats,
+      subject = "",
+      sourceMode = "quiz",
+      sourceRef = "",
+    } = data;
 
     if (!username || !Array.isArray(clientStats)) {
       return NextResponse.json(
@@ -115,6 +121,12 @@ export async function POST(request) {
     if (clientStats.length === 0) {
       return NextResponse.json({ success: true, message: "Không có thống kê để cập nhật." });
     }
+
+    const cleanSubject = String(subject || "").trim().slice(0, 120);
+    const cleanSourceMode = String(sourceMode || "quiz").trim().slice(0, 40) || "quiz";
+    const cleanSourceRef = String(sourceRef || "").trim().slice(0, 120);
+    const nowIso = new Date().toISOString();
+    const attemptStatements = [];
 
     const allQsResult = await client.execute("SELECT id, question FROM questions");
     const qMap = {};
@@ -144,7 +156,7 @@ export async function POST(request) {
       stats = [];
     }
 
-    clientStats.forEach(s => {
+    clientStats.forEach((s, idx) => {
       const cleanStatText = stripHtml(s.question_text || "");
       const qId = s.id || qMap[cleanStatText] || qMap[(s.question_text || "").trim()];
 
@@ -159,21 +171,59 @@ export async function POST(request) {
         existingIndex = stats.length - 1;
       }
 
+      const entry = stats[existingIndex];
+      if (!Array.isArray(entry.recentOutcomes)) entry.recentOutcomes = [];
+      entry.correctCount = Number(entry.correctCount || 0);
+      entry.wrongCount = Number(entry.wrongCount || 0);
+      entry.skipCount = Number(entry.skipCount || 0);
+      entry.regressedCount = Number(entry.regressedCount || 0);
+
       if (s.isAnswered || s.isEncountered) {
-        stats[existingIndex].countMeet += 1;
+        entry.countMeet += 1;
       }
 
       if (s.isAnswered) {
         if (s.isCorrect === true) {
-          stats[existingIndex].countCorrect += 1;
+          entry.countCorrect += 1;
+          entry.correctCount += 1;
+          entry.recentOutcomes.push("C");
         } else if (s.isCorrect === false) {
-          stats[existingIndex].countCorrect -= 1;
+          const prevOutcome = entry.recentOutcomes[entry.recentOutcomes.length - 1];
+          if (prevOutcome === "C") entry.regressedCount += 1;
+          entry.countCorrect -= 1;
+          entry.wrongCount += 1;
+          entry.recentOutcomes.push("W");
         }
+        entry.recentOutcomes = entry.recentOutcomes.slice(-15);
+
         // Cập nhật lịch lặp lại ngắt quãng SM-2 ngay trong object JSON của câu hỏi
         if (s.isCorrect === true || s.isCorrect === false) {
-          const sm2 = computeSm2Update(stats[existingIndex], { isCorrect: s.isCorrect });
-          Object.assign(stats[existingIndex], sm2);
+          const sm2 = computeSm2Update(entry, { isCorrect: s.isCorrect });
+          Object.assign(entry, sm2);
+
+          // Ghi log chi tiết từng lần trả lời vào bảng user_question_attempts
+          const attemptId = cleanSourceRef
+            ? `${cleanSourceRef}:${idx}:${qId}`
+            : `live:${Date.now()}:${idx}:${qId}`;
+          attemptStatements.push({
+            sql: `INSERT OR IGNORE INTO user_question_attempts
+                  (id, username, subject, question_id, is_correct, selected_text, source_mode, source_ref, answered_at)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+            args: [
+              attemptId,
+              username,
+              cleanSubject,
+              qId,
+              s.isCorrect ? 1 : 0,
+              String(s.selectedText ?? "").slice(0, 400),
+              cleanSourceMode,
+              cleanSourceRef,
+              nowIso,
+            ],
+          });
         }
+      } else if (s.isEncountered) {
+        entry.skipCount += 1;
       }
     });
 
@@ -182,7 +232,17 @@ export async function POST(request) {
       args: [JSON.stringify(stats), username]
     });
 
-    return NextResponse.json({ success: true, count: clientStats.length });
+    if (attemptStatements.length > 0) {
+      for (let i = 0; i < attemptStatements.length; i += 100) {
+        await client.batch(attemptStatements.slice(i, i + 100), "write");
+      }
+    }
+
+    return NextResponse.json({
+      success: true,
+      count: clientStats.length,
+      attemptsLogged: attemptStatements.length,
+    });
   } catch (error) {
     console.error("[API POST Question Stats Error]:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });

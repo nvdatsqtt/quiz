@@ -7,7 +7,7 @@ export const MAX_STORED_CHAT_MESSAGES = 40;
 export const MAX_CHAT_CONTENT_LENGTH = 6000;
 export const MAX_CHAT_REASONING_LENGTH = 4000;
 
-export const ALLOWED_AI_CHAT_SCOPES = new Set(["quiz", "theory"]);
+export const ALLOWED_AI_CHAT_SCOPES = new Set(["quiz", "theory", "coach"]);
 
 const ANONYMOUS_USERNAMES = new Set(["", "anon", "anonymous", "guest"]);
 

@@ -307,7 +307,7 @@ export async function initDb() {
         "CREATE INDEX IF NOT EXISTS idx_user_quiz_sessions_user_subj ON user_quiz_sessions(username, subject);"
       );
 
-      // Bảng lưu lịch sử hội thoại AI Gia sư (Quiz & Lý thuyết) theo từng tài khoản
+      // Bảng lưu lịch sử hội thoại AI Gia sư (Quiz, Lý thuyết & AI Coach tổng) theo từng tài khoản
       await client.execute(`
         CREATE TABLE IF NOT EXISTS user_ai_chats (
           chat_key TEXT PRIMARY KEY,
@@ -321,6 +321,52 @@ export async function initDb() {
       `);
       await client.execute(
         "CREATE INDEX IF NOT EXISTS idx_user_ai_chats_user_scope ON user_ai_chats(username, scope, updated_at);"
+      );
+
+      // Bảng nhật ký chi tiết từng lần trả lời câu hỏi theo thời gian để theo dõi diễn biến đúng/sai/tái sai
+      await client.execute(`
+        CREATE TABLE IF NOT EXISTS user_question_attempts (
+          id TEXT PRIMARY KEY,
+          username TEXT NOT NULL,
+          subject TEXT NOT NULL DEFAULT '',
+          question_id TEXT NOT NULL,
+          is_correct INTEGER NOT NULL,
+          selected_text TEXT NOT NULL DEFAULT '',
+          source_mode TEXT NOT NULL DEFAULT 'quiz',
+          source_ref TEXT NOT NULL DEFAULT '',
+          answered_at TEXT NOT NULL
+        );
+      `);
+      await client.execute(
+        "CREATE INDEX IF NOT EXISTS idx_uqa_user_subj_time ON user_question_attempts(username, subject, answered_at);"
+      );
+      await client.execute(
+        "CREATE INDEX IF NOT EXISTS idx_uqa_user_qid ON user_question_attempts(username, question_id, answered_at);"
+      );
+      await client.execute(
+        "CREATE INDEX IF NOT EXISTS idx_uqa_user_ref ON user_question_attempts(username, source_ref);"
+      );
+
+      // Bảng lưu các bộ đề ôn luyện cá nhân do AI tạo theo điểm yếu của từng tài khoản
+      await client.execute(`
+        CREATE TABLE IF NOT EXISTS user_custom_quizzes (
+          id TEXT PRIMARY KEY,
+          username TEXT NOT NULL,
+          subject TEXT NOT NULL,
+          title TEXT NOT NULL,
+          focus_summary TEXT NOT NULL DEFAULT '',
+          source_criteria_json TEXT NOT NULL DEFAULT '{}',
+          questions_json TEXT NOT NULL DEFAULT '[]',
+          attempts_count INTEGER NOT NULL DEFAULT 0,
+          best_score_pct INTEGER NOT NULL DEFAULT 0,
+          last_score_pct INTEGER NOT NULL DEFAULT 0,
+          last_practiced_at TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+      `);
+      await client.execute(
+        "CREATE INDEX IF NOT EXISTS idx_ucq_user_subj ON user_custom_quizzes(username, subject, updated_at);"
       );
 
       // Đánh dấu đã khởi tạo thành công

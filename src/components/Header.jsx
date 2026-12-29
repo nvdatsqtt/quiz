@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   FaBolt,
   FaBookOpen,
+  FaChartBar,
   FaChevronDown,
   FaCoins,
   FaLightbulb,
@@ -87,7 +88,19 @@ const Header = () => {
 
         {/* Thông tin người dùng và Đăng xuất */}
         {user && (
-          <div className="flex items-center gap-2.5 border-l border-gray-700 pl-3 sm:pl-5">
+          <div className="flex items-center gap-2 sm:gap-2.5 border-l border-gray-700 pl-3 sm:pl-5">
+            <Link
+              href="/learning-hub"
+              className={`flex items-center gap-1.5 min-h-10 px-2.5 sm:px-3 py-1.5 border rounded-lg text-xs sm:text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
+                pathname === "/learning-hub"
+                  ? "bg-indigo-600 text-white border-indigo-400"
+                  : "bg-indigo-900/50 hover:bg-indigo-800 text-indigo-100 border-indigo-700"
+              }`}
+              title="Trung tâm Học tập, Báo cáo năng lực & AI Coach tổng"
+            >
+              <FaChartBar aria-hidden="true" />
+              <span className="hidden md:inline">Học tập &amp; AI</span>
+            </Link>
             {user.isAdmin && (
               <div className="relative" ref={menuRef}>
                 <button

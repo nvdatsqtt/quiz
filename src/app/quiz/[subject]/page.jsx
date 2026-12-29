@@ -999,7 +999,7 @@ const Quiz = ({ params }) => {
     setIsEditingHint(true);
   }, [questions, currentQuestionIndex, cancelAutoNext]);
 
-  const saveResultToHistory = useCallback(async (overrideUnattempted, overrideTimeSpent, overrideSummary = null, overrideProgress = null) => {
+  const saveResultToHistory = useCallback(async (overrideUnattempted, overrideTimeSpent, overrideSummary = null, overrideProgress = null, overrideId = null) => {
     if (!user) return; // Bảo vệ nếu user chưa được tải
 
     const effectiveProgress = overrideProgress || quizProgress;
@@ -1007,7 +1007,7 @@ const Quiz = ({ params }) => {
     const list_questions = serializeAttemptQuestions(questions, effectiveProgress);
 
     const record = {
-      id: Date.now().toString(),
+      id: overrideId || Date.now().toString(),
       username: user.username,
       subject: decodeURIComponent(subject || ""),
       date: new Date().toISOString(),
@@ -1039,8 +1039,8 @@ const Quiz = ({ params }) => {
     }
   }, [user, subject, points, questions, quizProgress, correctAnswers, wrongAnswers, unattemptedQuestions, totalTimeSpent]);
 
-  // 4. Hàm đồng bộ thống kê tần suất xuất hiện và số lần làm sai của từng câu hỏi lên Turso Database
-  const saveQuestionStats = useCallback(async (overrideProgress = null) => {
+  // 4. Hàm đồng bộ thống kê tần suất xuất hiện, diễn biến đúng/sai và số lần làm sai của từng câu hỏi lên Turso Database
+  const saveQuestionStats = useCallback(async (overrideProgress = null, meta = {}) => {
     if (!user || !subject || questions.length === 0) return;
 
     const effectiveProgress = overrideProgress || quizProgress;
@@ -1053,6 +1053,7 @@ const Quiz = ({ params }) => {
         isCorrect: progress ? progress.isCorrect : null, // true nếu đúng, false nếu sai, null nếu chưa làm/bỏ qua
         isAnswered: progress ? progress.isAnswered : false, // true nếu đã chọn đáp án, false nếu bỏ qua
         isEncountered: progress !== undefined, // Đánh dấu đã gặp nếu người dùng đã thực sự đi qua câu hỏi này (làm hoặc bỏ qua)
+        selectedText: progress?.selectedOption ?? null,
       };
     });
 
@@ -1066,6 +1067,8 @@ const Quiz = ({ params }) => {
         body: JSON.stringify({
           username: user.username,
           subject: decodedSubject,
+          sourceMode: meta?.sourceMode || studyMode || "quiz",
+          sourceRef: meta?.sourceRef || "",
           stats: stats,
         }),
       });
@@ -1076,7 +1079,7 @@ const Quiz = ({ params }) => {
     } catch (err) {
       console.error("[Turso Database Error]: Lỗi mạng khi cố gắng lưu thống kê câu hỏi:", err);
     }
-  }, [user, subject, questions, quizProgress]);
+  }, [user, subject, questions, quizProgress, studyMode]);
 
   // Tính toán nhất quán số câu Đúng / Sai / Bỏ qua và Điểm trực tiếp từ quizProgress
   const computeSessionStats = useCallback(
@@ -1116,13 +1119,20 @@ const Quiz = ({ params }) => {
     setPoints(finalScore);
     setTotalTimeSpent(elapsed);
 
+    const historyId = Date.now().toString();
     await Promise.all([
-      saveResultToHistory(finalUnattempted, elapsed, {
-        correct: finalCorrect,
-        wrong: finalWrong,
-        score: finalScore,
-      }),
-      saveQuestionStats(),
+      saveResultToHistory(
+        finalUnattempted,
+        elapsed,
+        {
+          correct: finalCorrect,
+          wrong: finalWrong,
+          score: finalScore,
+        },
+        null,
+        historyId
+      ),
+      saveQuestionStats(null, { sourceRef: `history:${historyId}`, sourceMode: "exam" }),
     ]);
     clearActiveSavedSession();
     setShowResults(true);
@@ -1222,13 +1232,20 @@ const Quiz = ({ params }) => {
       setTimePerQuestion(0);
     } else {
       // Đợi lưu lịch sử và thống kê hoàn thành đồng thời để tránh race condition khi component Results render HistorySection
+      const historyId = Date.now().toString();
       await Promise.all([
-        saveResultToHistory(stats.unattempted, nextTimeSpent, {
-          correct: stats.correct,
-          wrong: stats.wrong,
-          score: stats.score,
-        }, nextProgress),
-        saveQuestionStats(nextProgress)
+        saveResultToHistory(
+          stats.unattempted,
+          nextTimeSpent,
+          {
+            correct: stats.correct,
+            wrong: stats.wrong,
+            score: stats.score,
+          },
+          nextProgress,
+          historyId
+        ),
+        saveQuestionStats(nextProgress, { sourceRef: `history:${historyId}`, sourceMode: studyMode || "practice" }),
       ]);
       clearActiveSavedSession();
       setShowResults(true);
@@ -1468,13 +1485,20 @@ const Quiz = ({ params }) => {
     setTotalTimeSpent(finalTime);
     
     // Đợi lưu lịch sử và thống kê hoàn thành đồng thời để tránh race condition
+    const historyId = Date.now().toString();
     await Promise.all([
-      saveResultToHistory(stats.unattempted, finalTime, {
-        correct: stats.correct,
-        wrong: stats.wrong,
-        score: stats.score,
-      }),
-      saveQuestionStats()
+      saveResultToHistory(
+        stats.unattempted,
+        finalTime,
+        {
+          correct: stats.correct,
+          wrong: stats.wrong,
+          score: stats.score,
+        },
+        null,
+        historyId
+      ),
+      saveQuestionStats(null, { sourceRef: `history:${historyId}`, sourceMode: studyMode || "practice" }),
     ]);
     clearActiveSavedSession();
     setShowResults(true);
@@ -2027,6 +2051,7 @@ const Quiz = ({ params }) => {
           body: JSON.stringify({
             username: user.username,
             subject: decodedSubject,
+            sourceMode: "flashcard",
             stats: [
               {
                 id: currQ.id,
@@ -2034,6 +2059,7 @@ const Quiz = ({ params }) => {
                 isAnswered: true,
                 isCorrect: Boolean(remembered),
                 isEncountered: true,
+                selectedText: remembered ? "Nhớ rồi" : "Chưa nhớ",
               },
             ],
           }),
