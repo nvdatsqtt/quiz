@@ -52,6 +52,7 @@ export async function POST(request) {
       sessionId: `quiz-variant-${identity.userId || username}-${Date.now()}`,
       userId: identity.userId,
       temperature: 0.45,
+      ephemeral: true,
       signal: request.signal,
     });
 

@@ -122,13 +122,14 @@ export function buildAiUserIdentity(username = "", fullName = "") {
 
 /**
  * Đóng gói header & JSON body chuẩn OpenAI-compatible kèm định danh người dùng (`user` & `X-User-Id`).
+ * Khi `ephemeral = true`, gắn thêm `X-Muse-Ephemeral: 1` để Muse2API bỏ qua cache và xóa phiên ngay.
  * @param {Object} provider `{ baseUrl, apiKey, model }`.
- * @param {Object} options `{ messages, sessionId, userId, temperature }`.
+ * @param {Object} options `{ messages, sessionId, userId, temperature, ephemeral }`.
  * @returns {{headers: Record<string, string>, body: Object}}
  */
 export function buildChatCompletionRequest(
   provider,
-  { messages, sessionId = "", userId = "", temperature = 0.4 } = {}
+  { messages, sessionId = "", userId = "", temperature = 0.4, ephemeral = false } = {}
 ) {
   const headers = {
     "Content-Type": "application/json",
@@ -140,6 +141,9 @@ export function buildChatCompletionRequest(
   const cleanUserId = String(userId || "").trim().slice(0, 96);
   if (cleanUserId) {
     headers["X-User-Id"] = cleanUserId;
+  }
+  if (ephemeral) {
+    headers["X-Muse-Ephemeral"] = "1";
   }
 
   const body = {
@@ -158,15 +162,19 @@ export function buildChatCompletionRequest(
 /**
  * Gọi endpoint OpenAI-compatible có bật streaming.
  * @param {Object} provider Cấu hình `{ baseUrl, apiKey, model }`.
- * @param {Object} options `{ messages, sessionId, userId, temperature, signal }`.
+ * @param {Object} options `{ messages, sessionId, userId, temperature, ephemeral, signal }`.
  * @returns {Promise<Response>}
  */
-async function requestProviderStream(provider, { messages, sessionId, userId, temperature, signal }) {
+async function requestProviderStream(
+  provider,
+  { messages, sessionId, userId, temperature, ephemeral = false, signal }
+) {
   const { headers, body } = buildChatCompletionRequest(provider, {
     messages,
     sessionId,
     userId,
     temperature,
+    ephemeral,
   });
 
   return fetch(`${provider.baseUrl}/chat/completions`, {
@@ -180,7 +188,7 @@ async function requestProviderStream(provider, { messages, sessionId, userId, te
 /**
  * Thực thi yêu cầu chat completion dạng SSE streaming kèm cơ chế dự phòng tự động.
  * Trả về `ReadableStream` phát các sự kiện: `token`, `reasoning`, `done`, `error`.
- * @param {Object} params `{ messages, sessionId, userId, temperature, signal, env }`.
+ * @param {Object} params `{ messages, sessionId, userId, temperature, ephemeral, signal, env }`.
  * @returns {Promise<ReadableStream<Uint8Array>>}
  */
 export async function streamChatCompletion({
@@ -188,6 +196,7 @@ export async function streamChatCompletion({
   sessionId = "",
   userId = "",
   temperature = 0.4,
+  ephemeral = false,
   signal,
   env = process.env,
 }) {
@@ -219,6 +228,7 @@ export async function streamChatCompletion({
         sessionId,
         userId,
         temperature,
+        ephemeral,
         signal,
       });
 

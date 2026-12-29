@@ -170,7 +170,19 @@ test("buildAiUserIdentity và buildChatCompletionRequest gắn đúng user & X-U
   );
   assert.equal(req.headers["X-User-Id"], "quiz:nguyendat");
   assert.equal(req.headers["X-Session-Id"], "quiz-tutor-1");
+  assert.equal(req.headers["X-Muse-Ephemeral"], undefined);
   assert.equal(req.body.user, "quiz:nguyendat");
+
+  const ephReq = buildChatCompletionRequest(
+    { baseUrl: "https://muse.sqtt.site/v1", apiKey: "m2a_key", model: "muse-spark" },
+    {
+      messages: [{ role: "user", content: "One-shot" }],
+      sessionId: "quiz-hintv3-1",
+      userId: id.userId,
+      ephemeral: true,
+    }
+  );
+  assert.equal(ephReq.headers["X-Muse-Ephemeral"], "1");
 
   const guestReq = buildChatCompletionRequest(
     { baseUrl: "https://muse.sqtt.site/v1", apiKey: "m2a_key", model: "muse-spark" },
@@ -192,7 +204,8 @@ test("buildTutorMessages và buildTheoryTutorMessages gắn định danh cô l�
   });
   assert.ok(tutorMsgs[0].content.includes("Trần Thị B (@User2)"));
   assert.ok(tutorMsgs[0].content.includes("user_id: quiz:user2"));
-  assert.ok(tutorMsgs[0].content.includes("KHÔNG trộn lẫn bộ nhớ"));
+  assert.ok(tutorMsgs[0].content.includes("[quiz:user2]"));
+  assert.ok(tutorMsgs[0].content.includes("KHÔNG trộn lẫn"));
 
   const theoryMsgs = buildTheoryTutorMessages({
     subject: "Mạng máy tính",

@@ -31,7 +31,8 @@ export function buildUserMemoryContextBlock({ username = "", fullName = "" } = {
   const label = cleanFull ? `${cleanFull} (@${cleanUser})` : cleanUser;
   return [
     `ĐỊNH DANH HỌC VIÊN (bộ nhớ cô lập): ${label} | user_id: quiz:${slug}.`,
-    "Hãy phân loại điểm mạnh, lỗi sai lặp lại và điều chỉnh cách giải thích riêng cho học viên này; tuyệt đối KHÔNG trộn lẫn bộ nhớ với học viên khác.",
+    `QUY TẮC BỘ NHỚ DÀI HẠN: Mọi ghi chú lưu về điểm mạnh, lỗi sai lặp lại hoặc phong cách học của học viên này BẮT BUỘC gắn tiền tố [quiz:${slug}] ở đầu ghi chú.`,
+    `Khi trả lời, CHỈ tham chiếu các ghi chú có tiền tố [quiz:${slug}]; tuyệt đối KHÔNG trộn lẫn hay nhắc lại thông tin/lỗi sai của học viên khác hoặc phiên khách.`,
   ].join("\n");
 }
 

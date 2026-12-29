@@ -105,6 +105,7 @@ async function callMuseStream(messages, { temperature = 0.25, timeoutMs = 120000
     "Content-Type": "application/json",
     Authorization: `Bearer ${provider.apiKey}`,
     "X-User-Id": CURATOR_USER_ID,
+    "X-Muse-Ephemeral": "1",
   };
   if (sessionId) headers["X-Session-Id"] = sessionId;
 

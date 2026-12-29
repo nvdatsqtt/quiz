@@ -33,6 +33,7 @@ export async function POST(request) {
       sessionId: `quiz-hintv3-${identity.userId || "anon"}-${Date.now()}`,
       userId: identity.userId,
       temperature: 0.3,
+      ephemeral: true,
       signal: request.signal,
     });
 

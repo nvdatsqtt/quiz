@@ -40,6 +40,7 @@ export async function POST(request) {
       sessionId: `quiz-feynman-${identity.userId || username}-${Date.now()}`,
       userId: identity.userId,
       temperature: 0.25,
+      ephemeral: true,
       signal: request.signal,
     });
 

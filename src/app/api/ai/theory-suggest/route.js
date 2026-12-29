@@ -52,6 +52,7 @@ export async function POST(request) {
       sessionId: `quiz-theory-edit-${identity.userId || auth.actor.username}-${Date.now()}`,
       userId: identity.userId,
       temperature: 0.25,
+      ephemeral: true,
       signal: request.signal,
     });
 
