@@ -25,7 +25,11 @@ import AssessmentExportModal from "@/components/AssessmentExportModal";
 import TheoryStudyModal from "@/components/TheoryStudyModal";
 import AiTutorDrawer from "@/components/AiTutorDrawer";
 import QuestionVariantPanel from "@/components/QuestionVariantPanel";
-import { getSiblingQuestions } from "@/lib/questionGroupUtils";
+import {
+  getSiblingQuestions,
+  indexQuestionGroups,
+  isVariantQuestion,
+} from "@/lib/questionGroupUtils";
 import CheatSheetScratchpadDrawer from "@/components/CheatSheetScratchpadDrawer";
 import FeynmanCheckBox from "@/components/FeynmanCheckBox";
 import { rankDueQuestions } from "@/lib/spacedRepetition";
@@ -35,10 +39,12 @@ import { clampChatPanelWidth } from "@/lib/aiChatStorage";
 import { getCurriculumForSubject } from "@/data/mmt-curriculum";
 import {
   buildBalancedExamQuestions,
+  buildHierarchicalBreakdown,
   buildStudySessionQuestions,
   computeRoadmapProgress,
   filterQuestionsByCriteria,
   makeTopicReadKey,
+  resolveSessionScopeAndNextStep,
 } from "@/lib/learningPath";
 import {
   applyTheoryOverrides,
@@ -94,8 +100,15 @@ const Quiz = ({ params }) => {
   const [autoNextEnabled, setAutoNextEnabled] = useState(true); // Bật/tắt tự chuyển câu sau 3s
   const [selectedChapters, setSelectedChapters] = useState([]); // Rỗng = tất cả chương
   const [selectedTopics, setSelectedTopics] = useState([]); // Rỗng = tất cả chuyên đề con
+  // Ghi nhận ngữ cảnh Chương/Chuyên đề của phiên đang chạy hoặc vừa kết thúc để hiển thị rõ ở Results
+  const [activeSessionMeta, setActiveSessionMeta] = useState({
+    selectedChapters: [],
+    selectedTopics: [],
+    studyMode: "practice",
+    practiceMode: "normal",
+  });
   const [sourceFilter, setSourceFilter] = useState("all"); // "all" | "core" | "tier1" | "tier1_2" | "tier4"
-  const [practiceStage, setPracticeStage] = useState("representative"); // "representative" | "variant" | "all"
+  const [practiceStage, setPracticeStage] = useState("auto"); // "auto" | "representative" | "variant" | "all"
   const [qTypeFilter, setQTypeFilter] = useState("all"); // "all" | "theory" | "calculation" | "packet_analysis" | "scenario_cli"
   const [difficultyFilter, setDifficultyFilter] = useState("all"); // "all" | "easy" | "medium" | "hard"
   const [orderMode, setOrderMode] = useState("progressive"); // "progressive" | "random"
@@ -873,6 +886,12 @@ const Quiz = ({ params }) => {
     setSelectedQuestionCount(saved.selectedQuestionCount || restoredQuestions.length);
     setSelectedChapters(saved.selectedChapters);
     setSelectedTopics(saved.selectedTopics || []);
+    setActiveSessionMeta({
+      selectedChapters: Array.isArray(saved.selectedChapters) ? saved.selectedChapters : [],
+      selectedTopics: Array.isArray(saved.selectedTopics) ? saved.selectedTopics : [],
+      studyMode: saved.studyMode || "practice",
+      practiceMode: saved.practiceMode || "normal",
+    });
     setSourceFilter(saved.sourceFilter);
     setQTypeFilter(saved.qTypeFilter);
     setDifficultyFilter(saved.difficultyFilter || "all");
@@ -1760,19 +1779,40 @@ const Quiz = ({ params }) => {
       sourceFilter,
       qTypeFilter: "all",
       difficultyFilter: "all",
-      roleFilter: practiceStage,
+      roleFilter: practiceStage === "auto" ? "all" : practiceStage,
     });
     const map = new Map();
-    for (const q of sourcePool) {
-      const ch = (q.chapter || "").trim();
-      if (!ch) continue;
-      if (!map.has(ch)) {
-        map.set(ch, { name: ch, total: 0, unseen: 0 });
+    if (practiceStage === "auto") {
+      // Ở chế độ tự động, đếm số nhóm kiến thức duy nhất và số câu đại diện chưa gặp để tránh nhân đôi
+      const { groupsByRootId } = indexQuestionGroups(sourcePool);
+      for (const group of groupsByRootId.values()) {
+        const anchor = group.representative || group.all[0];
+        const ch = (anchor?.chapter || "").trim();
+        if (!ch) continue;
+        if (!map.has(ch)) {
+          map.set(ch, { name: ch, total: 0, unseen: 0 });
+        }
+        const item = map.get(ch);
+        item.total += 1;
+        if (group.representative && !isVariantQuestion(group.representative)) {
+          const repMeet =
+            (questionStatsMap[group.representative.id] || questionStatsMap[group.representative.question])
+              ?.countMeet || 0;
+          if (repMeet === 0) item.unseen += 1;
+        }
       }
-      const item = map.get(ch);
-      item.total += 1;
-      const meet = (questionStatsMap[q.id] || questionStatsMap[q.question])?.countMeet || 0;
-      if (meet === 0) item.unseen += 1;
+    } else {
+      for (const q of sourcePool) {
+        const ch = (q.chapter || "").trim();
+        if (!ch) continue;
+        if (!map.has(ch)) {
+          map.set(ch, { name: ch, total: 0, unseen: 0 });
+        }
+        const item = map.get(ch);
+        item.total += 1;
+        const meet = (questionStatsMap[q.id] || questionStatsMap[q.question])?.countMeet || 0;
+        if (meet === 0) item.unseen += 1;
+      }
     }
     const list = Array.from(map.values());
     if (subjectCurriculum) {
@@ -1848,7 +1888,7 @@ const Quiz = ({ params }) => {
     return { rep, variant, all: rawQuestions.length };
   }, [rawQuestions]);
 
-  // Lọc câu hỏi theo Giai đoạn (Đại diện/Biến thể), Chương, Chuyên đề con, Tầng nguồn, Dạng câu hỏi và Độ khó
+  // Lọc câu hỏi theo Giai đoạn (Tự động / Đại diện / Biến thể / Gộp), Chương, Chuyên đề con, Tầng nguồn, Dạng câu hỏi và Độ khó
   const filteredQuestions = useMemo(() => {
     return filterQuestionsByCriteria(rawQuestions, {
       selectedChapters,
@@ -1856,9 +1896,14 @@ const Quiz = ({ params }) => {
       sourceFilter,
       qTypeFilter,
       difficultyFilter,
-      roleFilter: practiceStage,
+      roleFilter: practiceStage === "auto" ? "all" : practiceStage,
     });
   }, [rawQuestions, selectedChapters, selectedTopics, sourceFilter, qTypeFilter, difficultyFilter, practiceStage]);
+
+  // Đếm số nhóm kiến thức duy nhất khi ở chế độ Tự động để thanh Độ phủ và slider không bị phình bởi biến thể
+  const filteredGroupsMap = useMemo(() => {
+    return indexQuestionGroups(filteredQuestions).groupsByRootId;
+  }, [filteredQuestions]);
 
   const wrongQuestionsList = useMemo(() => {
     return filteredQuestions.filter((q) => {
@@ -1869,17 +1914,33 @@ const Quiz = ({ params }) => {
 
   const unseenQuestionsList = useMemo(() => {
     return filteredQuestions.filter((q) => {
+      // Chế độ "Chưa gặp" chỉ lấy câu đại diện trừ khi người học chủ động lọc riêng biến thể
+      if (practiceStage !== "variant" && isVariantQuestion(q)) return false;
       const countMeet = (questionStatsMap[q.id] || questionStatsMap[q.question])?.countMeet || 0;
       return countMeet === 0;
     });
-  }, [filteredQuestions, questionStatsMap]);
+  }, [filteredQuestions, questionStatsMap, practiceStage]);
 
   const answeredQuestionsCount = useMemo(() => {
+    if (practiceStage === "auto") {
+      let seenGroups = 0;
+      for (const group of filteredGroupsMap.values()) {
+        const hasSeen = group.all.some(
+          (m) => ((questionStatsMap[m.id] || questionStatsMap[m.question])?.countMeet || 0) > 0
+        );
+        if (hasSeen) seenGroups += 1;
+      }
+      return seenGroups;
+    }
     return filteredQuestions.filter((q) => {
       const countMeet = (questionStatsMap[q.id] || questionStatsMap[q.question])?.countMeet || 0;
       return countMeet > 0;
     }).length;
-  }, [filteredQuestions, questionStatsMap]);
+  }, [filteredQuestions, filteredGroupsMap, questionStatsMap, practiceStage]);
+
+  const totalFilterUnitsCount = useMemo(() => {
+    return practiceStage === "auto" ? filteredGroupsMap.size : filteredQuestions.length;
+  }, [practiceStage, filteredGroupsMap.size, filteredQuestions.length]);
 
   const deepDiveQuestionsList = useMemo(() => {
     return filteredQuestions.filter((q) => Boolean(deepDiveMap[q.id]));
@@ -1890,37 +1951,30 @@ const Quiz = ({ params }) => {
     return rankDueQuestions(filteredQuestions, questionStatsMap);
   }, [filteredQuestions, questionStatsMap]);
 
-    // Tính toán phân bố độ chính xác theo từng Chương để truyền sang Results (Topic Mastery)
+  // Tính toán phân bố độ chính xác phân cấp Chương ⊃ Chuyên đề để truyền sang Results
   const chapterBreakdown = useMemo(() => {
-    const map = new Map();
-    questions.forEach((q, idx) => {
-      const ch = (q.chapter || "").trim() || "Chủ đề chung";
-      if (!map.has(ch)) {
-        map.set(ch, { chapter: ch, total: 0, correct: 0, wrong: 0 });
-      }
-      const entry = map.get(ch);
-      entry.total += 1;
-      const p = quizProgress[idx];
-      if (p && p.isAnswered) {
-        if (p.selectedOption === q.answer) entry.correct += 1;
-        else entry.wrong += 1;
-      }
+    return buildHierarchicalBreakdown(questions, quizProgress, subjectCurriculum);
+  }, [questions, quizProgress, subjectCurriculum]);
+
+  // Xác định phạm vi phiên vừa làm (Ôn Chuyên đề / Ôn toàn Chương / Thi thử) và bước học lý thuyết tiếp theo
+  const sessionScopeInfo = useMemo(() => {
+    return resolveSessionScopeAndNextStep({
+      curriculum: subjectCurriculum,
+      selectedChapters: activeSessionMeta.selectedChapters,
+      selectedTopics: activeSessionMeta.selectedTopics,
+      studyMode: activeSessionMeta.studyMode,
+      practiceMode: activeSessionMeta.practiceMode,
+      questions,
     });
-    return Array.from(map.values())
-      .map((item) => ({
-        ...item,
-        accuracy: item.total > 0 ? Math.round((item.correct / item.total) * 100) : 0,
-      }))
-      .sort((a, b) => a.accuracy - b.accuracy || a.chapter.localeCompare(b.chapter, "vi"));
-  }, [questions, quizProgress]);
+  }, [subjectCurriculum, activeSessionMeta, questions]);
 
   const currentMaxSelectCount = useMemo(() => {
     if (practiceMode === "wrong") return wrongQuestionsList.length;
     if (practiceMode === "unseen") return unseenQuestionsList.length;
     if (practiceMode === "deep_dive") return deepDiveQuestionsList.length;
     if (practiceMode === "due_today") return dueTodayQuestionsList.length;
-    return filteredQuestions.length;
-  }, [practiceMode, wrongQuestionsList.length, unseenQuestionsList.length, deepDiveQuestionsList.length, dueTodayQuestionsList.length, filteredQuestions.length]);
+    return totalFilterUnitsCount;
+  }, [practiceMode, wrongQuestionsList.length, unseenQuestionsList.length, deepDiveQuestionsList.length, dueTodayQuestionsList.length, totalFilterUnitsCount]);
 
   // Tự động đồng bộ lại giới hạn slider khi người dùng thay đổi bộ lọc Chương/Nguồn/Chế độ
   useEffect(() => {
@@ -1973,6 +2027,19 @@ const Quiz = ({ params }) => {
 
       const nextStudyMode = meta.studyMode || studyMode;
       const nextPracticeMode = meta.practiceMode || practiceMode;
+      const nextSelectedChapters = Array.isArray(meta.selectedChapters)
+        ? meta.selectedChapters
+        : selectedChapters;
+      const nextSelectedTopics = Array.isArray(meta.selectedTopics)
+        ? meta.selectedTopics
+        : selectedTopics;
+
+      setActiveSessionMeta({
+        selectedChapters: nextSelectedChapters,
+        selectedTopics: nextSelectedTopics,
+        studyMode: nextStudyMode,
+        practiceMode: nextPracticeMode,
+      });
 
       // Xáo trộn ngẫu nhiên thứ tự các đáp án cho từng câu hỏi được chọn để tránh học vẹt
       const questionsWithShuffledOptions = selectedQuestions.map((q) => ({
@@ -2016,7 +2083,7 @@ const Quiz = ({ params }) => {
       }
       setIsConfigured(true);
     },
-    [studyMode, practiceMode, subjectCurriculum, user?.username, decodedSubject, setPoints]
+    [studyMode, practiceMode, selectedChapters, selectedTopics, subjectCurriculum, user?.username, decodedSubject, setPoints]
   );
 
   const handleStartQuiz = () => {
@@ -2034,6 +2101,9 @@ const Quiz = ({ params }) => {
       qTypeFilter === "all" &&
       difficultyFilter === "all";
 
+    const examRoleFilter =
+      practiceStage === "representative" || practiceStage === "variant" ? practiceStage : "all";
+
     const selectedQuestions = useBalancedExam
       ? buildBalancedExamQuestions({
           rawQuestions: filteredQuestions,
@@ -2041,6 +2111,7 @@ const Quiz = ({ params }) => {
           selectedChapters,
           questionCount: selectedQuestionCount,
           questionStatsMap,
+          roleFilter: examRoleFilter,
         })
       : buildStudySessionQuestions({
           filteredPool: filteredQuestions,
@@ -2054,9 +2125,16 @@ const Quiz = ({ params }) => {
           questionStatsMap,
           deepDiveMap,
           curriculum: subjectCurriculum,
+          groupRandomVariant: practiceStage === "auto" && practiceMode === "normal",
+          unseenRepresentativeOnly: practiceStage !== "variant",
         });
 
-    startConfiguredSession(selectedQuestions, { studyMode, practiceMode });
+    startConfiguredSession(selectedQuestions, {
+      studyMode,
+      practiceMode,
+      selectedChapters,
+      selectedTopics,
+    });
   };
 
   // Bắt đầu ngay một phiên học theo bộ lọc truyền vào (1-Click từ Lý thuyết / Lộ trình) hoặc danh sách câu chỉ định
@@ -2067,9 +2145,12 @@ const Quiz = ({ params }) => {
         const nextPracticeMode = overrides.practiceMode || "wrong";
         setStudyMode(nextStudyMode);
         setPracticeMode(nextPracticeMode);
+        // Giữ nguyên ngữ cảnh Chương/Chuyên đề của phiên trước khi ôn lại các câu sai trong lượt đó
         startConfiguredSession(overrides.customQuestions, {
           studyMode: nextStudyMode,
           practiceMode: nextPracticeMode,
+          selectedChapters: activeSessionMeta.selectedChapters,
+          selectedTopics: activeSessionMeta.selectedTopics,
         });
         return;
       }
@@ -2126,14 +2207,20 @@ const Quiz = ({ params }) => {
         questionStatsMap,
         deepDiveMap,
         curriculum: subjectCurriculum,
+        groupRandomVariant: practiceStage === "auto" && nextPracticeMode === "normal",
+        unseenRepresentativeOnly: practiceStage !== "variant",
       });
 
       startConfiguredSession(selectedQuestions, {
         studyMode: nextStudyMode,
         practiceMode: nextPracticeMode,
+        selectedChapters: nextChapters,
+        selectedTopics: nextTopics,
       });
     },
     [
+      activeSessionMeta.selectedChapters,
+      activeSessionMeta.selectedTopics,
       selectedChapters,
       selectedTopics,
       sourceFilter,
@@ -2142,6 +2229,7 @@ const Quiz = ({ params }) => {
       questionStatsMap,
       deepDiveMap,
       subjectCurriculum,
+      practiceStage,
       startConfiguredSession,
     ]
   );
@@ -2209,7 +2297,7 @@ const Quiz = ({ params }) => {
         ? deepDiveQuestionsList.length
         : mode === "due_today"
         ? dueTodayQuestionsList.length
-        : filteredQuestions.length;
+        : totalFilterUnitsCount;
 
     if (mode === "wrong" || mode === "deep_dive") {
       setSelectedQuestionCount(poolCount > 10 ? 10 : poolCount >= 5 ? 5 : poolCount);
@@ -2245,7 +2333,7 @@ const Quiz = ({ params }) => {
 
   if (!isConfigured) {
     const maxSelectCount = currentMaxSelectCount;
-    const totalInFilter = filteredQuestions.length;
+    const totalInFilter = totalFilterUnitsCount;
     const progressPercentage = totalInFilter > 0 ? Math.round((answeredQuestionsCount / totalInFilter) * 100) : 0;
     const showChapterFilter = availableChapters.length > 0;
     const showSourceFilter = availableSourceTiers.length > 1;
@@ -2529,7 +2617,7 @@ const Quiz = ({ params }) => {
                             }}
                             className="flex-1 py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-black transition"
                           >
-                            Chọn chặng
+                            Chọn chương
                           </button>
                         </div>
                       </div>
@@ -2590,7 +2678,7 @@ const Quiz = ({ params }) => {
                       className="flex items-center gap-2 text-slate-800 font-black text-xs sm:text-sm uppercase tracking-wider hover:text-blue-700 transition"
                     >
                       <FaFilter className="text-blue-600" />
-                      <span>Bộ lọc chuyên đề &amp; độ khó</span>
+                      <span>Bộ lọc Chương, Chuyên đề &amp; độ khó</span>
                       <FaChevronDown className={`text-xs transition-transform ${filtersExpanded ? "rotate-180" : ""}`} />
                     </button>
                     <div className="flex flex-wrap items-center gap-2">
@@ -2653,7 +2741,7 @@ const Quiz = ({ params }) => {
                   {showChapterFilter && (
                     <div>
                       <p className="text-xs font-bold text-slate-500 mb-2 flex items-center gap-1.5">
-                        <FaLayerGroup className="text-indigo-500" /> Chọn Chương / Chủ đề (bỏ chọn hết = Tất cả):
+                        <FaLayerGroup className="text-indigo-500" /> 1. Chọn Chương (bỏ chọn hết = Tất cả chương):
                       </p>
                       <div className="flex flex-wrap gap-2">
                         <button
@@ -2699,7 +2787,7 @@ const Quiz = ({ params }) => {
                     <div className="pt-2 border-t border-slate-200">
                       <div className="flex items-center justify-between gap-2 mb-2">
                         <p className="text-xs font-bold text-slate-500">
-                          Chọn Chuyên đề con trong chương (bỏ chọn hết = Cả chương):
+                          2. Chọn Chuyên đề trong Chương đã chọn (bỏ chọn hết = Cả chương):
                         </p>
                         {subjectCurriculum && (
                           <button
@@ -2755,9 +2843,10 @@ const Quiz = ({ params }) => {
                       </label>
                       <div className="flex flex-wrap gap-2">
                         {[
-                          { key: "representative", label: `Giai đoạn 1: Câu đại diện (${roleCounts.rep})` },
-                          { key: "variant", label: `Giai đoạn 2: Luyện biến thể (${roleCounts.variant})` },
-                          { key: "all", label: `Tất cả (${roleCounts.all})` },
+                          { key: "auto", label: "Tự động (Khuyên dùng)" },
+                          { key: "representative", label: `Chỉ câu đại diện (${roleCounts.rep})` },
+                          { key: "variant", label: `Chỉ câu biến thể (${roleCounts.variant})` },
+                          { key: "all", label: `Gộp tất cả (${roleCounts.all})` },
                         ].map((opt) => (
                           <button
                             key={opt.key}
@@ -2902,14 +2991,17 @@ const Quiz = ({ params }) => {
                     onClick={() => {
                       setStudyMode("exam");
                       if (subjectCurriculum) {
-                        const coreCount = rawQuestions.filter((q) => (q.source_tier || "tier1") !== "tier4").length;
+                        const coreGroupCount = rawQuestions.filter(
+                          (q) =>
+                            (q.source_tier || "tier1") !== "tier4" && !isVariantQuestion(q)
+                        ).length;
                         setPracticeMode("normal");
                         setSourceFilter("core");
                         setSelectedChapters([]);
                         setSelectedTopics([]);
                         setQTypeFilter("all");
                         setDifficultyFilter("all");
-                        setSelectedQuestionCount(Math.min(40, coreCount || rawQuestions.length));
+                        setSelectedQuestionCount(Math.min(40, coreGroupCount || rawQuestions.length));
                       }
                     }}
                     className={`min-h-11 rounded-2xl border-2 p-3.5 text-left transition ${
@@ -2958,7 +3050,7 @@ const Quiz = ({ params }) => {
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-purple-800/90">
-                    Hệ thống tự lấy đều từ 5 chương cốt lõi (8 câu/chương) và bỏ qua phần ngoài đề cương (`tier4`).
+                    Hệ thống tự lấy đều từ 5 chương cốt lõi (8 câu/chương), mỗi nhóm kiến thức bốc ngẫu nhiên câu đại diện hoặc 1 biến thể (không trùng nhóm) và bỏ qua phần ngoài đề cương (`tier4`).
                   </p>
                 </div>
               ) : (
@@ -2977,7 +3069,7 @@ const Quiz = ({ params }) => {
                           disabled: false,
                           activeCls: "border-blue-600 bg-blue-600 text-white shadow-sm",
                           badgeCls: "bg-white/20 text-white",
-                          desc: "Ưu tiên các câu ít gặp hơn để phủ đều kiến thức trong bộ lọc hiện tại.",
+                          desc: "Mỗi nhóm kiến thức bốc ngẫu nhiên câu đại diện hoặc 1 biến thể, ưu tiên nhóm ít gặp để luyện hiểu thực chất.",
                         },
                         {
                           key: "unseen",
@@ -2989,7 +3081,7 @@ const Quiz = ({ params }) => {
                           desc:
                             unseenQuestionsList.length === 0
                               ? "Bạn đã gặp hết câu hỏi trong bộ lọc này."
-                              : "Chỉ lấy những câu mới chưa làm lần nào trong bộ lọc.",
+                              : "Chỉ lấy các câu hỏi đại diện mới chưa làm lần nào trong bộ lọc.",
                         },
                         {
                           key: "wrong",
@@ -3065,7 +3157,7 @@ const Quiz = ({ params }) => {
                       {practiceMode === "unseen"
                         ? unseenQuestionsList.length === 0
                           ? "Bạn đã gặp hết câu hỏi trong bộ lọc này."
-                          : "Chỉ lấy những câu mới chưa làm lần nào trong bộ lọc."
+                          : "Chỉ lấy các câu hỏi đại diện mới chưa làm lần nào trong bộ lọc."
                         : practiceMode === "wrong"
                           ? wrongQuestionsList.length === 0
                             ? "Bạn chưa có câu hỏi nào trả lời sai trong bộ lọc."
@@ -3078,7 +3170,7 @@ const Quiz = ({ params }) => {
                               ? deepDiveQuestionsList.length === 0
                                 ? "Chưa có câu nào được gắn nhãn trong bộ lọc này."
                                 : "Ôn lại các câu bạn đã đánh dấu để nghiên cứu sâu."
-                              : "Ưu tiên các câu ít gặp hơn để phủ đều kiến thức trong bộ lọc hiện tại."}
+                              : "Mỗi nhóm kiến thức bốc ngẫu nhiên câu đại diện hoặc 1 biến thể, ưu tiên nhóm ít gặp để luyện hiểu thực chất."}
                     </p>
                   </div>
 
@@ -3617,10 +3709,14 @@ const Quiz = ({ params }) => {
           {!isEditingHint && metadataExpanded && (
             <div id="quiz-question-metadata" className="mb-2.5 flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-50 p-2">
               {currQ?.chapter && (
-                <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-bold leading-snug text-indigo-800">{currQ.chapter}</span>
+                <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-bold leading-snug text-indigo-800">
+                  Chương: {currQ.chapter}
+                </span>
               )}
               {currQ?.topic && (
-                <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-[11px] font-bold leading-snug text-slate-700">{currQ.topic}</span>
+                <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-[11px] font-bold leading-snug text-slate-700">
+                  Chuyên đề: {currQ.topic}
+                </span>
               )}
               {currQ?.q_type && (
                 <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold leading-snug text-blue-800">{currQ.q_type}</span>
@@ -4539,8 +4635,22 @@ const Quiz = ({ params }) => {
           chapterBreakdown={chapterBreakdown}
           questions={questions}
           quizProgress={quizProgress}
+          sessionScope={sessionScopeInfo.scope}
+          nextTheoryStep={sessionScopeInfo.nextTheoryStep}
+          isCurriculumEnd={sessionScopeInfo.isCurriculumEnd}
+          recommendedStep={roadmapProgress?.recommendedStep || null}
           onPracticeChapter={handlePracticeChapter}
           onOpenChapterTheory={subjectCurriculum ? (ch) => openTheoryModal(ch, "") : null}
+          onOpenTopicTheory={subjectCurriculum ? (ch, tp) => openTheoryModal(ch, tp) : null}
+          onPracticeTopic={(ch, tp) =>
+            handleQuickStartQuiz({
+              chapters: ch ? [ch] : [],
+              topics: tp ? [tp] : [],
+              practiceMode: "normal",
+              studyMode: "practice",
+              orderMode: "progressive",
+            })
+          }
           onRetryWrongQuestions={(missedQuestions) =>
             handleQuickStartQuiz({
               customQuestions: missedQuestions,

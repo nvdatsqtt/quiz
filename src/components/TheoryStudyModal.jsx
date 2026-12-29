@@ -707,7 +707,10 @@ export default function TheoryStudyModal({
           {/* Mục lục chuyên đề (Desktop: cột gọn 240px có thể ẩn; Mobile: slide-over drawer) */}
           {sidebarOpen && (
             <aside className="absolute md:static inset-y-0 left-0 z-30 w-64 md:w-60 lg:w-64 border-r border-slate-200 bg-slate-50 flex flex-col shrink-0 shadow-xl md:shadow-none">
-              <div className="p-2 border-b border-slate-200">
+              <div className="p-2 border-b border-slate-200 space-y-1.5">
+                <p className="text-[10px] font-black uppercase tracking-wider text-indigo-700 px-0.5 truncate">
+                  Chuyên đề trong {activeStage.shortTitle} ({activeStage.topics?.length || 0})
+                </p>
                 <div className="relative">
                   <FaSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-[11px]" />
                   <input
@@ -1433,7 +1436,10 @@ export default function TheoryStudyModal({
                           onClick={() => handleNavigateFlat(nextStep)}
                           className="min-h-10 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 transition"
                         >
-                          Chuyên đề tiếp theo <FaArrowRight className="text-xs" />
+                          {nextStep.stage !== activeStage.stage
+                            ? "Sang Chương tiếp theo"
+                            : "Chuyên đề tiếp theo"}{" "}
+                          <FaArrowRight className="text-xs" />
                         </button>
                       )}
                     </div>

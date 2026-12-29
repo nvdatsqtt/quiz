@@ -13,12 +13,15 @@ import {
 } from "../src/data/mmt-curriculum/diagrams/diagramKeys.js";
 import {
   buildBalancedExamQuestions,
+  buildHierarchicalBreakdown,
   buildStudySessionQuestions,
   computeRoadmapProgress,
   filterQuestionsByCriteria,
   makeTopicReadKey,
+  resolveSessionScopeAndNextStep,
   sortQuestionsProgressively,
 } from "../src/lib/learningPath.js";
+import { getQuestionGroupRootId, isVariantQuestion } from "../src/lib/questionGroupUtils.js";
 
 test("MMT curriculum covers exact 5 chapters and 37 topics matching teacher outline with balanced KaTeX", () => {
   assert.equal(MMT_CURRICULUM.length, 5);
@@ -257,4 +260,275 @@ test("Toàn bộ diagramKey và đường dẫn hình .webp đang dùng trong 5 
 
   assert.ok(topicsWithVisuals >= 28, `Số chuyên đề có minh họa trực quan quá ít (${topicsWithVisuals})`);
   assert.ok(totalImagesChecked >= 9, `Chưa tận dụng đủ hình minh họa .webp (${totalImagesChecked})`);
+});
+
+test("buildBalancedExamQuestions bốc ngẫu nhiên đại diện hoặc biến thể mà không trùng nhóm kiến thức", () => {
+  const bank = [];
+  for (const st of MMT_CURRICULUM) {
+    for (let i = 0; i < 10; i += 1) {
+      const repId = `${st.slug}-rep-${i}`;
+      bank.push({
+        id: repId,
+        chapter: st.chapter,
+        topic: st.topics[0].topic,
+        source_tier: "tier1",
+        question_role: "representative",
+        parent_question_id: null,
+        difficulty: "medium",
+        q_type: "theory",
+      });
+      bank.push({
+        id: `${st.slug}-var-${i}`,
+        chapter: st.chapter,
+        topic: st.topics[0].topic,
+        source_tier: "tier1",
+        question_role: "variant",
+        parent_question_id: repId,
+        difficulty: "medium",
+        q_type: "theory",
+      });
+    }
+    bank.push({
+      id: `${st.slug}-t4`,
+      chapter: st.chapter,
+      topic: st.topics[0].topic,
+      source_tier: "tier4",
+      question_role: "representative",
+      difficulty: "hard",
+      q_type: "theory",
+    });
+  }
+
+  // Dùng bộ sinh số giả ngẫu nhiên tuần tự xác định để chắc chắn xuất hiện cả đại diện lẫn biến thể
+  let seed = 1;
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+
+  const exam = buildBalancedExamQuestions({
+    rawQuestions: bank,
+    curriculum: MMT_CURRICULUM,
+    questionCount: 40,
+    rng,
+  });
+
+  assert.equal(exam.length, 40);
+  assert.equal(exam.some((q) => q.source_tier === "tier4"), false);
+  const rootIds = exam.map((q) => getQuestionGroupRootId(q));
+  assert.equal(new Set(rootIds).size, 40, "Không được trùng 2 câu cùng 1 nhóm kiến thức trong đề thi");
+  assert.ok(exam.some((q) => !isVariantQuestion(q)), "Đề thi phải có thể bốc được câu đại diện");
+  assert.ok(exam.some((q) => isVariantQuestion(q)), "Đề thi phải có thể bốc được câu biến thể");
+  for (const st of MMT_CURRICULUM) {
+    assert.equal(exam.filter((q) => q.chapter === st.chapter).length, 8);
+  }
+});
+
+test("buildStudySessionQuestions: Ôn tập thông minh bốc ngẫu nhiên theo nhóm, Chưa gặp chỉ lấy câu đại diện", () => {
+  const ch1 = MMT_CURRICULUM[0].chapter;
+  const t1 = MMT_CURRICULUM[0].topics[0].topic;
+  const pool = [];
+  for (let i = 0; i < 6; i += 1) {
+    const repId = `g-${i}`;
+    pool.push({
+      id: repId,
+      chapter: ch1,
+      topic: t1,
+      source_tier: "tier1",
+      question_role: "representative",
+      difficulty: "easy",
+      q_type: "theory",
+    });
+    pool.push({
+      id: `g-${i}-v1`,
+      chapter: ch1,
+      topic: t1,
+      source_tier: "tier1",
+      question_role: "variant",
+      parent_question_id: repId,
+      difficulty: "easy",
+      q_type: "theory",
+    });
+  }
+
+  let toggle = 0;
+  const altRng = () => {
+    toggle = (toggle + 1) % 2;
+    return toggle === 0 ? 0.1 : 0.9;
+  };
+
+  // Chế độ Ôn tập thông minh (normal + groupRandomVariant): tối đa 1 câu/nhóm, trộn đại diện & biến thể
+  const smartSession = buildStudySessionQuestions({
+    filteredPool: pool,
+    allQuestions: pool,
+    practiceMode: "normal",
+    orderMode: "random",
+    selectedQuestionCount: 6,
+    groupRandomVariant: true,
+    curriculum: MMT_CURRICULUM,
+    rng: altRng,
+  });
+  assert.equal(smartSession.length, 6);
+  assert.equal(new Set(smartSession.map((q) => getQuestionGroupRootId(q))).size, 6);
+  assert.ok(smartSession.some((q) => isVariantQuestion(q)));
+  assert.ok(smartSession.some((q) => !isVariantQuestion(q)));
+
+  // Chế độ Chưa gặp (unseen + unseenRepresentativeOnly): CHỈ lấy câu đại diện
+  const unseenSession = buildStudySessionQuestions({
+    filteredPool: pool,
+    allQuestions: pool,
+    practiceMode: "unseen",
+    orderMode: "progressive",
+    selectedQuestionCount: 10,
+    unseenRepresentativeOnly: true,
+    curriculum: MMT_CURRICULUM,
+    rng: altRng,
+  });
+  assert.equal(unseenSession.length, 6);
+  assert.equal(unseenSession.every((q) => !isVariantQuestion(q)), true);
+});
+
+test("computeRoadmapProgress không để biến thể làm phình mẫu số coreTotal nhưng vẫn ghi nhận tiến độ nhóm", () => {
+  const ch1 = MMT_CURRICULUM[0].chapter;
+  const t1 = MMT_CURRICULUM[0].topics[0].topic;
+  const bank = [
+    { id: "r1", chapter: ch1, topic: t1, source_tier: "tier1", question_role: "representative" },
+    { id: "r1-v1", chapter: ch1, topic: t1, source_tier: "tier1", question_role: "variant", parent_question_id: "r1" },
+    { id: "r2", chapter: ch1, topic: t1, source_tier: "tier1", question_role: "representative" },
+  ];
+  // Chỉ làm đúng biến thể r1-v1 cũng phải ghi nhận nhóm r1 đã gặp & vững
+  const stats = {
+    "r1-v1": { countMeet: 1, countCorrect: 1 },
+  };
+  const progress = computeRoadmapProgress({
+    rawQuestions: bank,
+    questionStatsMap: stats,
+    curriculum: MMT_CURRICULUM,
+  });
+  const stage1 = progress.stages[0];
+  assert.equal(stage1.coreTotal, 2);
+  assert.equal(stage1.coreSeen, 1);
+  assert.equal(stage1.coreMastered, 1);
+  assert.equal(stage1.topicsProgress[0].coreTotal, 2);
+  assert.equal(stage1.topicsProgress[0].coreSeen, 1);
+  assert.equal(stage1.topicsProgress[0].coreMastered, 1);
+});
+
+test("resolveSessionScopeAndNextStep phân định rõ Ôn Chuyên đề / Ôn toàn Chương / Thi thử và tính đúng bước học lý thuyết tiếp theo", () => {
+  const ch1 = MMT_CURRICULUM[0];
+  const ch2 = MMT_CURRICULUM[1];
+  const lastCh = MMT_CURRICULUM[MMT_CURRICULUM.length - 1];
+
+  // 1. Ôn 1 chuyên đề giữa Chương 1 -> trỏ đúng chuyên đề kế tiếp trong cùng Chương 1
+  const midTopicRes = resolveSessionScopeAndNextStep({
+    curriculum: MMT_CURRICULUM,
+    selectedChapters: [ch1.chapter],
+    selectedTopics: [ch1.topics[0].topic],
+    studyMode: "practice",
+  });
+  assert.equal(midTopicRes.scope.type, "topic");
+  assert.equal(midTopicRes.scope.badgeLabel, "Ôn Chuyên đề");
+  assert.equal(midTopicRes.scope.chapter, ch1.chapter);
+  assert.equal(midTopicRes.scope.topic, ch1.topics[0].topic);
+  assert.equal(midTopicRes.isCurriculumEnd, false);
+  assert.ok(midTopicRes.nextTheoryStep);
+  assert.equal(midTopicRes.nextTheoryStep.isNewChapter, false);
+  assert.equal(midTopicRes.nextTheoryStep.buttonLabel, "Học lý thuyết chuyên đề tiếp theo");
+  assert.equal(midTopicRes.nextTheoryStep.chapter, ch1.chapter);
+  assert.equal(midTopicRes.nextTheoryStep.topic, ch1.topics[1].topic);
+
+  // 2. Ôn chuyên đề cuối cùng của Chương 1 -> chuyển sang chuyên đề đầu tiên của Chương 2
+  const ch1LastTopic = ch1.topics[ch1.topics.length - 1].topic;
+  const endCh1Res = resolveSessionScopeAndNextStep({
+    curriculum: MMT_CURRICULUM,
+    selectedChapters: [ch1.chapter],
+    selectedTopics: [ch1LastTopic],
+    studyMode: "practice",
+  });
+  assert.equal(endCh1Res.scope.type, "topic");
+  assert.equal(endCh1Res.isCurriculumEnd, false);
+  assert.ok(endCh1Res.nextTheoryStep);
+  assert.equal(endCh1Res.nextTheoryStep.isNewChapter, true);
+  assert.equal(endCh1Res.nextTheoryStep.buttonLabel, "Học lý thuyết Chương tiếp theo");
+  assert.equal(endCh1Res.nextTheoryStep.chapter, ch2.chapter);
+  assert.equal(endCh1Res.nextTheoryStep.topic, ch2.topics[0].topic);
+
+  // 3. Ôn chuyên đề cuối cùng của Chương cuối cùng -> báo hoàn tất lộ trình lý thuyết
+  const veryLastTopic = lastCh.topics[lastCh.topics.length - 1].topic;
+  const endAllRes = resolveSessionScopeAndNextStep({
+    curriculum: MMT_CURRICULUM,
+    selectedChapters: [lastCh.chapter],
+    selectedTopics: [veryLastTopic],
+    studyMode: "practice",
+  });
+  assert.equal(endAllRes.nextTheoryStep, null);
+  assert.equal(endAllRes.isCurriculumEnd, true);
+
+  // 4. Ôn toàn bộ Chương 1 -> gợi ý học lý thuyết Chương 2
+  const wholeCh1Res = resolveSessionScopeAndNextStep({
+    curriculum: MMT_CURRICULUM,
+    selectedChapters: [ch1.chapter],
+    selectedTopics: [],
+    studyMode: "practice",
+  });
+  assert.equal(wholeCh1Res.scope.type, "chapter");
+  assert.equal(wholeCh1Res.scope.badgeLabel, "Ôn toàn Chương");
+  assert.ok(wholeCh1Res.nextTheoryStep);
+  assert.equal(wholeCh1Res.nextTheoryStep.isNewChapter, true);
+  assert.equal(wholeCh1Res.nextTheoryStep.chapter, ch2.chapter);
+  assert.equal(wholeCh1Res.nextTheoryStep.topic, ch2.topics[0].topic);
+
+  // 5. Thi thử -> gắn đúng nhãn Thi thử
+  const examRes = resolveSessionScopeAndNextStep({
+    curriculum: MMT_CURRICULUM,
+    selectedChapters: [],
+    selectedTopics: [],
+    studyMode: "exam",
+  });
+  assert.equal(examRes.scope.type, "exam");
+  assert.equal(examRes.scope.badgeLabel, "Thi thử");
+});
+
+test("buildHierarchicalBreakdown gom đúng 2 cấp Chương -> Chuyên đề và tách biệt câu ôn kế thừa", () => {
+  const ch1 = MMT_CURRICULUM[0];
+  const ch2 = MMT_CURRICULUM[1];
+  const t1a = ch1.topics[0].topic;
+  const t2a = ch2.topics[0].topic;
+  const t2b = ch2.topics[1].topic;
+
+  const sessionQuestions = [
+    { id: "rev1", chapter: ch1.chapter, topic: t1a, answer: "A", _isCumulativeReview: true },
+    { id: "q1", chapter: ch2.chapter, topic: t2a, answer: "B" },
+    { id: "q2", chapter: ch2.chapter, topic: t2a, answer: "C" },
+    { id: "q3", chapter: ch2.chapter, topic: t2b, answer: "D" },
+  ];
+  const progress = {
+    0: { isAnswered: true, selectedOption: "A" },
+    1: { isAnswered: true, selectedOption: "B" },
+    2: { isAnswered: true, selectedOption: "X" },
+    3: { isAnswered: false, selectedOption: null },
+  };
+
+  const breakdown = buildHierarchicalBreakdown(sessionQuestions, progress, MMT_CURRICULUM);
+  assert.equal(breakdown.length, 2);
+
+  // Chương chính (ch2) phải đứng trước chương chỉ có câu ôn kế thừa (ch1)
+  assert.equal(breakdown[0].chapter, ch2.chapter);
+  assert.equal(breakdown[0].isPrimaryChapter, true);
+  assert.equal(breakdown[0].total, 3);
+  assert.equal(breakdown[0].correct, 1);
+  assert.equal(breakdown[0].wrong, 1);
+  assert.equal(breakdown[0].unattempted, 1);
+  assert.equal(breakdown[0].accuracy, 33);
+  assert.equal(breakdown[0].topics.length, 2);
+  assert.equal(breakdown[0].topics[0].topic, t2a);
+  assert.equal(breakdown[0].topics[0].accuracy, 50);
+  assert.equal(breakdown[0].topics[1].topic, t2b);
+  assert.equal(breakdown[0].topics[1].accuracy, 0);
+
+  assert.equal(breakdown[1].chapter, ch1.chapter);
+  assert.equal(breakdown[1].isPrimaryChapter, false);
+  assert.equal(breakdown[1].hasCumulativeReview, true);
+  assert.equal(breakdown[1].correct, 1);
+  assert.equal(breakdown[1].accuracy, 100);
 });
