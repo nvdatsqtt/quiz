@@ -233,8 +233,8 @@ export function buildGroupMasterySummary(questions, attemptStatsByQid = {}) {
   };
 
   for (const group of groupsByRootId.values()) {
-    // Bỏ qua các câu tier4 độc lập không thuộc bộ Core khi thống kê nhóm đại diện nếu muốn giữ gọn
-    if (group.representative?.source_tier === "tier4" && group.variants.length === 0) {
+    // Chỉ thống kê các nhóm thực sự có biến thể để KPI "Hiểu thực chất (Gốc ↔ Biến thể)" phản ánh chính xác
+    if (group.variants.length === 0) {
       continue;
     }
     const ev = evaluateGroupMastery(group, attemptStatsByQid);

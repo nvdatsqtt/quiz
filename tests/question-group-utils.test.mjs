@@ -76,6 +76,22 @@ test("evaluateGroupMastery phát hiện chính xác học vẹt (rote_memorized)
   });
   assert.equal(summary.roteMemorizedCount, 1);
   assert.equal(summary.groupsWithVariants, 1);
+
+  // Câu đơn không có biến thể không được cộng vào KPI "Hiểu thực chất (Gốc <-> Biến thể)"
+  const soloCorrect = { id: "solo-1", question_role: "representative", source_tier: "tier1", question: "Câu đơn đúng" };
+  const soloWrong = { id: "solo-2", question_role: "representative", source_tier: "tier1", question: "Câu đơn sai" };
+  const summaryWithSolos = buildGroupMasterySummary(
+    [rep, v1, soloCorrect, soloWrong],
+    {
+      "rep-1": { correctAttempts: 1, wrongAttempts: 0, lastOutcome: "C" },
+      "var-1": { correctAttempts: 1, wrongAttempts: 0, lastOutcome: "C" },
+      "solo-1": { correctAttempts: 2, wrongAttempts: 0, lastOutcome: "C" },
+      "solo-2": { correctAttempts: 0, wrongAttempts: 2, lastOutcome: "W" },
+    }
+  );
+  assert.equal(summaryWithSolos.groupsWithVariants, 1);
+  assert.equal(summaryWithSolos.trueMasteredCount, 1);
+  assert.equal(summaryWithSolos.weakCount, 0);
 });
 
 test("buildHintV3FromVariant tạo JSON Hint v3 hợp lệ khớp số phương án", () => {
