@@ -36,6 +36,7 @@ import {
   mergeQuickChecksMaps,
   mergeQuizSessionEntries,
   mergeReadTopicsMaps,
+  reconcileTheoryProgressFromChecks,
 } from "@/lib/theorySync";
 import {
   createQuizSessionSnapshot,
@@ -91,6 +92,9 @@ const Quiz = ({ params }) => {
   const [theoryModalState, setTheoryModalState] = useState({ open: false, chapter: "", topic: "" });
   const [isAiTutorOpen, setIsAiTutorOpen] = useState(false);
   const sessionSyncTimerRef = useRef(null);
+  const readTopicsRef = useRef({});
+  const quickChecksRef = useRef({});
+  const theorySyncTimerRef = useRef(null);
   const [statsLoading, setStatsLoading] = useState(false); // Trạng thái tải thống kê từ database
   const [flaggedQuestions, setFlaggedQuestions] = useState({}); // Đánh dấu câu nghi ngờ khi thi thử
   const [examTimeLeft, setExamTimeLeft] = useState(0); // Số giây còn lại của phiên thi thử
@@ -503,6 +507,8 @@ const Quiz = ({ params }) => {
       localChecks = parsedChecks && typeof parsedChecks === "object" ? parsedChecks : {};
     } catch {}
 
+    readTopicsRef.current = localRead;
+    quickChecksRef.current = localChecks;
     setReadTopicsMap(localRead);
     setQuickChecksMap(localChecks);
 
@@ -512,26 +518,33 @@ const Quiz = ({ params }) => {
       .then((res) => (res.ok ? res.json() : null))
       .then((remote) => {
         if (cancelled || !remote) return;
-        const mergedRead = mergeReadTopicsMaps(localRead, remote.readTopicsMap || {});
+        const rawMergedRead = mergeReadTopicsMaps(localRead, remote.readTopicsMap || {});
         const mergedChecks = mergeQuickChecksMaps(localChecks, remote.quickChecksMap || {});
-        setReadTopicsMap(mergedRead);
+        const { readTopicsMap: reconciledRead, repairedCount } = reconcileTheoryProgressFromChecks(
+          baseCurriculum,
+          rawMergedRead,
+          mergedChecks
+        );
+        readTopicsRef.current = reconciledRead;
+        quickChecksRef.current = mergedChecks;
+        setReadTopicsMap(reconciledRead);
         setQuickChecksMap(mergedChecks);
         try {
-          window.localStorage.setItem(theoryStorageKey, JSON.stringify(mergedRead));
+          window.localStorage.setItem(theoryStorageKey, JSON.stringify(reconciledRead));
           window.localStorage.setItem(quickChecksStorageKey, JSON.stringify(mergedChecks));
         } catch {}
 
-        // Nếu thiết bị hiện tại có dữ liệu cũ chưa có trên DB thì tự đẩy lên đồng bộ
-        const hasNewLocalRead = Object.keys(mergedRead).some((k) => !remote.readTopicsMap?.[k]);
+        // Nếu thiết bị hiện tại có dữ liệu cũ hoặc vừa tự đối soát thiếu dấu tích thì đẩy lên đồng bộ
+        const hasNewLocalRead = Object.keys(reconciledRead).some((k) => !remote.readTopicsMap?.[k]);
         const hasNewLocalCheck = Object.keys(mergedChecks).some((k) => !remote.quickChecksMap?.[k]);
-        if (hasNewLocalRead || hasNewLocalCheck) {
+        if (repairedCount > 0 || hasNewLocalRead || hasNewLocalCheck) {
           fetch("/api/theory/progress", {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               username: user.username,
               subject: decodedSubject,
-              readTopicsMap: mergedRead,
+              readTopicsMap: reconciledRead,
               quickChecksMap: mergedChecks,
             }),
           }).catch(() => {});
@@ -542,7 +555,7 @@ const Quiz = ({ params }) => {
     return () => {
       cancelled = true;
     };
-  }, [theoryStorageKey, quickChecksStorageKey, user?.username, decodedSubject]);
+  }, [theoryStorageKey, quickChecksStorageKey, user?.username, decodedSubject, baseCurriculum]);
 
   // Đặt mặc định phạm vi Lớp 1+2 và thứ tự Dễ -> Khó cho môn Mạng Máy tính để tránh ngợp kiến thức ngoài giáo trình
   const defaultFilterAppliedRef = useRef(false);
@@ -553,49 +566,65 @@ const Quiz = ({ params }) => {
     setOrderMode("progressive");
   }, [subjectCurriculum]);
 
-  const syncTheoryProgressRemote = useCallback(
-    (nextReadMap, nextChecksMap) => {
-      if (!user?.username || !decodedSubject) return;
+  // Gom mọi cập nhật readTopicsMap và quickChecksMap vào duy nhất 1 request PUT (tránh race condition ghi đè nhau)
+  const syncTheoryProgressRemote = useCallback(() => {
+    if (!user?.username || !decodedSubject) return;
+    if (theorySyncTimerRef.current) clearTimeout(theorySyncTimerRef.current);
+    theorySyncTimerRef.current = setTimeout(() => {
       fetch("/api/theory/progress", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           username: user.username,
           subject: decodedSubject,
-          readTopicsMap: nextReadMap,
-          quickChecksMap: nextChecksMap,
+          readTopicsMap: readTopicsRef.current,
+          quickChecksMap: quickChecksRef.current,
         }),
       }).catch(() => {});
-    },
-    [user?.username, decodedSubject]
-  );
+    }, 150);
+  }, [user?.username, decodedSubject]);
 
   const handleToggleReadTopic = useCallback(
     (chapterName, topicName, forceValue = null) => {
       const key = makeTopicReadKey(chapterName, topicName);
-      setReadTopicsMap((prev) => {
-        const nextVal = forceValue !== null ? Boolean(forceValue) : !prev[key];
-        const updated = { ...prev, [key]: nextVal };
-        if (!nextVal) delete updated[key];
-        try {
-          window.localStorage.setItem(theoryStorageKey, JSON.stringify(updated));
-        } catch {}
-        syncTheoryProgressRemote(updated, quickChecksMap);
-        return updated;
-      });
+      const prev = readTopicsRef.current || {};
+      const nextVal = forceValue !== null ? Boolean(forceValue) : !prev[key];
+      const updated = { ...prev, [key]: nextVal };
+      if (!nextVal) delete updated[key];
+      readTopicsRef.current = updated;
+      setReadTopicsMap(updated);
+      try {
+        window.localStorage.setItem(theoryStorageKey, JSON.stringify(updated));
+      } catch {}
+      syncTheoryProgressRemote();
     },
-    [theoryStorageKey, quickChecksMap, syncTheoryProgressRemote]
+    [theoryStorageKey, syncTheoryProgressRemote]
   );
 
   const handleQuickChecksChange = useCallback(
-    (nextChecksMap) => {
+    (nextChecksMap, autoCompletedTopic = null) => {
+      quickChecksRef.current = nextChecksMap;
       setQuickChecksMap(nextChecksMap);
       try {
         window.localStorage.setItem(quickChecksStorageKey, JSON.stringify(nextChecksMap));
       } catch {}
-      syncTheoryProgressRemote(readTopicsMap, nextChecksMap);
+
+      if (autoCompletedTopic?.chapter && autoCompletedTopic?.topic) {
+        const key = makeTopicReadKey(autoCompletedTopic.chapter, autoCompletedTopic.topic);
+        const prevRead = readTopicsRef.current || {};
+        if (!prevRead[key]) {
+          const updatedRead = { ...prevRead, [key]: true };
+          readTopicsRef.current = updatedRead;
+          setReadTopicsMap(updatedRead);
+          try {
+            window.localStorage.setItem(theoryStorageKey, JSON.stringify(updatedRead));
+          } catch {}
+        }
+      }
+
+      syncTheoryProgressRemote();
     },
-    [quickChecksStorageKey, readTopicsMap, syncTheoryProgressRemote]
+    [quickChecksStorageKey, theoryStorageKey, syncTheoryProgressRemote]
   );
 
   const handleSaveTheoryOverride = useCallback(

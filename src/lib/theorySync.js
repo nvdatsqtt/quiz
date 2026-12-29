@@ -417,3 +417,52 @@ export function applyTheoryPatch(currentTopicData = {}, suggestion = null) {
     diffs,
   };
 }
+
+/**
+ * Tự động đối soát và sửa chữa các chuyên đề đã trả lời đúng 100% Quick Check
+ * nhưng bị thiếu cờ hoàn thành trong `readTopicsMap` (do race condition cũ khi đồng bộ).
+ * @param {Array|null} curriculum Giáo trình môn học.
+ * @param {Object} readTopicsMap Bản đồ chuyên đề đã hoàn thành.
+ * @param {Object} quickChecksMap Bản đồ lựa chọn câu hỏi kiểm tra nhanh.
+ * @returns {{readTopicsMap: Object, repairedCount: number}}
+ */
+export function reconcileTheoryProgressFromChecks(
+  curriculum,
+  readTopicsMap = {},
+  quickChecksMap = {}
+) {
+  const nextRead =
+    readTopicsMap && typeof readTopicsMap === "object" && !Array.isArray(readTopicsMap)
+      ? { ...readTopicsMap }
+      : {};
+  let repairedCount = 0;
+
+  if (!Array.isArray(curriculum) || !quickChecksMap || typeof quickChecksMap !== "object") {
+    return { readTopicsMap: nextRead, repairedCount };
+  }
+
+  for (const stage of curriculum) {
+    const chapter = String(stage?.chapter || "").trim();
+    for (const topicItem of stage?.topics || []) {
+      const topic = String(topicItem?.topic || "").trim();
+      const quickChecks = Array.isArray(topicItem?.quickChecks) ? topicItem.quickChecks : [];
+      if (!chapter || !topic || quickChecks.length === 0) continue;
+
+      const readKey = `${chapter}|||${topic}`;
+      if (nextRead[readKey]) continue;
+
+      const sel = quickChecksMap[readKey];
+      if (!sel || typeof sel !== "object") continue;
+
+      const passedAll = quickChecks.every(
+        (qc, idx) => sel[idx] !== undefined && Number(sel[idx]) === Number(qc.answerIndex)
+      );
+      if (passedAll) {
+        nextRead[readKey] = true;
+        repairedCount += 1;
+      }
+    }
+  }
+
+  return { readTopicsMap: nextRead, repairedCount };
+}

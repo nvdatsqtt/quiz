@@ -199,22 +199,23 @@ export default function TheoryStudyModal({
   const handleSelectQuickCheck = (qIdx, optIdx) => {
     if (!currentReadKey) return;
     const nextTopicSel = { ...topicSelections, [qIdx]: optIdx };
-    setCheckSelections((prev) => {
-      const updated = { ...prev, [currentReadKey]: nextTopicSel };
-      if (onQuickChecksChange) onQuickChecksChange(updated);
-      return updated;
-    });
+    const nextChecks = { ...checkSelections, [currentReadKey]: nextTopicSel };
+    setCheckSelections(nextChecks);
 
     // Tự động ghi nhận đã nắm vững lý thuyết ngay khi trả lời đúng đủ 100% câu kiểm tra nhanh
     const nextCorrectCount = quickChecks.reduce((acc, qc, idx) => {
       return acc + (nextTopicSel[idx] === qc.answerIndex ? 1 : 0);
     }, 0);
-    if (
-      quickChecks.length > 0 &&
-      nextCorrectCount === quickChecks.length &&
-      !isCurrentTopicRead &&
-      onToggleReadTopic
-    ) {
+    const passedAll = quickChecks.length > 0 && nextCorrectCount === quickChecks.length;
+
+    if (onQuickChecksChange) {
+      onQuickChecksChange(
+        nextChecks,
+        passedAll && !isCurrentTopicRead
+          ? { chapter: activeStage.chapter, topic: activeTopicData.topic }
+          : null
+      );
+    } else if (passedAll && !isCurrentTopicRead && onToggleReadTopic) {
       onToggleReadTopic(activeStage.chapter, activeTopicData.topic, true);
     }
   };

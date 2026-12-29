@@ -8,6 +8,7 @@ import {
   mergeReadTopicsMaps,
   mergeQuickChecksMaps,
   mergeQuizSessionEntries,
+  reconcileTheoryProgressFromChecks,
 } from "../src/lib/theorySync.js";
 import { isValidHttpUrl } from "../src/lib/aiClient.js";
 import {
@@ -183,4 +184,36 @@ test("parseTheorySuggestionJson và applyTheoryPatch giữ nguyên phần không
   assert.ok(result.diffs.some((d) => d.type === "modified" && d.before === "Ý 1 gốc"));
   // Không biến đổi mảng gốc
   assert.equal(current.corePrinciples.length, 2);
+});
+
+test("reconcileTheoryProgressFromChecks tự động bù dấu tích khi đã đúng 100% Quick Check", () => {
+  const curriculum = [
+    {
+      chapter: "Chương 2",
+      topics: [
+        {
+          topic: "Ethernet",
+          quickChecks: [{ answerIndex: 1 }, { answerIndex: 1 }],
+        },
+        {
+          topic: "Switch",
+          quickChecks: [{ answerIndex: 0 }, { answerIndex: 2 }],
+        },
+      ],
+    },
+  ];
+
+  const checks = {
+    "Chương 2|||Ethernet": { 0: 1, 1: 1 }, // đạt 2/2 -> phải đánh dấu true
+    "Chương 2|||Switch": { 0: 0, 1: 1 }, // mới đúng 1/2 -> giữ false
+  };
+
+  const { readTopicsMap, repairedCount } = reconcileTheoryProgressFromChecks(
+    curriculum,
+    {},
+    checks
+  );
+  assert.equal(repairedCount, 1);
+  assert.equal(readTopicsMap["Chương 2|||Ethernet"], true);
+  assert.equal(readTopicsMap["Chương 2|||Switch"], undefined);
 });
