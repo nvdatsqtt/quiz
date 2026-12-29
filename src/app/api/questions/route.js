@@ -21,6 +21,14 @@ function formatQuestionRow(q) {
     parsedImages = [];
   }
 
+  let parsedTheoryRefs = [];
+  try {
+    parsedTheoryRefs = q.theory_refs ? JSON.parse(q.theory_refs) : [];
+    if (!Array.isArray(parsedTheoryRefs)) parsedTheoryRefs = [];
+  } catch (e) {
+    parsedTheoryRefs = [];
+  }
+
   return {
     id: q.id,
     question: q.question,
@@ -37,6 +45,7 @@ function formatQuestionRow(q) {
     q_type: q.q_type || 'theory',
     external_key: q.external_key || null,
     images: parsedImages,
+    theory_refs: parsedTheoryRefs,
   };
 }
 

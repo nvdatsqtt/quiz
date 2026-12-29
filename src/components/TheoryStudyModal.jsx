@@ -60,6 +60,7 @@ export default function TheoryStudyModal({
   onPracticeTopic,
   onStartPracticeTopic,
   inQuizQuickLookup = false,
+  initialAnchor = "",
   subject = "",
   username = "",
   fullName = "",
@@ -81,6 +82,7 @@ export default function TheoryStudyModal({
   const [pinnedFormulaOpen, setPinnedFormulaOpen] = useState(false);
   const [readScrollPct, setReadScrollPct] = useState(0);
   const [activeSectionId, setActiveSectionId] = useState("theory-sec-principles");
+  const [highlightedAnchor, setHighlightedAnchor] = useState("");
   // State chỉnh sửa lâu dài dành cho Admin
   const [isEditingTheory, setIsEditingTheory] = useState(false);
   const [editDraft, setEditDraft] = useState({
@@ -168,6 +170,7 @@ export default function TheoryStudyModal({
     if (!isOpen || !Array.isArray(curriculum) || curriculum.length === 0) return;
     setSearchQuery("");
     setShowChapterMasterSheet(false);
+    setHighlightedAnchor(String(initialAnchor || "").trim().toLowerCase());
 
     if (initialChapter) {
       const matchedStage = curriculum.find((c) => c.chapter === initialChapter);
@@ -182,7 +185,21 @@ export default function TheoryStudyModal({
     const defaultStage = curriculum[0];
     setActiveStageNum(defaultStage.stage);
     setActiveTopicName(defaultStage.topics[0]?.topic || "");
-  }, [isOpen, curriculum, initialChapter, initialTopic]);
+  }, [isOpen, curriculum, initialChapter, initialTopic, initialAnchor]);
+
+  // Tự động cuộn mượt tới đúng đoạn lý thuyết đang được liên kết từ câu hỏi
+  useEffect(() => {
+    if (!isOpen || !highlightedAnchor) return;
+    const timer = setTimeout(() => {
+      const el = mainScrollRef.current;
+      if (!el) return;
+      const target = el.querySelector(`#theory-anchor-${highlightedAnchor}`);
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [isOpen, highlightedAnchor, activeStageNum, activeTopicName]);
 
   // Cuộn vùng đọc lên đầu và reset tiến độ đọc mỗi khi chuyển chuyên đề hoặc mở bảng công thức chương
   useEffect(() => {
@@ -1018,9 +1035,18 @@ export default function TheoryStudyModal({
                   {/* Chế độ Quick-Lookup Drawer trong lúc làm Quiz: ưu tiên Công thức 15s & Bẫy thi lên đầu (0px cuộn) */}
                   {isDrawerMode && !isEditingTheory ? (
                     <div className="space-y-4">
-                      <section className="p-3.5 sm:p-4 rounded-xl bg-amber-50/65 border border-amber-200 space-y-2">
+                      <section
+                        id="theory-anchor-f1"
+                        className={`p-3.5 sm:p-4 rounded-xl border space-y-2 transition ${
+                          highlightedAnchor === "f1"
+                            ? "bg-amber-100/85 border-amber-400 ring-2 ring-amber-400"
+                            : "bg-amber-50/65 border-amber-200"
+                        }`}
+                      >
                         <h5 className="text-xs sm:text-sm font-black uppercase text-amber-950 tracking-wide flex items-center gap-2">
-                          <FaCalculator className="text-amber-600" /> Bảng Công thức &amp; Quy tắc Giải nhanh 15 giây
+                          <FaCalculator className="text-amber-600" />
+                          <span>Bảng Công thức &amp; Quy tắc Giải nhanh 15 giây</span>
+                          <span className="ml-auto rounded bg-amber-200/80 px-1.5 py-0.5 text-[10px] font-black text-amber-900">F</span>
                         </h5>
                         <RichContent
                           as="div"
@@ -1033,12 +1059,27 @@ export default function TheoryStudyModal({
                         <h5 className="text-xs sm:text-sm font-black uppercase text-rose-900 tracking-wide flex items-center gap-2">
                           <FaExclamationTriangle className="text-rose-600" /> Bẫy Trắc nghiệm Thường gặp
                         </h5>
-                        <ul className="space-y-1.5 text-sm text-rose-950 leading-relaxed list-disc pl-5">
-                          {(activeTopicData.examTraps || []).map((trap, idx) => (
-                            <li key={idx}>
-                              <RichContent content={trap} />
-                            </li>
-                          ))}
+                        <ul className="space-y-1.5 text-sm text-rose-950 leading-relaxed list-none pl-0">
+                          {(activeTopicData.examTraps || []).map((trap, idx) => {
+                            const code = `t${idx + 1}`;
+                            const isHl = highlightedAnchor === code;
+                            return (
+                              <li
+                                key={idx}
+                                id={`theory-anchor-${code}`}
+                                className={`flex items-start gap-2 rounded-lg px-2 py-1 transition ${
+                                  isHl ? "bg-amber-100/90 ring-2 ring-amber-400" : ""
+                                }`}
+                              >
+                                <span className="mt-0.5 shrink-0 rounded bg-rose-200/80 px-1.5 py-0.5 text-[10px] font-black text-rose-900">
+                                  T{idx + 1}
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                  <RichContent content={trap} />
+                                </span>
+                              </li>
+                            );
+                          })}
                         </ul>
                       </section>
 
@@ -1058,7 +1099,10 @@ export default function TheoryStudyModal({
                         </section>
                       )}
 
-                      <details className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
+                      <details
+                        open={highlightedAnchor.startsWith("p")}
+                        className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5"
+                      >
                         <summary className="cursor-pointer text-xs sm:text-sm font-black text-slate-700 select-none">
                           Xem thêm: Mở đầu &amp; Nguyên lý cốt lõi chi tiết
                         </summary>
@@ -1068,12 +1112,27 @@ export default function TheoryStudyModal({
                               <RichContent as="div" content={activeTopicData.contextIntro} />
                             </div>
                           )}
-                          <ul className="space-y-2 list-disc pl-5">
-                            {(activeTopicData.corePrinciples || []).map((item, idx) => (
-                              <li key={idx}>
-                                <RichContent content={item} />
-                              </li>
-                            ))}
+                          <ul className="space-y-2 list-none pl-0">
+                            {(activeTopicData.corePrinciples || []).map((item, idx) => {
+                              const code = `p${idx + 1}`;
+                              const isHl = highlightedAnchor === code;
+                              return (
+                                <li
+                                  key={idx}
+                                  id={`theory-anchor-${code}`}
+                                  className={`flex items-start gap-2 rounded-lg px-2 py-1 transition ${
+                                    isHl ? "bg-amber-100/90 ring-2 ring-amber-400" : ""
+                                  }`}
+                                >
+                                  <span className="mt-1 shrink-0 rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-black text-blue-800">
+                                    P{idx + 1}
+                                  </span>
+                                  <span className="min-w-0 flex-1">
+                                    <RichContent content={item} />
+                                  </span>
+                                </li>
+                              );
+                            })}
                           </ul>
                         </div>
                       </details>
@@ -1099,12 +1158,27 @@ export default function TheoryStudyModal({
                     <h5 className="text-xs sm:text-sm font-black uppercase text-slate-900 tracking-wide flex items-center gap-2 border-b border-slate-100 pb-2">
                       <FaBookOpen className="text-blue-600" /> Nguyên lý Cốt lõi (Cầu nối Bài giảng → Chi tiết thi)
                     </h5>
-                    <ul className="space-y-2.5 text-[15px] sm:text-base text-slate-800 leading-7 list-disc pl-5 max-w-[72ch]">
-                      {(activeTopicData.corePrinciples || []).map((item, idx) => (
-                        <li key={idx}>
-                          <RichContent content={item} />
-                        </li>
-                      ))}
+                    <ul className="space-y-2.5 text-[15px] sm:text-base text-slate-800 leading-7 list-none pl-0 max-w-[72ch]">
+                      {(activeTopicData.corePrinciples || []).map((item, idx) => {
+                        const code = `p${idx + 1}`;
+                        const isHl = highlightedAnchor === code;
+                        return (
+                          <li
+                            key={idx}
+                            id={`theory-anchor-${code}`}
+                            className={`flex items-start gap-2.5 rounded-lg px-2 py-1 transition scroll-mt-24 ${
+                              isHl ? "bg-amber-100/90 ring-2 ring-amber-400" : ""
+                            }`}
+                          >
+                            <span className="mt-1.5 shrink-0 rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-black text-blue-800">
+                              P{idx + 1}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <RichContent content={item} />
+                            </span>
+                          </li>
+                        );
+                      })}
                     </ul>
                   </section>
 
@@ -1129,9 +1203,21 @@ export default function TheoryStudyModal({
                   )}
 
                   {/* Khối 2: Bảng công thức & Quy tắc giải nhanh */}
-                  <section id="theory-sec-formulas" className="scroll-mt-20 p-3.5 sm:p-4 rounded-xl bg-amber-50/55 border border-amber-200 space-y-2">
-                    <h5 className="text-xs sm:text-sm font-black uppercase text-amber-950 tracking-wide flex items-center gap-2">
-                      <FaCalculator className="text-amber-600" /> Bảng Công thức &amp; Quy tắc Giải nhanh 15 giây
+                  <section
+                    id="theory-sec-formulas"
+                    className={`scroll-mt-20 p-3.5 sm:p-4 rounded-xl border space-y-2 transition ${
+                      highlightedAnchor === "f1"
+                        ? "bg-amber-100/85 border-amber-400 ring-2 ring-amber-400"
+                        : "bg-amber-50/55 border-amber-200"
+                    }`}
+                  >
+                    <h5
+                      id="theory-anchor-f1"
+                      className="text-xs sm:text-sm font-black uppercase text-amber-950 tracking-wide flex items-center gap-2 scroll-mt-24"
+                    >
+                      <FaCalculator className="text-amber-600" />
+                      <span>Bảng Công thức &amp; Quy tắc Giải nhanh 15 giây</span>
+                      <span className="ml-auto rounded bg-amber-200/80 px-1.5 py-0.5 text-[10px] font-black text-amber-900">F</span>
                     </h5>
                     <RichContent
                       as="div"
@@ -1152,12 +1238,27 @@ export default function TheoryStudyModal({
                     <h5 className="text-xs sm:text-sm font-black uppercase text-rose-900 tracking-wide flex items-center gap-2">
                       <FaExclamationTriangle className="text-rose-600" /> Bẫy Trắc nghiệm Thường gặp
                     </h5>
-                    <ul className="space-y-1.5 text-sm sm:text-[15px] text-rose-950 leading-relaxed list-disc pl-5 max-w-[72ch]">
-                      {(activeTopicData.examTraps || []).map((trap, idx) => (
-                        <li key={idx}>
-                          <RichContent content={trap} />
-                        </li>
-                      ))}
+                    <ul className="space-y-1.5 text-sm sm:text-[15px] text-rose-950 leading-relaxed list-none pl-0 max-w-[72ch]">
+                      {(activeTopicData.examTraps || []).map((trap, idx) => {
+                        const code = `t${idx + 1}`;
+                        const isHl = highlightedAnchor === code;
+                        return (
+                          <li
+                            key={idx}
+                            id={`theory-anchor-${code}`}
+                            className={`flex items-start gap-2 rounded-lg px-2 py-1 transition scroll-mt-24 ${
+                              isHl ? "bg-amber-100/90 ring-2 ring-amber-400" : ""
+                            }`}
+                          >
+                            <span className="mt-1 shrink-0 rounded bg-rose-200/80 px-1.5 py-0.5 text-[10px] font-black text-rose-900">
+                              T{idx + 1}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <RichContent content={trap} />
+                            </span>
+                          </li>
+                        );
+                      })}
                     </ul>
                   </section>
 
