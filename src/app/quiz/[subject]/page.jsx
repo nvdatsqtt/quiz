@@ -3781,7 +3781,7 @@ const Quiz = ({ params }) => {
             data-ai-tutor-panel="true"
             onClick={(e) => e.stopPropagation()}
             style={{ "--ai-drawer-w": `${aiDrawerWidth}px` }}
-            className="relative w-full lg:w-[var(--ai-drawer-w)] shrink-0 lg:sticky lg:top-4 h-[70vh] lg:h-[calc(100vh-3rem)]"
+            className="relative w-full lg:w-[var(--ai-drawer-w)] shrink-0 lg:sticky lg:top-4 h-[72dvh] lg:h-[calc(100dvh-6.25rem)]"
           >
             {/* Tay kéo resize cạnh trái khung AI Gia sư trên desktop (nhấp đúp để đặt lại 420px) */}
             <div

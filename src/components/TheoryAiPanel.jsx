@@ -470,23 +470,35 @@ export default function TheoryAiPanel({
       }
       data-theory-ai-fullscreen={isFullscreen ? "true" : "false"}
     >
-      {/* Header cột AI */}
-      <div className="flex items-center justify-between gap-2 bg-indigo-700 px-3 py-2.5 text-white shrink-0">
+      {/* Header cột AI tinh gọn 1 dòng hiện đại */}
+      <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-white/95 backdrop-blur px-3 py-2 shrink-0">
         <div className="flex min-w-0 items-center gap-2">
-          <FaRobot aria-hidden="true" className="text-yellow-300 shrink-0" />
-          <div className="min-w-0">
-            <h4 className="truncate text-xs font-black sm:text-sm">AI Gia sư Lý thuyết</h4>
-            <p className="truncate text-[10px] font-semibold text-indigo-100">
-              {topicData?.topic || ""}
-            </p>
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+            <FaRobot aria-hidden="true" className="text-sm" />
+          </div>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <h4 className="shrink-0 text-sm font-bold text-slate-900">AI Lý thuyết</h4>
+            <span className="truncate rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+              {isSyncing ? "Đồng bộ..." : topicData?.topic || ""}
+            </span>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-0.5">
+          {safeUser && messages.length > 0 && (
+            <button
+              type="button"
+              onClick={deleteAllTheoryChats}
+              className="mr-0.5 rounded-md px-1.5 py-1 text-[10px] font-semibold text-slate-500 hover:bg-rose-50 hover:text-rose-700 transition"
+              title="Xóa toàn bộ lịch sử chat AI Lý thuyết của tài khoản này"
+            >
+              Xóa hết
+            </button>
+          )}
           {messages.length > 0 && (
             <button
               type="button"
               onClick={deleteCurrentThread}
-              className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-white/20 transition"
+              className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-rose-600 transition"
               title="Xóa lịch sử chuyên đề này"
               aria-label="Xóa lịch sử chuyên đề này"
             >
@@ -496,7 +508,7 @@ export default function TheoryAiPanel({
           <button
             type="button"
             onClick={() => setIsFullscreen((prev) => !prev)}
-            className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-white/20 transition"
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition"
             title={isFullscreen ? "Thu nhỏ khung chat" : "Phóng to toàn màn hình"}
             aria-label={isFullscreen ? "Thu nhỏ khung chat" : "Phóng to toàn màn hình"}
           >
@@ -505,34 +517,13 @@ export default function TheoryAiPanel({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-white/20 transition"
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition"
             title="Ẩn cột Hỏi AI"
             aria-label="Ẩn cột Hỏi AI"
           >
             <FaTimes size={13} />
           </button>
         </div>
-      </div>
-
-      {/* Thanh trạng thái đồng bộ lịch sử theo tài khoản */}
-      <div className="flex items-center justify-between gap-2 border-b border-indigo-100 bg-indigo-50/70 px-3 py-1.5 text-[11px] font-semibold text-indigo-900 shrink-0">
-        <span className="truncate">
-          {isSyncing
-            ? "Đang tải lịch sử chat..."
-            : safeUser
-            ? `Lưu theo tài khoản: ${safeUser}`
-            : "Đăng nhập để lưu lịch sử chat"}
-        </span>
-        {safeUser && (
-          <button
-            type="button"
-            onClick={deleteAllTheoryChats}
-            className="shrink-0 rounded border border-rose-200 bg-white px-2 py-0.5 text-[10px] font-bold text-rose-700 hover:bg-rose-50 transition"
-            title="Xóa toàn bộ lịch sử chat AI Lý thuyết của tài khoản này"
-          >
-            Xóa tất cả
-          </button>
-        )}
       </div>
 
       {/* Khung AI đề xuất chỉnh sửa Lý thuyết (chỉ Admin) */}
@@ -684,9 +675,26 @@ export default function TheoryAiPanel({
           </div>
         )}
         {messages.length === 0 ? (
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-center text-xs text-slate-600 space-y-1">
-            <p className="font-bold text-slate-800">Hỏi đáp ngay trên bài học</p>
-            <p>AI đã nắm toàn bộ nguyên lý, bảng công thức, bẫy thi và tối đa 20 tin nhắn ngữ cảnh.</p>
+          <div className="flex h-full flex-col items-center justify-center gap-2.5 px-2 py-4 text-center text-xs text-slate-500">
+            <p className="text-sm font-bold text-slate-800">Hỏi đáp ngay trên bài học</p>
+            <p className="max-w-xs leading-relaxed">
+              {safeUser
+                ? `Lưu lịch sử riêng cho "${safeUser}" (tối đa 20 tin ngữ cảnh).`
+                : "AI đã nắm toàn bộ nguyên lý, công thức và bẫy thi của chuyên đề này."}
+            </p>
+            <div className="flex flex-wrap justify-center gap-1.5 pt-1">
+              {QUICK_PROMPTS.map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  disabled={isStreaming}
+                  onClick={() => sendMessage(q)}
+                  className="rounded-full border border-indigo-200 bg-indigo-50/50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
           messages.map((msg) => (
@@ -733,28 +741,11 @@ export default function TheoryAiPanel({
         <div ref={bottomRef} />
       </div>
 
-      {/* Nút hỏi nhanh */}
-      <div className="border-t border-slate-100 bg-slate-50/70 px-3 py-2 shrink-0">
-        <div className="flex flex-wrap gap-1">
-          {QUICK_PROMPTS.map((q) => (
-            <button
-              key={q}
-              type="button"
-              disabled={isStreaming}
-              onClick={() => sendMessage(q)}
-              className="rounded-full border border-indigo-200 bg-white px-2.5 py-1 text-[11px] font-bold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
-            >
-              {q}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Ô nhập câu hỏi */}
+      {/* Ô nhập câu hỏi gọn gàng luôn ghim đáy khung chat */}
       <div className="border-t border-slate-200 bg-white p-2.5 shrink-0">
         <div className="flex items-end gap-1.5">
           <textarea
-            rows={isFullscreen ? 3 : 2}
+            rows={isFullscreen ? 2 : 1}
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             onKeyDown={(e) => {
@@ -770,7 +761,7 @@ export default function TheoryAiPanel({
             <button
               type="button"
               onClick={stopChat}
-              className="flex h-10 shrink-0 items-center gap-1 rounded-xl bg-rose-600 px-3 text-xs font-black text-white hover:bg-rose-700"
+              className="flex h-9 shrink-0 items-center gap-1 rounded-xl bg-rose-600 px-3 text-xs font-bold text-white hover:bg-rose-700"
             >
               <FaStopCircle /> Dừng
             </button>
@@ -779,7 +770,7 @@ export default function TheoryAiPanel({
               type="button"
               disabled={!inputText.trim()}
               onClick={() => sendMessage(inputText)}
-              className="flex h-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 px-3 text-white hover:bg-indigo-700 disabled:opacity-40"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-40"
               aria-label="Gửi câu hỏi"
             >
               <FaArrowRight />

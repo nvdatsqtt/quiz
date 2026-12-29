@@ -459,103 +459,103 @@ export default function AiTutorDrawer({
       data-ai-tutor-drawer="true"
       data-ai-fullscreen={isFullscreen ? "true" : "false"}
     >
-      {/* Header */}
-      <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-indigo-600 to-blue-600 px-4 py-3 text-white shrink-0">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/20">
-            <FaRobot aria-hidden="true" className="text-lg text-yellow-300" />
+      {/* Header tinh gọn 1 dòng theo phong cách tối giản hiện đại */}
+      <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-white/95 backdrop-blur px-3 py-2 shrink-0">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+            <FaRobot aria-hidden="true" className="text-sm" />
           </div>
-          <div className="min-w-0">
-            <h3 className="truncate text-sm font-black leading-tight sm:text-base">
-              AI Gia sư
-            </h3>
-            <p className="truncate text-[11px] font-semibold text-blue-100">
-              {isAnswered
-                ? "Chế độ Giải thích sâu"
-                : "Chế độ Gợi mở (không lộ đáp án)"}
-            </p>
-          </div>
+          <h3 className="truncate text-sm font-bold text-slate-900">AI Gia sư</h3>
+          <span
+            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+              isSyncing
+                ? "bg-slate-100 text-slate-600"
+                : isAnswered
+                ? "bg-emerald-50 text-emerald-700"
+                : "bg-amber-50 text-amber-700"
+            }`}
+          >
+            {isSyncing ? "Đồng bộ..." : isAnswered ? "Giải thích" : "Gợi mở"}
+          </span>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-0.5">
+          {safeUser && messages.length > 0 && (
+            <button
+              type="button"
+              onClick={deleteAllQuizChats}
+              className="mr-0.5 rounded-md px-2 py-1 text-[11px] font-semibold text-slate-500 hover:bg-rose-50 hover:text-rose-700 transition"
+              title="Xóa toàn bộ lịch sử chat AI làm bài của tài khoản này"
+            >
+              Xóa hết
+            </button>
+          )}
           {messages.length > 0 && (
             <button
               type="button"
               onClick={deleteCurrentThread}
-              className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/20 transition"
+              className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-rose-600 transition"
               title="Xóa lịch sử câu này"
               aria-label="Xóa lịch sử câu này"
             >
-              <FaTrash size={13} />
+              <FaTrash size={12} />
             </button>
           )}
           <button
             type="button"
             onClick={() => setIsFullscreen((prev) => !prev)}
-            className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/20 transition"
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition"
             title={isFullscreen ? "Thu nhỏ khung chat" : "Phóng to toàn màn hình"}
             aria-label={isFullscreen ? "Thu nhỏ khung chat" : "Phóng to toàn màn hình"}
           >
-            {isFullscreen ? <FaCompress size={14} /> : <FaExpandAlt size={14} />}
+            {isFullscreen ? <FaCompress size={12} /> : <FaExpandAlt size={12} />}
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/20 transition"
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition"
             title="Đóng AI Gia sư"
             aria-label="Đóng AI Gia sư"
           >
-            <FaTimes size={16} />
+            <FaTimes size={14} />
           </button>
         </div>
-      </div>
-
-      {/* Thanh trạng thái chế độ & quản lý lịch sử theo tài khoản */}
-      <div
-        className={`flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs font-bold shrink-0 ${
-          isAnswered
-            ? "border-emerald-100 bg-emerald-50 text-emerald-800"
-            : "border-amber-100 bg-amber-50 text-amber-800"
-        }`}
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          <FaLightbulb aria-hidden="true" className="shrink-0" />
-          <span className="truncate">
-            {isSyncing
-              ? "Đang tải lịch sử chat..."
-              : isAnswered
-              ? "Đã có đáp án — AI phân tích sâu & nhớ ngữ cảnh."
-              : "Chưa chọn đáp án — AI chỉ gợi mở, không lộ đáp án."}
-          </span>
-        </div>
-        {safeUser && (
-          <button
-            type="button"
-            onClick={deleteAllQuizChats}
-            className="shrink-0 rounded-md border border-rose-200 bg-white/90 px-2 py-0.5 text-[11px] font-bold text-rose-700 hover:bg-rose-50 transition"
-            title="Xóa toàn bộ lịch sử chat AI làm bài của tài khoản này"
-          >
-            Xóa tất cả
-          </button>
-        )}
       </div>
 
       {/* Vùng hội thoại */}
-      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3 text-left">
+      <div className="flex-1 min-h-0 overflow-y-auto px-3.5 py-3 space-y-3 text-left">
         {syncNotice && (
           <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-center text-[11px] font-semibold text-slate-600">
             {syncNotice}
           </div>
         )}
         {messages.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-center space-y-2">
-            <p className="text-sm font-bold text-slate-800">
-              Bắt đầu hỏi nhanh về câu này
-            </p>
-            <p className="text-xs text-slate-600">
-              {safeUser
-                ? `Lịch sử hỏi đáp tự động lưu riêng cho tài khoản "${safeUser}" và gửi kèm tối đa 20 tin nhắn ngữ cảnh.`
-                : "AI đã nắm sẵn đề bài, các phương án và tóm tắt lý thuyết liên quan."}
-            </p>
+          <div className="flex h-full flex-col items-center justify-center gap-3 px-2 py-6 text-center">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+              <FaLightbulb aria-hidden="true" className="text-base" />
+            </div>
+            <div className="space-y-1 max-w-xs">
+              <p className="text-sm font-bold text-slate-800">
+                {isAnswered ? "Giải thích sâu câu hỏi này" : "Gợi mở hướng tư duy"}
+              </p>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                {safeUser
+                  ? `Lưu lịch sử riêng cho "${safeUser}" (tối đa 20 tin ngữ cảnh).`
+                  : "AI đã nắm sẵn đề bài, phương án và lý thuyết liên quan."}
+              </p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-1.5 pt-1">
+              {quickPrompts.map((promptText) => (
+                <button
+                  key={promptText}
+                  type="button"
+                  disabled={isStreaming}
+                  onClick={() => sendMessage(promptText)}
+                  className="rounded-full border border-indigo-200 bg-indigo-50/50 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-50"
+                >
+                  {promptText}
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
           messages.map((msg) => (
@@ -608,39 +608,22 @@ export default function AiTutorDrawer({
         <div ref={bottomRef} />
       </div>
 
-      {/* Gợi ý hỏi nhanh 1 chạm */}
-      <div className="border-t border-slate-100 bg-slate-50/70 px-4 pt-2.5 pb-2 shrink-0">
-        <div className="flex flex-wrap gap-1.5">
-          {quickPrompts.map((promptText) => (
-            <button
-              key={promptText}
-              type="button"
-              disabled={isStreaming}
-              onClick={() => sendMessage(promptText)}
-              className="rounded-full border border-indigo-200 bg-white px-3 py-1.5 text-xs font-bold text-indigo-700 transition hover:bg-indigo-50 disabled:opacity-50"
-            >
-              {promptText}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Ô nhập câu hỏi tự do */}
-      <div className="border-t border-slate-200 bg-white p-3 shrink-0">
+      {/* Ô nhập câu hỏi tự do gọn gàng luôn ghim đáy khung chat */}
+      <div className="border-t border-slate-200 bg-white p-2.5 shrink-0">
         <div className="flex items-end gap-2">
           <textarea
-            rows={isFullscreen ? 3 : 2}
+            rows={isFullscreen ? 2 : 1}
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             onKeyDown={handleFormKeyDown}
-            placeholder="Hỏi thêm về câu này (Enter để gửi, Shift+Enter xuống dòng)..."
+            placeholder="Hỏi thêm về câu này (Enter gửi, Shift+Enter xuống dòng)..."
             className="flex-1 resize-none rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
           />
           {isStreaming ? (
             <button
               type="button"
               onClick={stopStreaming}
-              className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 text-xs font-black text-white transition hover:bg-rose-700"
+              className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-rose-600 px-3 text-xs font-bold text-white transition hover:bg-rose-700"
               title="Dừng phản hồi"
             >
               <FaStopCircle aria-hidden="true" />
@@ -651,7 +634,7 @@ export default function AiTutorDrawer({
               type="button"
               disabled={!inputText.trim()}
               onClick={() => sendMessage(inputText)}
-              className="flex h-11 shrink-0 items-center justify-center rounded-xl bg-indigo-600 px-4 text-sm font-black text-white transition hover:bg-indigo-700 disabled:opacity-40"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-sm text-white transition hover:bg-indigo-700 disabled:opacity-40"
               title="Gửi câu hỏi"
               aria-label="Gửi câu hỏi"
             >
