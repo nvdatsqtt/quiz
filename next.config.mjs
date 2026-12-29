@@ -12,6 +12,11 @@ const nextConfig = {
     config.resolve.alias = {
       ...(config.resolve.alias || {}),
       "react-icons/fa$": path.resolve(process.cwd(), "src/lib/faIcons.js"),
+      // mathlive@0.112+ khai báo "node": null trong exports khiến Next.js 14 dev/SSR báo Module not found.
+      // Bỏ qua ở pass server và trỏ trực tiếp bản ESM trên trình duyệt (giữ nguyên import "mathlive/fonts.css").
+      "mathlive$": isServer
+        ? false
+        : path.resolve(process.cwd(), "node_modules/mathlive/mathlive.min.mjs"),
     };
 
     if (dev) {

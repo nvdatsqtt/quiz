@@ -208,7 +208,7 @@ export default function MathchaScratchpad({
     const initMathLive = async () => {
       if (typeof window === "undefined") return;
       if (!window.customElements?.get("math-field")) {
-        await import(/* webpackIgnore: false */ "mathlive");
+        await import("mathlive");
       }
       if (window.MathfieldElement) {
         window.MathfieldElement.soundsDirectory = null;
