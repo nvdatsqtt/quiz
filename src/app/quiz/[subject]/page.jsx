@@ -1531,15 +1531,20 @@ const Quiz = ({ params }) => {
       // Khóa phím tắt hoàn toàn khi form sửa gợi ý đang hiển thị, chưa cấu hình, đang ở trang kết quả, mở Lightbox ảnh hoặc mở biến thể AI
       if (showResults || !isConfigured || showHintForm || selectedOptionForEdit !== null || isEditingHint || theoryModalState.open || variantPanelOpen || cheatSheetOpen || document.querySelector('[data-image-lightbox="true"]')) return;
 
-      // Khóa phím tắt khi đang nhập liệu trong bất kỳ input, textarea hoặc phần tử contenteditable nào khác
+      // Khóa phím tắt khi đang nhập liệu trong bất kỳ input, textarea, math-field, cửa sổ nổi hoặc phần tử contenteditable nào khác
       const activeEl = document.activeElement;
-      if (activeEl && (
-        activeEl.tagName === 'INPUT' || 
-        activeEl.tagName === 'TEXTAREA' || 
-        activeEl.hasAttribute('contenteditable') ||
-        activeEl.getAttribute('contenteditable') === 'true' ||
-        activeEl.isContentEditable
-      )) {
+      if (
+        e.target?.closest?.('[data-floating-tool="true"]') ||
+        (activeEl && (
+          activeEl.tagName === 'INPUT' || 
+          activeEl.tagName === 'TEXTAREA' || 
+          activeEl.tagName === 'MATH-FIELD' ||
+          activeEl.closest?.('[data-floating-tool="true"]') ||
+          activeEl.hasAttribute('contenteditable') ||
+          activeEl.getAttribute('contenteditable') === 'true' ||
+          activeEl.isContentEditable
+        ))
+      ) {
         return;
       }
 
