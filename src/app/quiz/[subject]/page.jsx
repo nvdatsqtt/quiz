@@ -32,6 +32,7 @@ import { serializeAttemptQuestions } from "@/lib/historyUtils";
 import { clampChatPanelWidth } from "@/lib/aiChatStorage";
 import { getCurriculumForSubject } from "@/data/mmt-curriculum";
 import {
+  buildBalancedExamQuestions,
   buildStudySessionQuestions,
   computeRoadmapProgress,
   filterQuestionsByCriteria,
@@ -525,6 +526,12 @@ const Quiz = ({ params }) => {
 
   const decodedSubject = decodeURIComponent(subject || "");
   const baseCurriculum = useMemo(() => getCurriculumForSubject(decodedSubject), [decodedSubject]);
+  // Với môn có giáo trình đề cương chính thức (Mạng Máy tính), mặc định lọc lớp 1–3 để ẩn phần ngoài đề cương thi
+  useEffect(() => {
+    if (baseCurriculum && !sessionHydratedRef.current) {
+      setSourceFilter("core");
+    }
+  }, [baseCurriculum]);
   const subjectCurriculum = useMemo(
     () => applyTheoryOverrides(baseCurriculum, theoryOverrides),
     [baseCurriculum, theoryOverrides]
@@ -1560,10 +1567,17 @@ const Quiz = ({ params }) => {
   const rawQuestionText = questions[currentQuestionIndex]?.question || "";
   const optionPrefixes = ["A", "B", "C", "D", "E", "F"];
 
-  // Danh sách các chương, nguồn và dạng câu hỏi hiện có trong môn học (dùng cho bộ lọc P1)
+  // Danh sách các chương khả dụng theo bộ lọc lớp học liệu hiện tại (ẩn chương rỗng khi lọc Đề cương 5 chương)
   const availableChapters = useMemo(() => {
+    const sourcePool = filterQuestionsByCriteria(rawQuestions, {
+      selectedChapters: [],
+      selectedTopics: [],
+      sourceFilter,
+      qTypeFilter: "all",
+      difficultyFilter: "all",
+    });
     const map = new Map();
-    for (const q of rawQuestions) {
+    for (const q of sourcePool) {
       const ch = (q.chapter || "").trim();
       if (!ch) continue;
       if (!map.has(ch)) {
@@ -1580,7 +1594,7 @@ const Quiz = ({ params }) => {
       return list.sort((a, b) => (orderMap.get(a.name) ?? 99) - (orderMap.get(b.name) ?? 99));
     }
     return list.sort((a, b) => a.name.localeCompare(b.name, "vi"));
-  }, [rawQuestions, questionStatsMap, subjectCurriculum]);
+  }, [rawQuestions, sourceFilter, questionStatsMap, subjectCurriculum]);
 
   // Danh sách chuyên đề con (topic) thuộc các chương đang chọn, sắp xếp theo mạch kế thừa
   const availableTopics = useMemo(() => {
@@ -1792,7 +1806,10 @@ const Quiz = ({ params }) => {
       setFlashcardRevealed(false);
       setExamMapExpanded(false);
       if (nextStudyMode === "exam") {
-        const totalSecs = Math.max(15, Math.ceil(questionsWithShuffledOptions.length * 1.2)) * 60;
+        // Môn có giáo trình đề cương chính thức áp dụng đúng chuẩn 1 phút/câu (40 câu = 40 phút)
+        const totalSecs = subjectCurriculum
+          ? Math.max(5, questionsWithShuffledOptions.length) * 60
+          : Math.max(15, Math.ceil(questionsWithShuffledOptions.length * 1.2)) * 60;
         setExamTotalDuration(totalSecs);
         setExamTimeLeft(totalSecs);
       } else {
@@ -1801,7 +1818,7 @@ const Quiz = ({ params }) => {
       }
       setIsConfigured(true);
     },
-    [studyMode, practiceMode, user?.username, decodedSubject, setPoints]
+    [studyMode, practiceMode, subjectCurriculum, user?.username, decodedSubject, setPoints]
   );
 
   const handleStartQuiz = () => {
@@ -1810,20 +1827,36 @@ const Quiz = ({ params }) => {
       return;
     }
 
-    const effectiveOrderMode = studyMode === "exam" ? "random" : orderMode;
-    const selectedQuestions = buildStudySessionQuestions({
-      filteredPool: filteredQuestions,
-      allQuestions: rawQuestions,
-      selectedChapters,
-      selectedTopics,
-      practiceMode,
-      orderMode: effectiveOrderMode,
-      cumulativeReview: studyMode === "exam" ? false : cumulativeReview,
-      selectedQuestionCount,
-      questionStatsMap,
-      deepDiveMap,
-      curriculum: subjectCurriculum,
-    });
+    const useBalancedExam =
+      studyMode === "exam" &&
+      Boolean(subjectCurriculum) &&
+      practiceMode === "normal" &&
+      selectedTopics.length === 0 &&
+      sourceFilter !== "tier4" &&
+      qTypeFilter === "all" &&
+      difficultyFilter === "all";
+
+    const selectedQuestions = useBalancedExam
+      ? buildBalancedExamQuestions({
+          rawQuestions: filteredQuestions,
+          curriculum: subjectCurriculum,
+          selectedChapters,
+          questionCount: selectedQuestionCount,
+          questionStatsMap,
+        })
+      : buildStudySessionQuestions({
+          filteredPool: filteredQuestions,
+          allQuestions: rawQuestions,
+          selectedChapters,
+          selectedTopics,
+          practiceMode,
+          orderMode: studyMode === "exam" ? "random" : orderMode,
+          cumulativeReview: studyMode === "exam" ? false : cumulativeReview,
+          selectedQuestionCount,
+          questionStatsMap,
+          deepDiveMap,
+          curriculum: subjectCurriculum,
+        });
 
     startConfiguredSession(selectedQuestions, { studyMode, practiceMode });
   };
@@ -2148,7 +2181,7 @@ const Quiz = ({ params }) => {
                 onClick={() => openTheoryModal(roadmapProgress?.recommendedStep?.chapter || "", roadmapProgress?.recommendedStep?.topic || "")}
                 className="inline-flex min-h-10 w-full sm:w-auto items-center justify-center gap-2 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-black shadow-sm transition"
               >
-                <FaBookOpen /> Thư viện Lý thuyết &amp; Công thức (7 Chương · 52 Chuyên đề)
+                <FaBookOpen /> Thư viện Lý thuyết &amp; Công thức ({subjectCurriculum.length} Chương · {subjectCurriculum.reduce((acc, st) => acc + (st.topics?.length || 0), 0)} Chuyên đề)
               </button>
             )}
             <button
@@ -2169,7 +2202,7 @@ const Quiz = ({ params }) => {
                     Lộ trình Cuốn Chiếu (Lý thuyết → Luyện câu hỏi)
                   </p>
                   <h3 className="text-base font-black text-slate-900">
-                    Tiến độ 7 Chặng Mạng Máy tính
+                    Tiến độ {subjectCurriculum.length} Chương Đề cương Thi
                   </h3>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs font-black">
@@ -2184,7 +2217,7 @@ const Quiz = ({ params }) => {
                     onClick={() => setRoadmapExpanded((prev) => !prev)}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-slate-300 text-slate-700 hover:border-blue-400 text-[11px] font-bold transition"
                   >
-                    {roadmapExpanded ? "Thu gọn" : "Chi tiết 7 chặng"}
+                    {roadmapExpanded ? "Thu gọn" : `Chi tiết ${subjectCurriculum.length} chương`}
                     <FaChevronDown className={`text-[10px] transition-transform ${roadmapExpanded ? "rotate-180" : ""}`} />
                   </button>
                 </div>
@@ -2535,11 +2568,11 @@ const Quiz = ({ params }) => {
                             onChange={(e) => setSourceFilter(e.target.value)}
                             className="min-h-11 w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold focus:ring-2 focus:ring-blue-400 outline-none"
                           >
-                            <option value="tier1">Lớp 1: Cốt lõi Nguyên lý &amp; Bài cơ bản (7 Chương)</option>
-                            <option value="tier1_2">Lớp 1 + 2: Bám sát Slide, Giáo trình MTA &amp; Lab</option>
-                            <option value="core">Lớp 1 + 2 + 3: Toàn bộ Trọng tâm Thi (Ẩn Lớp 4)</option>
+                            <option value="tier1">Lớp 1: Cốt lõi Nguyên lý &amp; Đề cương chính thức</option>
+                            <option value="tier1_2">Lớp 1 + 2: Bám sát Slide &amp; Giáo trình Học viện</option>
+                            <option value="core">Đề cương Chính thức GV (5 Chương · Ẩn phần ngoài phạm vi)</option>
                             <option value="all">Tất cả 4 Lớp: Full 100% Ngân hàng + Mở rộng</option>
-                            <option value="tier4">Riêng Lớp 4: Mở rộng Hiện đại / Ngoài giáo trình</option>
+                            <option value="tier4">Ngoài đề cương thi (Chủ đề 6, 7 &amp; câu đã lược bỏ)</option>
                           </select>
                         </div>
                       )}
@@ -2871,7 +2904,19 @@ const Quiz = ({ params }) => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setStudyMode("exam")}
+                    onClick={() => {
+                      setStudyMode("exam");
+                      if (subjectCurriculum) {
+                        const coreCount = rawQuestions.filter((q) => (q.source_tier || "tier1") !== "tier4").length;
+                        setPracticeMode("normal");
+                        setSourceFilter("core");
+                        setSelectedChapters([]);
+                        setSelectedTopics([]);
+                        setQTypeFilter("all");
+                        setDifficultyFilter("all");
+                        setSelectedQuestionCount(Math.min(40, coreCount || rawQuestions.length));
+                      }
+                    }}
                     className={`min-h-11 p-4 rounded-2xl border-2 text-left transition ${
                       studyMode === "exam"
                         ? "border-purple-600 bg-purple-50/50 shadow-sm"
@@ -2882,7 +2927,9 @@ const Quiz = ({ params }) => {
                       <FaClock className="text-purple-600" /> Thi thử bấm giờ
                     </div>
                     <p className="text-xs text-slate-500 mt-1">
-                      Đếm ngược thời gian, bảng điều hướng câu, cắm cờ &amp; chấm điểm cuối giờ.
+                      {subjectCurriculum
+                        ? "Chuẩn 40 câu / 40 phút dàn đều 5 chương đề cương chính thức (8 câu/chương)."
+                        : "Đếm ngược thời gian, bảng điều hướng câu, cắm cờ & chấm điểm cuối giờ."}
                     </p>
                   </button>
                   <button

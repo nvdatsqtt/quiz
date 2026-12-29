@@ -1,0 +1,1736 @@
+{
+  "meta": {
+    "packId": "mmt-teacher-outline-20261229",
+    "subjectName": "Mạng Máy tính",
+    "subjectId": "f6f612e5-23ba-4efe-8f39-4d49f3542dcf",
+    "totalQuestions": 75,
+    "purpose": "Bổ sung 75 câu hỏi chuẩn đề cương chính thức 5 chương từ buổi hướng dẫn ôn thi ngày 29/12/2026 (lấp khoảng trống IaaS/PaaS/SaaS/NaaS, SDN, QoS, Hybrid Topo, Cookie HTTP, vị trí bit/byte Header TCP/UDP/IPv4/IPv6, tình huống Seq/ACK N+1, IPsec Mục 5.7, bài toán Subnet 3 LAN/phòng máy, CRC và ALOHA Vulnerable Time)."
+  },
+  "questions": [
+    {
+      "external_key": "mmt-teacher-20261229-q01",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Mô hình ứng dụng mạng",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong điện toán đám mây, mô hình dịch vụ nào cho phép người dùng thuê máy ảo, lưu trữ và mạng cơ bản nhưng tự quản lý hệ điều hành cùng ứng dụng?",
+      "options": [
+        "IaaS (Infrastructure as a Service).",
+        "PaaS (Platform as a Service).",
+        "SaaS (Software as a Service).",
+        "NaaS (Network as a Service)."
+      ],
+      "answer": "IaaS (Infrastructure as a Service).",
+      "question_highlight": "Trong điện toán đám mây, mô hình dịch vụ nào cho phép <strong>thuê máy ảo, lưu trữ và mạng cơ bản</strong> nhưng <strong>tự quản lý hệ điều hành</strong> cùng ứng dụng?",
+      "option_hints": [
+        "Đúng: IaaS cung cấp hạ tầng tính toán/lưu trữ thô (máy ảo, ổ đĩa) để khách hàng tự cài hệ điều hành và ứng dụng.",
+        "Sai: PaaS quản lý luôn hệ điều hành và môi trường chạy, người dùng chỉ triển khai mã nguồn ứng dụng.",
+        "Sai: SaaS cung cấp phần mềm hoàn chỉnh dùng trực tiếp qua trình duyệt, không cho tự cài hệ điều hành.",
+        "Sai: NaaS tập trung cung cấp kết nối và dịch vụ mạng ảo hóa như VPN hoặc SD-WAN theo nhu cầu."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q02",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Mô hình ứng dụng mạng",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Một nhóm lập trình viên chỉ muốn đưa mã nguồn ứng dụng web lên đám mây mà không tự cài đặt hay vá lỗi hệ điều hành máy chủ. Mô hình dịch vụ phù hợp nhất là gì?",
+      "options": [
+        "IaaS — Infrastructure as a Service.",
+        "PaaS — Platform as a Service.",
+        "SaaS — Software as a Service.",
+        "NaaS — Network as a Service."
+      ],
+      "answer": "PaaS — Platform as a Service.",
+      "question_highlight": "Một nhóm lập trình viên chỉ muốn <strong>đưa mã nguồn ứng dụng web lên</strong> mà <strong>không tự cài đặt hay vá lỗi hệ điều hành</strong>. Mô hình nào phù hợp nhất?",
+      "option_hints": [
+        "Sai: Với IaaS, nhóm vẫn phải tự cài đặt, cấu hình và vá lỗi hệ điều hành trên máy ảo đã thuê.",
+        "Đúng: PaaS cung cấp sẵn nền tảng thực thi (OS, runtime, công cụ deploy) để lập trình viên chỉ tập trung viết mã ứng dụng.",
+        "Sai: SaaS là phần mềm đóng gói sẵn cho người dùng cuối (như email văn phòng), không dùng để deploy mã nguồn tự viết.",
+        "Sai: NaaS cung cấp dịch vụ kết nối mạng ảo hóa, không phải nền tảng triển khai ứng dụng web."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q03",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Mô hình ứng dụng mạng",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Nhân viên văn phòng mở trình duyệt web để sử dụng trực tiếp hệ thống thư điện tử và soạn thảo văn bản trực tuyến theo thuê bao. Đây là ví dụ của mô hình nào?",
+      "options": [
+        "SaaS (Software as a Service).",
+        "IaaS (Infrastructure as a Service).",
+        "PaaS (Platform as a Service).",
+        "NaaS (Network as a Service)."
+      ],
+      "answer": "SaaS (Software as a Service).",
+      "question_highlight": "Nhân viên mở trình duyệt để <strong>sử dụng trực tiếp ứng dụng hoàn chỉnh</strong> theo thuê bao là ví dụ của mô hình nào?",
+      "option_hints": [
+        "Đúng: SaaS cung cấp phần mềm hoàn chỉnh do nhà cung cấp vận hành toàn bộ từ hạ tầng đến ứng dụng.",
+        "Sai: IaaS chỉ cho thuê tài nguyên phần cứng ảo hóa như CPU, RAM, ổ đĩa chứ chưa có ứng dụng văn phòng sẵn.",
+        "Sai: PaaS hướng tới nhà phát triển xây dựng và chạy ứng dụng, không phải người dùng cuối dùng phần mềm sẵn.",
+        "Sai: NaaS cung cấp dịch vụ mạng theo yêu cầu (VPN, băng thông ảo) chứ không phải bộ phần mềm soạn thảo."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q04",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Mô hình ứng dụng mạng",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Dịch vụ NaaS (Network as a Service) khác biệt trực tiếp với IaaS, PaaS và SaaS ở đặc điểm nào sau đây?",
+      "options": [
+        "Cung cấp hạ tầng kết nối, VPN, SD-WAN và băng thông ảo hóa theo nhu cầu.",
+        "Chuyên cung cấp phần mềm kế toán và quản lý nhân sự qua trình duyệt web.",
+        "Chỉ cho phép lập trình viên biên dịch ứng dụng mà không có kết nối mạng.",
+        "Yêu cầu doanh nghiệp tự kéo cáp quang vật lý nối trực tiếp tới trung tâm dữ liệu."
+      ],
+      "answer": "Cung cấp hạ tầng kết nối, VPN, SD-WAN và băng thông ảo hóa theo nhu cầu.",
+      "question_highlight": "Dịch vụ <strong>NaaS (Network as a Service)</strong> khác biệt trực tiếp với IaaS, PaaS và SaaS ở đặc điểm nào?",
+      "option_hints": [
+        "Đúng: NaaS cung cấp trực tiếp hạ tầng và chức năng mạng (VPN, định tuyến, băng thông, bảo mật mạng) dưới dạng dịch vụ.",
+        "Sai: Cung cấp phần mềm hoàn chỉnh qua trình duyệt là đặc trưng của SaaS, không phải NaaS.",
+        "Sai: Cung cấp môi trường phát triển/biên dịch ứng dụng là PaaS và luôn có kết nối mạng đi kèm.",
+        "Sai: Mục tiêu của NaaS là thuê mạng ảo linh hoạt theo nhu cầu, giảm gánh nặng tự đầu tư hạ tầng vật lý riêng."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q05",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Mô hình ứng dụng mạng",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Sắp xếp các mô hình IaaS, PaaS, SaaS theo mức độ nhà cung cấp đảm nhiệm quản trị hệ thống TĂNG DẦN (từ ít nhất đến nhiều nhất):",
+      "options": [
+        "IaaS → PaaS → SaaS.",
+        "SaaS → PaaS → IaaS.",
+        "PaaS → IaaS → SaaS.",
+        "IaaS → SaaS → PaaS."
+      ],
+      "answer": "IaaS → PaaS → SaaS.",
+      "question_highlight": "Sắp xếp IaaS, PaaS, SaaS theo <strong>mức độ nhà cung cấp quản trị tăng dần</strong> (từ ít nhất đến nhiều nhất):",
+      "option_hints": [
+        "Đúng: Nhà cung cấp quản lý ít nhất ở IaaS (chỉ hạ tầng), nhiều hơn ở PaaS (thêm OS/runtime) và toàn bộ ở SaaS.",
+        "Sai: Thứ tự này bị đảo ngược hoàn toàn từ mức quản lý cao nhất xuống thấp nhất.",
+        "Sai: Ở PaaS nhà cung cấp quản lý cả OS và runtime nên mức đảm nhiệm cao hơn IaaS.",
+        "Sai: Ở SaaS nhà cung cấp quản lý cả mã nguồn ứng dụng nên phải đứng sau PaaS."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q06",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Mô hình ứng dụng mạng",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Đặc trưng kiến trúc cốt lõi của mạng điều khiển bằng phần mềm SDN (Software-Defined Networking) là gì?",
+      "options": [
+        "Tách mặt phẳng điều khiển (Control Plane) khỏi mặt phẳng dữ liệu (Data Plane).",
+        "Gộp chặt bộ định tuyến với ứng dụng người dùng trên cùng một thiết bị đầu cuối.",
+        "Loại bỏ hoàn toàn giao thức IP và chỉ sử dụng chuyển mạch kênh vật lý.",
+        "Bắt buộc mọi switch phải tự chạy giao thức định tuyến phân tán độc lập."
+      ],
+      "answer": "Tách mặt phẳng điều khiển (Control Plane) khỏi mặt phẳng dữ liệu (Data Plane).",
+      "question_highlight": "Đặc trưng kiến trúc cốt lõi của mạng <strong>SDN (Software-Defined Networking)</strong> là gì?",
+      "option_hints": [
+        "Đúng: SDN tách Control Plane tập trung lên Controller có thể lập trình và giữ Data Plane gọn nhẹ để chuyển tiếp nhanh.",
+        "Sai: SDN quản lý hạ tầng chuyển tiếp mạng, không gộp logic định tuyến vào ứng dụng người dùng cuối.",
+        "Sai: SDN vẫn chuyển tiếp các gói IP/Ethernet bình thường, không quay về chuyển mạch kênh vật lý.",
+        "Sai: Chạy điều khiển phân tán độc lập trên từng thiết bị là kiến trúc truyền thống, ngược lại với SDN tập trung."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q07",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Mô hình ứng dụng mạng",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong kiến trúc SDN, thành phần SDN Controller có nhiệm vụ chính nào sau đây?",
+      "options": [
+        "Nắm góc nhìn toàn mạng để tính toán chính sách và nạp bảng luật xuống các switch.",
+        "Thay thế cáp quang và bộ khuếch đại tín hiệu vật lý tại các đường truyền xa.",
+        "Lưu trữ tệp cookie người dùng cuối và phân giải tên miền DNS cho trình duyệt.",
+        "Thực hiện chuyển đổi tín hiệu tương tự sang số trên card mạng không dây."
+      ],
+      "answer": "Nắm góc nhìn toàn mạng để tính toán chính sách và nạp bảng luật xuống các switch.",
+      "question_highlight": "Trong kiến trúc SDN, thành phần <strong>SDN Controller</strong> đảm nhiệm vai trò chính nào?",
+      "option_hints": [
+        "Đúng: Controller là bộ não của Control Plane, quyết định luật chuyển tiếp và nạp Flow Table xuống thiết bị Data Plane.",
+        "Sai: Khuếch đại và truyền tín hiệu vật lý thuộc nhiệm vụ của Repeater và môi trường cáp truyền dẫn.",
+        "Sai: Cookie và phân giải tên miền là chức năng của tầng Ứng dụng (HTTP/DNS), không phải SDN Controller.",
+        "Sai: Điều chế/giải điều chế tín hiệu tương tự–số là nhiệm vụ của lớp vật lý trên NIC hoặc modem."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q08",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Mô hình ứng dụng mạng",
+      "difficulty": "medium",
+      "source_tier": "tier2",
+      "q_type": "theory",
+      "question": "So với mạng IP truyền thống, ưu điểm nổi bật của việc điều khiển mạng tập trung bằng phần mềm SDN là gì?",
+      "options": [
+        "Cấu hình chính sách linh hoạt qua phần mềm và tối ưu lưu lượng toàn cục nhanh chóng.",
+        "Triệt tiêu hoàn toàn độ trễ lan truyền vật lý trên các liên kết cáp quang dài.",
+        "Loại bỏ nhu cầu sử dụng địa chỉ MAC hoặc kiểm tra lỗi khung tại mọi nút mạng.",
+        "Giúp băng thông mỗi sợi cáp tự động tăng gấp đôi mà không cần thay thiết bị."
+      ],
+      "answer": "Cấu hình chính sách linh hoạt qua phần mềm và tối ưu lưu lượng toàn cục nhanh chóng.",
+      "question_highlight": "So với mạng truyền thống, ưu điểm nổi bật của <strong>điều khiển tập trung SDN</strong> là gì?",
+      "option_hints": [
+        "Đúng: Nhờ lập trình tập trung tại Controller, quản trị viên thay đổi định tuyến và chính sách bảo mật đồng bộ toàn mạng.",
+        "Sai: Độ trễ lan truyền bị giới hạn bởi vận tốc ánh sáng/điện trong cáp nên SDN không thể triệt tiêu.",
+        "Sai: Thiết bị chuyển mạch tầng 2/3 vẫn cần địa chỉ MAC/IP và kiểm tra lỗi khung để chuyển tiếp đúng.",
+        "Sai: SDN tối ưu cách sử dụng băng thông hiện có chứ không thể tự tăng dung lượng vật lý của sợi cáp."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q09",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Kỹ thuật chuyển mạch",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong quản lý chất lượng dịch vụ QoS, bốn tham số cơ bản thường dùng để đánh giá chất lượng đường truyền gồm những tham số nào?",
+      "options": [
+        "Băng thông, Độ trễ (Delay), Biến thiên độ trễ (Jitter) và Tỉ lệ mất gói.",
+        "Địa chỉ MAC, Địa chỉ IP, Số cổng Port và Thời gian sống TTL.",
+        "Kích thước cửa sổ rwnd, Số thứ tự Seq, Cờ SYN và Đa thức CRC.",
+        "Bậc đa thức sinh, Khoảng cách Hamming, Số kênh Wi-Fi và Chuẩn RFC."
+      ],
+      "answer": "Băng thông, Độ trễ (Delay), Biến thiên độ trễ (Jitter) và Tỉ lệ mất gói.",
+      "question_highlight": "Trong <strong>QoS</strong>, <strong>bốn tham số cơ bản</strong> thường dùng để đánh giá chất lượng đường truyền gồm những gì?",
+      "option_hints": [
+        "Đúng: Bốn chỉ tiêu cốt lõi của QoS là Bandwidth/Throughput, Delay, Jitter và Packet Loss.",
+        "Sai: MAC, IP, Port và TTL là các trường định danh và điều khiển đóng gói chứ không phải chỉ số QoS.",
+        "Sai: rwnd, Seq, SYN và CRC là các thông số giao thức giao vận/liên kết dữ liệu, không phải bộ tham số QoS.",
+        "Sai: Hamming, kênh Wi-Fi và chuẩn RFC là các khái niệm mã lỗi và chuẩn hóa, không đo chất lượng dịch vụ."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q10",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Kỹ thuật chuyển mạch",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Loại ứng dụng nào chịu ảnh hưởng nghiêm trọng nhất khi mạng có độ biến thiên trễ (Jitter) cao dù băng thông trung bình vẫn lớn?",
+      "options": [
+        "Cuộc gọi thoại VoIP và hội nghị truyền hình thời gian thực.",
+        "Tải tệp tài liệu dung lượng lớn về máy tính để xem sau.",
+        "Gửi thư điện tử văn bản không yêu cầu phản hồi tức thì.",
+        "Sao lưu dữ liệu định kỳ vào ban đêm sang máy chủ dự phòng."
+      ],
+      "answer": "Cuộc gọi thoại VoIP và hội nghị truyền hình thời gian thực.",
+      "question_highlight": "Ứng dụng nào chịu ảnh hưởng nặng nhất khi <strong>Jitter (biến thiên độ trễ)</strong> cao dù băng thông trung bình lớn?",
+      "option_hints": [
+        "Đúng: VoIP và hội nghị trực tuyến đòi hỏi gói âm thanh/hình ảnh đến đều đặn; Jitter cao gây giật, méo và đứt tiếng.",
+        "Sai: Tải tệp có thể chờ ghép lại ở bộ đệm nên ít bị ảnh hưởng bởi dao động trễ giữa từng gói.",
+        "Sai: Thư điện tử là dịch vụ không theo thời gian thực nên không nhạy cảm với Jitter.",
+        "Sai: Sao lưu ban đêm chỉ quan tâm tổng thông lượng và tính toàn vẹn, không yêu cầu nhịp đều từng mili-giây."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q11",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Kỹ thuật chuyển mạch",
+      "difficulty": "medium",
+      "source_tier": "tier2",
+      "q_type": "theory",
+      "question": "Kỹ thuật nào sau đây được router sử dụng để triển khai QoS nhằm ưu tiên lưu lượng thoại/video đi trước lưu lượng tải tệp thông thường?",
+      "options": [
+        "Lập lịch hàng đợi ưu tiên (Priority Queuing) và phân lớp lưu lượng.",
+        "Tắt kiểm tra tiêu đề gói tin IPv4 tại mọi chặng trung gian.",
+        "Chuyển toàn bộ các gói tin thành bản tin quảng bá Broadcast.",
+        "Tăng gấp đôi giá trị TTL của tất cả gói tin đi qua mạng."
+      ],
+      "answer": "Lập lịch hàng đợi ưu tiên (Priority Queuing) và phân lớp lưu lượng.",
+      "question_highlight": "Kỹ thuật nào giúp router <strong>ưu tiên lưu lượng thoại/video</strong> đi trước lưu lượng tải tệp thông thường trong QoS?",
+      "option_hints": [
+        "Đúng: Router phân loại gói và dùng hàng đợi ưu tiên (Priority Queuing/DiffServ) để đẩy lưu lượng thời gian thực trước.",
+        "Sai: Bỏ kiểm tra tiêu đề làm tăng nguy cơ chuyển tiếp gói hỏng chứ không tạo cơ chế ưu tiên QoS.",
+        "Sai: Chuyển thành Broadcast chỉ gây bão lưu lượng và làm nghẽn mạng nặng hơn.",
+        "Sai: TTL chỉ giới hạn số bước nhảy chống lặp vòng, không quyết định thứ tự ưu tiên phục vụ trong hàng đợi."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q12",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Phân loại mạng và topology",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Một mạng không dây kết nối điện thoại thông minh, tai nghe Bluetooth và đồng hồ đeo tay trong phạm vi vài mét quanh người dùng thuộc loại mạng nào?",
+      "options": [
+        "PAN (Personal Area Network).",
+        "LAN (Local Area Network).",
+        "MAN (Metropolitan Area Network).",
+        "WAN (Wide Area Network)."
+      ],
+      "answer": "PAN (Personal Area Network).",
+      "question_highlight": "Mạng kết nối điện thoại, tai nghe Bluetooth và đồng hồ trong <strong>phạm vi vài mét quanh người dùng</strong> thuộc loại mạng nào?",
+      "option_hints": [
+        "Đúng: PAN (Personal Area Network) là mạng cá nhân tầm rất ngắn, điển hình là Bluetooth hoặc hồng ngoại.",
+        "Sai: LAN kết nối các thiết bị trong một phòng học, tòa nhà hoặc cơ quan với phạm vi rộng hơn PAN.",
+        "Sai: MAN phủ phạm vi một thành phố hoặc khu đô thị lớn.",
+        "Sai: WAN kết nối mạng liên tỉnh, quốc gia hoặc toàn cầu."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q13",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Phân loại mạng và topology",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Phát biểu nào mô tả chính xác nhất đặc điểm cốt lõi của một hệ thống phân tán (Distributed System)?",
+      "options": [
+        "Nhiều máy tính độc lập phối hợp qua mạng nhưng hiển thị như một hệ thống thống nhất.",
+        "Toàn bộ xử lý và lưu trữ đều dồn duy nhất vào một máy tính lớn không kết nối mạng.",
+        "Mọi thiết bị phải nối trực tiếp vào cùng một sợi cáp đồng trục duy nhất.",
+        "Chỉ cho phép một người dùng truy cập tài nguyên tại mỗi thời điểm nhất định."
+      ],
+      "answer": "Nhiều máy tính độc lập phối hợp qua mạng nhưng hiển thị như một hệ thống thống nhất.",
+      "question_highlight": "Phát biểu nào mô tả chính xác nhất đặc điểm cốt lõi của <strong>hệ thống phân tán (Distributed System)</strong>?",
+      "option_hints": [
+        "Đúng: Hệ thống phân tán che giấu tính phân mảnh phần cứng, giúp nhiều nút độc lập cộng tác như một thể thống nhất.",
+        "Sai: Dồn toàn bộ vào một máy lớn duy nhất là hệ thống tập trung đơn lẻ, không phải hệ phân tán.",
+        "Sai: Mô tả đó chỉ đề cập đến topology Bus vật lý, không phải bản chất hệ thống phân tán.",
+        "Sai: Hệ thống phân tán hướng tới phục vụ đồng thời nhiều người dùng và chia sẻ tài nguyên."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q14",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Phân loại mạng và topology",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Một tập đoàn kết hợp topology Star cho từng phòng ban và nối các switch trung tâm theo dạng Ring dự phòng. Cấu trúc toàn mạng được gọi là gì?",
+      "options": [
+        "Hybrid Topology (Cấu trúc lai).",
+        "Bus Topology (Cấu trúc tuyến).",
+        "Simple Star Topology (Hình sao đơn).",
+        "Full Mesh Topology (Lưới đầy đủ)."
+      ],
+      "answer": "Hybrid Topology (Cấu trúc lai).",
+      "question_highlight": "Tập đoàn kết hợp <strong>Star cho từng phòng ban</strong> và <strong>nối trục dạng Ring</strong>. Cấu trúc toàn mạng gọi là gì?",
+      "option_hints": [
+        "Đúng: Hybrid ghép nối từ hai hoặc nhiều cấu trúc cơ bản khác nhau, phù hợp cho tổ chức lớn nhiều phòng ban.",
+        "Sai: Bus chỉ sử dụng một đường cáp trục chung duy nhất nối thẳng tất cả các máy trạm.",
+        "Sai: Simple Star chỉ dùng một thiết bị trung tâm duy nhất, không kết hợp thêm vòng trục Ring.",
+        "Sai: Full Mesh đòi hỏi mọi cặp nút trong toàn mạng đều có liên kết điểm–điểm riêng trực tiếp."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q15",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Phân loại mạng và topology",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "So sánh nhược điểm chí mạng của topology Bus, Star và nhược điểm chính của Hybrid Topology, nhận định nào sau đây đúng?",
+      "options": [
+        "Bus sợ đứt cáp trục, Star sợ hỏng nút trung tâm, Hybrid phức tạp thiết kế và bảo trì.",
+        "Bus tốn nhiều cáp nhất, Star không thêm máy mới được, Hybrid không thể mở rộng.",
+        "Bus không có xung đột, Star đứt 1 dây PC là sập toàn mạng, Hybrid chỉ dùng cáp quang.",
+        "Bus luôn nhanh hơn Mesh, Star luôn rẻ hơn Bus, Hybrid chỉ chạy trong phạm vi PAN."
+      ],
+      "answer": "Bus sợ đứt cáp trục, Star sợ hỏng nút trung tâm, Hybrid phức tạp thiết kế và bảo trì.",
+      "question_highlight": "Nhận định nào so sánh đúng <strong>nhược điểm</strong> giữa topology <strong>Bus, Star và Hybrid</strong>?",
+      "option_hints": [
+        "Đúng: Đứt cáp trục làm sập Bus; hỏng switch/hub trung tâm làm sập Star; Hybrid linh hoạt nhưng tốn kém và phức tạp quản trị.",
+        "Sai: Bus thực tế ít tốn cáp nhất, còn Star và Hybrid đều rất dễ mở rộng thêm máy mới.",
+        "Sai: Bus dùng chung môi trường nên dễ xung đột, còn trong Star đứt 1 dây PC chỉ cô lập riêng máy đó.",
+        "Sai: Hybrid thường dùng cho doanh nghiệp lớn (LAN/WAN), còn Mesh có khả năng chịu lỗi cao hơn Bus."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q16",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Kỹ thuật chuyển mạch",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Khi nhiều nhân viên làm việc từ xa cần kết nối an toàn vào mạng doanh nghiệp nội bộ qua Internet công cộng, giải pháp nào được ưu tiên sử dụng?",
+      "options": [
+        "Mạng riêng ảo VPN (Virtual Private Network).",
+        "Chuyển mạch kênh cố định tới từng máy cá nhân.",
+        "Phát quảng bá trực tiếp dữ liệu nội bộ ra toàn cầu.",
+        "Cấu hình máy khách không dùng giao thức mạng IP."
+      ],
+      "answer": "Mạng riêng ảo VPN (Virtual Private Network).",
+      "question_highlight": "Nhân viên từ xa kết nối <strong>an toàn vào mạng doanh nghiệp qua Internet</strong> nên dùng giải pháp nào?",
+      "option_hints": [
+        "Đúng: VPN tạo đường hầm mã hóa bảo mật trên hạ tầng Internet công cộng để mở rộng mạng doanh nghiệp từ xa.",
+        "Sai: Thuê kênh vật lý riêng cố định cho từng nhân viên từ xa rất tốn kém và thiếu linh hoạt.",
+        "Sai: Phát quảng bá công khai làm lộ toàn bộ thông tin mật và vi phạm an toàn thông tin doanh nghiệp.",
+        "Sai: Giao tiếp qua Internet công cộng bắt buộc phải sử dụng định địa chỉ và định tuyến IP."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q17",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "Web và HTTP",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Bốn thành phần tạo nên cơ chế Cookie trong HTTP để theo dõi phiên làm việc của người dùng gồm những gì?",
+      "options": [
+        "Header Set-Cookie, header Cookie, tệp cookie ở trình duyệt và CSDL hậu trường tại server.",
+        "Địa chỉ MAC, bảng ARP, bảng định tuyến RIP và bản ghi DNS loại MX.",
+        "Khóa công khai, khóa bí mật, chữ ký số và hiệp hội bảo mật SA.",
+        "Cổng nguồn UDP, cổng đích TCP, cờ SYN và bộ đệm Receive Window."
+      ],
+      "answer": "Header Set-Cookie, header Cookie, tệp cookie ở trình duyệt và CSDL hậu trường tại server.",
+      "question_highlight": "<strong>Bốn thành phần</strong> cấu thành cơ chế <strong>Cookie</strong> trong HTTP gồm những gì?",
+      "option_hints": [
+        "Đúng: Đúng theo Slide 31–34 ch05.pptx gồm Set-Cookie (Response), Cookie (Request), tệp ở client và CSDL trên server.",
+        "Sai: MAC, ARP, RIP và MX thuộc các tầng dưới hoặc dịch vụ tên miền, không tạo thành cơ chế Cookie.",
+        "Sai: Đây là các thành phần của mật mã khóa công khai và IPsec, không liên quan đến Cookie HTTP.",
+        "Sai: UDP/TCP Port, SYN và rwnd là thành phần của tầng Giao vận, không lưu trạng thái giỏ hàng Web."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q18",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "Web và HTTP",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Vì sao giao thức HTTP cần đến cơ chế Cookie khi xử lý giỏ hàng thương mại điện tử?",
+      "options": [
+        "Vì HTTP là giao thức không trạng thái (Stateless) nên server không tự nhớ yêu cầu trước.",
+        "Vì TCP không hỗ trợ truyền nhiều hơn một gói tin trong cùng một phiên kết nối.",
+        "Vì DNS không thể phân giải lại tên miền nếu thiếu tiêu đề Cookie đi kèm.",
+        "Vì Cookie giúp mã hóa hoàn toàn nội dung HTTP mà không cần giao thức HTTPS."
+      ],
+      "answer": "Vì HTTP là giao thức không trạng thái (Stateless) nên server không tự nhớ yêu cầu trước.",
+      "question_highlight": "Vì sao giao thức HTTP cần <strong>cơ chế Cookie</strong> khi xử lý giỏ hàng trực tuyến?",
+      "option_hints": [
+        "Đúng: HTTP bản chất Stateless nên Cookie mang mã định danh phiên giúp server nhận diện lại đúng khách hàng cũ.",
+        "Sai: Một kết nối TCP Persistent hoàn toàn truyền được nhiều cặp Request/Response liên tiếp nhau.",
+        "Sai: Phân giải tên miền DNS độc lập hoàn toàn với cơ chế Cookie của giao thức HTTP.",
+        "Sai: Cookie chỉ lưu định danh/trạng thái chứ không cung cấp mã hóa kênh truyền thay cho HTTPS/TLS."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q19",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "Web và HTTP",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Khi máy chủ web lần đầu cấp mã phiên làm việc mới cho trình duyệt và ở các lần truy cập sau trình duyệt gửi trả lại mã đó, cặp tiêu đề HTTP nào được dùng theo đúng thứ tự?",
+      "options": [
+        "Response chứa Set-Cookie; các Request sau chứa Cookie.",
+        "Response chứa Cookie; các Request sau chứa Set-Cookie.",
+        "Cả Response lẫn Request đều chỉ chứa tiêu đề Host.",
+        "Response chứa Location; các Request sau chứa User-Agent."
+      ],
+      "answer": "Response chứa Set-Cookie; các Request sau chứa Cookie.",
+      "question_highlight": "Cặp tiêu đề HTTP nào dùng để <strong>server cấp mã phiên mới</strong> và <strong>client gửi trả mã đó</strong> ở các yêu cầu sau?",
+      "option_hints": [
+        "Đúng: Server gửi mã mới qua dòng header Set-Cookie trong Response; sau đó client gắn mã vào header Cookie ở Request.",
+        "Sai: Thứ tự bị đảo ngược; client không tự tạo Set-Cookie để ra lệnh cho server cấp phiên.",
+        "Sai: Tiêu đề Host chỉ cho biết tên miền máy chủ đích, không lưu mã phiên người dùng.",
+        "Sai: Location dùng cho chuyển hướng 3xx, còn User-Agent mô tả tên trình duyệt/hệ điều hành."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q20",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "Web và HTTP",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Sự khác biệt chính giữa phương thức HTTP GET và HEAD là gì?",
+      "options": [
+        "HEAD chỉ yêu cầu phần tiêu đề phản hồi, không tải phần nội dung thân (body).",
+        "GET chỉ dùng để xóa tệp trên máy chủ còn HEAD dùng để tạo mới dữ liệu.",
+        "HEAD chỉ chạy trên giao thức UDP cổng 53 còn GET chạy trên TCP cổng 80.",
+        "GET luôn mã hóa dữ liệu bằng RSA còn HEAD gửi toàn bộ dữ liệu dạng nhị phân."
+      ],
+      "answer": "HEAD chỉ yêu cầu phần tiêu đề phản hồi, không tải phần nội dung thân (body).",
+      "question_highlight": "Sự khác biệt chính giữa phương thức <strong>HTTP GET</strong> và <strong>HEAD</strong> là gì?",
+      "option_hints": [
+        "Đúng: HEAD tương tự GET nhưng server chỉ trả về dòng trạng thái và các header (bỏ phần entity body) để kiểm tra nhanh.",
+        "Sai: Xóa tệp dùng phương thức DELETE, tạo/gửi dữ liệu biểu mẫu thường dùng POST hoặc PUT.",
+        "Sai: Cả GET và HEAD đều là phương thức HTTP chạy trên TCP cổng 80 (hoặc 443 với HTTPS).",
+        "Sai: Việc mã hóa do tầng TLS/HTTPS đảm nhận, không phải sự khác nhau giữa GET và HEAD."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q21",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "Web và HTTP",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong HTTP, phương thức nào được thiết kế để gửi dữ liệu biểu mẫu (như đăng nhập hoặc đặt hàng) nằm trong thân thông điệp Request lên máy chủ xử lý?",
+      "options": [
+        "POST.",
+        "HEAD.",
+        "TRACE.",
+        "OPTIONS."
+      ],
+      "answer": "POST.",
+      "question_highlight": "Phương thức HTTP nào gửi <strong>dữ liệu biểu mẫu nằm trong thân thông điệp Request</strong> lên máy chủ xử lý?",
+      "option_hints": [
+        "Đúng: POST đóng gói dữ liệu biểu mẫu trong entity body của HTTP Request gửi tới server xử lý.",
+        "Sai: HEAD chỉ lấy phần header phản hồi từ server để kiểm tra siêu dữ liệu tài nguyên.",
+        "Sai: TRACE dùng cho mục đích chẩn đoán đường đi, yêu cầu server vọng lại đúng thông điệp nhận được.",
+        "Sai: OPTIONS dùng để hỏi máy chủ hỗ trợ những phương thức HTTP nào cho tài nguyên."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q22",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "DNS",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong hệ thống tên miền DNS, nhóm bản ghi tài nguyên nào lần lượt ánh xạ tên miền sang địa chỉ IPv4, IPv6 và máy chủ nhận thư điện tử?",
+      "options": [
+        "A, AAAA và MX.",
+        "NS, PTR và CNAME.",
+        "PTR, A và SOA.",
+        "MX, CNAME và AAAA."
+      ],
+      "answer": "A, AAAA và MX.",
+      "question_highlight": "Nhóm bản ghi DNS nào lần lượt ánh xạ tên miền sang <strong>IPv4, IPv6 và máy chủ nhận thư</strong>?",
+      "option_hints": [
+        "Đúng: Bản ghi A ánh xạ IPv4, AAAA ánh xạ IPv6 (128-bit) và MX chỉ định Mail Server của miền.",
+        "Sai: NS trỏ tới máy chủ DNS có thẩm quyền, PTR dùng phân giải ngược, CNAME là tên bí danh.",
+        "Sai: PTR phân giải ngược từ IP sang tên miền chứ không ánh xạ IPv4 từ tên miền.",
+        "Sai: Thứ tự bị xáo trộn; MX là thư điện tử chứ không phải IPv4, và AAAA là IPv6."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q23",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "DNS",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Một tên miền phụ www.shop.example.vn cần trỏ bí danh về tên chính tắc server01.example.vn để dễ đổi máy chủ sau này. Quản trị viên nên cấu hình loại bản ghi DNS nào?",
+      "options": [
+        "CNAME.",
+        "PTR.",
+        "AAAA.",
+        "MX."
+      ],
+      "answer": "CNAME.",
+      "question_highlight": "Cấu hình <strong>tên bí danh (alias) trỏ về tên chính tắc</strong> của máy chủ dùng loại bản ghi DNS nào?",
+      "option_hints": [
+        "Đúng: CNAME (Canonical Name) cho phép gắn một bí danh trỏ về tên miền chính tắc khác.",
+        "Sai: PTR dùng để phân giải ngược từ địa chỉ IP sang tên miền đầy đủ.",
+        "Sai: AAAA dùng để ánh xạ trực tiếp từ tên miền sang một địa chỉ IPv6 cụ thể.",
+        "Sai: MX chỉ định máy chủ tiếp nhận thư điện tử cho tên miền."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q24",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "DNS",
+      "difficulty": "medium",
+      "source_tier": "tier2",
+      "q_type": "theory",
+      "question": "Trong truy vấn DNS chưa có bộ nhớ đệm (cache), bản ghi loại nào giúp máy chủ DNS cấp trên chỉ đường cho Local DNS biết máy chủ DNS có thẩm quyền tiếp theo cần hỏi?",
+      "options": [
+        "Bản ghi NS.",
+        "Bản ghi PTR.",
+        "Bản ghi TXT.",
+        "Bản ghi CNAME."
+      ],
+      "answer": "Bản ghi NS.",
+      "question_highlight": "Loại bản ghi nào cho biết <strong>máy chủ DNS có thẩm quyền (authoritative)</strong> của một vùng miền?",
+      "option_hints": [
+        "Đúng: Bản ghi NS (Name Server) chỉ định tên máy chủ DNS có thẩm quyền quản lý vùng miền con.",
+        "Sai: PTR phục vụ truy vấn ngược IP sang tên miền, không ủy quyền máy chủ DNS.",
+        "Sai: TXT lưu chuỗi văn bản cấu hình phụ trợ (như SPF/xác thực miền).",
+        "Sai: CNAME tạo bí danh cho tên máy chủ chứ không khai báo máy chủ DNS quản lý vùng."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q25",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "DHCP",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong bước đầu tiên DHCPDISCOVER của chu trình DORA trên DHCPv4, địa chỉ IP nguồn và IP đích trong gói IPv4 lần lượt là gì?",
+      "options": [
+        "Nguồn 0.0.0.0 và đích 255.255.255.255.",
+        "Nguồn 127.0.0.1 và đích 192.168.1.1.",
+        "Nguồn 255.255.255.255 và đích 0.0.0.0.",
+        "Nguồn 169.254.0.1 và đích 224.0.0.1."
+      ],
+      "answer": "Nguồn 0.0.0.0 và đích 255.255.255.255.",
+      "question_highlight": "Trong bước <strong>DHCPDISCOVER</strong> của DHCPv4, cặp địa chỉ <strong>IP nguồn / IP đích</strong> là gì?",
+      "option_hints": [
+        "Đúng: Client mới vào mạng chưa có IP nên đặt nguồn 0.0.0.0 và gửi quảng bá tìm server tới 255.255.255.255.",
+        "Sai: 127.0.0.1 là loopback nội bộ, không đi ra đường truyền mạng LAN để hỏi DHCP Server.",
+        "Sai: Hai địa chỉ đã bị đảo ngược; địa chỉ broadcast không thể dùng làm IP nguồn của gói tin.",
+        "Sai: 169.254.0.1 là địa chỉ APIPA khi DHCP thất bại, còn 224.0.0.1 là multicast chứ không phải broadcast DHCP."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q26",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "DHCP",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Vì sao máy khách DHCPv4 vẫn gửi bản tin DHCPREQUEST ở dạng quảng bá (Broadcast) ngay cả khi đã nhận được DHCPOFFER từ một DHCP Server?",
+      "options": [
+        "Để thông báo cho server được chọn biết đồng thời giúp các server khác thu hồi IP đã chào.",
+        "Vì gói tin DHCPOFFER không bao giờ chứa địa chỉ IP đề nghị cho máy khách.",
+        "Vì ở bước thứ ba máy khách phải chuyển sang dùng bắt tay 3 bước TCP.",
+        "Để ép mọi router trên Internet cập nhật lại bảng định tuyến OSPF."
+      ],
+      "answer": "Để thông báo cho server được chọn biết đồng thời giúp các server khác thu hồi IP đã chào.",
+      "question_highlight": "Vì sao <strong>DHCPREQUEST</strong> vẫn gửi dạng <strong>Broadcast</strong> dù client đã nhận được DHCPOFFER?",
+      "option_hints": [
+        "Đúng: Khi LAN có nhiều DHCP Server, Broadcast giúp server được chọn xác nhận cấp và các server khác giải phóng IP đã chào.",
+        "Sai: Gói DHCPOFFER luôn chứa địa chỉ IP đề nghị cùng Subnet Mask, Gateway và Lease Time.",
+        "Sai: Toàn bộ 4 bước DORA của DHCPv4 đều chạy trên giao thức UDP (cổng 67/68).",
+        "Sai: Broadcast IPv4 bị router chặn lại trong phạm vi LAN cục bộ, không lan ra cập nhật OSPF."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q27",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "DHCP",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Giao thức DHCPv4 phải chạy trên UDP (cổng 67/68) thay vì TCP chủ yếu vì lý do nào?",
+      "options": [
+        "Client chưa có IP nên không thể thiết lập bắt tay 3 bước TCP trước khi xin cấu hình.",
+        "UDP có khả năng mã hóa mạnh hơn TCP đối với dữ liệu địa chỉ mạng.",
+        "TCP không hỗ trợ truyền các gói tin có kích thước nhỏ dưới 1000 byte.",
+        "Router mặc định chỉ chuyển tiếp được gói UDP mà chặn toàn bộ gói TCP."
+      ],
+      "answer": "Client chưa có IP nên không thể thiết lập bắt tay 3 bước TCP trước khi xin cấu hình.",
+      "question_highlight": "Lý do chính khiến <strong>DHCPv4</strong> chạy trên <strong>UDP (67/68)</strong> thay vì TCP là gì?",
+      "option_hints": [
+        "Đúng: TCP đòi hỏi kết nối unicast với IP xác định hai đầu, còn client DHCP mới khởi động chưa có IP nên phải broadcast UDP.",
+        "Sai: UDP không tích hợp mã hóa; bảo mật dữ liệu thường do TLS hoặc IPsec thực hiện.",
+        "Sai: TCP truyền tốt mọi kích thước dữ liệu từ vài byte trở lên.",
+        "Sai: Router chuyển tiếp cả gói TCP và UDP bình thường theo bảng định tuyến."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q28",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "Web và HTTP",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Khi người dùng gõ địa chỉ http://portal.edu.vn vào trình duyệt lần đầu (chưa có cache), thứ tự các bước giao tiếp mạng diễn ra đúng là gì?",
+      "options": [
+        "Truy vấn DNS lấy IP → Bắt tay 3 bước TCP cổng 80 → Gửi HTTP GET → Nhận HTTP Response.",
+        "Bắt tay 3 bước TCP cổng 80 → Truy vấn DNS lấy IP → Gửi HTTP GET → Nhận ARP Reply.",
+        "Gửi HTTP GET trực tiếp bằng tên miền → Mở kết nối UDP cổng 80 → Hỏi DNS lấy MAC.",
+        "Gửi DHCP ACK → Bắt tay TCP cổng 53 → Gửi HTTP POST → Phân giải tên miền."
+      ],
+      "answer": "Truy vấn DNS lấy IP → Bắt tay 3 bước TCP cổng 80 → Gửi HTTP GET → Nhận HTTP Response.",
+      "question_highlight": "Khi nhập URL lần đầu (chưa có cache), <strong>thứ tự đúng</strong> các bước từ trình duyệt tới Web Server là gì?",
+      "option_hints": [
+        "Đúng: Trình duyệt cần IP từ DNS trước, sau đó mới mở TCP tới cổng 80 và trao đổi cặp HTTP GET / Response.",
+        "Sai: Chưa có địa chỉ IP từ DNS thì không thể gửi gói SYN để bắt tay TCP tới máy chủ web.",
+        "Sai: HTTP chuẩn (1.1) chạy trên TCP cổng 80, không gửi GET trên UDP và DNS không trả địa chỉ MAC.",
+        "Sai: Đây là thứ tự sai hoàn toàn; cổng 53 dành cho DNS chứ không phải HTTP."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q29",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "Kiến trúc ứng dụng",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Tập hợp cặp giao thức tầng Ứng dụng và giao vận nền tương ứng nào sau đây là ĐÚNG hoàn toàn?",
+      "options": [
+        "HTTP/TCP (80), SSH/TCP (22), SMTP/TCP (25), DHCP/UDP (67, 68).",
+        "HTTP/UDP (80), SSH/UDP (22), SMTP/TCP (110), DHCP/TCP (67, 68).",
+        "FTP/UDP (21), TELNET/TCP (22), POP3/TCP (25), DNS/TCP (67).",
+        "HTTPS/UDP (80), SSH/TCP (23), IMAP4/TCP (110), DHCP/UDP (53)."
+      ],
+      "answer": "HTTP/TCP (80), SSH/TCP (22), SMTP/TCP (25), DHCP/UDP (67, 68).",
+      "question_highlight": "Tập hợp cặp <strong>giao thức tầng Ứng dụng — giao vận nền — cổng</strong> nào đúng hoàn toàn?",
+      "option_hints": [
+        "Đúng: Cả 4 cặp giao thức, giao vận nền và số cổng mặc định đều chính xác theo chuẩn TCP/IP.",
+        "Sai: HTTP và SSH đều chạy trên TCP; SMTP dùng cổng 25 (không phải 110); DHCP dùng UDP.",
+        "Sai: FTP chạy TCP cổng 21, TELNET cổng 23, POP3 cổng 110 và DNS cổng 53.",
+        "Sai: HTTPS cổng 443/TCP, SSH cổng 22, IMAP4 cổng 143 và DHCP cổng 67/68."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q30",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "UDP: cấu trúc, checksum và ứng dụng",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong tiêu đề UDP cố định 8 byte (64 bit), hai trường Length và Checksum lần lượt nằm tại vị trí nào?",
+      "options": [
+        "Byte 5–6 (bit 32–47) và Byte 7–8 (bit 48–63).",
+        "Byte 1–2 (bit 0–15) và Byte 3–4 (bit 16–31).",
+        "Byte 3–4 (bit 16–31) và Byte 5–6 (bit 32–47).",
+        "Byte 7–8 (bit 48–63) và Byte 9–10 (bit 64–79)."
+      ],
+      "answer": "Byte 5–6 (bit 32–47) và Byte 7–8 (bit 48–63).",
+      "question_highlight": "Trong tiêu đề UDP 8 byte, hai trường <strong>Length</strong> và <strong>Checksum</strong> nằm ở vị trí byte/bit nào?",
+      "option_hints": [
+        "Đúng: Bốn trường 16-bit của UDP xếp tuần tự: Src Port (B1–2), Dst Port (B3–4), Length (B5–6) và Checksum (B7–8).",
+        "Sai: Byte 1–2 là Source Port và Byte 3–4 là Destination Port.",
+        "Sai: Byte 3–4 là Destination Port, còn Byte 5–6 là Length chứ không phải Checksum.",
+        "Sai: Header UDP chỉ dài đúng 8 byte; từ byte thứ 9 trở đi là phần dữ liệu Payload."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q31",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "UDP: cấu trúc, checksum và ứng dụng",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Khi bên nhận phát hiện lỗi Checksum trong một gói UDP datagram, giao thức UDP sẽ xử lý gói đó như thế nào?",
+      "options": [
+        "Hủy gói tin (không tự gửi yêu cầu truyền lại) hoặc giao kèm cảnh báo lên ứng dụng.",
+        "Gửi ngay 3 bản tin Duplicate ACK yêu cầu bên gửi truyền lại gói.",
+        "Kích hoạt bộ định thời RTO và hạ cửa sổ tắc nghẽn về 1 MSS.",
+        "Tự động sửa lại toàn bộ các bit bị lật nhờ mã sửa lỗi Hamming."
+      ],
+      "answer": "Hủy gói tin (không tự gửi yêu cầu truyền lại) hoặc giao kèm cảnh báo lên ứng dụng.",
+      "question_highlight": "Khi phát hiện lỗi Checksum ở gói <strong>UDP</strong>, tầng giao vận xử lý như thế nào?",
+      "option_hints": [
+        "Đúng: UDP không có cơ chế khôi phục lỗi/truyền lại nên chỉ loại bỏ gói hỏng (hoặc báo ứng dụng tùy hệ điều hành).",
+        "Sai: Cơ chế gửi 3 Duplicate ACKs để truyền lại nhanh là đặc trưng của TCP, không có trong UDP.",
+        "Sai: Bộ đếm RTO và điều khiển cửa sổ thuộc giao thức TCP.",
+        "Sai: Internet Checksum chỉ giúp phát hiện lỗi, không có khả năng tự sửa bit hỏng như mã Hamming."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q32",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: segment, số thứ tự và cờ điều khiển",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong tiêu đề TCP cố định 20 byte, trường Sequence Number (32 bit) và Acknowledgment Number (32 bit) lần lượt nằm tại vị trí byte nào?",
+      "options": [
+        "Byte 5–8 (bit 32–63) và Byte 9–12 (bit 64–95).",
+        "Byte 1–4 (bit 0–31) và Byte 5–8 (bit 32–63).",
+        "Byte 9–12 (bit 64–95) và Byte 13–16 (bit 96–127).",
+        "Byte 13–16 (bit 96–127) và Byte 17–20 (bit 128–159)."
+      ],
+      "answer": "Byte 5–8 (bit 32–63) và Byte 9–12 (bit 64–95).",
+      "question_highlight": "Trong Header TCP 20 byte, <strong>Sequence Number</strong> và <strong>Acknowledgment Number</strong> nằm ở vị trí nào?",
+      "option_hints": [
+        "Đúng: Sau 4 byte đầu chứa Src/Dst Port là Seq (byte 5–8) và Ack (byte 9–12).",
+        "Sai: Byte 1–4 chứa cặp Source Port (16 bit) và Destination Port (16 bit).",
+        "Sai: Byte 13–16 chứa Data Offset, cờ điều khiển Flags và Receive Window.",
+        "Sai: Byte 17–20 chứa Checksum (16 bit) và Urgent Pointer (16 bit)."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q33",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: segment, số thứ tự và cờ điều khiển",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong tiêu đề TCP, trường Data Offset (4 bit) và 6 cờ điều khiển (URG, ACK, PSH, RST, SYN, FIN) nằm tại vị trí byte nào?",
+      "options": [
+        "Data Offset ở 4 bit cao của Byte 13 (bit 96–99); các cờ điều khiển ở Byte 14.",
+        "Data Offset ở 4 bit đầu của Byte 1 (bit 0–3); các cờ điều khiển ở Byte 2.",
+        "Data Offset ở Byte 15–16; các cờ điều khiển ở Byte 17–18.",
+        "Data Offset ở Byte 19–20; các cờ điều khiển ở Byte 5–8."
+      ],
+      "answer": "Data Offset ở 4 bit cao của Byte 13 (bit 96–99); các cờ điều khiển ở Byte 14.",
+      "question_highlight": "Trường <strong>Data Offset (4 bit)</strong> và <strong>6 cờ điều khiển</strong> của Header TCP nằm tại byte nào?",
+      "option_hints": [
+        "Đúng: Ngay sau Ack (kết thúc ở byte 12), Byte 13 bắt đầu bằng Data Offset (4 bit cao) và Byte 14 chứa 6 cờ TCP.",
+        "Sai: Byte 1–2 là Source Port; vị trí bit 0–3 dành cho Version trong Header IP chứ không phải TCP.",
+        "Sai: Byte 15–16 là Receive Window, còn Byte 17–18 là Checksum.",
+        "Sai: Byte 19–20 là Urgent Pointer, còn Byte 5–8 là Sequence Number."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q34",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: segment, số thứ tự và cờ điều khiển",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Ý nghĩa chính xác của cặp cờ điều khiển PSH và RST trong tiêu đề TCP là gì?",
+      "options": [
+        "PSH đẩy dữ liệu ngay lên ứng dụng; RST hủy bỏ đột ngột kết nối khi gặp lỗi.",
+        "PSH mở kết nối 3 bước; RST xác nhận byte dữ liệu kế tiếp đang mong đợi.",
+        "PSH báo kết thúc truyền bình thường; RST đặt lại giá trị MTU trên router.",
+        "PSH tạm dừng bộ đếm RTT; RST bật chế độ truyền quảng bá trong mạng LAN."
+      ],
+      "answer": "PSH đẩy dữ liệu ngay lên ứng dụng; RST hủy bỏ đột ngột kết nối khi gặp lỗi.",
+      "question_highlight": "Ý nghĩa chính xác của hai cờ điều khiển <strong>PSH</strong> và <strong>RST</strong> trong Header TCP là gì?",
+      "option_hints": [
+        "Đúng: PSH yêu cầu giao dữ liệu ngay không chờ đầy bộ đệm; RST đóng cưỡng bức/reset kết nối gặp sự cố.",
+        "Sai: Mở kết nối dùng cờ SYN, xác nhận byte mong đợi dùng cờ ACK.",
+        "Sai: Kết thúc kết nối bình thường dùng cờ FIN, còn TCP không điều chỉnh MTU router bằng cờ RST.",
+        "Sai: Không có cờ TCP nào dùng để tắt RTT hay kích hoạt quảng bá LAN."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q35",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: thiết lập và đóng kết nối",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Thông số MSL (Maximum Segment Lifetime) trong TCP biểu thị đại lượng nào và liên quan thế nào tới trạng thái TIME_WAIT?",
+      "options": [
+        "Thời gian sống tối đa của 1 segment trong mạng; TIME_WAIT kéo dài $2\\text{MSL}$.",
+        "Kích thước tối đa của 1 gói Ethernet; TIME_WAIT kéo dài bằng $1\\text{RTT}$.",
+        "Độ trễ lan truyền của 1 bit trên cáp quang; TIME_WAIT kéo dài bằng $4\\text{RTO}$.",
+        "Số lần truyền lại tối đa của gói SYN; TIME_WAIT kết thúc ngay khi gửi FIN."
+      ],
+      "answer": "Thời gian sống tối đa của 1 segment trong mạng; TIME_WAIT kéo dài $2\\text{MSL}$.",
+      "question_highlight": "Thông số <strong>MSL</strong> trong TCP là gì và liên hệ ra sao với trạng thái <strong>TIME_WAIT</strong>?",
+      "option_hints": [
+        "Đúng: MSL là tuổi thọ tối đa của segment trên mạng; bên chủ động đóng giữ TIME_WAIT trong $2\\text{MSL}$ để bảo vệ phiên.",
+        "Sai: Kích thước tối đa gói Ethernet là MTU (1500 byte payload), không phải MSL.",
+        "Sai: MSL là tham số thời gian sống segment, không phải độ trễ 1 bit hay $4\\text{RTO}$.",
+        "Sai: Bên chủ động đóng phải chờ hết $2\\text{MSL}$ sau khi gửi ACK cuối chứ không thoát ngay khi gửi FIN."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q36",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: truyền tin cậy và ước lượng RTT",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong ước lượng thời gian chờ truyền lại RTO của TCP (RFC 6298), vì sao RTO phải tính theo công thức $\\text{EstimatedRTT} + 4 \\cdot \\text{DevRTT}$ thay vì bằng đúng EstimatedRTT?",
+      "options": [
+        "Để tạo biên an toàn bù trừ dao động RTT, tránh truyền lại giả khi mạng hơi chậm.",
+        "Để luôn cố định giá trị RTO ở mức gấp 4 lần băng thông đường truyền.",
+        "Để đảm bảo gói tin được gửi đi theo đúng tốc độ đồng hồ của máy nhận.",
+        "Để bắt buộc bên nhận phải chờ đủ 4 gói tin rồi mới gửi một ACK."
+      ],
+      "answer": "Để tạo biên an toàn bù trừ dao động RTT, tránh truyền lại giả khi mạng hơi chậm.",
+      "question_highlight": "Vì sao <strong>RTO</strong> phải cộng thêm biên <strong>$4 \\cdot \\text{DevRTT}$</strong> thay vì đặt bằng đúng EstimatedRTT?",
+      "option_hints": [
+        "Đúng: Cộng $4 \\cdot \\text{DevRTT}$ giúp RTO thích nghi với độ biến thiên RTT, giảm tình trạng timeout giả gây gửi lại thừa.",
+        "Sai: RTO có đơn vị thời gian (ms/s), không phải gấp 4 lần băng thông (bps).",
+        "Sai: Đồng bộ nhịp gửi nhận do số thứ tự và cửa sổ trượt điều phối chứ không dựa vào hệ số 4 của DevRTT.",
+        "Sai: Delayed ACK thông thường chỉ chờ tối đa 2 segment hoặc khoảng thời gian ngắn, không phụ thuộc 4 DevRTT."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q37",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: truyền tin cậy và ước lượng RTT",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Nếu kênh truyền thực tế có hiệu năng thấp do giao thức Stop-and-Wait ARQ chỉ cho gửi 1 gói rồi chờ ACK, giải pháp nào khắc phục trực tiếp nhất ở tầng giao vận?",
+      "options": [
+        "Áp dụng cơ chế cửa sổ trượt (Sliding Window) cho phép nhiều gói đang bay cùng lúc.",
+        "Giảm kích thước tiêu đề gói tin xuống còn 2 byte để loại bỏ trường cổng.",
+        "Tắt hoàn toàn cơ chế gửi ACK và chuyển mọi ứng dụng web sang chạy UDP.",
+        "Đặt giá trị RTO bằng 0 để bên gửi liên tục truyền lại mọi gói ngay lập tức."
+      ],
+      "answer": "Áp dụng cơ chế cửa sổ trượt (Sliding Window) cho phép nhiều gói đang bay cùng lúc.",
+      "question_highlight": "Giải pháp trực tiếp khắc phục hiệu suất thấp của <strong>Stop-and-Wait ARQ</strong> (gửi 1 chờ 1) là gì?",
+      "option_hints": [
+        "Đúng: Cửa sổ trượt (Pipelining) cho phép nhiều gói/byte đồng thời trên đường truyền, tăng mạnh hiệu suất khi BDP lớn.",
+        "Sai: Bỏ trường cổng làm tầng giao vận mất khả năng tách kênh tới đúng tiến trình ứng dụng.",
+        "Sai: Tắt ACK khiến mất khả năng truyền tin cậy mà các ứng dụng web/tệp vẫn bắt buộc cần.",
+        "Sai: Đặt RTO bằng 0 sẽ làm nghẽn mạng vì gói tin liên tục bị truyền lại vô ích."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q38",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: kiểm soát luồng",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Máy nhận có bộ đệm TCP <code>RcvBuffer = 16000</code> byte. Hiện đang có <code>5000</code> byte đã nhận chưa được ứng dụng đọc ra. Trường <code>rwnd</code> máy nhận quảng bá về máy gửi bằng bao nhiêu?",
+      "options": [
+        "11000 byte.",
+        "16000 byte.",
+        "5000 byte.",
+        "21000 byte."
+      ],
+      "answer": "11000 byte.",
+      "question_highlight": "Với <strong>RcvBuffer = 16000 B</strong> và <strong>5000 B</strong> chờ ứng dụng đọc, giá trị <strong>rwnd</strong> quảng bá là bao nhiêu?",
+      "option_hints": [
+        "Đúng: $\\text{rwnd} = \\text{RcvBuffer} - (\\text{LastByteRcvd} - \\text{LastByteRead}) = 16000 - 5000 = 11000\\text{ byte}$.",
+        "Sai: 16000 byte là tổng bộ đệm khi hoàn toàn trống, chưa trừ phần 5000 byte đang chờ đọc.",
+        "Sai: 5000 byte là phần bộ đệm đã bị chiếm dụng chứ không phải phần còn trống.",
+        "Sai: Đã cộng nhầm thay vì lấy tổng bộ đệm trừ đi lượng dữ liệu đang nằm chờ đọc."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q39",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: segment, số thứ tự và cờ điều khiển",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một kết nối TCP bắt đầu đánh số dữ liệu từ byte số 1. Bên B vừa nhận đầy đủ và chính xác 500 byte đầu tiên (byte 1 đến byte 500). Bên B sẽ gửi trả giá trị <code>Ack</code> bằng bao nhiêu?",
+      "options": [
+        "501.",
+        "500.",
+        "499.",
+        "1."
+      ],
+      "answer": "501.",
+      "question_highlight": "TCP đánh số từ byte 1; bên B đã nhận đủ <strong>500 byte đầu (1..500)</strong>. Giá trị <strong>Ack</strong> bên B gửi trả là?",
+      "option_hints": [
+        "Đúng: Ack tích lũy trong TCP là chỉ số byte kế tiếp đang mong đợi; nhận đủ 1..500 nên kỳ vọng từ byte 501.",
+        "Sai: Ack = 500 có nghĩa là mới nhận đủ tới byte 499 và vẫn đang thiếu byte 500.",
+        "Sai: Ack = 499 thấp hơn cả số byte đã nhận đủ (500 byte).",
+        "Sai: Ack = 1 chỉ xảy ra khi chưa nhận được byte dữ liệu nào (ví dụ ngay sau SYN Seq=0)."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q40",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: truyền tin cậy và ước lượng RTT",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Bên gửi A truyền liên tiếp 3 segment TCP: S1 (<code>Seq=100, 200 B</code>), S2 (<code>Seq=300, 250 B</code>), S3 (<code>Seq=550, 150 B</code>). Nếu S1 và S3 tới nơi còn <strong>S2 bị mất</strong>, bên B gửi lại những giá trị <code>Ack</code> nào sau khi nhận S1 rồi nhận S3?",
+      "options": [
+        "Ack = 300 sau S1, và gửi lại Ack = 300 (Duplicate ACK) sau S3.",
+        "Ack = 300 sau S1, và gửi Ack = 700 sau S3.",
+        "Ack = 300 sau S1, và gửi Ack = 550 sau S3.",
+        "Ack = 550 sau S1, và gửi Ack = 700 sau S3."
+      ],
+      "answer": "Ack = 300 sau S1, và gửi lại Ack = 300 (Duplicate ACK) sau S3.",
+      "question_highlight": "S1(100, 200B), S2(300, 250B), S3(550, 150B). Nếu <strong>S2 bị mất</strong>, bên B gửi <strong>Ack</strong> nào sau S1 và S3?",
+      "option_hints": [
+        "Đúng: S1 đủ byte 100..299 nên Ack=300; khi S3 tới sớm nhưng thiếu S2 (từ 300), TCP giữ S3 và lặp lại Ack=300.",
+        "Sai: Không được phép gửi Ack=700 khi khoảng byte 300..549 vẫn chưa nhận được (vì Ack TCP mang tính tích lũy).",
+        "Sai: Byte 300..549 đang bị mất nên không thể báo đã nhận đủ đến 549 bằng Ack=550.",
+        "Sai: Sau S1 (100+200=300) byte mong đợi tiếp theo là 300, không phải 550."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q41",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: truyền tin cậy và ước lượng RTT",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Giả sử bên nhận đang chờ gói thứ $N$ nhưng không nhận được $N$ mà lại nhận được gói $N+1$. Khác biệt xử lý giữa Go-Back-N và TCP hiện đại (có bộ đệm ngoài thứ tự) là gì?",
+      "options": [
+        "Go-Back-N hủy $N+1$ và gửi lại ACK cũ; TCP giữ tạm $N+1$ và gửi Duplicate ACK đòi $N$.",
+        "Go-Back-N giữ tạm $N+1$ để ghép sau; TCP lập tức đóng kết nối bằng cờ RST.",
+        "Cả hai đều hủy $N+1$ rồi yêu cầu bên gửi truyền lại từ gói đầu tiên số 0.",
+        "Cả hai đều giao thẳng gói $N+1$ lên ứng dụng mà không cần chờ gói $N$."
+      ],
+      "answer": "Go-Back-N hủy $N+1$ và gửi lại ACK cũ; TCP giữ tạm $N+1$ và gửi Duplicate ACK đòi $N$.",
+      "question_highlight": "Bên nhận đang chờ gói <strong>$N$</strong> nhưng nhận được <strong>$N+1$</strong>. Khác biệt xử lý giữa <strong>Go-Back-N</strong> và <strong>TCP hiện đại</strong> là gì?",
+      "option_hints": [
+        "Đúng: GBN có cửa sổ nhận $W_r=1$ nên hủy $N+1$; TCP thường đệm $N+1$ và phát Duplicate ACK cho $N$.",
+        "Sai: GBN không có bộ đệm nhận ngoài thứ tự, còn TCP không gửi RST chỉ vì một gói đến sớm.",
+        "Sai: Chỉ cần truyền lại từ gói bị mất ($N$) chứ không quay lại gói đầu phiên số 0.",
+        "Sai: Giao thức truyền tin cậy bắt buộc giao dữ liệu đúng thứ tự lên tầng ứng dụng, không được nhảy cóc $N+1$."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q42",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: truyền tin cậy và ước lượng RTT",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Bên B đang chờ segment S2 (<code>Seq=1000, 400 B</code>) nhưng S2 bị mất; các segment S3 (<code>1400, 400 B</code>), S4 (<code>1800, 400 B</code>) và S5 (<code>2200, 400 B</code>) đều tới đích an toàn và được TCP đệm lại. Khi nhận lại duy nhất S2, bên B sẽ gửi <code>Ack</code> bằng bao nhiêu?",
+      "options": [
+        "2600.",
+        "1400.",
+        "1800.",
+        "2200."
+      ],
+      "answer": "2600.",
+      "question_highlight": "S3(1400,400B), S4(1800,400B), S5(2200,400B) đã được đệm; khi nhận bù <strong>S2(1000,400B)</strong>, bên B trả <strong>Ack</strong> bằng?",
+      "option_hints": [
+        "Đúng: Khi S2 lấp khoảng trống, toàn bộ byte 1000..2599 đã liên tiếp đầy đủ nên Ack tích lũy nhảy lên 2600.",
+        "Sai: 1400 mới là cuối S2, bỏ qua việc S3, S4, S5 đã nằm sẵn liền kề trong bộ đệm nhận.",
+        "Sai: 1800 chỉ tính tới hết S3, chưa bao gồm S4 và S5 đã được đệm.",
+        "Sai: 2200 chỉ tính tới hết S4, thiếu 400 byte cuối của S5 (2200..2599)."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q43",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: truyền tin cậy và ước lượng RTT",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Trong tình huống S2 (400 B) bị mất còn S3 (400 B), S4 (400 B) và S5 (400 B) đã tới được đệm nhận TCP. Nhờ nhận đủ 3 Duplicate ACKs, Fast Retransmit của TCP phải truyền lại tối thiểu bao nhiêu bit dữ liệu (chưa tính header)?",
+      "options": [
+        "3200 bit.",
+        "400 bit.",
+        "12800 bit.",
+        "9600 bit."
+      ],
+      "answer": "3200 bit.",
+      "question_highlight": "S2 (<strong>400 B</strong>) mất, S3/S4/S5 đã đệm. Với <strong>Fast Retransmit</strong>, TCP phải truyền lại tối thiểu bao nhiêu <strong>bit</strong> dữ liệu?",
+      "option_hints": [
+        "Đúng: Chỉ cần gửi lại đúng segment S2 bị mất: $400\\text{ B} \\times 8 = 3200\\text{ bit}$.",
+        "Sai: 400 là số Byte chứ chưa đổi sang bit (nhân 8).",
+        "Sai: 12800 bit tương ứng 1600 B (cả S2+S3+S4+S5), trong khi TCP chỉ cần phát lại S2 bị mất.",
+        "Sai: 9600 bit tương ứng 1200 B (3 segment), không cần truyền lại S3, S4, S5 đã nhận đủ."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q44",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: truyền tin cậy và ước lượng RTT",
+      "difficulty": "hard",
+      "source_tier": "tier2",
+      "q_type": "calculation",
+      "question": "Với bộ đệm TCP nhận đủ S1 (<code>Seq=500, 100 B</code>), S2 (<code>Seq=600, 100 B</code>), rồi S3 (<code>Seq=700, 100 B</code>) đến nhưng bị lỗi Checksum. Bên B gửi <code>Ack</code> nào ngay sau S2 và sau S3?",
+      "options": [
+        "Sau S2 gửi Ack = 700; S3 lỗi bị hủy âm thầm (không tăng Ack lên 800).",
+        "Sau S2 gửi Ack = 600; sau S3 gửi Ack = 800.",
+        "Sau S2 gửi Ack = 700; sau S3 gửi Ack = 800.",
+        "Sau S2 gửi Ack = 500; sau S3 gửi Ack = 700."
+      ],
+      "answer": "Sau S2 gửi Ack = 700; S3 lỗi bị hủy âm thầm (không tăng Ack lên 800).",
+      "question_highlight": "S1(500,100B), S2(600,100B) tốt; <strong>S3(700,100B) lỗi Checksum</strong>. Bên B trả <strong>Ack</strong> thế nào?",
+      "option_hints": [
+        "Đúng: S2 nhận tốt tới byte 699 nên Ack=700; S3 hỏng checksum bị TCP hủy bỏ và giữ nguyên byte chờ 700.",
+        "Sai: Nhận xong S2 (600..699) thì byte kế tiếp phải là 700 chứ không phải 600.",
+        "Sai: Gói S3 đã hỏng checksum nên tuyệt đối không được xác nhận Ack=800.",
+        "Sai: Đã nhận đúng S1 và S2 nên Ack không thể đứng yên ở 500."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q45",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: segment, số thứ tự và cờ điều khiển",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một segment TCP có <code>Data Offset = 11</code> (thập phân) và trường <code>Total Length</code> của gói IPv4 chứa nó là <code>544</code> byte (giả sử IPv4 header dài 20 byte). Phần dữ liệu ứng dụng (TCP Payload) dài bao nhiêu byte?",
+      "options": [
+        "480 byte.",
+        "524 byte.",
+        "500 byte.",
+        "513 byte."
+      ],
+      "answer": "480 byte.",
+      "question_highlight": "<strong>IPv4 Total Length = 544 B</strong> (IP header 20 B), <strong>TCP Data Offset = 11</strong>. Phần <strong>TCP Payload</strong> dài bao nhiêu?",
+      "option_hints": [
+        "Đúng: TCP Header $= 11 \\times 4 = 44\\text{ B}$; suy ra TCP Payload $= 544 - 20 - 44 = 480\\text{ B}$.",
+        "Sai: 524 byte chỉ mới trừ 20 byte IP header, chưa trừ 44 byte TCP header.",
+        "Sai: 500 byte do nhầm TCP header luôn cố định 24 byte hoặc 20 byte.",
+        "Sai: 513 byte do lấy trực tiếp 11 byte thay vì nhân 4 ($11 \\times 4 = 44\\text{ byte}$)."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q46",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "IPv6 & chuyển đổi IPv4/IPv6",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong tiêu đề cơ bản IPv6 cố định 40 byte, trường <strong>Next Header</strong> (8 bit) nằm tại vị trí byte và bit nào?",
+      "options": [
+        "Byte thứ 7 (bit 48–55).",
+        "Byte thứ 8 (bit 56–63).",
+        "Byte thứ 10 (bit 72–79).",
+        "Byte thứ 5–6 (bit 32–47)."
+      ],
+      "answer": "Byte thứ 7 (bit 48–55).",
+      "question_highlight": "Trong Header IPv6 cố định 40 byte, trường <strong>Next Header</strong> (8 bit) nằm tại vị trí <strong>byte và bit nào</strong>?",
+      "option_hints": [
+        "Đúng: B1–4 là Version/Traffic Class/Flow Label, B5–6 là Payload Length, <strong>Byte 7 (bit 48–55) là Next Header</strong>.",
+        "Sai: Byte thứ 8 (bit 56–63) là trường Hop Limit (tương đương TTL của IPv4).",
+        "Sai: Byte thứ 10 (bit 72–79) là vị trí trường Protocol trong Header IPv4, không phải IPv6.",
+        "Sai: Byte 5–6 (bit 32–47) là trường Payload Length dài 16 bit."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q47",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "IPv6 & chuyển đổi IPv4/IPv6",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong 4 byte đầu tiên (bit 0–31) của tiêu đề IPv6 cơ bản, ba trường Version, Traffic Class và Flow Label có độ dài lần lượt bao nhiêu bit?",
+      "options": [
+        "4 bit, 8 bit và 20 bit.",
+        "4 bit, 4 bit và 24 bit.",
+        "8 bit, 8 bit và 16 bit.",
+        "4 bit, 12 bit và 16 bit."
+      ],
+      "answer": "4 bit, 8 bit và 20 bit.",
+      "question_highlight": "Trong <strong>4 byte đầu tiên (bit 0–31)</strong> của Header IPv6, độ dài <strong>Version, Traffic Class, Flow Label</strong> lần lượt là?",
+      "option_hints": [
+        "Đúng: Version 4 bit (bit 0–3), Traffic Class 8 bit (bit 4–11) và Flow Label 20 bit (bit 12–31), tổng đúng 32 bit.",
+        "Sai: Traffic Class chiếm trọn 8 bit chứ không phải 4 bit như trường HLEN của IPv4.",
+        "Sai: Trường Version trong cả IPv4 lẫn IPv6 đều chỉ dài đúng 4 bit.",
+        "Sai: Flow Label trong IPv6 dài tới 20 bit để định danh luồng gói tin thời gian thực."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q48",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "IPv6 & chuyển đổi IPv4/IPv6",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trường Hop Limit (8 bit) trong tiêu đề IPv6 nằm ở byte thứ mấy và có vai trò tương đương trường nào trong tiêu đề IPv4?",
+      "options": [
+        "Byte thứ 8 (bit 56–63); tương đương trường TTL.",
+        "Byte thứ 7 (bit 48–55); tương đương trường Protocol.",
+        "Byte thứ 9 (bit 64–71); tương đương Header Checksum.",
+        "Byte thứ 5–6 (bit 32–47); tương đương Total Length."
+      ],
+      "answer": "Byte thứ 8 (bit 56–63); tương đương trường TTL.",
+      "question_highlight": "Trường <strong>Hop Limit</strong> trong Header IPv6 nằm ở byte thứ mấy và tương đương trường nào của <strong>IPv4</strong>?",
+      "option_hints": [
+        "Đúng: Hop Limit chiếm byte thứ 8 (bit 56–63) và giảm 1 qua mỗi router giống TTL để chống lặp vô hạn.",
+        "Sai: Byte thứ 7 là Next Header (tương đương Protocol ở IPv4), không phải Hop Limit.",
+        "Sai: IPv6 đã loại bỏ hoàn toàn trường Header Checksum để tăng tốc độ chuyển tiếp tại router.",
+        "Sai: Byte 5–6 là Payload Length (chỉ tính phần tải sau 40 byte header cơ bản)."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q49",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "Header IPv4 & phân mảnh",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong tiêu đề IPv4 cơ bản 20 byte, ba trường TTL, Protocol và Header Checksum lần lượt nằm ở vị trí byte nào?",
+      "options": [
+        "Byte 9, Byte 10 và Byte 11–12.",
+        "Byte 7, Byte 8 và Byte 9–10.",
+        "Byte 5, Byte 6 và Byte 7–8.",
+        "Byte 13, Byte 14 và Byte 15–16."
+      ],
+      "answer": "Byte 9, Byte 10 và Byte 11–12.",
+      "question_highlight": "Trong Header IPv4 20 byte, ba trường <strong>TTL, Protocol và Header Checksum</strong> nằm ở các byte nào?",
+      "option_hints": [
+        "Đúng: Dòng 3 (byte 9–12) của Header IPv4 gồm TTL (byte 9), Protocol (byte 10) và Header Checksum (byte 11–12).",
+        "Sai: Byte 7–8 chứa Flags (3 bit) và Fragment Offset (13 bit).",
+        "Sai: Byte 5–6 chứa trường Identification (16 bit) phục vụ lắp ráp các mảnh IP.",
+        "Sai: Byte 13–16 chứa địa chỉ Source IPv4 (32 bit)."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q50",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "Header IPv4 & phân mảnh",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong gói tin IPv4, trường Protocol có giá trị 1, 6, 17, 50 và 51 lần lượt tương ứng với các giao thức nào?",
+      "options": [
+        "ICMP, TCP, UDP, ESP (IPsec) và AH (IPsec).",
+        "TCP, UDP, ICMP, AH (IPsec) và ESP (IPsec).",
+        "UDP, ICMP, TCP, OSPF và RIP.",
+        "ARP, TCP, UDP, HTTP và DNS."
+      ],
+      "answer": "ICMP, TCP, UDP, ESP (IPsec) và AH (IPsec).",
+      "question_highlight": "Giá trị trường <strong>Protocol</strong> trong IPv4 lần lượt là <strong>1, 6, 17, 50 và 51</strong> tương ứng các giao thức nào?",
+      "option_hints": [
+        "Đúng: 1=ICMP, 6=TCP, 17=UDP, 50=ESP (IPsec) và 51=AH (IPsec) — rất hay xuất hiện trong đề thi.",
+        "Sai: Thứ tự các giá trị đã bị đảo (TCP là 6, UDP là 17, ICMP là 1).",
+        "Sai: OSPF là Protocol 89, còn RIP chạy trên UDP cổng 520 chứ không mang số Protocol riêng.",
+        "Sai: ARP không nằm trong IPv4 (dùng EtherType 0x0806), HTTP/DNS chạy bên trên TCP/UDP."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q51",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "Bảo mật tầng mạng (IPsec)",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong bộ giao thức bảo mật tầng mạng IPsec (Mục 5.7 Giáo trình), sự khác biệt cốt lõi giữa hai giao thức AH và ESP là gì?",
+      "options": [
+        "AH chỉ xác thực và bảo vệ toàn vẹn; ESP cung cấp cả mã hóa bí mật lẫn xác thực.",
+        "AH mã hóa dữ liệu tầng Ứng dụng; ESP chỉ đổi địa chỉ IP nguồn/đích.",
+        "AH chỉ hỗ trợ IPv6; ESP chỉ hỗ trợ IPv4 và không có tính toàn vẹn.",
+        "Cả AH và ESP đều không có cơ chế chống phát lại gói tin (anti-replay)."
+      ],
+      "answer": "AH chỉ xác thực và bảo vệ toàn vẹn; ESP cung cấp cả mã hóa bí mật lẫn xác thực.",
+      "question_highlight": "Sự khác biệt cốt lõi giữa giao thức <strong>AH</strong> và <strong>ESP</strong> trong <strong>IPsec</strong> là gì?",
+      "option_hints": [
+        "Đúng: AH (Protocol 51) không mã hóa, chỉ xác thực/toàn vẹn; ESP (Protocol 50) cung cấp cả mã hóa lẫn xác thực.",
+        "Sai: IPsec hoạt động ở Tầng Mạng và không dùng AH để mã hóa tầng Ứng dụng.",
+        "Sai: Cả AH lẫn ESP đều hỗ trợ đầy đủ trên IPv4 và IPv6 (dưới dạng Extension Header trong IPv6).",
+        "Sai: Cả hai giao thức đều hỗ trợ chống phát lại nhờ số thứ tự kết hợp cửa sổ trượt bên nhận."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q52",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "Bảo mật tầng mạng (IPsec)",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "So sánh hai chế độ hoạt động của IPsec là Transport Mode và Tunnel Mode, nhận định nào sau đây ĐÚNG?",
+      "options": [
+        "Transport bảo vệ payload tầng giao vận; Tunnel đóng gói và bảo vệ toàn bộ gói IP gốc.",
+        "Transport tạo đường hầm VPN qua gateway; Tunnel chỉ dùng bên trong một máy đơn lẻ.",
+        "Transport luôn mã hóa địa chỉ IP gốc; Tunnel luôn để lộ nguyên địa chỉ IP nội bộ.",
+        "Cả hai chế độ đều bắt buộc phải gỡ bỏ tiêu đề IPv4 gốc rồi không thêm tiêu đề mới."
+      ],
+      "answer": "Transport bảo vệ payload tầng giao vận; Tunnel đóng gói và bảo vệ toàn bộ gói IP gốc.",
+      "question_highlight": "So sánh <strong>Transport Mode</strong> và <strong>Tunnel Mode</strong> trong IPsec, phát biểu nào đúng?",
+      "option_hints": [
+        "Đúng: Transport (host–host) giữ nguyên IP Header gốc; Tunnel (gateway–gateway VPN) bọc toàn bộ gói IP gốc trong IP mới.",
+        "Sai: Hai khái niệm đã bị hoán đổi; Tunnel Mode mới là chế độ chuẩn để triển khai VPN qua gateway.",
+        "Sai: Tunnel Mode che giấu địa chỉ IP nội bộ bằng gói IP mới ở ngoài, không để lộ ra Internet.",
+        "Sai: Gói tin chuyển tiếp trên mạng IP luôn phải có tiêu đề IP ngoài cùng để router định tuyến."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q53",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "Bảo mật tầng mạng (IPsec)",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Một Hiệp hội bảo mật SA (Security Association) trong IPsec có tính chất hướng nào và được xác định duy nhất bởi bộ ba tham số nào?",
+      "options": [
+        "Kênh 1 chiều xác định bởi (SPI, địa chỉ IP đích, giao thức AH/ESP).",
+        "Kênh 2 chiều xác định bởi (MAC nguồn, MAC đích, số cổng TCP).",
+        "Kênh quảng bá xác định bởi (Subnet Mask, Gateway, TTL).",
+        "Kênh 2 chiều xác định bởi (Cookie HTTP, Tên miền DNS, VLAN ID)."
+      ],
+      "answer": "Kênh 1 chiều xác định bởi (SPI, địa chỉ IP đích, giao thức AH/ESP).",
+      "question_highlight": "Hiệp hội bảo mật <strong>SA (Security Association)</strong> trong IPsec là kênh thế nào và định danh bởi bộ 3 tham số nào?",
+      "option_hints": [
+        "Đúng: Theo Mục 5.7 Giáo trình, SA là hợp đồng bảo mật 1 chiều định danh duy nhất bởi SPI, IP đích và AH/ESP.",
+        "Sai: Do là kênh 1 chiều nên liên lạc hai chiều cần thiết lập một cặp 2 SA độc lập.",
+        "Sai: Subnet Mask, Gateway và TTL không phải bộ khóa tra cứu trong cơ sở dữ liệu SAD của IPsec.",
+        "Sai: Cookie, DNS và VLAN không tham gia xác định Hiệp hội bảo mật IPsec."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q54",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "Bảo mật tầng mạng (IPsec)",
+      "difficulty": "medium",
+      "source_tier": "tier2",
+      "q_type": "theory",
+      "question": "Cơ chế nào giúp IPsec chống lại tấn công phát lại (Replay Attack) khi kẻ tấn công bắt rồi gửi lặp lại một gói tin IPsec cũ?",
+      "options": [
+        "Dùng số thứ tự (Sequence Number) kết hợp cửa sổ trượt tại bên nhận.",
+        "Giảm giá trị Hop Limit/TTL xuống còn 1 trên mọi gói tin đi qua VPN.",
+        "Chuyển toàn bộ lưu lượng sang sử dụng giao thức HTTP không trạng thái.",
+        "Dùng cơ chế Broadcast lặp lại 3 lần trước khi gửi dữ liệu thật."
+      ],
+      "answer": "Dùng số thứ tự (Sequence Number) kết hợp cửa sổ trượt tại bên nhận.",
+      "question_highlight": "IPsec chống lại <strong>tấn công phát lại (Replay Attack)</strong> bằng cơ chế nào?",
+      "option_hints": [
+        "Đúng: Theo Mục 5.7 Giáo trình, mỗi tiêu đề IPsec mang số thứ tự và bên nhận dùng cửa sổ trượt loại bỏ gói trùng/quá cũ.",
+        "Sai: Giảm TTL về 1 khiến gói tin bị router đầu tiên hủy bỏ, không thể truyền qua nhiều chặng VPN.",
+        "Sai: HTTP không trạng thái không cung cấp cơ chế phát hiện gói IPsec bị phát lại.",
+        "Sai: Broadcast lặp lại chỉ làm tăng tắc nghẽn và mở rộng khả năng bị nghe lén."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q55",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "Bảo mật tầng mạng (IPsec)",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Để triển khai đường hầm VPN Site-to-Site nối hai chi nhánh qua Internet đảm bảo giữ bí mật toàn bộ gói IP nội bộ, cấu hình IPsec chuẩn là gì?",
+      "options": [
+        "Giao thức ESP ở chế độ Tunnel Mode.",
+        "Giao thức AH ở chế độ Transport Mode.",
+        "Giao thức AH ở chế độ Tunnel Mode.",
+        "Giao thức ESP không mã hóa ở chế độ Broadcast."
+      ],
+      "answer": "Giao thức ESP ở chế độ Tunnel Mode.",
+      "question_highlight": "Cấu hình IPsec chuẩn cho <strong>VPN Site-to-Site</strong> nhằm <strong>giữ bí mật toàn bộ gói IP nội bộ</strong> là gì?",
+      "option_hints": [
+        "Đúng: Tunnel Mode che giấu IP Header nội bộ gốc và ESP thực hiện mã hóa giữ bí mật toàn bộ gói tin.",
+        "Sai: AH không mã hóa dữ liệu và Transport Mode không bọc tiêu đề IP nội bộ.",
+        "Sai: Dù Tunnel Mode bọc IP gốc nhưng AH không mã hóa nội dung nên kẻ nghe lén vẫn đọc được dữ liệu.",
+        "Sai: Không tồn tại chế độ Broadcast trong IPsec và cần bật mã hóa để bảo vệ bí mật dữ liệu VPN."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q56",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "CIDR, chia mạng con & VLSM",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một phòng máy nhỏ có đúng <strong>5 máy tính</strong> cần cấp địa chỉ IP khả dụng. Tiền tố Subnet tối ưu nhất (tiết kiệm IP nhất) là bao nhiêu?",
+      "options": [
+        "/29 (3 bit host, 6 host khả dụng).",
+        "/30 (2 bit host, 2 host khả dụng).",
+        "/28 (4 bit host, 14 host khả dụng).",
+        "/27 (5 bit host, 30 host khả dụng)."
+      ],
+      "answer": "/29 (3 bit host, 6 host khả dụng).",
+      "question_highlight": "Phòng máy có <strong>5 máy tính</strong>. Phương án <strong>tiền tố Subnet tối ưu nhất</strong> (tiết kiệm IP nhất) là?",
+      "option_hints": [
+        "Đúng: Cần $2^h - 2 \\ge 5 \\Rightarrow h = 3$ ($2^3 - 2 = 6$ host khả dụng) $\\Rightarrow$ tiền tố $/32-3 = /29$.",
+        "Sai: Tiền tố /30 chỉ cấp được $2^2 - 2 = 2$ host khả dụng, không đủ cho 5 máy tính.",
+        "Sai: Tiền tố /28 cấp tới 14 host khả dụng, dư thừa so với /29.",
+        "Sai: Tiền tố /27 cấp tới 30 host khả dụng, gây lãng phí rất nhiều địa chỉ IP."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q57",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "CIDR, chia mạng con & VLSM",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Để cấp địa chỉ IP khả dụng cho một phòng máy có đúng <strong>10 máy tính</strong> một cách tiết kiệm nhất, nên chọn số bit host và tiền tố nào?",
+      "options": [
+        "4 bit host (/28 — 14 host khả dụng).",
+        "3 bit host (/29 — 6 host khả dụng).",
+        "5 bit host (/27 — 30 host khả dụng).",
+        "6 bit host (/26 — 62 host khả dụng)."
+      ],
+      "answer": "4 bit host (/28 — 14 host khả dụng).",
+      "question_highlight": "Phòng máy có <strong>10 máy tính</strong>. Nên chọn <strong>số bit host và tiền tố tối ưu</strong> nào?",
+      "option_hints": [
+        "Đúng: Chọn $h=4$ nhỏ nhất thỏa $2^4 - 2 = 14 \\ge 10 \\Rightarrow$ tiền tố $/32 - 4 = /28$.",
+        "Sai: 3 bit host (/29) chỉ có tối đa 6 host khả dụng, thiếu cho 10 máy.",
+        "Sai: /27 cấp tới 30 host khả dụng, không tối ưu bằng /28.",
+        "Sai: /26 cấp tới 62 host khả dụng, lãng phí lớn cho mạng chỉ 10 máy."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q58",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "CIDR, chia mạng con & VLSM",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một phòng thực hành có <strong>100 máy tính</strong>. Tiền tố Subnet và mặt nạ mạng con tối ưu nhất để cấp đủ IP khả dụng là gì?",
+      "options": [
+        "/25 (255.255.255.128 — 126 host khả dụng).",
+        "/26 (255.255.255.192 — 62 host khả dụng).",
+        "/24 (255.255.255.0 — 254 host khả dụng).",
+        "/27 (255.255.255.224 — 30 host khả dụng)."
+      ],
+      "answer": "/25 (255.255.255.128 — 126 host khả dụng).",
+      "question_highlight": "Phòng thực hành có <strong>100 máy tính</strong>. <strong>Tiền tố và mặt nạ tối ưu nhất</strong> là?",
+      "option_hints": [
+        "Đúng: $2^7 - 2 = 126 \\ge 100$ nên chọn $h = 7$ bit host $\\Rightarrow /32-7 = /25$ (`255.255.255.128`).",
+        "Sai: Tiền tố /26 chỉ cho tối đa $64 - 2 = 62$ host khả dụng, thiếu cho 100 máy.",
+        "Sai: Tiền tố /24 cho tới 254 host, chưa phải phương án tiết kiệm nhất.",
+        "Sai: Tiền tố /27 chỉ cấp được 30 host khả dụng."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q59",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "CIDR, chia mạng con & VLSM",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một cơ quan cần cấp phát địa chỉ IPv4 liên tục cho <strong>1000 máy tính</strong> trong cùng một mạng con. Tiền tố Subnet nào tối ưu nhất?",
+      "options": [
+        "/22 (10 bit host — 1022 host khả dụng).",
+        "/23 (9 bit host — 510 host khả dụng).",
+        "/21 (11 bit host — 2046 host khả dụng).",
+        "/24 (8 bit host — 254 host khả dụng)."
+      ],
+      "answer": "/22 (10 bit host — 1022 host khả dụng).",
+      "question_highlight": "Cơ quan cần cấp IPv4 cho <strong>1000 máy tính</strong> trong 1 mạng con. <strong>Tiền tố tối ưu nhất</strong> là?",
+      "option_hints": [
+        "Đúng: $2^{10} - 2 = 1022 \\ge 1000$ nên chọn $h = 10$ bit host $\\Rightarrow /32 - 10 = /22$.",
+        "Sai: Tiền tố /23 chỉ có $512 - 2 = 510$ host khả dụng, không đủ cho 1000 máy.",
+        "Sai: Tiền tố /21 cho tới 2046 host khả dụng, dư thừa hơn gấp đôi so với nhu cầu.",
+        "Sai: Tiền tố /24 chỉ có 254 host khả dụng."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q60",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "CIDR, chia mạng con & VLSM",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Từ khối mạng <code>192.168.10.0/24</code>, người quản trị cần chia đều để phục vụ <strong>3 mạng LAN</strong> riêng biệt (mỗi LAN tối đa 60 host). Mặt nạ mới và số bit mượn hợp lý nhất là gì?",
+      "options": [
+        "Mượn 2 bit → /26 (4 mạng con, mỗi mạng 62 host khả dụng).",
+        "Mượn 1 bit → /25 (2 mạng con, mỗi mạng 126 host khả dụng).",
+        "Mượn 3 bit → /27 (8 mạng con, mỗi mạng 30 host khả dụng).",
+        "Mượn 4 bit → /28 (16 mạng con, mỗi mạng 14 host khả dụng)."
+      ],
+      "answer": "Mượn 2 bit → /26 (4 mạng con, mỗi mạng 62 host khả dụng).",
+      "question_highlight": "Chia <strong>192.168.10.0/24</strong> cho <strong>3 mạng LAN</strong> (tối đa 60 host/LAN). Chọn số bit mượn và tiền tố nào?",
+      "option_hints": [
+        "Đúng: Cần $2^b \\ge 3 \\Rightarrow b = 2$ (tạo 4 mạng con /26), mỗi mạng có $64 - 2 = 62 \\ge 60$ host.",
+        "Sai: Mượn 1 bit chỉ tạo được 2 mạng con /25, không đủ tách riêng 3 mạng LAN.",
+        "Sai: Mượn 3 bit tạo /27 nhưng mỗi mạng chỉ có 30 host khả dụng, thiếu cho yêu cầu 60 host/LAN.",
+        "Sai: Mượn 4 bit tạo /28 chỉ có 14 host khả dụng mỗi LAN."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q61",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "IPv6 & chuyển đổi IPv4/IPv6",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Rút gọn đúng chuẩn nhất địa chỉ IPv6 <code>2001:0db8:0000:0000:0000:ff00:0042:8329</code> thu được kết quả nào?",
+      "options": [
+        "2001:db8::ff00:42:8329.",
+        "2001:db8:0:0:0:ff:42:8329.",
+        "2001::db8::ff00:42:8329.",
+        "2001:db8::ff:42:8329."
+      ],
+      "answer": "2001:db8::ff00:42:8329.",
+      "question_highlight": "Rút gọn chuẩn nhất địa chỉ IPv6 <strong>2001:0db8:0000:0000:0000:ff00:0042:8329</strong> là?",
+      "option_hints": [
+        "Đúng: Bỏ số 0 đứng đầu mỗi nhóm (0db8→db8, 0042→42, giữ ff00) và nén 3 nhóm 0000 thành :: một lần duy nhất.",
+        "Sai: Chưa nén dãy các nhóm 0 liên tiếp bằng :: và đã cắt nhầm 2 số 0 cuối của nhóm ff00.",
+        "Sai: Dùng ký hiệu :: tới 2 lần là sai cú pháp IPv6.",
+        "Sai: Không được xóa các số 0 nằm ở cuối nhóm hex (ff00 khác hoàn toàn với 00ff)."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q62",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "Định tuyến & chuyển tiếp",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Điểm khác biệt cốt lõi giữa giao thức định tuyến động RIP (thuật toán Bellman-Ford) và OSPF (thuật toán Dijkstra) là gì?",
+      "options": [
+        "RIP trao đổi vector khoảng cách (max 15 hop); OSPF xây bản đồ liên kết toàn vùng theo cost.",
+        "RIP xây bản đồ toàn vùng theo băng thông; OSPF chỉ trao đổi số hop tối đa 15.",
+        "RIP chạy trên TCP cổng 179; OSPF chạy trên UDP cổng 520.",
+        "Cả RIP và OSPF đều là giao thức định tuyến tĩnh do người dùng nhập tay."
+      ],
+      "answer": "RIP trao đổi vector khoảng cách (max 15 hop); OSPF xây bản đồ liên kết toàn vùng theo cost.",
+      "question_highlight": "Điểm khác biệt cốt lõi giữa <strong>RIP (Bellman-Ford)</strong> và <strong>OSPF (Dijkstra)</strong> là gì?",
+      "option_hints": [
+        "Đúng: RIP là Distance Vector dùng hop count (tối đa 15, UDP 520); OSPF là Link State dùng cost băng thông (IP 89).",
+        "Sai: Các đặc trưng của hai giao thức đã bị đảo ngược hoàn toàn.",
+        "Sai: TCP cổng 179 là của BGP; RIP dùng UDP 520 còn OSPF chạy trực tiếp trên IP Protocol 89.",
+        "Sai: Cả RIP và OSPF đều là giao thức định tuyến động tự động học và cập nhật tuyến."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q63",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "CRC và checksum",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Điều kiện bắt buộc đối với một đa thức sinh $G(x)$ bậc $r$ hợp lệ trong phương pháp kiểm tra lỗi CRC là gì?",
+      "options": [
+        "Hệ số của số hạng bậc cao nhất ($x^r$) và hệ số tự do ($1$) đều phải bằng 1.",
+        "Tất cả các hệ số từ $x^0$ đến $x^r$ đều phải bằng 0.",
+        "Tổng số bit 1 trong biểu diễn nhị phân của $G(x)$ bắt buộc là số chẵn.",
+        "Bậc $r$ luôn phải cố định bằng đúng 8 bit trong mọi chuẩn mạng."
+      ],
+      "answer": "Hệ số của số hạng bậc cao nhất ($x^r$) và hệ số tự do ($1$) đều phải bằng 1.",
+      "question_highlight": "Điều kiện bắt buộc đối với <strong>đa thức sinh $G(x)$ bậc $r$</strong> hợp lệ trong CRC (Slide 37 ch02) là?",
+      "option_hints": [
+        "Đúng: Đa thức sinh chuẩn luôn bắt đầu bằng bit 1 (hệ số $x^r$) và kết thúc bằng bit 1 (hệ số hằng).",
+        "Sai: Nếu mọi hệ số bằng 0 thì không thể thực hiện phép chia đa thức modulo-2.",
+        "Sai: Không bắt buộc mọi đa thức sinh có số bit 1 chẵn (ví dụ CRC chuẩn 1011 có 3 bit 1 vẫn rất tốt).",
+        "Sai: Tùy chuẩn mạng mà bậc CRC thay đổi linh hoạt (CRC-8, CRC-16, CRC-32...)."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q64",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "CRC và checksum",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong kiểm tra lỗi CRC ở tầng Liên kết dữ liệu, bên nhận sẽ KHÔNG phát hiện được lỗi $E(x)$ khi nào?",
+      "options": [
+        "Khi đa thức lỗi $E(x)$ khác 0 và chia hết cho đa thức sinh $G(x)$.",
+        "Khi đa thức lỗi $E(x)$ có đúng 1 bit bị đảo trên đường truyền.",
+        "Khi phần dư (syndrome) chia từ mã nhận được cho $G(x)$ khác 0.",
+        "Khi bậc của đa thức lỗi $E(x)$ nhỏ hơn bậc $r$ của đa thức sinh $G(x)$."
+      ],
+      "answer": "Khi đa thức lỗi $E(x)$ khác 0 và chia hết cho đa thức sinh $G(x)$.",
+      "question_highlight": "Trong CRC, bên nhận <strong>KHÔNG phát hiện được lỗi $E(x)$</strong> khi nào?",
+      "option_hints": [
+        "Đúng: Vì $(C(x) + E(x)) \\bmod G(x) = E(x) \\bmod G(x)$; nếu $E(x) \\neq 0$ chia hết $G(x)$ thì phần dư vẫn bằng 0.",
+        "Sai: Lỗi 1 bit ($E(x)=x^i$) không chia hết cho $G(x)$ có ít nhất hai hạng tử (đầu và cuối bằng 1) nên luôn bị bắt.",
+        "Sai: Phần dư syndrome khác 0 chính là dấu hiệu để bên nhận phát hiện khung bị lỗi và hủy bỏ.",
+        "Sai: CRC bậc $r$ luôn phát hiện được 100% các lỗi cụm có chiều dài nhỏ hơn hoặc bằng $r$."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q65",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "CRC và checksum",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Theo bài giảng CRC (Slide 38 ch02.pptx), giữa hai đa thức sinh bậc 3 là <code>1011</code> ($x^3+x+1$) và <code>1001</code> ($x^3+1$), vì sao <code>1011</code> được đánh giá phát hiện lỗi tốt hơn?",
+      "options": [
+        "Vì 1011 không phân tích thành nhân tử đơn giản như $1001 = (x+1)(x^2+x+1)$.",
+        "Vì 1011 tạo ra phần dư CRC dài tới 4 bit thay vì 3 bit như 1001.",
+        "Vì 1001 không có hệ số hằng bằng 1 nên không chia modulo-2 được.",
+        "Vì 1011 tự động sửa được mọi lỗi cụm dài tới 3 bit không cần gửi lại."
+      ],
+      "answer": "Vì 1011 không phân tích thành nhân tử đơn giản như $1001 = (x+1)(x^2+x+1)$.",
+      "question_highlight": "Vì sao đa thức sinh <strong>1011</strong> ($x^3+x+1$) được đánh giá tốt hơn <strong>1001</strong> ($x^3+1$)?",
+      "option_hints": [
+        "Đúng: 1011 là đa thức bất khả quy bậc 3 nên phân bố mã tốt hơn, tránh bỏ lọt lỗi chia hết nhân tử đơn giản.",
+        "Sai: Cả 1011 và 1001 đều là đa thức bậc 3 (4 bit) nên đều tạo đúng 3 bit CRC.",
+        "Sai: Cả hai chuỗi đều bắt đầu bằng 1 và kết thúc bằng 1 nên đều hợp lệ trong phép chia modulo-2.",
+        "Sai: CRC chỉ dùng để phát hiện lỗi chứ không tự sửa được mọi lỗi cụm 3 bit."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q66",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "CRC và checksum",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Dùng CRC với dữ liệu <code>D = 10110</code> và đa thức sinh <code>G = 101</code> ($x^2+1$, bậc $r=2$). Phần dư FCS 2 bit và từ mã gửi đi lần lượt là bao nhiêu?",
+      "options": [
+        "FCS = 01; Từ mã = 1011001.",
+        "FCS = 10; Từ mã = 1011010.",
+        "FCS = 00; Từ mã = 1011000.",
+        "FCS = 11; Từ mã = 1011011."
+      ],
+      "answer": "FCS = 01; Từ mã = 1011001.",
+      "question_highlight": "Tính CRC cho <strong>D = 10110</strong> và đa thức sinh <strong>G = 101</strong> (bậc $r = 2$):",
+      "option_hints": [
+        "Đúng: Gắn 2 số 0 được 1011000; chia XOR cho 101 lần lượt: 101⊕101=000, hạ 100⊕101=001 ⇒ FCS=01, từ mã 1011001.",
+        "Sai: Kiểm tra lại bước XOR cuối (100 ⊕ 101 = 001, không phải 010).",
+        "Sai: Chia lại 1011000 cho 101 dư 01 chứ không chia hết dư 00.",
+        "Sai: Khi chia modulo-2 với 101, phần dư cuối là 01 chứ không phải 11."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q67",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "CRC và checksum",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Bên nhận CRC nhận được từ mã <code>110101</code> với đa thức sinh <code>G = 1011</code> (bậc $r=3$). Thực hiện phép chia modulo-2, phần dư (syndrome) bằng bao nhiêu và kết luận thế nào?",
+      "options": [
+        "Phần dư khác 0 (100) → Chắc chắn có lỗi và hủy khung.",
+        "Phần dư bằng 000 → Không phát hiện lỗi, chấp nhận khung.",
+        "Phần dư bằng 001 → Tự động đảo bit cuối để sửa lỗi khung.",
+        "Phần dư khác 0 (101) → Chấp nhận khung vì sai dưới 3 bit."
+      ],
+      "answer": "Phần dư khác 0 (100) → Chắc chắn có lỗi và hủy khung.",
+      "question_highlight": "Nhận từ mã <strong>110101</strong> với <strong>G = 1011</strong>. Tính phần dư (syndrome) và kết luận:",
+      "option_hints": [
+        "Đúng: Chia XOR từng bước: 1101⊕1011=0110 → hạ 0 được 1100⊕1011=0111 → hạ 1 được 1111⊕1011=0100 (dư 100 ≠ 0) ⇒ hủy khung.",
+        "Sai: Từ mã 110101 không chia hết cho 1011 nên syndrome không thể bằng 000.",
+        "Sai: Trong cơ chế CRC thông thường, khi gặp lỗi bên nhận hủy khung chứ không tự đảo bit cuối.",
+        "Sai: Hễ syndrome khác 0 thì khung phải bị hủy bỏ dù chỉ sai ít bit."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q68",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đa truy cập kênh truyền",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Một mạng <strong>Pure ALOHA</strong> truyền các khung dài <code>200 bit</code> trên kênh chia sẻ có băng thông <code>200 kbps</code>. Thời gian truyền 1 khung ($T_{fr}$) và khoảng thời gian dễ bị va chạm (Vulnerable Time) lần lượt là?",
+      "options": [
+        "$T_{fr} = 1\\text{ ms}$ và Vulnerable Time $= 2\\text{ ms}$.",
+        "$T_{fr} = 1\\text{ ms}$ và Vulnerable Time $= 1\\text{ ms}$.",
+        "$T_{fr} = 2\\text{ ms}$ và Vulnerable Time $= 4\\text{ ms}$.",
+        "$T_{fr} = 0{,}5\\text{ ms}$ và Vulnerable Time $= 1\\text{ ms}$."
+      ],
+      "answer": "$T_{fr} = 1\\text{ ms}$ và Vulnerable Time $= 2\\text{ ms}$.",
+      "question_highlight": "Mạng <strong>Pure ALOHA</strong> khung <strong>200 bit</strong>, kênh <strong>200 kbps</strong>. Tìm <strong>$T_{fr}$</strong> và <strong>Vulnerable Time</strong>:",
+      "option_hints": [
+        "Đúng: Đúng theo Slide 66–67 ch02.pptx: $T_{fr} = 200 / 200000 = 1\\text{ ms}$; Pure ALOHA có $T_v = 2T_{fr} = 2\\text{ ms}$.",
+        "Sai: Vulnerable Time bằng $T_{fr}$ là của Slotted ALOHA, không phải Pure ALOHA.",
+        "Sai: $T_{fr} = 200 / 200000 = 0{,}001\\text{ s} = 1\\text{ ms}$, không phải 2 ms.",
+        "Sai: Đã tính sai tỉ lệ $200 / 200000$ thành $0{,}5\\text{ ms}$."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q69",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đa truy cập kênh truyền",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Cũng với mạng <strong>Pure ALOHA</strong> ($T_{fr} = 1\\text{ ms}$) nhưng hệ thống sinh ra trung bình <code>500 khung/giây</code> (tức $G = 0{,}5$). Hiệu suất thông lượng chuẩn $S = Ge^{-2G}$ xấp xỉ đạt bao nhiêu (biết $e^{-1} \\approx 0{,}368$)?",
+      "options": [
+        "0,184 (khoảng 184 khung/giây — mức cực đại).",
+        "0,368 (khoảng 368 khung/giây).",
+        "0,500 (khoảng 500 khung/giây).",
+        "0,135 (khoảng 135 khung/giây)."
+      ],
+      "answer": "0,184 (khoảng 184 khung/giây — mức cực đại).",
+      "question_highlight": "<strong>Pure ALOHA</strong> ($T_{fr} = 1\\text{ ms}$), tải sinh <strong>500 khung/s ($G = 0{,}5$)</strong>. Tính thông lượng <strong>$S = Ge^{-2G}$</strong>:",
+      "option_hints": [
+        "Đúng: $S = 0{,}5 \\cdot e^{-1} \\approx 0{,}184$ (cực đại của Pure ALOHA), tương ứng $0{,}184 / 0{,}001 = 184$ khung/giây.",
+        "Sai: $0{,}368$ là thông lượng cực đại của Slotted ALOHA ($S = Ge^{-G}$ tại $G=1$).",
+        "Sai: 0,5 là tải sinh $G$ chứ chưa nhân xác suất không va chạm $e^{-2G}$.",
+        "Sai: $0{,}135$ tương ứng trường hợp $G = 1$ trong Pure ALOHA ($1 \\cdot e^{-2} \\approx 0{,}135$)."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q70",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đa truy cập kênh truyền",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "question": "Nếu nâng cấp mạng ALOHA ($T_{fr} = 1\\text{ ms}$) lên <strong>Slotted ALOHA</strong>, khoảng thời gian dễ bị va chạm ($T_v$) và thông lượng cực đại đạt được thay đổi như thế nào?",
+      "options": [
+        "$T_v = 1\\text{ ms}$ và thông lượng cực đại tăng gấp đôi lên $36{,}8\\%$.",
+        "$T_v = 2\\text{ ms}$ và thông lượng cực đại giảm một nửa còn $9{,}2\\%$.",
+        "$T_v = 0{,}5\\text{ ms}$ và thông lượng cực đại đạt $100\\%$.",
+        "$T_v = 4\\text{ ms}$ và thông lượng cực đại giữ nguyên $18{,}4\\%$."
+      ],
+      "answer": "$T_v = 1\\text{ ms}$ và thông lượng cực đại tăng gấp đôi lên $36{,}8\\%$.",
+      "question_highlight": "Nâng cấp từ Pure ALOHA lên <strong>Slotted ALOHA ($T_{fr} = 1\\text{ ms}$)</strong> thì <strong>$T_v$ và $S_{max}$</strong> thay đổi ra sao?",
+      "option_hints": [
+        "Đúng: Đồng bộ đầu khe thời gian giúp $T_v$ giảm từ $2T_{fr}$ xuống $T_{fr}=1\\text{ ms}$, nên $S_{max}$ tăng đôi lên $1/e \\approx 36{,}8\\%$.",
+        "Sai: Slotted ALOHA giảm xác suất xung đột chứ không làm giảm thông lượng.",
+        "Sai: Do vẫn truy cập ngẫu nhiên nên Slotted ALOHA không thể đạt 100% không xung đột.",
+        "Sai: $T_v$ giảm còn một nửa chứ không tăng gấp đôi lên $4\\text{ ms}$."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q71",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đa truy cập kênh truyền",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong ba phương thức nghe kênh của CSMA (1-persistent, non-persistent, p-persistent), chiến lược nào khi thấy kênh đang BẬN thì chờ một khoảng ngẫu nhiên rồi mới nghe lại để giảm va chạm?",
+      "options": [
+        "Non-persistent CSMA.",
+        "1-persistent CSMA.",
+        "Pure ALOHA.",
+        "Stop-and-Wait ARQ."
+      ],
+      "answer": "Non-persistent CSMA.",
+      "question_highlight": "Chiến lược <strong>CSMA</strong> nào khi thấy <strong>kênh BẬN thì chờ ngẫu nhiên rồi mới nghe lại</strong>?",
+      "option_hints": [
+        "Đúng: Non-persistent lùi lại chờ một khoảng ngẫu nhiên khi kênh bận thay vì nghe liên tục như 1-persistent.",
+        "Sai: 1-persistent liên tục nghe kênh và phát ngay với xác suất 1 khi vừa thấy kênh rảnh.",
+        "Sai: Pure ALOHA phát ngay lập tức mà không hề nghe kiểm tra kênh truyền.",
+        "Sai: Stop-and-Wait ARQ là giao thức điều khiển lỗi/luồng chứ không phải chiến lược đa truy cập CSMA."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q72",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Tổng quan tầng liên kết",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Phạm vi truyền thông và tên đơn vị dữ liệu (PDU) chuẩn của Tầng Liên kết Dữ liệu (Data Link Layer) lần lượt là gì?",
+      "options": [
+        "Nút đến nút (node-to-node) và Data Frame.",
+        "Tiến trình đến tiến trình và Segment.",
+        "Máy chủ đến máy chủ (host-to-host) và Packet.",
+        "Ứng dụng đến ứng dụng và Message."
+      ],
+      "answer": "Nút đến nút (node-to-node) và Data Frame.",
+      "question_highlight": "Phạm vi truyền thông và tên <strong>PDU</strong> chuẩn của <strong>Tầng Liên kết Dữ liệu</strong> là gì?",
+      "option_hints": [
+        "Đúng: Tầng Liên kết chuyển Data Frame giữa hai nút liền kề trên cùng liên kết vật lý (hop-to-hop / node-to-node).",
+        "Sai: Tiến trình đến tiến trình và Segment là của Tầng Giao vận (TCP).",
+        "Sai: Host-to-host qua nhiều chặng và Packet là phạm vi của Tầng Mạng (IP).",
+        "Sai: Ứng dụng đến ứng dụng và Message thuộc Tầng Ứng dụng."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q73",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Ethernet và địa chỉ MAC",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Trong bộ địa chỉ Ethernet 48-bit sau, nhóm nào lần lượt tương ứng với <strong>Unicast, Multicast và Broadcast</strong>?",
+      "options": [
+        "02:1A:2B:3C:4D:5E · 01:00:5E:00:00:01 · FF:FF:FF:FF:FF:FF.",
+        "01:00:5E:00:00:01 · 02:1A:2B:3C:4D:5E · FF:FF:FF:FF:FF:FF.",
+        "FF:FF:FF:FF:FF:FF · 02:1A:2B:3C:4D:5E · 01:00:5E:00:00:01.",
+        "03:11:22:33:44:55 · 00:1A:2B:3C:4D:5E · 00:00:00:00:00:00."
+      ],
+      "answer": "02:1A:2B:3C:4D:5E · 01:00:5E:00:00:01 · FF:FF:FF:FF:FF:FF.",
+      "question_highlight": "Xác định thứ tự đúng của nhóm địa chỉ MAC: <strong>Unicast · Multicast · Broadcast</strong>:",
+      "option_hints": [
+        "Đúng: Chữ số hex thứ 2 của byte đầu chẵn (2) là Unicast; lẻ (1) là Multicast; toàn F là Broadcast.",
+        "Sai: Hai địa chỉ đầu đã bị đảo ngược (01 là Multicast, còn 02 là Unicast).",
+        "Sai: FF:FF:FF:FF:FF:FF luôn là địa chỉ Broadcast chứ không phải Unicast.",
+        "Sai: Byte đầu 03 lẻ nên là Multicast chứ không phải Unicast, và toàn 00 không phải Broadcast."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q74",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Switch và chuyển mạch LAN",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Thiết bị nào cho phép các thiết bị Wi-Fi kết nối vào mạng LAN có dây và đóng vai trò chuyển tiếp khung ở tầng Liên kết dữ liệu?",
+      "options": [
+        "Access Point (AP).",
+        "Repeater quang.",
+        "Hub thụ động.",
+        "Cáp xoắn đôi UTP."
+      ],
+      "answer": "Access Point (AP).",
+      "question_highlight": "Thiết bị nào kết nối các thiết bị <strong>Wi-Fi</strong> vào mạng <strong>LAN có dây</strong> ở tầng Liên kết?",
+      "option_hints": [
+        "Đúng: Access Point (AP) đóng vai trò cầu nối chuyển khung giữa môi trường vô tuyến 802.11 và LAN Ethernet.",
+        "Sai: Repeater chỉ khuếch đại tín hiệu tầng vật lý để kéo dài khoảng cách đường truyền.",
+        "Sai: Hub thụ động chỉ nối dây vật lý trong mạng có dây và phát tràn bit ra mọi cổng.",
+        "Sai: Cáp xoắn đôi UTP là môi trường truyền dẫn có hướng, không phải thiết bị Wi-Fi."
+      ]
+    },
+    {
+      "external_key": "mmt-teacher-20261229-q75",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Switch và chuyển mạch LAN",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "question": "Phân biệt đúng chức năng giữa <strong>NIC</strong>, <strong>Repeater/Hub</strong> và <strong>Switch</strong> trong mạng LAN là gì?",
+      "options": [
+        "NIC mang MAC giao tiếp vật lý; Repeater/Hub khuếch đại bit; Switch học MAC chuyển khung.",
+        "NIC định tuyến liên mạng; Repeater/Hub học bảng MAC; Switch chỉ khuếch đại điện áp.",
+        "NIC chỉ hoạt động ở tầng 7; Repeater/Hub tạo VPN; Switch phân giải tên miền DNS.",
+        "Cả ba thiết bị đều hoạt động ở tầng Mạng và ra quyết định dựa trên địa chỉ IP."
+      ],
+      "answer": "NIC mang MAC giao tiếp vật lý; Repeater/Hub khuếch đại bit; Switch học MAC chuyển khung.",
+      "question_highlight": "Phát biểu nào phân biệt đúng <strong>NIC, Repeater/Hub và Switch</strong> trong mạng LAN?",
+      "option_hints": [
+        "Đúng: NIC gắn địa chỉ MAC 48-bit kết nối máy vào cáp; Repeater/Hub thuộc tầng 1 xử lý tín hiệu; Switch tầng 2 lọc theo MAC.",
+        "Sai: Ba chức năng đã bị gán chéo tầng (Router mới định tuyến, Switch mới học MAC).",
+        "Sai: Không thiết bị nào trong ba loại này chịu trách nhiệm VPN hay DNS tầng 7.",
+        "Sai: Cả ba thiết bị hoạt động ở Tầng 1 và Tầng 2, không định tuyến gói bằng địa chỉ IP."
+      ]
+    }
+  ]
+}

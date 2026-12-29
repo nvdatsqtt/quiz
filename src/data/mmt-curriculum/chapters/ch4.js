@@ -1,6 +1,6 @@
 /**
- * Nội dung Nền tảng Lý thuyết & Công thức Giải nhanh — Chặng 4 (7 chuyên đề).
- * Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn).
+ * Nội dung Nền tảng Lý thuyết & Công thức Giải nhanh — Chương 3 (6 chuyên đề).
+ * Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn — chuẩn đề cương ôn thi, đã bỏ Kiểm soát tắc nghẽn).
  */
 
 export const CH4_TOPICS = [
@@ -66,9 +66,13 @@ export const CH4_TOPICS = [
       "Ứng dụng phù hợp UDP: DNS, DHCP, SNMP, VoIP, Video Streaming, Game thời gian thực (ưu tiên tốc độ, chịu được mất vài gói nhỏ); ứng dụng cần tin cậy tuyệt đối (HTTP, FTP, SMTP, SSH, ngân hàng) dùng TCP.",
     ],
     quickFormulas:
-      "<p><strong>Đọc nhanh Header UDP 8 byte (16 ký tự Hex):</strong></p>" +
-      "<p><code>[4 hex: Src Port] [4 hex: Dst Port] [4 hex: Total Length] [4 hex: Checksum]</code></p>" +
-      "<p>$\\text{UDP Payload} = \\text{UDP Length} - 8\\text{ byte}$.</p>",
+      "<table><thead><tr><th>Trường Header UDP (8 byte cố định)</th><th>Byte</th><th>Bit</th><th>Độ dài</th></tr></thead><tbody>" +
+      "<tr><td><code>Source Port</code></td><td>Byte 1–2</td><td>Bit 0–15</td><td>16 bit</td></tr>" +
+      "<tr><td><code>Destination Port</code></td><td>Byte 3–4</td><td>Bit 16–31</td><td>16 bit</td></tr>" +
+      "<tr><td><code>Length</code> (Header + Payload)</td><td>Byte 5–6</td><td>Bit 32–47</td><td>16 bit</td></tr>" +
+      "<tr><td><code>Checksum</code></td><td>Byte 7–8</td><td>Bit 48–63</td><td>16 bit</td></tr>" +
+      "</tbody></table>" +
+      "<p>Payload bắt đầu từ <strong>byte thứ 9</strong>; $\\text{UDP Payload} = \\text{UDP Length} - 8\\text{ byte}$.</p>",
     examTraps: [
       "Quên trừ 8 byte tiêu đề UDP khi tính kích thước phần dữ liệu (Payload) từ trường Length.",
       "Nhầm Checksum của UDP trên IPv6 là tùy chọn như IPv4 — trên <strong>IPv6</strong>, UDP Checksum là <strong>bắt buộc</strong> (vì IPv6 không còn Header Checksum ở tầng Mạng).",
@@ -112,10 +116,16 @@ export const CH4_TOPICS = [
       "6 cờ điều khiển chính: <code>SYN</code> (đồng bộ thiết lập), <code>ACK</code> (trường Ack hợp lệ), <code>FIN</code> (kết thúc gửi), <code>RST</code> (hủy kết nối tức thì), <code>PSH</code> (đẩy dữ liệu ngay lên ứng dụng không chờ đầy đệm), <code>URG</code> (chứa dữ liệu khẩn chỉ bởi Urgent Pointer).",
     ],
     quickFormulas:
-      "<table><thead><tr><th>Thông số TCP</th><th>Công thức chuẩn</th></tr></thead><tbody>" +
-      "<tr><td>Chiều dài TCP Header</td><td>$\\text{Data Offset} \\times 4\\text{ byte}$ (ví dụ <code>1000</code>$_2 = 8 \\Rightarrow 32\\text{ B}$)</td></tr>" +
-      "<tr><td>Tính Ack kế tiếp</td><td>$\\text{Ack}_{\\text{sau}} = \\text{Seq} + \\text{Độ dài Payload (byte)}$ (riêng SYN/FIN tiêu tốn $1$ số thứ tự ảo)</td></tr>" +
-      "</tbody></table>",
+      "<table><thead><tr><th>Trường Header TCP (20 B cố định)</th><th>Byte</th><th>Bit</th><th>Ghi chú</th></tr></thead><tbody>" +
+      "<tr><td><code>Source Port</code> / <code>Dest Port</code></td><td>B1–2 / B3–4</td><td>0–15 / 16–31</td><td>16 bit mỗi trường</td></tr>" +
+      "<tr><td><code>Sequence Number</code></td><td>Byte 5–8</td><td>Bit 32–63</td><td>32 bit, chỉ số byte đầu tiên</td></tr>" +
+      "<tr><td><code>Acknowledgment Number</code></td><td>Byte 9–12</td><td>Bit 64–95</td><td>32 bit, byte tiếp theo mong đợi</td></tr>" +
+      "<tr><td><code>Data Offset</code> (4 bit) + Reserved</td><td>Byte 13</td><td>Bit 96–99</td><td>Hợp lệ $5..15$ ($\\times 4 = 20..60\\text{ B}$)</td></tr>" +
+      "<tr><td>Cờ điều khiển (<code>URG, ACK, PSH, RST, SYN, FIN</code>)</td><td>Byte 14</td><td>Bit 106–111</td><td>6 cờ chuẩn trong byte thứ 14</td></tr>" +
+      "<tr><td><code>Receive Window (rwnd)</code></td><td>Byte 15–16</td><td>Bit 112–127</td><td>16 bit kiểm soát luồng</td></tr>" +
+      "<tr><td><code>Checksum</code> / <code>Urgent Pointer</code></td><td>B17–18 / B19–20</td><td>128–143 / 144–159</td><td>16 bit mỗi trường</td></tr>" +
+      "</tbody></table>" +
+      "<p><strong>Ví dụ tính ACK chuẩn:</strong> Nhận đủ 500 byte đầu (byte $1..500$) $\\Rightarrow$ gửi <code>ACK = 501</code> (SYN/FIN tốn 1 số thứ tự ảo).</p>",
     examTraps: [
       "Nhầm TCP đánh số thứ tự theo từng gói tin (segment) — TCP đánh số theo từng <strong>byte</strong> trong luồng dữ liệu.",
       "Đổi nhầm nhị phân 16 bit cổng đích (ví dụ <code>0000 0000 0001 1001</code> $= 16 + 8 + 1 = 25$ → SMTP).",
@@ -183,10 +193,10 @@ export const CH4_TOPICS = [
     contextIntro:
       "Độ trễ trên Internet thay đổi từng giây: nếu đặt thời gian chờ truyền lại (<code>RTO</code>) quá ngắn sẽ gây gửi lại thừa, còn quá dài sẽ khiến mạng chậm chạp khi mất gói. Chuyên đề này trình bày cách TCP tự đo <strong>RTT</strong> theo trung bình động (RFC 6298) để chọn <code>RTO</code> thích nghi và dùng <strong>Fast Retransmit</strong> (3 DupACKs) để cứu gói mất sớm mà không cần chờ hết giờ.",
     corePrinciples: [
-      "TCP kết hợp các ý tưởng của GBN và SR: dùng <strong>ACK tích lũy</strong> nhưng bên nhận thường đệm lại các segment đến sớm sai thứ tự; khi segment bị hỏng checksum thì bên nhận âm thầm hủy bỏ và gửi lại ACK lặp cho byte kế tiếp đang thiếu.",
-      "Truyền lại kích hoạt bởi 2 sự kiện: (1) Hết thời gian chờ <strong>Timeout (RTO)</strong>, hoặc (2) Nhận <strong>3 ACK trùng lặp (Triple Duplicate ACKs)</strong> → kích hoạt <strong>Fast Retransmit</strong> gửi lại ngay segment bị mất mà không chờ hết RTO.",
+      "TCP kế thừa các nguyên lý <strong>ARQ</strong> (Stop-and-Wait gửi từng khung chờ ACK, Go-Back-N và Selective Repeat): dùng <strong>ACK tích lũy</strong> nhưng bên nhận thường đệm lại các segment đến sớm sai thứ tự; khi segment hỏng checksum thì âm thầm hủy bỏ.",
+      "Tình huống đến sai thứ tự (ví dụ bên nhận đang chờ gói/byte thứ $N$ nhưng không nhận được $N$ mà nhận được $N+1$): TCP <strong>giữ tạm $N+1$ trong bộ đệm</strong> và lập tức gửi lại <strong>Duplicate ACK yêu cầu đúng $N$</strong> (trong GBN sẽ hủy $N+1$). Khi nhận đủ <strong>3 Duplicate ACKs</strong>, bên gửi kích hoạt <strong>Fast Retransmit</strong> gửi lại ngay gói $N$ mà không chờ hết RTO.",
       "Ước lượng RTT theo trung bình động hàm mũ (EWMA — RFC 6298) với $\\alpha = 0{,}125, \\beta = 0{,}25$: luôn tính <code>DevRTT</code> bằng giá trị <code>EstimatedRTT</code> <strong>cũ</strong> rồi mới cập nhật <code>EstimatedRTT</code> mới.",
-      "Delayed ACK cho phép bên nhận trì hoãn ngắn (chuẩn RFC không quá 500 ms, thực tế hay dùng 40–200 ms hoặc sau mỗi 2 segment) để gộp ACK hoặc piggyback dữ liệu chiều về nhằm giảm số gói ACK rỗng.",
+      "Delayed ACK cho phép bên nhận trì hoãn ngắn (không quá 500 ms) để gộp ACK hoặc piggyback dữ liệu chiều về nhằm giảm số gói ACK rỗng.",
     ],
     quickFormulas:
       "<p><strong>Công thức RFC 6298 (theo đúng thứ tự tính):</strong></p>" +
@@ -259,53 +269,6 @@ export const CH4_TOPICS = [
         ],
         answerIndex: 1,
         explanation: "Mục 1 nêu rõ: Bên gửi dùng Persist Timer gửi gói thăm dò 1 byte định kỳ để hỏi lại kích thước <code>rwnd</code> mới.",
-      },
-    ],
-  },
-  {
-    topic: "TCP: kiểm soát tắc nghẽn",
-    diagramKey: "tcp_congestion_reno",
-    images: [{"url":"/images/questions/mmt/tcp_congestion_cwnd.webp","caption":"Diễn biến cửa sổ tắc nghẽn cwnd qua các pha Slow Start và Congestion Avoidance","placement":"question"}],
-    order: 7,
-    inheritsFrom: "Kiểm soát luồng rwnd và Fast Retransmit.",
-    contextIntro:
-      "Nếu hàng triệu máy tính đồng loạt đẩy tối đa tốc độ ra Internet khi các Router lõi đang nghẽn, mạng sẽ rơi vào sụp đổ tắc nghẽn (<em>congestion collapse</em>) vì gói tin liên tục bị rơi và gửi lại. <strong>Kiểm soát tắc nghẽn TCP</strong> (Slow Start, AIMD, Fast Recovery) tự động thăm dò năng lực mạng bằng cửa sổ <code>cwnd</code>. Nắm chắc bảng phản ứng TCP Reno giúp bạn ăn trọn điểm dạng bài tính <code>cwnd</code> và <code>ssthresh</code>.",
-    corePrinciples: [
-      "Bên gửi duy trì cửa sổ tắc nghẽn <code>cwnd</code> và ngưỡng <code>ssthresh</code>; cửa sổ gửi thực tế bị chặn bởi $\\min(rwnd, cwnd)$.",
-      "3 giai đoạn của TCP Reno cổ điển: (1) <strong>Slow Start</strong> (khi $cwnd < ssthresh$): mỗi ACK mới tăng $cwnd$ thêm $1\\text{ MSS}$ → tăng <strong>gấp đôi</strong> sau mỗi RTT; (2) <strong>Congestion Avoidance (AIMD)</strong> (khi $cwnd \\ge ssthresh$): tăng tuyến tính $+1\\text{ MSS}$ sau mỗi RTT; (3) <strong>Fast Recovery</strong> sau khi nhận 3 Duplicate ACKs.",
-      "Phản ứng khi mất gói trong TCP Reno: Nếu xảy ra <strong>Timeout</strong> (nghẽn nặng) → đặt $ssthresh = cwnd / 2$ và hạ $cwnd = 1\\text{ MSS}$ (quay lại Slow Start). Nếu nhận <strong>3 ACK trùng lặp</strong> (nghẽn nhẹ hơn) → đặt $ssthresh = cwnd / 2$, ngay khi vào Fast Recovery đặt $cwnd = ssthresh + 3\\text{ MSS}$, mỗi DupACK tiếp theo cộng thêm $1\\text{ MSS}$, và khi nhận <strong>New ACK</strong> (thoát Fast Recovery) hạ về $cwnd = ssthresh$ (vào Congestion Avoidance).",
-    ],
-    quickFormulas:
-      "<table><thead><tr><th>Sự kiện mất gói (TCP Reno)</th><th><code>ssthresh</code> mới</th><th><code>cwnd</code> ngay lập tức</th><th><code>cwnd</code> sau New ACK</th></tr></thead><tbody>" +
-      "<tr><td><strong>Timeout</strong></td><td>$cwnd / 2$</td><td>$1\\text{ MSS}$ (vào Slow Start)</td><td>Tăng theo Slow Start</td></tr>" +
-      "<tr><td><strong>3 Duplicate ACKs</strong></td><td>$cwnd / 2$</td><td>$ssthresh + 3\\text{ MSS}$ (Fast Recovery)</td><td>$ssthresh$ (Congestion Avoidance)</td></tr>" +
-      "</tbody></table>",
-    examTraps: [
-      "Đọc kỹ đề hỏi giá trị <code>cwnd</code> <strong>ngay khi vào Fast Recovery (trước New ACK)</strong> ($ssthresh + 3\\text{ MSS}$) hay <strong>sau khi nhận New ACK (thoát Fast Recovery)</strong> ($ssthresh$).",
-      "Nhầm TCP Tahoe (luôn đưa $cwnd$ về $1\\text{ MSS}$ kể cả khi có 3 DupACK) với TCP Reno (dùng Fast Recovery giữ $cwnd$ ở mức $ssthresh$).",
-    ],
-    quickChecks: [
-      {
-        question: "Tính nhanh theo bảng Mục 2: TCP Reno đang có <code>cwnd = 8000</code> byte ($\\text{MSS} = 1000\\text{ B}$) và xảy ra <strong>Timeout</strong>. Giá trị <code>ssthresh</code> và <code>cwnd</code> mới lần lượt là bao nhiêu?",
-        options: [
-          "<code>ssthresh = 4000</code>, <code>cwnd = 1000</code> (1 MSS)",
-          "<code>ssthresh = 4000</code>, <code>cwnd = 4000</code>",
-          "<code>ssthresh = 8000</code>, <code>cwnd = 1000</code>",
-          "<code>ssthresh = 4000</code>, <code>cwnd = 7000</code>",
-        ],
-        answerIndex: 0,
-        explanation: "Khi Timeout (nghẽn nặng): $ssthresh = cwnd / 2 = 4000$ byte và $cwnd$ hạ về $1\\text{ MSS} = 1000$ byte (quay lại Slow Start).",
-      },
-      {
-        question: "Trong giai đoạn Congestion Avoidance (AIMD, khi $cwnd \\ge ssthresh$), tốc độ tăng của <code>cwnd</code> sau mỗi RTT (không mất gói) là bao nhiêu?",
-        options: [
-          "Tăng gấp đôi ($\\times 2$)",
-          "Tăng tuyến tính thêm $+1\\text{ MSS}$ mỗi RTT",
-          "Giữ nguyên không đổi",
-          "Giảm đi một nửa mỗi RTT",
-        ],
-        answerIndex: 1,
-        explanation: "Mục 1: Slow Start tăng gấp đôi mỗi RTT, còn Congestion Avoidance (AIMD) tăng tuyến tính $+1\\text{ MSS}$ mỗi RTT.",
       },
     ],
   },

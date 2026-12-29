@@ -1,6 +1,6 @@
 /**
  * Bộ tổng hợp Module Nền tảng Lý thuyết & Lộ trình Học Cuốn Chiếu cho môn Mạng Máy tính.
- * Cung cấp API tra cứu theo môn học, theo chương và theo chuyên đề con (topic).
+ * Chuẩn hóa theo đề cương ôn thi chính thức gồm đúng 5 Chương · 35 Chuyên đề (Top-Down).
  */
 
 import { MMT_ROADMAP_STAGES } from "./roadmapConfig.js";
@@ -9,22 +9,19 @@ import { CH2_TOPICS } from "./chapters/ch2.js";
 import { CH3_TOPICS } from "./chapters/ch3.js";
 import { CH4_TOPICS } from "./chapters/ch4.js";
 import { CH5_TOPICS } from "./chapters/ch5.js";
-import { CH6_TOPICS } from "./chapters/ch6.js";
-import { CH7_TOPICS } from "./chapters/ch7.js";
 
-const TOPICS_BY_STAGE = {
-  1: CH1_TOPICS,
-  2: CH2_TOPICS,
-  3: CH3_TOPICS,
-  4: CH4_TOPICS,
-  5: CH5_TOPICS,
-  6: CH6_TOPICS,
-  7: CH7_TOPICS,
+// Ánh xạ đúng khóa slug của từng chương trong đề cương 5 chương thi chính thức
+const TOPICS_BY_SLUG = {
+  ch1: CH1_TOPICS,
+  ch5: CH5_TOPICS,
+  ch4: CH4_TOPICS,
+  ch3: CH3_TOPICS,
+  ch2: CH2_TOPICS,
 };
 
-// Gắn danh sách chuyên đề lý thuyết đã sắp xếp thứ tự kế thừa vào từng chặng
+// Gắn danh sách chuyên đề lý thuyết đã sắp xếp thứ tự kế thừa vào từng chương
 export const MMT_CURRICULUM = MMT_ROADMAP_STAGES.map((stageMeta) => {
-  const topics = [...(TOPICS_BY_STAGE[stageMeta.stage] || [])].sort(
+  const topics = [...(TOPICS_BY_SLUG[stageMeta.slug] || [])].sort(
     (a, b) => a.order - b.order
   );
   return {
@@ -44,9 +41,9 @@ function normalizeKey(text) {
 
 /**
  * Kiểm tra và trả về giáo trình lộ trình cho môn học tương ứng.
- * Hiện hỗ trợ đầy đủ 7 Chương · 52 Chuyên đề cho môn Mạng Máy tính.
+ * Hỗ trợ đầy đủ 5 Chương · 35 Chuyên đề cho môn Mạng Máy tính.
  * @param {string} subjectName Tên môn học hiện tại.
- * @returns {Array|null} Danh sách 7 chặng kèm lý thuyết hoặc null nếu môn học chưa có giáo trình.
+ * @returns {Array|null} Danh sách 5 chặng kèm lý thuyết hoặc null nếu môn học chưa có giáo trình.
  */
 export function getCurriculumForSubject(subjectName) {
   const norm = normalizeKey(subjectName);

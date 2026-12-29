@@ -1,6 +1,6 @@
 /**
- * Nội dung Nền tảng Lý thuyết & Công thức Giải nhanh — Chặng 2 (10 chuyên đề).
- * Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ.
+ * Nội dung Nền tảng Lý thuyết & Công thức Giải nhanh — Chương 5 (7 chuyên đề).
+ * Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ (chuẩn đề cương ôn thi — bỏ HDLC/PPP/Nhồi bit/VLAN).
  */
 
 export const CH2_TOPICS = [
@@ -42,91 +42,8 @@ export const CH2_TOPICS = [
     ],
   },
   {
-    topic: "Đóng khung và nhồi bit/byte",
-    diagramKey: "bit_stuffing_flow",
-    images: [{"url":"/images/questions/mmt/bit_stuffing_diagram.webp","caption":"Minh họa chèn bit 0 sau mỗi 5 bit 1 liên tiếp (Bit Stuffing)","placement":"question"}],
-    order: 2,
-    inheritsFrom: "Tổng quan tầng liên kết và ranh giới khung.",
-    contextIntro:
-      "Trên dây dẫn, mọi thứ chỉ là một dòng bit 0 và 1 liên tục — vậy làm sao máy nhận biết được đâu là điểm bắt đầu và kết thúc của một khung dữ liệu? Người ta dùng cờ đánh dấu <code>01111110</code>, nhưng lại nảy sinh vấn đề dữ liệu người dùng có thể tình cờ chứa y hệt chuỗi cờ đó. Kỹ thuật <strong>nhồi bit / nhồi byte (Stuffing)</strong> ra đời để giải quyết triệt để sự nhầm lẫn này, và bạn sẽ thực hành thuần thục quy tắc chèn bit <code>0</code> sau mỗi 5 bit <code>1</code>.",
-    corePrinciples: [
-      "Đóng khung hướng ký tự (Byte-oriented) dùng byte đặc biệt FLAG và ESC: mỗi khi trong dữ liệu xuất hiện byte trùng FLAG hoặc ESC, bên gửi chèn thêm 1 byte ESC ngay trước nó (Byte stuffing). Cách này kém linh hoạt với dữ liệu nhị phân tự do ngày nay.",
-      "Đóng khung hướng bit (Bit-oriented, điển hình là HDLC) dùng chuỗi cờ 8-bit <code>01111110</code> (6 bit 1 liên tiếp) đánh dấu đầu và cuối khung.",
-      "Quy tắc nhồi bit HDLC: Trong phần dữ liệu (chưa gắn cờ), cứ sau đúng <strong>5 bit 1 liên tiếp</strong> thì bên gửi tự động chèn thêm <strong>1 bit 0</strong> để dữ liệu không bao giờ tạo ra mẫu 6 bit 1 trùng cờ. Bên nhận thấy 5 bit 1 liên tiếp theo sau bởi bit 0 thì xóa bỏ bit 0 đó để khôi phục nguyên bản.",
-    ],
-    quickFormulas:
-      "<p><strong>Mẹo nhồi / giải nhồi bit nhanh:</strong></p>" +
-      "<ul><li><strong>Nhồi bit (Gửi):</strong> Quét từ trái sang phải, đếm đủ <code>11111</code> → chèn ngay <code>0</code> phía sau, rồi đếm lại từ 0.</li>" +
-      "<li><strong>Giải nhồi (Nhận):</strong> Gặp <code>111110</code> → bỏ đúng bit <code>0</code> ngay sau 5 bit 1 đó.</li></ul>",
-    examTraps: [
-      "Quên chèn bit 0 ngay cả khi sau 5 bit 1 vốn đã là bit 0 (quy tắc HDLC luôn chèn 0 sau MỌI cụm 5 bit 1 liên tiếp, kể cả <code>111110</code> phải biến thành <code>1111100</code>!).",
-      "Nhồi nhầm vào cả phần cờ đầu/cuối <code>01111110</code> — chỉ nhồi phần dữ liệu, gắn cờ sau cùng.",
-    ],
-    quickChecks: [
-      {
-        question: "Áp dụng quy tắc nhồi bit HDLC ở Mục 2 cho chuỗi dữ liệu <code>01111110</code> (chưa gắn cờ), kết quả thu được là gì?",
-        options: ["<code>01111110</code>", "<code>011111010</code>", "<code>011110110</code>", "<code>011111100</code>"],
-        answerIndex: 1,
-        explanation: "Gặp đúng 5 bit 1 liên tiếp (<code>011111</code>) → chèn ngay 1 bit <code>0</code> phía sau rồi giữ tiếp <code>10</code> ⇒ <code>011111010</code>.",
-      },
-      {
-        question: "Trong nhồi bit HDLC, nếu dữ liệu có đoạn <code>111110</code> thì bên gửi xử lý thế nào?",
-        options: [
-          "Giữ nguyên <code>111110</code> vì đã có sẵn bit 0 phía sau",
-          "Vẫn bắt buộc chèn thêm một bit <code>0</code> thành <code>1111100</code>",
-          "Xóa bớt một bit 1 thành <code>11110</code>",
-          "Đảo toàn bộ bit thành <code>000001</code>",
-        ],
-        answerIndex: 1,
-        explanation: "Bẫy Mục 3: Quy tắc HDLC luôn chèn bit 0 sau MỌI cụm 5 bit 1 liên tiếp để bên nhận giải nhồi không bị mất bit 0 gốc.",
-      },
-    ],
-  },
-  {
-    topic: "HDLC và PPP",
-    images: [{"url":"/images/questions/mmt/hdlc_frame_format.webp","caption":"Cấu trúc chuẩn của khung HDLC (Flag · Address · Control · Data · FCS · Flag)","placement":"question"}],
-    order: 3,
-    inheritsFrom: "Đóng khung hướng bit và liên kết điểm–điểm.",
-    contextIntro:
-      "Khi hai router nối trực tiếp với nhau qua đường truyền WAN điểm–điểm (không có nhiều máy tranh chấp như LAN), ta cần giao thức gọn nhẹ nhưng vẫn thiết lập, xác thực và cấu hình IP được. <strong>HDLC</strong> (nền tảng hướng bit) và <strong>PPP</strong> (phổ biến trên đường nối tiếp/DSL) chính là hai giao thức tiêu biểu giải quyết bài toán đó. Sau bài học, bạn sẽ phân biệt được 3 loại khung HDLC (I/S/U) và 3 thành phần của PPP (LCP, PAP/CHAP, NCP).",
-    corePrinciples: [
-      "HDLC (High-level Data Link Control) định nghĩa 3 loại khung dựa trên trường Control: Khung I (Information — mang dữ liệu người dùng và piggyback ACK), Khung S (Supervisory — điều khiển luồng/lỗi như RR, RNR, REJ, SREJ), Khung U (Unnumbered — quản lý thiết lập/ngắt liên kết).",
-      "PPP (Point-to-Point Protocol) là giao thức điểm–điểm phổ biến trên đường truyền nối tiếp/DSL gồm 3 thành phần chính: LCP (Link Control Protocol — thiết lập, cấu hình, kiểm tra và ngắt liên kết), giao thức xác thực (PAP bản rõ hoặc CHAP thách thức-phản hồi), và NCP (Network Control Protocol — cấu hình giao thức tầng mạng như IPCP cho IPv4).",
-      "Khác với PAP gửi tên đăng nhập và mật khẩu dạng bản rõ (2 chiều đơn giản), CHAP dùng cơ chế thách thức–phản hồi (3 bước dựa trên hàm băm MD5) nên không truyền mật khẩu gốc qua đường truyền và an toàn hơn hẳn.",
-    ],
-    quickFormulas:
-      "<table><thead><tr><th>Thành phần PPP</th><th>Chức năng chính</th></tr></thead><tbody>" +
-      "<tr><td><code>LCP</code></td><td>Thiết lập, đàm phán tham số và đóng liên kết vật lý/data-link</td></tr>" +
-      "<tr><td><code>PAP / CHAP</code></td><td>Xác thực danh tính hai đầu kết nối (CHAP an toàn hơn PAP)</td></tr>" +
-      "<tr><td><code>NCP (IPCP)</code></td><td>Đàm phán địa chỉ IP và tham số tầng Mạng</td></tr>" +
-      "</tbody></table>",
-    examTraps: [
-      "Nhầm vai trò LCP (tầng liên kết) với NCP/IPCP (cấu hình tầng mạng IP).",
-      "Nhầm PAP an toàn hơn CHAP — thực tế PAP gửi mật khẩu bản rõ, còn CHAP dùng thách thức–phản hồi (challenge–response) nên bảo mật hơn.",
-    ],
-    quickChecks: [
-      {
-        question: "Theo bảng Mục 2, thành phần nào trong PPP đảm nhiệm việc đàm phán địa chỉ IP ở Tầng Mạng?",
-        options: ["LCP", "PAP", "CHAP", "NCP (cụ thể là IPCP)"],
-        answerIndex: 3,
-        explanation: "LCP thiết lập liên kết tầng 2, PAP/CHAP xác thực, còn NCP (như IPCP) cấu hình tham số Tầng Mạng (IP).",
-      },
-      {
-        question: "HDLC phân loại khung theo trường Control thành ba nhóm nào?",
-        options: [
-          "Khung I (Information), S (Supervisory) và U (Unnumbered)",
-          "Khung A (Address), B (Broadcast) và C (Control)",
-          "Khung SYN, ACK và FIN",
-          "Khung Unicast, Multicast và Broadcast",
-        ],
-        answerIndex: 0,
-        explanation: "Mục 1 nêu rõ 3 loại khung HDLC: I (mang dữ liệu), S (điều khiển luồng/lỗi) và U (quản lý liên kết).",
-      },
-    ],
-  },
-  {
     topic: "Phát hiện và sửa lỗi",
-    order: 4,
+    order: 2,
     inheritsFrom: "Truyền bit qua kênh có nhiễu.",
     contextIntro:
       "Nhiễu điện từ và suy hao luôn có thể làm lật bit từ 0 thành 1 (hoặc ngược lại) khi khung di chuyển qua cáp/sóng. Thay vì tin mù quáng vào dữ liệu nhận được, tầng Liên kết thêm các <strong>bit dư thừa</strong> để máy nhận phát hiện hoặc tự sửa sai. Học xong bài này, bạn sẽ tính thành thạo khoảng cách Hamming $d_{min}$ và xác định ngay số bit tối đa phát hiện được ($t$) hoặc sửa được ($s$).",
@@ -170,14 +87,14 @@ export const CH2_TOPICS = [
   {
     topic: "CRC và checksum",
     diagramKey: "crc_division_flow",
-    order: 5,
+    order: 3,
     inheritsFrom: "Phát hiện lỗi khối và phép toán modulo-2 (XOR).",
     contextIntro:
       "Bit chẵn lẻ đơn giản (Parity) bỏ lọt hoàn toàn các lỗi chẵn bit, nên mạng thực tế cần những mã kiểm tra mạnh mẽ hơn như <strong>CRC</strong> (ở tầng Liên kết — Ethernet) và <strong>Internet Checksum</strong> (ở IP/TCP/UDP). Cả hai đều dựa trên phép toán nhị phân cực nhanh cho phần cứng/phần mềm. Sau bài học, bạn sẽ nắm chắc 3 bước chia XOR tìm FCS và mẹo kiểm tra tính hợp lệ ở bên nhận.",
     corePrinciples: [
-      "CRC (Cyclic Redundancy Check) dùng phép chia đa thức modulo-2 (không nhớ, cộng và trừ đều là XOR). Với đa thức sinh $G(x)$ bậc $r$ (độ dài $r+1$ bit), bên gửi thêm $r$ bit <code>0</code> vào cuối dữ liệu, chia cho $G(x)$ lấy phần dư $r$ bit gọi là FCS rồi ghép vào cuối dữ liệu tạo từ mã.",
-      "Tại bên nhận, chia toàn bộ từ mã nhận được cho $G(x)$: nếu phần dư (syndrome) bằng 0 thì chấp nhận (không phát hiện lỗi), khác 0 thì chắc chắn có lỗi và hủy khung.",
-      "Năng lực phát hiện của CRC bậc $r$: phát hiện 100% lỗi cụm dài $\\le r$ bit; nếu $G(x)$ có nhân tử $(x+1)$ (tức số lượng bit 1 trong $G(x)$ là số chẵn) thì phát hiện mọi lỗi số lẻ bit; đa thức nhiều hạng tử hơn (như <code>1011</code> so với <code>1001</code>) bắt lỗi tốt hơn.",
+      "CRC (Cyclic Redundancy Check) dùng phép chia đa thức modulo-2 (không nhớ, cộng/trừ đều là XOR). Đa thức sinh $G(x)$ bậc $r$ (độ dài $r+1$ bit) <strong>phải có hệ số cao nhất ($x^r$) và hệ số hằng ($1$) đều bằng 1</strong>. Từ mã hợp lệ thỏa mãn $C(x) \\bmod G(x) = 0$.",
+      "Tại bên nhận, chia toàn bộ từ mã nhận được cho $G(x)$: nếu phần dư (syndrome) bằng 0 thì chấp nhận; khác 0 thì chắc chắn có lỗi và hủy khung. <strong>Lỗi $E(x)$ KHÔNG bị phát hiện khi và chỉ khi $E(x)$ chia hết cho $G(x)$</strong>.",
+      "So sánh đa thức sinh bậc 3 (Slide 38 ch02.pptx): cả <code>1011</code> ($x^3+x+1$) và <code>1001</code> ($x^3+1$) đều tạo 3 bit CRC; tuy nhiên <code>1001</code> phân tích được thành $(x+1)(x^2+x+1)$ nên bỏ lọt một số mẫu lỗi chia hết cho nhân tử đơn giản, còn <strong><code>1011</code> (bất khả quy) phát hiện lỗi tốt hơn</strong>.",
       "Internet Checksum dùng phép cộng bù 1 (1's complement): bên gửi cộng tất cả các từ (có nhớ vòng — wrap-around carry) rồi lấy đảo bit (bù 1). Bên nhận cộng tất cả các từ kèm Checksum: nếu kết quả toàn bit <code>1</code> (đảo lại bằng <code>0</code>) thì hợp lệ.",
     ],
     quickFormulas:
@@ -213,7 +130,7 @@ export const CH2_TOPICS = [
   {
     topic: "Điều khiển luồng và ARQ",
     diagramKey: "arq_sliding_window",
-    order: 6,
+    order: 4,
     inheritsFrom: "Chặng 1 ($d_{trans}, d_{prop}$) và phát hiện lỗi khung.",
     contextIntro:
       "Phát hiện ra khung bị lỗi thôi chưa đủ: bên gửi còn phải biết gửi lại thế nào cho đúng và không bắn quá nhanh làm tràn bộ đệm bên nhận. Họ giao thức <strong>ARQ cửa sổ trượt</strong> (Stop-and-Wait, Go-Back-N, Selective Repeat) cân bằng giữa độ tin cậy và hiệu suất đường truyền. Đây là nền tảng trực tiếp để bạn hiểu cơ chế truyền tin cậy của TCP ở Chặng 4.",
@@ -257,7 +174,7 @@ export const CH2_TOPICS = [
   {
     topic: "Đa truy cập kênh truyền",
     diagramKey: "csma_cd_vs_ca",
-    order: 7,
+    order: 5,
     inheritsFrom: "Chế độ truyền bán song công và độ trễ lan truyền $T_p$.",
     contextIntro:
       "Khi hàng chục máy tính hoặc điện thoại cùng dùng chung một sợi cáp hay một kênh sóng Wi-Fi, nếu hai bên phát cùng lúc thì tín hiệu sẽ đâm sầm vào nhau (xung đột). Chuyên đề này trình bày cách mạng giải quyết tranh chấp kênh truyền: từ <strong>ALOHA</strong> cơ bản đến <strong>CSMA/CD</strong> (Ethernet có dây) và <strong>CSMA/CA</strong> (Wi-Fi). Học xong, bạn sẽ giải nhanh bài toán hiệu suất ALOHA, khung tối thiểu $L_{min}$ và cơ chế Backoff.",
@@ -269,11 +186,12 @@ export const CH2_TOPICS = [
     ],
     quickFormulas:
       "<table><thead><tr><th>Giao thức</th><th>Công thức tính nhanh</th></tr></thead><tbody>" +
-      "<tr><td>Pure ALOHA</td><td>$G = \\lambda \\cdot T_{fr}$; $S = G e^{-2G}$; Khung thành công/s $= S / T_{fr}$</td></tr>" +
-      "<tr><td>Slotted ALOHA</td><td>$S = G e^{-G}$; Khung thành công/s $= S / T_{fr}$</td></tr>" +
-      "<tr><td>Khung tối thiểu CSMA/CD</td><td>$L_{min} = 2 \\cdot R \\cdot T_p$ (đảm bảo phát hiện xung đột trước khi truyền xong khung)</td></tr>" +
+      "<tr><td>Pure ALOHA</td><td>$T_{fr} = L/R$; <strong>Thời gian dễ va chạm $T_v = 2T_{fr}$</strong>; $S = G e^{-2G}$ (max $18{,}4\\%$)</td></tr>" +
+      "<tr><td>Slotted ALOHA</td><td><strong>Thời gian dễ va chạm $T_v = T_{fr}$</strong>; $S = G e^{-G}$ (max $36{,}8\\%$)</td></tr>" +
+      "<tr><td>Khung tối thiểu CSMA/CD</td><td>$L_{min} = 2 \\cdot R \\cdot T_p$ (đảm bảo phát hiện xung đột trước khi gửi xong)</td></tr>" +
       "<tr><td>Backoff lần xung đột thứ $K$</td><td>Bốc ngẫu nhiên $R \\in \\{0, 1, \\dots, 2^K - 1\\}$, chờ $T_B = R \\times T_{slot}$</td></tr>" +
-      "</tbody></table>",
+      "</tbody></table>" +
+      "<p><strong>Ví dụ Slide 66–67 ch02.pptx:</strong> Khung $200\\text{ bit}$, băng thông $200\\text{ kbps} \\Rightarrow T_{fr} = 1\\text{ ms}$, thời gian dễ va chạm Pure ALOHA $= 2T_{fr} = 2\\text{ ms}$.</p>",
     examTraps: [
       "Nhân nhầm $G$ hai lần khi tính số khung thành công/giây của ALOHA: $S$ là số khung thành công trong 1 $T_{fr}$, nên số khung/giây là $S / T_{fr}$ (với $T_{fr} = L/R$).",
       "Quên rằng trong CSMA/CA, khi kênh trở nên bận giữa chừng thì bộ đếm Backoff được <strong>đóng băng (tạm dừng)</strong> chứ không reset lại từ đầu.",
@@ -301,7 +219,7 @@ export const CH2_TOPICS = [
   {
     topic: "Ethernet và địa chỉ MAC",
     diagramKey: "ethernet_frame_mac",
-    order: 8,
+    order: 6,
     inheritsFrom: "Đóng khung, CRC và CSMA/CD.",
     contextIntro:
       "Ethernet là công nghệ mạng LAN có dây thống trị thế giới suốt nhiều thập kỷ, và mỗi card mạng đều mang một dấu vân tay riêng là <strong>địa chỉ MAC 48-bit</strong>. Chuyên đề này bóc tách cấu trúc khung Ethernet II (tối thiểu 64 B, tối đa 1518 B) và cách phân biệt nhanh MAC Unicast, Multicast, Broadcast. Nắm chắc bài học giúp bạn xử lý tức thì các câu hỏi nhận diện MAC và mã EtherType.",
@@ -344,28 +262,28 @@ export const CH2_TOPICS = [
   {
     topic: "Switch và chuyển mạch LAN",
     diagramKey: "switch_vlan_trunk",
-    order: 9,
-    inheritsFrom: "Ethernet, địa chỉ MAC và thiết bị tầng 2.",
+    order: 7,
+    inheritsFrom: "Ethernet, địa chỉ MAC và thiết bị tầng 1–2.",
     contextIntro:
-      "Thay vì dùng Hub làm mọi máy cùng tranh chấp chung một miền xung đột, mạng LAN hiện đại đặt <strong>Switch tầng 2</strong> ở trung tâm để chuyển khung riêng tới đúng cổng đích. Hiểu rõ cách Switch tự động <em>học bảng MAC</em>, khi nào Forward/Filter/Flood và sự khác nhau với Hub/Router là kiến thức cốt lõi cho cả thi lý thuyết lẫn cấu hình mạng thực tế.",
+      "Để kết nối nhiều máy tính thành một mạng LAN hiệu quả, ta cần chọn đúng thiết bị ở tầng Vật lý và tầng Liên kết Dữ liệu: <strong>NIC, Repeater, Hub, Access Point (AP) và Switch</strong>. Nắm rõ cách Switch tự động <em>học bảng MAC nguồn</em>, chuyển tiếp theo <em>MAC đích</em> và tách miền xung đột giúp bạn trả lời chắc chắn mọi câu hỏi phân biệt thiết bị.",
     corePrinciples: [
-      "3 chức năng cốt lõi của Switch tầng 2 / Transparent Bridge: (1) Học địa chỉ MAC (Learning — dựa vào <strong>MAC nguồn</strong> và cổng vào của khung), (2) Chuyển tiếp/Lọc khung (Forwarding/Filtering — dựa vào <strong>MAC đích</strong> tra bảng MAC), (3) Tránh vòng lặp (Loop avoidance bằng STP).",
-      "Xử lý khung tại Switch: Nếu MAC đích có trong bảng và khác cổng vào → gửi duy nhất ra cổng đích (Forward); cùng cổng vào → lọc bỏ (Filter); chưa có trong bảng (Unknown Unicast) hoặc là Broadcast (<code>FF:FF:FF:FF:FF:FF</code>) → phát tràn (Flood) ra mọi cổng trừ cổng vào.",
-      "Chế độ chuyển tiếp Store-and-Forward nhận trọn khung và kiểm tra FCS/CRC trước khi chuyển tiếp nên loại bỏ khung lỗi (khác Cut-through đọc sớm MAC đích). Switch chia mỗi cổng thành 1 <strong>miền xung đột riêng</strong>, nhưng tất cả cổng (khi chưa chia VLAN) vẫn thuộc chung <strong>1 miền quảng bá</strong>.",
+      "Tổng hợp thiết bị mạng tầng 1–2: <strong>NIC</strong> (card mạng giao tiếp vật lý, mang địa chỉ MAC 48-bit), <strong>Repeater</strong> (Tầng 1, khuếch đại tín hiệu điện/quang kéo dài cự ly), <strong>Hub</strong> (Tầng 1, repeater nhiều cổng — toàn bộ cổng chung 1 miền xung đột và 1 miền quảng bá), <strong>Access Point (AP)</strong> (cầu nối chuyển khung giữa mạng không dây Wi-Fi CSMA/CA và mạng LAN có dây), <strong>Bridge / Switch</strong> (Tầng 2, học bảng MAC và chuyển khung đúng cổng).",
+      "3 chức năng cốt lõi của Switch tầng 2: (1) Học địa chỉ MAC (Learning — dựa vào <strong>MAC nguồn</strong> và cổng vào của khung), (2) Chuyển tiếp/Lọc khung (Forwarding/Filtering — dựa vào <strong>MAC đích</strong> tra bảng MAC), (3) Tránh vòng lặp.",
+      "Xử lý khung tại Switch: Nếu MAC đích có trong bảng và khác cổng vào → gửi duy nhất ra cổng đích (Forward); cùng cổng vào → lọc bỏ (Filter); chưa có trong bảng (Unknown Unicast) hoặc là Broadcast (<code>FF:FF:FF:FF:FF:FF</code>) → phát tràn (Flood) ra mọi cổng trừ cổng vào. Mỗi cổng Switch là 1 <strong>miền xung đột riêng</strong>, nhưng tất cả cổng vẫn chung <strong>1 miền quảng bá</strong>.",
     ],
     quickFormulas:
-      "<table><thead><tr><th>Thiết bị trung tâm ($k$ máy)</th><th>Số miền xung đột</th><th>Số miền quảng bá</th></tr></thead><tbody>" +
-      "<tr><td>Hub ($k$ cổng)</td><td>$1$</td><td>$1$</td></tr>" +
-      "<tr><td>Switch không VLAN ($k$ cổng)</td><td>$k$</td><td>$1$</td></tr>" +
-      "<tr><td>Router ($k$ cổng nối $k$ mạng)</td><td>$k$</td><td>$k$</td></tr>" +
+      "<table><thead><tr><th>Thiết bị trung tâm ($k$ cổng)</th><th>Tầng OSI</th><th>Số miền xung đột</th><th>Số miền quảng bá</th></tr></thead><tbody>" +
+      "<tr><td>Repeater / Hub ($k$ cổng)</td><td>Tầng 1</td><td>$1$</td><td>$1$</td></tr>" +
+      "<tr><td>Switch ($k$ cổng)</td><td>Tầng 2</td><td>$k$</td><td>$1$</td></tr>" +
+      "<tr><td>Router ($k$ cổng nối $k$ mạng)</td><td>Tầng 3</td><td>$k$</td><td>$k$</td></tr>" +
       "</tbody></table>",
     examTraps: [
       "Nhầm Switch học bảng MAC bằng MAC đích — Switch luôn học bằng <strong>MAC nguồn</strong> và chuyển tiếp dựa vào <strong>MAC đích</strong>.",
-      "Nhầm Switch tầng 2 có thể thay hoàn toàn Router — Switch tầng 2 không định tuyến liên mạng giữa các dải IP khác nhau và không ra Internet độc lập được.",
+      "Nhầm Repeater/Hub đọc được địa chỉ MAC — chỉ Bridge/Switch/AP (Tầng 2) mới xử lý địa chỉ MAC và Frame; Repeater/Hub chỉ khuếch đại/lặp lại tín hiệu bit.",
     ],
     quickChecks: [
       {
-        question: "Theo bảng Mục 2: Một Switch tầng 2 không chia VLAN nối 8 máy tính vào 8 cổng riêng sẽ tạo ra bao nhiêu miền xung đột và bao nhiêu miền quảng bá?",
+        question: "Theo bảng Mục 2: Một Switch tầng 2 nối 8 máy tính vào 8 cổng riêng sẽ tạo ra bao nhiêu miền xung đột và bao nhiêu miền quảng bá?",
         options: [
           "$1$ miền xung đột, $1$ miền quảng bá",
           "$8$ miền xung đột, $1$ miền quảng bá",
@@ -373,7 +291,7 @@ export const CH2_TOPICS = [
           "$8$ miền xung đột, $8$ miền quảng bá",
         ],
         answerIndex: 1,
-        explanation: "Mỗi cổng Switch là 1 miền xung đột riêng ($8$), nhưng khi chưa chia VLAN tất cả cổng thuộc chung $1$ miền quảng bá.",
+        explanation: "Mỗi cổng Switch là 1 miền xung đột riêng ($8$), nhưng tất cả cổng vẫn thuộc chung $1$ miền quảng bá.",
       },
       {
         question: "Switch tầng 2 học ánh xạ địa chỉ MAC vào bảng chuyển mạch bằng trường nào của khung nhận được?",
@@ -384,45 +302,7 @@ export const CH2_TOPICS = [
           "Trường FCS cuối khung",
         ],
         answerIndex: 1,
-        explanation: "Mục 1 & Mục 3: Switch luôn học bảng MAC bằng <strong>MAC nguồn + cổng vào</strong>, và tra bảng để chuyển tiếp bằng <strong>MAC đích</strong>.",
-      },
-    ],
-  },
-  {
-    topic: "WLAN và VLAN",
-    diagramKey: "switch_vlan_trunk",
-    order: 10,
-    inheritsFrom: "CSMA/CA và Switch tầng 2.",
-    contextIntro:
-      "Trong một doanh nghiệp, phòng Kế toán và phòng Khách có thể cắm chung vào một Switch nhưng lại cần tách biệt hoàn toàn lưu lượng broadcast và bảo mật — đó là lý do <strong>VLAN (802.1Q)</strong> ra đời. Song song đó, <strong>Wi-Fi (802.11)</strong> mang lại sự di động nhưng phải đối mặt với suy hao và truyền đa đường. Bài học giúp bạn nắm rõ quy tắc liên thông VLAN và đặc thù môi trường vô tuyến.",
-    corePrinciples: [
-      "VLAN (Virtual LAN — IEEE 802.1Q) chia một Switch vật lý thành nhiều mạng LAN logic tách biệt: cô lập miền quảng bá (giảm nhiễu broadcast), tăng cường bảo mật và linh hoạt gom nhóm người dùng không phụ thuộc vị trí vật lý.",
-      "Mạng không dây Wi-Fi (IEEE 802.11) gồm chế độ Hạ tầng (Infrastructure — qua Access Point) và chế độ Ad-hoc (IBSS — các thiết bị giao tiếp trực tiếp không cần AP).",
-      "Môi trường vô tuyến gặp suy hao theo khoảng cách, nhiễu đồng kênh và truyền đa đường (Multipath propagation — sóng phản xạ đến máy thu theo nhiều đường lệch pha gây mờ tín hiệu/giao thoa). Chỉ số SNR (Signal-to-Noise Ratio) đo tỉ lệ công suất tín hiệu trên công suất nhiễu nền: SNR càng lớn, kênh càng sạch và truyền được tốc độ càng cao.",
-    ],
-    quickFormulas:
-      "<p><strong>Quy tắc VLAN:</strong> Mỗi VLAN tương ứng với <strong>1 miền quảng bá riêng</strong> và thường gắn với <strong>1 mạng con IP riêng</strong>; giao tiếp giữa hai VLAN khác nhau bắt buộc đi qua thiết bị Tầng 3 (Router / Switch L3).</p>",
-    examTraps: [
-      "Nghĩ rằng hai máy khác VLAN cắm trên cùng một Switch tầng 2 có thể ping thẳng nhau mà không cần Router/Switch L3.",
-      "Nhầm chỉ số SNR thấp là tín hiệu sạch — SNR (Signal-to-Noise Ratio) càng <strong>cao</strong> thì tín hiệu càng nổi trội so với nhiễu nền và tốc độ truyền càng tốt.",
-    ],
-    quickChecks: [
-      {
-        question: "Theo quy tắc Mục 2, để hai máy tính thuộc hai VLAN khác nhau trên cùng một Switch tầng 2 giao tiếp được với nhau thì cần thiết bị nào?",
-        options: [
-          "Một Hub tầng 1",
-          "Thiết bị Tầng 3 (Router hoặc Switch Layer 3)",
-          "Một dây cáp chéo nối hai cổng Switch",
-          "Không cần thêm gì, Switch tầng 2 tự chuyển thẳng",
-        ],
-        answerIndex: 1,
-        explanation: "Mỗi VLAN là một miền quảng bá và mạng con IP tách biệt nên liên thông giữa các VLAN bắt buộc qua thiết bị Tầng 3.",
-      },
-      {
-        question: "Mạng Wi-Fi mà các thiết bị giao tiếp trực tiếp không cần Access Point (AP) gọi là chế độ gì?",
-        options: ["Infrastructure", "Ad-hoc (IBSS)", "VLAN Trunk", "Full Mesh có dây"],
-        answerIndex: 1,
-        explanation: "Mục 1 phân biệt: chế độ Hạ tầng (Infrastructure) dùng AP, còn chế độ Ad-hoc (IBSS) kết nối trực tiếp không cần AP.",
+        explanation: "Switch luôn học bảng MAC bằng <strong>MAC nguồn + cổng vào</strong>, và tra bảng để chuyển tiếp bằng <strong>MAC đích</strong>.",
       },
     ],
   },

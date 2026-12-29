@@ -1,6 +1,6 @@
 /**
- * Nội dung Nền tảng Lý thuyết & Công thức Giải nhanh — Chặng 5 (8 chuyên đề).
- * Chủ đề 5: Tầng Ứng dụng & Lập trình Socket.
+ * Nội dung Nền tảng Lý thuyết & Công thức Giải nhanh — Chương 2 (7 chuyên đề).
+ * Chủ đề 5: Tầng Ứng dụng & Lập trình Socket (chuẩn đề cương ôn thi — đã bỏ Lập trình socket).
  */
 
 export const CH5_TOPICS = [
@@ -55,9 +55,10 @@ export const CH5_TOPICS = [
       "Mỗi khi bạn mở một trang Web có nhiều hình ảnh, trình duyệt phải mở kết nối TCP và trao đổi hàng loạt thông điệp <strong>HTTP</strong>. Việc hiểu sự khác nhau giữa <strong>Non-persistent và Persistent</strong>, vai trò của Cookie/Web Cache cùng các nhóm mã trạng thái <code>2xx–5xx</code> giúp bạn tính chính xác số RTT tải trang và giải thích cách Web hiện đại tối ưu tốc độ.",
     corePrinciples: [
       "Trình duyệt Web (Giáo trình MTA/Slide 13 Ch05) gồm 3 thành phần: Bộ điều khiển (Controller), Giao thức khách (Client Protocols — HTTP/FTP) và Bộ thông dịch (Interpreters — HTML/CSS/JS). Tài liệu Web chia 3 loại: Tĩnh (Static — lưu sẵn), Động (Dynamic — sinh tại Server khi có yêu cầu), Chủ động (Active — chạy mã tại Browser/Client).",
-      "HTTP là giao thức không trạng thái (Stateless) chạy trên TCP cổng 80 (HTTPS cổng 443). Phương thức <code>GET</code> lấy tài nguyên, <code>POST</code> gửi dữ liệu biểu mẫu lên máy chủ xử lý, <code>HEAD</code> chỉ lấy tiêu đề.",
-      "Kết nối HTTP/1.0 Non-persistent mở một kết nối TCP riêng cho mỗi đối tượng ($2\\text{ RTT}$ cho mỗi đối tượng nếu nối tiếp). Kết nối HTTP/1.1 Persistent (mặc định) dùng lại 1 kết nối TCP chung ($1\\text{ RTT}$ bắt tay + $1\\text{ RTT}$ lấy HTML + $1\\text{ RTT}$/đối tượng nếu không pipeline, hoặc gộp $1\\text{ RTT}$ chung nếu có pipeline). Lưu ý: mỗi đối tượng vẫn cần 1 Request và 1 Response (1 HTML + 4 ảnh = 5 cặp = 10 thông điệp!).",
-      "Nhóm mã trạng thái HTTP: <code>2xx</code> (Thành công — 200 OK), <code>3xx</code> (Chuyển hướng / Cache hợp lệ — 301, 304 Not Modified), <code>4xx</code> (Lỗi phía Client — 400, 403, 404 Not Found), <code>5xx</code> (Lỗi phía Server — 500, 503). Cookie giúp duy trì trạng thái phiên làm việc; Web Cache (Proxy) dùng <code>If-Modified-Since</code> để tiết kiệm băng thông.",
+      "HTTP là giao thức không trạng thái (Stateless) chạy trên TCP cổng 80 (HTTPS cổng 443). Các phương thức chính gồm: <code>GET</code> (lấy tài nguyên), <code>POST</code> (gửi dữ liệu biểu mẫu lên máy chủ xử lý), <code>HEAD</code> (chỉ lấy phần tiêu đề, không lấy body), <code>PUT</code> (tải/ghi đè tệp lên server) và <code>DELETE</code> (xóa tài nguyên).",
+      "Cơ chế <strong>Cookie</strong> trong HTTP (Slide 31–34 ch05.pptx) giúp duy trì trạng thái phiên làm việc/giỏ hàng gồm đúng 4 thành phần: (1) dòng header <code>Set-Cookie</code> trong thông điệp HTTP Response từ server, (2) dòng header <code>Cookie</code> trong các HTTP Request tiếp theo từ client, (3) tệp cookie được trình duyệt lưu giữ trên máy người dùng, và (4) cơ sở dữ liệu hậu trường ánh xạ mã cookie tại máy chủ Web.",
+      "Toàn trình khi nhập URL vào trình duyệt: (1) Trình duyệt tách tên miền và truy vấn <code>DNS</code> để lấy địa chỉ IP máy chủ Web → (2) Mở kết nối <code>TCP</code> bằng bắt tay 3 bước tới cổng 80 (HTTP) hoặc 443 (HTTPS) → (3) Gửi thông điệp <code>HTTP Request</code> (ví dụ <code>GET /index.html</code>) → (4) Nhận <code>HTTP Response</code> (<code>200 OK</code> kèm HTML/Cookie) và tiếp tục tải các đối tượng liên quan.",
+      "Kết nối HTTP/1.0 Non-persistent mở một kết nối TCP riêng cho mỗi đối tượng ($2\\text{ RTT}$/đối tượng nếu nối tiếp); HTTP/1.1 Persistent dùng lại 1 kết nối TCP chung ($1\\text{ RTT}$ bắt tay + $1\\text{ RTT}$ HTML + $1\\text{ RTT}$/ảnh nếu không pipeline). Nhóm mã trạng thái: <code>2xx</code> (thành công — 200 OK), <code>3xx</code> (chuyển hướng/cache — 301, 304), <code>4xx</code> (lỗi client — 404), <code>5xx</code> (lỗi server — 500).",
     ],
     quickFormulas:
       "<table><thead><tr><th>Chế độ HTTP (1 HTML + $k$ ảnh nhỏ, bỏ qua truyền tệp)</th><th>Tổng số RTT tối thiểu</th></tr></thead><tbody>" +
@@ -219,8 +220,8 @@ export const CH5_TOPICS = [
     contextIntro:
       "Thử tưởng tượng bạn phải tự gõ tay IP, Subnet Mask, Gateway và DNS mỗi khi bước vào quán cà phê hay lớp học mới — vừa chậm vừa dễ trùng IP. <strong>DHCP</strong> tự động hóa hoàn toàn việc đó chỉ trong vài mili-giây bằng chu trình <strong>DORA</strong> trên nền UDP Broadcast. Bài học giúp bạn nắm chắc cặp cổng <code>67/68</code>, 4 thông số cấp phát và khái niệm thời hạn thuê (Lease Time).",
     corePrinciples: [
-      "DHCP (Dynamic Host Configuration Protocol) chạy ở tầng Ứng dụng trên nền <strong>UDP (Server cổng 67, Client cổng 68)</strong>, giúp tự động cấp phát 4 thông số mạng thiết yếu: Địa chỉ IP, Mặt nạ mạng con (Subnet Mask), Cổng mặc định (Default Gateway) và Máy chủ DNS.",
-      "Chu trình cấp phát 4 bước <strong>DORA</strong> (Discover → Offer → Request → ACK) kèm thời hạn thuê địa chỉ (Lease Time) để thu hồi và tái sử dụng IP khi thiết bị rời mạng.",
+      "DHCPv4 (Dynamic Host Configuration Protocol) chạy ở tầng Ứng dụng trên nền <strong>UDP (Server cổng 67, Client cổng 68)</strong>, giúp tự động cấp phát 4 thông số mạng thiết yếu: Địa chỉ IP, Mặt nạ mạng con (Subnet Mask), Cổng mặc định (Default Gateway) và Máy chủ DNS.",
+      "Chu trình cấp phát 4 bước <strong>DORA</strong> (Client chưa có IP nên dùng nguồn <code>0.0.0.0</code>, đích quảng bá <code>255.255.255.255</code>): (1) <strong>Discover</strong> (Client tìm server), (2) <strong>Offer</strong> (Server đề nghị IP), (3) <strong>Request</strong> (Client xin nhận IP đã chọn), (4) <strong>ACK</strong> (Server xác nhận cấp phát kèm thời hạn thuê Lease Time).",
       "Nếu máy chủ DHCP nằm ở mạng con khác, Router biên đóng vai trò <strong>DHCP Relay Agent</strong> chuyển tiếp bản tin quảng bá Discover/Request thành gói Unicast gửi thẳng tới DHCP Server (vì mặc định Router chặn Broadcast).",
     ],
     quickFormulas:
@@ -286,50 +287,6 @@ export const CH5_TOPICS = [
         options: ["23 và 22", "22 và 23", "21 và 22", "25 và 23"],
         answerIndex: 1,
         explanation: "Bẫy Mục 3: SSH dùng cổng <code>22</code>, TELNET dùng cổng <code>23</code> (nhớ mẹo: S đứng trước T như 22 đứng trước 23).",
-      },
-    ],
-  },
-  {
-    topic: "Lập trình socket",
-    diagramKey: "socket_tcp_flow",
-    order: 8,
-    inheritsFrom: "Chặng 4: Socket TCP (4-tuple) và Socket UDP (2-tuple).",
-    contextIntro:
-      "Mọi giao thức tầng Ứng dụng (HTTP, DNS, SSH, chat...) khi biến thành mã nguồn chạy được đều phải đi qua giao diện <strong>Socket API</strong> do hệ điều hành cung cấp. Chuyên đề này đặt hai luồng gọi hàm <strong>TCP Server/Client</strong> và <strong>UDP Server/Client</strong> cạnh nhau để bạn nhớ ngay hàm nào chỉ thuộc về TCP (<code>listen, accept</code>) và hàm nào dùng cho UDP (<code>recvfrom, sendto</code>).",
-    corePrinciples: [
-      "Socket là giao diện lập trình (API) giữa tầng Ứng dụng và tầng Giao vận do Hệ điều hành cung cấp.",
-      "Trình tự chuẩn của <strong>TCP Server</strong>: <code>socket(SOCK_STREAM)</code> → <code>bind()</code> (gắn IP/Port) → <code>listen()</code> (chờ kết nối) → <code>accept()</code> (chấp nhận và tạo <strong>socket kết nối mới riêng biệt</strong> cho từng client) → <code>recv()/send()</code> → <code>close()</code>. <strong>TCP Client</strong> chỉ cần <code>socket()</code> → <code>connect()</code> → <code>send()/recv()</code>.",
-      "<strong>UDP Server</strong> (<code>SOCK_DGRAM</code>) không gọi <code>listen()</code> hay <code>accept()</code>: chỉ cần <code>socket()</code> → <code>bind()</code> → dùng <code>recvfrom()</code> / <code>sendto()</code> kèm địa chỉ nguồn/đích trên từng gói tin độc lập.",
-    ],
-    quickFormulas:
-      "<p><strong>TCP Server:</strong> <code>socket() → bind() → listen() → accept() → recv/send() → close()</code></p>" +
-      "<p><strong>UDP Server:</strong> <code>socket() → bind() → recvfrom/sendto() → close()</code> (KHÔNG có <code>listen/accept/connect</code> bắt buộc).</p>",
-    examTraps: [
-      "Nhầm TCP Server chỉ dùng 1 socket duy nhất cho mọi client — socket ở <code>listen()</code> là Welcoming Socket, còn mỗi lệnh <code>accept()</code> trả về một Connection Socket riêng.",
-      "Nhầm UDP Server phải gọi <code>listen()</code> và <code>accept()</code> giống TCP Server — UDP không hướng kết nối nên chỉ cần <code>socket() → bind() → recvfrom()/sendto()</code>.",
-    ],
-    quickChecks: [
-      {
-        question: "Theo Mục 2, trình tự gọi hàm chuẩn để khởi tạo và đón kết nối của một <strong>TCP Server</strong> là gì?",
-        options: [
-          "<code>socket() → bind() → listen() → accept()</code>",
-          "<code>socket() → connect() → listen() → bind()</code>",
-          "<code>bind() → accept() → socket() → recvfrom()</code>",
-          "<code>socket() → bind() → sendto() → close()</code>",
-        ],
-        answerIndex: 0,
-        explanation: "TCP Server luôn theo thứ tự <code>socket() → bind() → listen() → accept()</code> để mở cổng và nhận kết nối.",
-      },
-      {
-        question: "Khác với TCP Server, <strong>UDP Server</strong> (<code>SOCK_DGRAM</code>) KHÔNG cần gọi cặp hàm nào?",
-        options: [
-          "<code>socket()</code> và <code>bind()</code>",
-          "<code>listen()</code> và <code>accept()</code>",
-          "<code>recvfrom()</code> và <code>sendto()</code>",
-          "<code>close()</code>",
-        ],
-        answerIndex: 1,
-        explanation: "UDP không hướng kết nối nên không có bước lắng nghe/chấp nhận kết nối (<code>listen()</code>, <code>accept()</code>).",
       },
     ],
   },

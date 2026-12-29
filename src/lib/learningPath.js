@@ -302,7 +302,90 @@ export function buildStudySessionQuestions({
 }
 
 /**
- * Tính toán tiến độ chi tiết của Lộ trình Học Cuốn Chiếu 7 Chặng và 52 Chuyên đề,
+ * Xây dựng đề Thi thử cân bằng đều giữa các chương theo đúng cơ cấu đề thi chính thức của giảng viên
+ * (mặc định 40 câu dàn đều cho 5 chương = 8 câu/chương, chỉ lấy nguồn đề cương chính thức tier1..tier3).
+ * @param {Object} params Cấu hình bốc đề thi thử.
+ * @returns {Array} Danh sách câu hỏi đã được chia đều theo chương và xáo trộn thứ tự.
+ */
+export function buildBalancedExamQuestions({
+  rawQuestions = [],
+  curriculum = [],
+  selectedChapters = [],
+  questionCount = 40,
+  questionStatsMap = {},
+  rng = Math.random,
+}) {
+  if (!Array.isArray(rawQuestions) || rawQuestions.length === 0 || questionCount <= 0) {
+    return [];
+  }
+
+  // Chỉ sử dụng câu hỏi thuộc đề cương chính thức (loại bỏ hoàn toàn lớp 4 mở rộng / ngoài phạm vi)
+  const corePool = rawQuestions.filter((q) => (q.source_tier || "tier1") !== "tier4");
+  const validChapters = Array.isArray(curriculum) ? curriculum.map((st) => st.chapter) : [];
+  const targetChapters =
+    Array.isArray(selectedChapters) && selectedChapters.length > 0
+      ? selectedChapters.filter((ch) => validChapters.length === 0 || validChapters.includes(ch))
+      : validChapters.length > 0
+      ? validChapters
+      : [...new Set(corePool.map((q) => (q.chapter || "").trim()).filter(Boolean))];
+
+  if (targetChapters.length === 0) {
+    return shuffleList(corePool, rng).slice(0, questionCount);
+  }
+
+  const totalTarget = Math.min(questionCount, corePool.filter((q) => targetChapters.includes(q.chapter)).length);
+  if (totalTarget <= 0) return [];
+
+  // Chia chỉ tiêu đều cho từng chương (phần dư phân ngẫu nhiên cho các chương khác nhau)
+  const baseQuota = Math.floor(totalTarget / targetChapters.length);
+  const remainder = totalTarget % targetChapters.length;
+  const shuffledChapters = shuffleList(targetChapters, rng);
+  const quotaMap = new Map();
+  shuffledChapters.forEach((ch, idx) => {
+    quotaMap.set(ch, baseQuota + (idx < remainder ? 1 : 0));
+  });
+
+  const chosen = [];
+  const chosenIds = new Set();
+  const leftoverByChapter = [];
+
+  for (const ch of targetChapters) {
+    const chQuestions = corePool.filter((q) => q.chapter === ch);
+    // Ưu tiên câu ít gặp hơn trong từng chương nhưng vẫn xáo trộn trong cùng mức countMeet
+    const ranked = chQuestions
+      .map((q) => ({ q, meet: getQuestionStat(q, questionStatsMap).countMeet, r: rng() }))
+      .sort((a, b) => a.meet - b.meet || a.r - b.r)
+      .map((item) => item.q);
+
+    const quota = quotaMap.get(ch) || 0;
+    const picked = ranked.slice(0, quota);
+    picked.forEach((q) => {
+      chosen.push(q);
+      chosenIds.add(q.id);
+    });
+    if (ranked.length > quota) {
+      leftoverByChapter.push(...ranked.slice(quota));
+    }
+  }
+
+  // Bù câu nếu bất kỳ chương nào không đủ số lượng theo quota
+  if (chosen.length < totalTarget && leftoverByChapter.length > 0) {
+    const fillRanked = shuffleList(
+      leftoverByChapter.filter((q) => !chosenIds.has(q.id)),
+      rng
+    );
+    for (const q of fillRanked) {
+      if (chosen.length >= totalTarget) break;
+      chosen.push(q);
+      chosenIds.add(q.id);
+    }
+  }
+
+  return shuffleList(chosen, rng);
+}
+
+/**
+ * Tính toán tiến độ chi tiết của Lộ trình Học Cuốn Chiếu các Chương và Chuyên đề,
  * đồng thời trả về gợi ý bước học tiếp theo tối ưu nhất cho học viên.
  * @param {Object} params Dữ liệu câu hỏi, thống kê và bản đồ lý thuyết đã đọc.
  * @returns {{stages: Array, overallTheoryPct: number, overallMasteryPct: number, recommendedStep: Object|null}}

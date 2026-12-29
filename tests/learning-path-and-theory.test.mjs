@@ -12,6 +12,7 @@ import {
   DIAGRAM_KEY_SET,
 } from "../src/data/mmt-curriculum/diagrams/diagramKeys.js";
 import {
+  buildBalancedExamQuestions,
   buildStudySessionQuestions,
   computeRoadmapProgress,
   filterQuestionsByCriteria,
@@ -19,8 +20,8 @@ import {
   sortQuestionsProgressively,
 } from "../src/lib/learningPath.js";
 
-test("MMT curriculum covers all 7 chapters and 52 topics with complete theory & balanced KaTeX", () => {
-  assert.equal(MMT_CURRICULUM.length, 7);
+test("MMT curriculum covers exact 5 chapters and 35 topics matching teacher outline with balanced KaTeX", () => {
+  assert.equal(MMT_CURRICULUM.length, 5);
   assert.equal(getCurriculumForSubject("Mạng Máy tính"), MMT_CURRICULUM);
   assert.equal(getCurriculumForSubject("Kiểm tra chính trị 2026"), null);
 
@@ -61,13 +62,13 @@ test("MMT curriculum covers all 7 chapters and 52 topics with complete theory & 
     }
   }
 
-  assert.equal(topicCount, 52);
+  assert.equal(topicCount, 35);
   const sample = getTopicTheory(
     MMT_CURRICULUM,
     "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
-    "CIDR, chia mạng con & VLSM"
+    "Bảo mật tầng mạng (IPsec)"
   );
-  assert.ok(sample && sample.stage.stage === 3);
+  assert.ok(sample && sample.stage.stage === 4);
 });
 
 test("filterQuestionsByCriteria supports 5-level sourceFilter, selectedTopics and difficultyFilter", () => {
@@ -92,13 +93,13 @@ test("filterQuestionsByCriteria supports 5-level sourceFilter, selectedTopics an
   );
 });
 
-test("sortQuestionsProgressively orders by stage -> topic -> tier -> difficulty -> q_type", () => {
+test("sortQuestionsProgressively orders by top-down stage (Ch1 -> App -> Trans -> Net -> Link) -> topic -> tier -> difficulty", () => {
   const ch1 = MMT_CURRICULUM[0].chapter;
-  const ch3 = MMT_CURRICULUM[2].chapter;
+  const chNet = MMT_CURRICULUM[3].chapter;
   const unsorted = [
-    { id: "q4", chapter: ch3, topic: "CIDR, chia mạng con & VLSM", source_tier: "tier3", difficulty: "hard", q_type: "calculation" },
+    { id: "q4", chapter: chNet, topic: "CIDR, chia mạng con & VLSM", source_tier: "tier3", difficulty: "hard", q_type: "calculation" },
     { id: "q2", chapter: ch1, topic: "Giao thức và chuẩn hóa", source_tier: "tier1", difficulty: "medium", q_type: "theory" },
-    { id: "q3", chapter: ch3, topic: "Địa chỉ IPv4 & phân lớp", source_tier: "tier1", difficulty: "easy", q_type: "theory" },
+    { id: "q3", chapter: chNet, topic: "Địa chỉ IPv4 & phân lớp", source_tier: "tier1", difficulty: "easy", q_type: "theory" },
     { id: "q1", chapter: ch1, topic: "Giao thức và chuẩn hóa", source_tier: "tier1", difficulty: "easy", q_type: "theory" },
   ];
 
@@ -108,7 +109,7 @@ test("sortQuestionsProgressively orders by stage -> topic -> tier -> difficulty 
 
 test("buildStudySessionQuestions mixes ~20% cumulative prerequisite review when studying Stage >= 2", () => {
   const ch1 = MMT_CURRICULUM[0].chapter;
-  const ch3 = MMT_CURRICULUM[2].chapter;
+  const chNet = MMT_CURRICULUM[3].chapter;
   const ch1Questions = Array.from({ length: 5 }, (_, i) => ({
     id: `c1-${i}`,
     chapter: ch1,
@@ -117,24 +118,24 @@ test("buildStudySessionQuestions mixes ~20% cumulative prerequisite review when 
     difficulty: "easy",
     q_type: "theory",
   }));
-  const ch3Questions = Array.from({ length: 12 }, (_, i) => ({
+  const chNetQuestions = Array.from({ length: 12 }, (_, i) => ({
     id: `c3-${i}`,
-    chapter: ch3,
+    chapter: chNet,
     topic: "CIDR, chia mạng con & VLSM",
     source_tier: "tier1",
     difficulty: i < 6 ? "easy" : "medium",
     q_type: "calculation",
   }));
-  const allQuestions = [...ch1Questions, ...ch3Questions];
+  const allQuestions = [...ch1Questions, ...chNetQuestions];
   const stats = {
-    "c1-0": { countMeet: 2, countCorrect: -2 }, // câu yếu nhất ở Chặng 1 phải được ưu tiên kéo vào ôn kế thừa
+    "c1-0": { countMeet: 2, countCorrect: -2 }, // câu yếu nhất ở Chương 1 phải được ưu tiên kéo vào ôn kế thừa
     "c1-1": { countMeet: 1, countCorrect: 0 },
   };
 
   const session = buildStudySessionQuestions({
-    filteredPool: ch3Questions,
+    filteredPool: chNetQuestions,
     allQuestions,
-    selectedChapters: [ch3],
+    selectedChapters: [chNet],
     practiceMode: "normal",
     orderMode: "progressive",
     cumulativeReview: true,
@@ -148,6 +149,44 @@ test("buildStudySessionQuestions mixes ~20% cumulative prerequisite review when 
   const reviewItems = session.filter((q) => q._isCumulativeReview);
   assert.equal(reviewItems.length, 2);
   assert.equal(reviewItems[0].id, "c1-0");
+});
+
+test("buildBalancedExamQuestions returns exact 40 questions evenly split (8 per chapter) excluding tier4", () => {
+  const bank = [];
+  for (const st of MMT_CURRICULUM) {
+    for (let i = 0; i < 12; i += 1) {
+      bank.push({
+        id: `${st.slug}-${i}`,
+        chapter: st.chapter,
+        topic: st.topics[0].topic,
+        source_tier: "tier1",
+        difficulty: "medium",
+        q_type: "theory",
+      });
+    }
+    bank.push({
+      id: `${st.slug}-t4`,
+      chapter: st.chapter,
+      topic: st.topics[0].topic,
+      source_tier: "tier4",
+      difficulty: "hard",
+      q_type: "theory",
+    });
+  }
+
+  const exam = buildBalancedExamQuestions({
+    rawQuestions: bank,
+    curriculum: MMT_CURRICULUM,
+    questionCount: 40,
+    rng: () => 0.37,
+  });
+
+  assert.equal(exam.length, 40);
+  assert.equal(exam.some((q) => q.source_tier === "tier4"), false);
+  for (const st of MMT_CURRICULUM) {
+    const cnt = exam.filter((q) => q.chapter === st.chapter).length;
+    assert.equal(cnt, 8, `Chương ${st.shortTitle} phải có đúng 8 câu (nhận ${cnt})`);
+  }
 });
 
 test("computeRoadmapProgress tracks theory read & recommends next unmastered topic sequentially", () => {
@@ -168,14 +207,14 @@ test("computeRoadmapProgress tracks theory read & recommends next unmastered top
     curriculum: MMT_CURRICULUM,
   });
 
-  assert.equal(progress.stages.length, 7);
+  assert.equal(progress.stages.length, 5);
   assert.equal(progress.recommendedStep.chapter, ch1);
   assert.equal(progress.recommendedStep.topic, t2);
   assert.equal(progress.recommendedStep.isTheoryRead, false);
 });
 
-test("Toàn bộ 30 diagramKey và đường dẫn hình .webp trong 7 chương đều hợp lệ và tồn tại trên đĩa", () => {
-  assert.equal(DIAGRAM_KEYS.length, 30, "Phải có đủ 30 sơ đồ SVG kỹ thuật");
+test("Toàn bộ diagramKey và đường dẫn hình .webp đang dùng trong 5 chương đều hợp lệ và tồn tại trên đĩa", () => {
+  assert.equal(DIAGRAM_KEYS.length, 30, "Phải giữ đủ 30 định nghĩa SVG kỹ thuật");
 
   // Kiểm tra 30 khóa trong DIAGRAM_KEYS đều được khai báo trong các tệp diagrams/*.jsx
   const diagramsDir = path.resolve(process.cwd(), "src/data/mmt-curriculum/diagrams");
@@ -192,7 +231,6 @@ test("Toàn bộ 30 diagramKey và đường dẫn hình .webp trong 7 chương 
 
   let topicsWithVisuals = 0;
   let totalImagesChecked = 0;
-  const usedDiagramKeys = new Set();
 
   for (const stage of MMT_CURRICULUM) {
     for (const t of stage.topics) {
@@ -203,7 +241,6 @@ test("Toàn bộ 30 diagramKey và đường dẫn hình .webp trong 7 chương 
           DIAGRAM_KEY_SET.has(t.diagramKey),
           `diagramKey "${t.diagramKey}" tại chuyên đề "${t.topic}" không có trong DIAGRAM_KEYS`
         );
-        usedDiagramKeys.add(t.diagramKey);
       }
       if (Array.isArray(t.images) && t.images.length > 0) {
         hasVisual = true;
@@ -218,7 +255,6 @@ test("Toàn bộ 30 diagramKey và đường dẫn hình .webp trong 7 chương 
     }
   }
 
-  assert.ok(topicsWithVisuals >= 40, `Số chuyên đề có minh họa trực quan quá ít (${topicsWithVisuals})`);
-  assert.ok(totalImagesChecked >= 14, `Chưa tận dụng đủ hình minh họa .webp (${totalImagesChecked})`);
-  assert.equal(usedDiagramKeys.size, DIAGRAM_KEYS.length, "Có sơ đồ SVG được tạo nhưng chưa gắn vào chuyên đề nào");
+  assert.ok(topicsWithVisuals >= 28, `Số chuyên đề có minh họa trực quan quá ít (${topicsWithVisuals})`);
+  assert.ok(totalImagesChecked >= 9, `Chưa tận dụng đủ hình minh họa .webp (${totalImagesChecked})`);
 });

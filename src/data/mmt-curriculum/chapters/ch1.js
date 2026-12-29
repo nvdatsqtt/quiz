@@ -1,6 +1,6 @@
 /**
- * Nội dung Nền tảng Lý thuyết & Công thức Giải nhanh — Chặng 1 (10 chuyên đề).
- * Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng.
+ * Nội dung Nền tảng Lý thuyết & Công thức Giải nhanh — Chương 1 (8 chuyên đề).
+ * Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng (chuẩn đề cương ôn thi).
  */
 
 export const CH1_TOPICS = [
@@ -60,17 +60,23 @@ export const CH1_TOPICS = [
     contextIntro:
       "Không phải mọi hệ thống mạng đều được thiết kế giống nhau: kết nối tai nghe cách 2 mét khác hoàn toàn với mạng trục liên tỉnh hay mạng văn phòng 50 máy. Chuyên đề này giúp bạn phân loại mạng theo <strong>phạm vi địa lý</strong> và lựa chọn <strong>hình thái kết nối (topology)</strong> cân bằng giữa chi phí dây dẫn và độ dự phòng. Nắm chắc bài học sẽ giúp bạn tính nhanh số liên kết Full Mesh và nhận diện điểm lỗi đơn của từng sơ đồ.",
     corePrinciples: [
-      "Phân loại theo phạm vi địa lý: PAN (cá nhân vài mét — Bluetooth/đồng hồ thông minh), LAN (cục bộ tòa nhà/cơ quan), MAN (đô thị thành phố), WAN (diện rộng liên tỉnh/quốc gia).",
-      "Topology vật lý cốt lõi: Bus (1 cáp trục chung, đứt cáp trục là sập toàn mạng), Ring (vòng khép kín), Star (mọi máy nối vào hub/switch trung tâm — dễ quản trị nhưng trung tâm là điểm lỗi đơn), Tree (phân cấp nhiều tầng phù hợp tổ chức lớn), Mesh (nối đa đường — độ dự phòng cao nhất, dùng cho mạng xương sống).",
+      "Phân loại theo phạm vi địa lý: PAN (Personal Area Network — mạng cá nhân vài mét như Bluetooth/đồng hồ thông minh), LAN (cục bộ tòa nhà/cơ quan), MAN (đô thị thành phố), WAN (diện rộng liên tỉnh/quốc gia).",
+      "Hệ thống phân tán (Distributed System) là tập hợp nhiều máy tính độc lập phối hợp qua mạng nhưng hiển thị trước người dùng như một hệ thống thống nhất, giúp chia sẻ tài nguyên và tăng độ chịu lỗi. Mạng doanh nghiệp (Enterprise Network) kết nối nội bộ các phòng ban/chi nhánh (Intranet/Extranet) và thường dùng VPN (Virtual Private Network) để tạo đường hầm riêng an toàn qua hạ tầng Internet công cộng.",
+      "5 topology vật lý cốt lõi: Bus (1 cáp trục chung, rẻ nhưng đứt cáp trục là sập toàn mạng), Ring (vòng khép kín, truyền tuần tự qua từng nút), Star (mọi máy nối vào hub/switch trung tâm — dễ quản trị và cô lập lỗi từng nhánh nhưng thiết bị trung tâm là điểm lỗi đơn), Mesh (nối đa đường — độ dự phòng cao nhất, chi phí cáp rất lớn), và Hybrid (cấu trúc lai ghép hai hay nhiều topo cơ bản, rất linh hoạt cho doanh nghiệp nhiều phòng ban nhưng chi phí và quản trị phức tạp).",
       "Trong mạng LAN, Segment là một phân đoạn mạng dùng chung môi trường/miền cục bộ, còn Backbone (mạng trục) là liên kết tốc độ cao nối nhiều segment/switch lại với nhau.",
     ],
     quickFormulas:
-      "<p><strong>Số liên kết song công trong Full Mesh có $N$ nút:</strong></p>" +
-      "$$E = \\frac{N(N - 1)}{2}$$" +
-      "<p>Ví dụ: $N = 6$ nút $\\Rightarrow E = \\frac{6 \\times 5}{2} = 15$ liên kết; mỗi nút cần $N - 1 = 5$ cổng I/O.</p>",
+      "<p><strong>Số liên kết song công trong Full Mesh có $N$ nút:</strong> $E = \\frac{N(N - 1)}{2}$ (mỗi nút cần $N - 1$ cổng I/O).</p>" +
+      "<table><thead><tr><th>Topology</th><th>Ưu điểm nổi bật</th><th>Nhược điểm / Điểm yếu</th><th>Chi phí &amp; Độ tin cậy</th></tr></thead><tbody>" +
+      "<tr><td><strong>Bus</strong></td><td>Ít cáp, dễ lắp đặt mạng nhỏ</td><td>Đứt cáp trục sập toàn mạng, khó dò lỗi</td><td>Thấp / Thấp</td></tr>" +
+      "<tr><td><strong>Ring</strong></td><td>Không va chạm kiểu Bus, truyền đều</td><td>Hỏng 1 nút/cáp có thể gián đoạn cả vòng</td><td>Thấp–TB / Trung bình</td></tr>" +
+      "<tr><td><strong>Star</strong></td><td>Dễ thêm/bớt máy, hỏng 1 dây không ảnh hưởng nút khác</td><td>Hỏng thiết bị trung tâm sập toàn mạng</td><td>Trung bình / Khá cao</td></tr>" +
+      "<tr><td><strong>Mesh</strong></td><td>Nhiều đường dự phòng, bảo mật &amp; chịu lỗi tốt nhất</td><td>Rất tốn cáp và cổng giao tiếp</td><td>Rất cao / Cao nhất</td></tr>" +
+      "<tr><td><strong>Hybrid</strong></td><td>Linh hoạt kết hợp ưu điểm nhiều topo theo từng phòng ban</td><td>Thiết kế, bảo trì và chi phí phức tạp</td><td>Cao / Cao</td></tr>" +
+      "</tbody></table>",
     examTraps: [
       "Quên chia 2 trong công thức Full Mesh (nhầm $N(N-1)$ với $N(N-1)/2$ khi đề nêu liên kết song công).",
-      "Nhầm lẫn điểm yếu của Bus (đứt cáp trục chung) với điểm yếu của Star (hỏng thiết bị trung tâm switch/hub).",
+      "Nhầm lẫn điểm yếu của Bus (đứt cáp trục chung), Star (hỏng thiết bị trung tâm switch/hub) và Hybrid (khó thiết kế/quản trị do ghép nhiều topo khác nhau).",
     ],
     quickChecks: [
       {
@@ -131,92 +137,46 @@ export const CH1_TOPICS = [
     ],
   },
   {
-    topic: "Môi trường và chế độ truyền dẫn",
-    diagramKey: "duplex_modes",
-    order: 4,
-    inheritsFrom: "Thành phần phần cứng truyền tin.",
-    contextIntro:
-      "Trước khi bàn đến các giao thức phức tạp ở tầng trên, dữ liệu vẫn phải được đưa qua cáp đồng, cáp quang hoặc sóng vô tuyến theo một chiều truyền xác định. Chuyên đề này làm rõ sự khác nhau giữa truyền <strong>một chiều, luân phiên hay đồng thời</strong> cùng ưu nhược điểm của từng loại cáp vật lý. Sau bài học, bạn sẽ chọn đúng chế độ truyền và môi trường dẫn phù hợp cho từng yêu cầu cự ly, tốc độ và chống nhiễu.",
-    corePrinciples: [
-      "Ba chế độ truyền theo chiều dữ liệu: Simplex (đơn công — chỉ 1 chiều cố định như TV/Radio), Half-Duplex (bán song công — truyền 2 chiều nhưng tại mỗi thời điểm chỉ 1 bên phát như bộ đàm, Hub Ethernet cũ), Full-Duplex (song công toàn phần — gửi và nhận đồng thời trên 2 kênh độc lập như Switch hiện đại, điện thoại).",
-      "Cáp quang (Fiber Optic) truyền bằng xung ánh sáng nên đạt tốc độ rất cao, cự ly hàng chục km và miễn nhiễm hoàn toàn với nhiễu điện từ (EMI).",
-      "Môi trường có hướng (Guided) gồm cáp xoắn đôi UTP/STP (phổ biến trong LAN, dễ thi công, cự ly thường $\\le 100\\text{ m}$), cáp đồng trục và cáp quang; môi trường không hướng (Unguided) là sóng vô tuyến Wi-Fi, vi ba, vệ tinh dễ bị suy hao và nhiễu hơn.",
-    ],
-    quickFormulas:
-      "<table><thead><tr><th>Chế độ</th><th>Chiều truyền</th><th>Đồng thời?</th><th>Ví dụ điển hình</th></tr></thead><tbody>" +
-      "<tr><td>Simplex</td><td>1 chiều</td><td>Không</td><td>Bàn phím, phát sóng truyền hình</td></tr>" +
-      "<tr><td>Half-Duplex</td><td>2 chiều</td><td>Không (luân phiên)</td><td>Bộ đàm, Ethernet dùng Hub</td></tr>" +
-      "<tr><td>Full-Duplex</td><td>2 chiều</td><td><strong>Có</strong></td><td>Switch Ethernet hiện đại, điện thoại</td></tr>" +
-      "</tbody></table>",
-    examTraps: [
-      "Nhầm Half-Duplex chỉ truyền được 1 chiều (thực tế truyền được cả 2 chiều nhưng không đồng thời).",
-      "Nhầm cáp xoắn đôi UTP chống nhiễu điện từ tốt như cáp quang — chỉ cáp quang truyền bằng ánh sáng mới miễn nhiễm hoàn toàn với EMI.",
-    ],
-    quickChecks: [
-      {
-        question: "Theo bảng Mục 2, sự khác biệt giữa Half-Duplex và Full-Duplex là gì?",
-        options: [
-          "Half-Duplex chỉ truyền 1 chiều; Full-Duplex truyền 2 chiều",
-          "Cả hai đều truyền 2 chiều, nhưng chỉ Full-Duplex truyền đồng thời cùng lúc",
-          "Half-Duplex nhanh gấp đôi Full-Duplex",
-          "Full-Duplex chỉ dùng cho cáp đồng trục",
-        ],
-        answerIndex: 1,
-        explanation: "Half-Duplex truyền 2 chiều luân phiên (như bộ đàm), còn Full-Duplex truyền và nhận đồng thời trên 2 kênh độc lập.",
-      },
-      {
-        question: "Loại cáp nào miễn nhiễm hoàn toàn với nhiễu điện từ (EMI) và truyền xa nhiều kilômét?",
-        options: ["Cáp xoắn đôi UTP", "Cáp đồng trục", "Cáp quang (Fiber Optic)", "Cáp nối tiếp RS-232"],
-        answerIndex: 2,
-        explanation: "Cáp quang truyền bằng xung ánh sáng nên không bị ảnh hưởng bởi nhiễu điện từ EMI và suy hao rất thấp.",
-      },
-    ],
-  },
-  {
     topic: "Kỹ thuật chuyển mạch",
     diagramKey: "switching_comparison",
-    order: 5,
+    order: 4,
     inheritsFrom: "Thành phần thiết bị mạng và đường truyền chia sẻ.",
     contextIntro:
-      "Hàng triệu người dùng Internet không thể mỗi người sở hữu một sợi cáp riêng tới máy chủ Google hay Facebook. <strong>Kỹ thuật chuyển mạch</strong> giải quyết bài toán dùng chung hạ tầng đường trục bằng cách quyết định dữ liệu sẽ chiếm trọn kênh (Circuit) hay chia thành gói nhỏ đi xen kẽ (Packet). Học xong bài này, bạn sẽ phân biệt rạch ròi Circuit Switching, Datagram (IP), Virtual Circuit và tế bào ATM.",
+      "Hàng triệu người dùng Internet không thể mỗi người sở hữu một sợi cáp riêng tới máy chủ dịch vụ. <strong>Kỹ thuật chuyển mạch</strong> quyết định dữ liệu chiếm trọn kênh (Circuit) hay chia thành gói nhỏ đi xen kẽ (Packet), đồng thời <strong>QoS (Quản lý chất lượng dịch vụ)</strong> bảo đảm ứng dụng thời gian thực chạy mượt. Học xong bài này, bạn sẽ giải thích được vì sao Internet chọn chuyển mạch gói và nắm chắc 4 thông số QoS.",
     corePrinciples: [
-      "Chuyển mạch kênh (Circuit Switching): Thiết lập kênh vật lý dành riêng trước khi truyền (3 pha: Thiết lập → Truyền → Giải phóng). Đảm bảo băng thông ổn định nhưng lãng phí nghiêm trọng với lưu lượng máy tính có tính đột biến (bursty).",
-      "Chuyển mạch thông báo (Message Switching): Nút trung gian lưu toàn bộ thông điệp lớn vào bộ nhớ rồi mới chuyển tiếp (store-and-forward toàn thông điệp) → độ trễ rất lớn và cần bộ đệm khổng lồ.",
-      "Chuyển mạch gói (Packet Switching): Chia dữ liệu thành các gói nhỏ, chia sẻ băng thông linh hoạt theo nhu cầu (thống kê ghép kênh). Chia làm 2 kiểu: Datagram (không kết nối, mỗi gói định tuyến độc lập như mạng IP, có thể đến sai thứ tự/gây jitter) và Mạch ảo Virtual Circuit (thiết lập đường logic gắn nhãn VCI trước, mọi gói đi theo đúng một tuyến cố định).",
-      "Chuyển mạch tế bào ATM dùng các tế bào (cell) kích thước cố định 53 byte (5 byte header + 48 byte payload) để chuyển mạch phần cứng cực nhanh và ổn định độ trễ. Cơ chế 'nỗ lực tối đa' (best-effort) của IP nghĩa là mạng cố gắng chuyển gói nhưng không cam kết băng thông, thứ tự hay chống mất gói.",
+      "Chuyển mạch kênh (Circuit Switching): Thiết lập kênh vật lý dành riêng trước khi truyền (3 pha: Thiết lập → Truyền → Giải phóng). Đảm bảo băng thông và độ trễ ổn định nhưng lãng phí nghiêm trọng với lưu lượng máy tính có tính đột biến (bursty).",
+      "Chuyển mạch gói (Packet Switching): Chia dữ liệu thành các gói nhỏ, chia sẻ băng thông linh hoạt theo nhu cầu (ghép kênh thống kê). Internet chọn chuyển mạch gói (kiểu Datagram không kết nối) thay vì chuyển mạch kênh vì tận dụng đường truyền cao hơn nhiều cho lưu lượng bursty, phục vụ được nhiều người dùng đồng thời và tự động định tuyến vòng qua liên kết hỏng.",
+      "Phân biệt 2 kiểu chuyển mạch gói: Datagram (mỗi gói định tuyến độc lập như mạng IP, có thể đến sai thứ tự/gây jitter) và Mạch ảo Virtual Circuit (thiết lập đường logic gắn nhãn VCI trước, mọi gói đi theo đúng một tuyến cố định). Cơ chế nỗ lực tối đa (best-effort) của IP nghĩa là mạng cố gắng chuyển gói nhưng không cam kết băng thông, thứ tự hay chống mất gói.",
+      "Quản lý chất lượng dịch vụ (QoS — Quality of Service): Tập cơ chế đo lường và đảm bảo hiệu năng cho từng loại lưu lượng (đặc biệt VoIP, hội nghị truyền hình). 4 tham số QoS cốt lõi gồm: Băng thông (Bandwidth/Throughput), Độ trễ (Delay), Biến thiên độ trễ (Jitter) và Tỉ lệ mất gói (Packet Loss). Các kỹ thuật đảm bảo QoS gồm lập lịch hàng đợi ưu tiên (Priority Queuing), định hình lưu lượng (Traffic Shaping) và phân lớp ưu tiên (DiffServ).",
     ],
     quickFormulas:
       "<table><thead><tr><th>Tiêu chí</th><th>Chuyển mạch kênh</th><th>Gói Datagram (IP)</th><th>Gói Mạch ảo (VC)</th></tr></thead><tbody>" +
       "<tr><td>Pha thiết lập tuyến</td><td>Bắt buộc trước khi gửi</td><td>Không cần</td><td>Bắt buộc (gán nhãn VCI)</td></tr>" +
       "<tr><td>Dành riêng băng thông</td><td>Có (cố định)</td><td>Không (chia sẻ động)</td><td>Tùy chọn (thường chia sẻ)</td></tr>" +
       "<tr><td>Thứ tự gói đến đích</td><td>Luôn đúng thứ tự</td><td>Có thể sai thứ tự</td><td>Giữ đúng thứ tự</td></tr>" +
-      "</tbody></table>",
+      "</tbody></table>" +
+      "<p><strong>4 chỉ số QoS cốt lõi:</strong> <code>Bandwidth</code> · <code>Delay</code> (trễ) · <code>Jitter</code> (biến thiên trễ) · <code>Packet Loss</code> (tỉ lệ mất gói).</p>",
     examTraps: [
       "Nhầm mạng IP dùng chuyển mạch mạch ảo (IP dùng Datagram không kết nối).",
-      "Nhầm best-effort là 'chỉ gửi 1 lần rồi bỏ cuộc mọi tầng' — thực chất đó là cam kết ở tầng Mạng IP, còn độ tin cậy do tầng Giao vận TCP đảm nhiệm.",
+      "Nhầm Jitter là độ trễ trung bình — Jitter là <strong>độ biến thiên (dao động) của độ trễ</strong> giữa các gói liên tiếp, ảnh hưởng nặng nhất tới âm thanh/video thời gian thực.",
     ],
     quickChecks: [
       {
-        question: "Mạng IP của Internet chuyển tiếp gói tin theo cơ chế nào ở bảng Mục 2?",
+        question: "Lý do cốt lõi nào khiến mạng Internet chọn chuyển mạch gói thay vì chuyển mạch kênh?",
         options: [
-          "Chuyển mạch kênh (Circuit Switching)",
-          "Chuyển mạch gói Datagram (không kết nối)",
-          "Chuyển mạch gói Mạch ảo (Virtual Circuit)",
-          "Chuyển mạch thông báo (Message Switching)",
+          "Chuyển mạch gói luôn đảm bảo độ trễ cố định bằng 0 cho mọi gói tin",
+          "Chuyển mạch gói chia sẻ băng thông linh hoạt cho lưu lượng đột biến (bursty) và chịu lỗi tốt hơn",
+          "Chuyển mạch kênh không truyền được tín hiệu số",
+          "Chuyển mạch gói không cần địa chỉ đích trong tiêu đề",
         ],
         answerIndex: 1,
-        explanation: "Mạng IP dùng chuyển mạch gói Datagram: không cần pha thiết lập tuyến trước và mỗi gói được định tuyến độc lập.",
+        explanation: "Nhờ ghép kênh thống kê, chuyển mạch gói tận dụng đường truyền tốt hơn nhiều với lưu lượng bursty của máy tính và dễ định tuyến tránh liên kết đứt.",
       },
       {
-        question: "Kích thước cố định của một tế bào (cell) trong chuyển mạch ATM là bao nhiêu?",
-        options: [
-          "53 byte (5 byte header + 48 byte payload)",
-          "64 byte (18 byte header + 46 byte payload)",
-          "1500 byte (20 byte header + 1480 byte payload)",
-          "Thay đổi linh hoạt từ 20 đến 65535 byte",
-        ],
-        answerIndex: 0,
-        explanation: "Mục 1 nêu rõ: ATM dùng cell cố định 53 byte (5 byte header + 48 byte payload) để chuyển mạch phần cứng rất nhanh.",
+        question: "Trong QoS (Quản lý chất lượng dịch vụ), thông số đo sự dao động/không đều về thời gian đến giữa các gói tin liên tiếp gọi là gì?",
+        options: ["Bandwidth", "Jitter", "Throughput", "MTU"],
+        answerIndex: 1,
+        explanation: "Bốn chỉ số QoS gồm Bandwidth, Delay, Jitter (biến thiên độ trễ) và Packet Loss; VoIP và họp trực tuyến rất nhạy cảm với Jitter.",
       },
     ],
   },
@@ -224,7 +184,7 @@ export const CH1_TOPICS = [
     topic: "Kiến trúc phân tầng, OSI và TCP/IP",
     diagramKey: "osi_tcpip_mapping",
     images: [{"url":"/images/questions/mmt/tcpip_5_layer_protocols.webp","caption":"Sơ đồ 5 tầng TCP/IP cùng các giao thức đại diện từng tầng","placement":"question"}],
-    order: 6,
+    order: 5,
     inheritsFrom: "Giao thức mạng và nguyên lý chia để trị (modularization).",
     contextIntro:
       "Xây dựng toàn bộ hệ thống truyền tin từ tín hiệu điện đến ứng dụng Web trong một khối duy nhất sẽ cực kỳ rối và khó nâng cấp. <strong>Kiến trúc phân tầng</strong> chia nhỏ bài toán thành các tầng độc lập để có thể thay đổi Wi-Fi sang Ethernet mà không phải viết lại trình duyệt. Bài học này là 'bản đồ xương sống' của cả môn, giúp bạn ánh xạ chuẩn xác giữa mô hình OSI 7 tầng và TCP/IP 4–5 tầng.",
@@ -269,7 +229,7 @@ export const CH1_TOPICS = [
   {
     topic: "Đóng gói, PDU và địa chỉ",
     diagramKey: "encapsulation_addressing",
-    order: 7,
+    order: 6,
     inheritsFrom: "Kiến trúc phân tầng OSI và TCP/IP.",
     contextIntro:
       "Khi bạn gửi một yêu cầu Web, dữ liệu không bay đi 'trần trụi' mà giống như một bức thư được lồng qua nhiều phong bì: ứng dụng, cổng giao vận, địa chỉ IP và khung MAC. Chuyên đề này giúp bạn theo dõi chính xác <strong>đơn vị dữ liệu (PDU)</strong> đổi tên thế nào qua từng tầng và <strong>địa chỉ nào thay đổi, địa chỉ nào giữ nguyên</strong> khi đi qua Router. Đây là chìa khóa để đọc hiểu mọi dấu vết gói tin ở các chương sau.",
@@ -315,7 +275,7 @@ export const CH1_TOPICS = [
   {
     topic: "Hiệu năng, độ trễ và thông lượng",
     diagramKey: "nodal_delay_pipeline",
-    order: 8,
+    order: 7,
     inheritsFrom: "Kỹ thuật chuyển mạch gói và kích thước đơn vị dữ liệu.",
     contextIntro:
       "Vì sao đường truyền quảng cáo 100 Mbps nhưng xem video vẫn bị giật hoặc chơi game có ping cao? Câu trả lời nằm ở sự phân biệt giữa <strong>tốc độ đẩy bit ra dây ($d_{trans}$)</strong>, <strong>thời gian sóng/ánh sáng lan truyền ($d_{prop}$)</strong> và <strong>nút cổ chai băng thông</strong>. Nắm vững bài học này, bạn sẽ giải nhanh mọi bài toán tính độ trễ 1 gói, pipeline $N$ gói qua $M$ chặng và thông lượng đầu–cuối.",
@@ -355,81 +315,44 @@ export const CH1_TOPICS = [
   {
     topic: "Mô hình ứng dụng mạng",
     diagramKey: "client_server_vs_p2p",
-    order: 9,
+    order: 8,
     inheritsFrom: "Khái niệm tiến trình mạng và kiến trúc đầu cuối.",
     contextIntro:
-      "Trước khi lập trình hay triển khai một dịch vụ mạng, kiến trúc sư phải quyết định: dữ liệu nên đặt tập trung ở một máy chủ luôn trực hay chia đều cho mọi người dùng cùng gánh tải? Chuyên đề này đặt lên bàn cân hai mô hình cốt lõi là <strong>Client–Server</strong> và <strong>Peer-to-Peer (P2P)</strong> cùng cách tổ chức tìm kiếm bằng DHT. Học xong, bạn sẽ nhận diện đúng ưu nhược điểm và khả năng mở rộng của từng mô hình trong đề thi.",
+      "Hệ thống mạng hiện đại không chỉ dừng ở việc chọn mô hình <strong>Tập trung (Centralized / Client–Server)</strong> hay <strong>Ngang hàng (Peer-to-Peer / P2P)</strong>, mà còn tách biệt điều khiển qua phần mềm (<strong>SDN</strong>) và cung cấp hạ tầng theo dịch vụ đám mây (<strong>IaaS, PaaS, SaaS, NaaS</strong>). Chuyên đề này giúp bạn phân biệt chính xác từng kiến trúc và tầng trách nhiệm dịch vụ.",
     corePrinciples: [
-      "Mô hình Khách–Chủ (Client–Server): Máy chủ (Server) luôn hoạt động với địa chỉ IP cố định, quản trị tập trung và bảo mật tốt cho tổ chức lớn; Máy khách (Client) chủ động khởi tạo yêu cầu. Thin Client phụ thuộc phần lớn xử lý vào máy chủ, còn Thick Client tự xử lý nhiều cục bộ.",
-      "Mô hình Ngang hàng (P2P — Peer-to-Peer): Các nút vừa là khách vừa là chủ, tự mở rộng năng lực khi số người dùng tăng (ví dụ BitTorrent), không cần máy chủ trung tâm chạy liên tục.",
-      "P2P không có cấu trúc (Unstructured P2P) liên kết ngẫu nhiên nên tìm kiếm tệp khó khăn, tốn lưu lượng quảng bá (flooding); P2P có cấu trúc (Structured P2P) tổ chức theo bảng băm phân tán (DHT) giúp định tuyến tìm kiếm nhanh và xác định.",
-      "So với kết xuất phía máy khách (CSR), kết xuất phía máy chủ (SSR) gửi sẵn HTML hoàn chỉnh giúp hiển thị nội dung ban đầu nhanh hơn và thân thiện hơn với máy tìm kiếm (SEO).",
+      "Mô hình Tập trung (Centralized / Client–Server): Máy chủ (Server) luôn hoạt động với địa chỉ IP cố định, quản trị tập trung và bảo mật tốt cho tổ chức lớn; Máy khách (Client) chủ động khởi tạo yêu cầu (Thin Client phụ thuộc xử lý vào server, Thick Client tự xử lý nhiều cục bộ).",
+      "Mô hình Ngang hàng (Peer-to-Peer / P2P): Các nút vừa đóng vai trò khách vừa đóng vai trò chủ, tự mở rộng năng lực khi số người dùng tăng, không cần máy chủ trung tâm chạy liên tục. Unstructured P2P tìm kiếm bằng flooding tốn băng thông; Structured P2P dùng bảng băm phân tán (DHT) định tuyến nhanh hơn.",
+      "Kiến trúc SDN (Software-Defined Networking): Tách biệt Mặt phẳng điều khiển (Control Plane — logic định tuyến/quản trị tập trung trên SDN Controller có thể lập trình) khỏi Mặt phẳng dữ liệu (Data Plane — các switch/router chỉ thực hiện chuyển tiếp gói tin nhanh theo bảng luật Flow Table do Controller nạp xuống).",
+      "4 mô hình dịch vụ đám mây và mạng: IaaS (Infrastructure as a Service — thuê máy ảo, lưu trữ, mạng cơ bản; người dùng tự quản lý OS và ứng dụng), PaaS (Platform as a Service — thuê nền tảng/môi trường phát triển & chạy ứng dụng), SaaS (Software as a Service — sử dụng phần mềm hoàn chỉnh qua trình duyệt như email/văn phòng), và NaaS (Network as a Service — thuê hạ tầng và chức năng mạng ảo như VPN, định tuyến, tường lửa, băng thông theo nhu cầu).",
     ],
     quickFormulas:
-      "<table><thead><tr><th>Tiêu chí</th><th>Client–Server</th><th>Peer-to-Peer (P2P)</th></tr></thead><tbody>" +
-      "<tr><td>Máy chủ luôn trực</td><td>Bắt buộc (IP tĩnh)</td><td>Không bắt buộc</td></tr>" +
-      "<tr><td>Khả năng tự mở rộng</td><td>Bị nghẽn tại Server khi quá tải</td><td>Cao (mỗi peer vừa tải vừa chia sẻ)</td></tr>" +
-      "<tr><td>Quản trị &amp; bảo mật</td><td>Tập trung, dễ kiểm soát</td><td>Phân tán, khó kiểm soát</td></tr>" +
+      "<table><thead><tr><th>Mô hình dịch vụ</th><th>Nhà cung cấp quản lý</th><th>Người dùng quản lý</th><th>Ví dụ điển hình</th></tr></thead><tbody>" +
+      "<tr><td><strong>IaaS</strong></td><td>Phần cứng vật lý, ảo hóa</td><td>Hệ điều hành, runtime, ứng dụng, dữ liệu</td><td>AWS EC2, máy chủ ảo VPS</td></tr>" +
+      "<tr><td><strong>PaaS</strong></td><td>Hạ tầng + OS + runtime</td><td>Mã nguồn ứng dụng và dữ liệu</td><td>Google App Engine, Vercel</td></tr>" +
+      "<tr><td><strong>SaaS</strong></td><td>Toàn bộ từ hạ tầng tới ứng dụng</td><td>Chỉ cấu hình &amp; dữ liệu người dùng</td><td>Google Workspace, Gmail</td></tr>" +
+      "<tr><td><strong>NaaS</strong></td><td>Hạ tầng truyền dẫn &amp; mạng ảo hóa</td><td>Chính sách kết nối / lưu lượng thuê</td><td>VPN theo yêu cầu, SD-WAN</td></tr>" +
       "</tbody></table>",
     examTraps: [
-      "Nhầm máy khách luôn phải có IP tĩnh (chỉ máy chủ mới cần IP cố định/tên miền ổn định).",
-      "Nhầm P2P không cấu trúc tìm kiếm nhanh hơn P2P có cấu trúc — thực tế P2P không cấu trúc phải flooding tốn băng thông, còn P2P có cấu trúc dùng bảng băm phân tán (DHT).",
+      "Nhầm SDN gộp chung cả điều khiển và chuyển tiếp trên từng router — cốt lõi của SDN là <strong>tách Control Plane tập trung lên Controller</strong> khỏi Data Plane chuyển tiếp gói.",
+      "Nhầm IaaS (thuê máy ảo/lưu trữ) với PaaS (thuê nền tảng triển khai app) hoặc NaaS (thuê kết nối/chức năng mạng ảo hóa như VPN, băng thông theo yêu cầu).",
     ],
     quickChecks: [
       {
-        question: "Theo bảng so sánh Mục 2, ưu điểm nổi bật nhất của P2P so với Client–Server khi số người tải tăng đột biến là gì?",
+        question: "Nguyên lý cốt lõi nhất của kiến trúc mạng điều khiển bằng phần mềm SDN (Software-Defined Networking) là gì?",
         options: [
-          "Quản trị và bảo mật tập trung dễ dàng hơn",
-          "Khả năng tự mở rộng cao vì mỗi peer vừa tải vừa chia sẻ băng thông tải lên",
-          "Không cần kết nối Internet vẫn truyền được dữ liệu",
-          "Mọi peer đều bắt buộc có địa chỉ IP tĩnh cố định",
-        ],
-        answerIndex: 1,
-        explanation: "Trong P2P mỗi nút mới vừa tiêu thụ vừa đóng góp băng thông tải lên, giúp hệ thống tự mở rộng thay vì nghẽn tại 1 máy chủ.",
-      },
-      {
-        question: "P2P có cấu trúc (Structured P2P) khắc phục nhược điểm tìm kiếm của P2P không cấu trúc bằng kỹ thuật nào?",
-        options: [
-          "Bảng băm phân tán (DHT)",
-          "Phát tràn gói tin (Flooding) toàn mạng",
-          "Chuyển sang dùng máy chủ trung tâm duy nhất",
-          "Tắt chế độ định tuyến IP",
+          "Tách mặt phẳng điều khiển (Control Plane) tập trung lên Controller khỏi mặt phẳng dữ liệu (Data Plane)",
+          "Loại bỏ hoàn toàn mọi thiết bị chuyển mạch khỏi mạng",
+          "Bắt buộc mọi nút mạng chạy theo mô hình P2P không cấu trúc",
+          "Thay thế toàn bộ giao thức IP bằng địa chỉ MAC",
         ],
         answerIndex: 0,
-        explanation: "Mục 1 nêu rõ: Structured P2P tổ chức theo bảng băm phân tán (DHT) giúp định tuyến tìm kiếm nhanh và xác định.",
+        explanation: "SDN tách Control Plane tập trung (có thể lập trình) lên SDN Controller và để thiết bị mạng thực hiện Data Plane chuyển tiếp gói nhanh.",
       },
-    ],
-  },
-  {
-    topic: "Công cụ mô phỏng và phân tích gói tin",
-    images: [{"url":"/images/questions/mmt/wireshark_tcp_handshake_trace.webp","caption":"Mẫu dấu vết Wireshark bắt tay 3 bước TCP (SYN → SYN-ACK → ACK)","placement":"question"}],
-    order: 10,
-    inheritsFrom: "Đóng gói PDU qua các tầng OSI/TCP-IP.",
-    contextIntro:
-      "Học mạng mà chỉ nhìn sơ đồ trên giấy rất khó tin rằng gói tin thực sự được đóng gói nhiều tầng như lý thuyết. Chuyên đề này giới thiệu bộ công cụ 'kính hiển vi' và 'phòng thí nghiệm ảo' như <strong>Wireshark, lệnh ping, Packet Tracer và GNS3/Mininet</strong> để quan sát trực tiếp luồng dữ liệu. Nắm chắc bài học giúp bạn phân biệt đúng công cụ mô phỏng (Simulation) với giả lập (Emulation) và đọc nhanh 3 vùng của Wireshark.",
-    corePrinciples: [
-      "Wireshark là công cụ bắt và phân tích gói tin theo từng tầng giao thức, gồm 3 vùng hiển thị chính: (1) Packet List (danh sách gói theo thời gian), (2) Packet Details (cây phân tích tiêu đề các tầng từ Frame → IP → TCP/UDP → App), (3) Packet Bytes (dữ liệu thô dạng Hex và ASCII).",
-      "Lệnh <code>ping</code> dùng bản tin ICMP (Echo Request / Echo Reply) để kiểm tra khả năng tới được (reachability) và đo RTT tới máy đích.",
-      "Phân biệt Mô phỏng mạng (Network Simulation — dùng mô hình toán học/sự kiện rời rạc chạy trong thời gian ảo như NS-3, Packet Tracer) với Giả lập mạng (Network Emulation — chạy trực tiếp phần mềm/hệ điều hành/giao thức thật trong môi trường ảo hóa như GNS3, EVE-NG, Mininet).",
-    ],
-    quickFormulas:
-      "<p><strong>3 vùng Wireshark:</strong> <code>Packet List</code> (trên) → <code>Packet Details</code> (giữa, cấu trúc phân tầng) → <code>Packet Bytes</code> (dưới, Hex/ASCII).</p>",
-    examTraps: [
-      "Nhầm lệnh <code>ping</code> chạy trên TCP hoặc UDP — <code>ping</code> dùng trực tiếp giao thức <strong>ICMP</strong> ở Tầng Mạng.",
-      "Nhầm Cisco Packet Tracer (mô phỏng sự kiện rời rạc — Simulation) với GNS3/EVE-NG/Mininet (giả lập chạy hệ điều hành/giao thức thật — Emulation).",
-    ],
-    quickChecks: [
       {
-        question: "Lệnh <code>ping</code> sử dụng giao thức nào để kiểm tra khả năng tới được máy đích và đo RTT?",
-        options: ["TCP", "UDP", "ICMP", "HTTP"],
+        question: "Một doanh nghiệp thuê dịch vụ kết nối VPN site-to-site và băng thông mạng ảo hóa linh hoạt theo nhu cầu thay vì tự mua đường trục riêng. Đó là mô hình nào?",
+        options: ["SaaS", "PaaS", "NaaS (Network as a Service)", "IaaS"],
         answerIndex: 2,
-        explanation: "Mục 1 & Mục 3 nhấn mạnh: <code>ping</code> dùng trực tiếp cặp bản tin ICMP Echo Request / Echo Reply ở Tầng Mạng.",
-      },
-      {
-        question: "Trong 3 vùng hiển thị chính của Wireshark (Mục 2), vùng nào hiển thị cây phân tích tiêu đề từng tầng (Ethernet → IP → TCP/UDP)?",
-        options: ["Packet List", "Packet Details", "Packet Bytes", "Status Bar"],
-        answerIndex: 1,
-        explanation: "Packet List liệt kê danh sách gói, Packet Details mở cây tiêu đề từng tầng, còn Packet Bytes hiển thị Hex/ASCII thô.",
+        explanation: "NaaS cung cấp trực tiếp hạ tầng và dịch vụ mạng (kết nối ảo, VPN, SD-WAN, băng thông theo yêu cầu) dưới dạng dịch vụ.",
       },
     ],
   },
