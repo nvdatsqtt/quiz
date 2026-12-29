@@ -9,15 +9,22 @@
 
 import Image from 'next/image';
 import { useRouter } from "next/navigation";
+import { useLoading } from "@/context/LoadingContext";
 
 export default function SubjectCard({ subject }) {
   const router = useRouter();
+  const { showLoading } = useLoading();
   const totalQuestions = subject.questionCount ?? subject.questions?.length ?? 0;
   const chapterCount = Array.isArray(subject.chapters) ? subject.chapters.length : 0;
   const imageSrc = subject.image || '/images/quiz.png';
 
   // Xử lý sự kiện nhấp vào thẻ chủ đề
   const handleClick = () => {
+    showLoading(
+      "Đang mở môn học...",
+      `Đang tải ngân hàng câu hỏi ${subject.name}`,
+      { autoClearOnRouteChange: true }
+    );
     // Sử dụng encodeURIComponent để mã hóa tên chủ đề tiếng Việt có dấu khi truyền qua URL
     router.push(`/quiz/${encodeURIComponent(subject.name.toLowerCase())}`);
   };

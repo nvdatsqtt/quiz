@@ -14,6 +14,7 @@
 import { useEffect, useState, useRef, useCallback, useMemo, memo } from "react";
 import { usePoints } from "@/context/PointsContext";
 import { useAuth } from "@/context/AuthContext";
+import { useLoading } from "@/context/LoadingContext";
 import QuestionTimer from "@/components/QuestionTimer";
 import Results from "@/components/Results";
 import Login from "@/components/Login";
@@ -76,6 +77,9 @@ const Quiz = ({ params }) => {
   const { subject } = params;
   const { points, setPoints } = usePoints();
   const { user, loading: authLoading } = useAuth();
+  const { withLoading } = useLoading();
+  const [isSubmittingQuiz, setIsSubmittingQuiz] = useState(false);
+  const isSubmittingQuizRef = useRef(false);
 
   // State cấu hình (Setup Screen)
   const [isConfigured, setIsConfigured] = useState(false);
@@ -528,42 +532,66 @@ const Quiz = ({ params }) => {
   // --- Admin Handlers ---
   const handleDeleteQuestion = async (id) => {
     if (!window.confirm("Bạn có chắc chắn muốn xóa câu hỏi này không?")) return;
+    let errorMessage = "";
     try {
-      const res = await fetch(`/api/questions/${id}?role=Admin`, { method: "DELETE" });
-      if (res.ok) {
-        setQuestions((prev) => prev.filter((q) => q.id !== id));
-        setRawQuestions((prev) => prev.filter((q) => q.id !== id));
-      } else {
-        alert("Xóa thất bại!");
-      }
+      await withLoading(
+        async () => {
+          const res = await fetch(`/api/questions/${id}?role=Admin`, { method: "DELETE" });
+          if (res.ok) {
+            setQuestions((prev) => prev.filter((q) => q.id !== id));
+            setRawQuestions((prev) => prev.filter((q) => q.id !== id));
+          } else {
+            errorMessage = "Xóa thất bại!";
+          }
+        },
+        {
+          message: "Đang xóa câu hỏi...",
+          description: "Đang cập nhật ngân hàng câu hỏi trên máy chủ",
+        }
+      );
     } catch (e) {
       console.error(e);
-      alert("Lỗi khi xóa câu hỏi.");
+      errorMessage = "Lỗi khi xóa câu hỏi.";
+    }
+    if (errorMessage) {
+      alert(errorMessage);
     }
   };
 
   const handleSaveEdit = async () => {
     if (!editingQuestion) return;
+    let errorMessage = "";
     try {
-      const res = await fetch(`/api/questions/${editingQuestion.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role: "Admin", data: editingQuestion }),
-      });
-      if (res.ok) {
-        setQuestions((prev) =>
-          prev.map((q) => (q.id === editingQuestion.id ? { ...q, ...editingQuestion } : q))
-        );
-        setRawQuestions((prev) =>
-          prev.map((q) => (q.id === editingQuestion.id ? { ...q, ...editingQuestion } : q))
-        );
-        setEditingQuestion(null);
-      } else {
-        alert("Cập nhật thất bại!");
-      }
+      await withLoading(
+        async () => {
+          const res = await fetch(`/api/questions/${editingQuestion.id}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ role: "Admin", data: editingQuestion }),
+          });
+          if (res.ok) {
+            setQuestions((prev) =>
+              prev.map((q) => (q.id === editingQuestion.id ? { ...q, ...editingQuestion } : q))
+            );
+            setRawQuestions((prev) =>
+              prev.map((q) => (q.id === editingQuestion.id ? { ...q, ...editingQuestion } : q))
+            );
+            setEditingQuestion(null);
+          } else {
+            errorMessage = "Cập nhật thất bại!";
+          }
+        },
+        {
+          message: "Đang lưu chỉnh sửa câu hỏi...",
+          description: "Đang đồng bộ nội dung câu hỏi lên cơ sở dữ liệu",
+        }
+      );
     } catch (e) {
       console.error(e);
-      alert("Lỗi khi cập nhật câu hỏi.");
+      errorMessage = "Lỗi khi cập nhật câu hỏi.";
+    }
+    if (errorMessage) {
+      alert(errorMessage);
     }
   };
 
@@ -1102,47 +1130,64 @@ const Quiz = ({ params }) => {
     [questions]
   );
 
-  // Chấm điểm và nộp bài toàn bộ phiên Thi thử bấm giờ
+  // Chấm điểm và nộp bài toàn bộ phiên Thi thử bấm giờ (khóa chống nộp lặp)
   const submitExamSession = useCallback(async () => {
-    cancelAutoNext();
-    const {
-      correct: finalCorrect,
-      wrong: finalWrong,
-      unattempted: finalUnattempted,
-      score: finalScore,
-    } = computeSessionStats(quizProgress);
-    const elapsed = Math.max(1, examTotalDuration - examTimeLeft);
+    if (isSubmittingQuizRef.current) return;
+    isSubmittingQuizRef.current = true;
+    setIsSubmittingQuiz(true);
+    try {
+      cancelAutoNext();
+      const {
+        correct: finalCorrect,
+        wrong: finalWrong,
+        unattempted: finalUnattempted,
+        score: finalScore,
+      } = computeSessionStats(quizProgress);
+      const elapsed = Math.max(1, examTotalDuration - examTimeLeft);
 
-    setCorrectAnswers(finalCorrect);
-    setWrongAnswers(finalWrong);
-    setUnattemptedQuestions(finalUnattempted);
-    setPoints(finalScore);
-    setTotalTimeSpent(elapsed);
+      setCorrectAnswers(finalCorrect);
+      setWrongAnswers(finalWrong);
+      setUnattemptedQuestions(finalUnattempted);
+      setPoints(finalScore);
+      setTotalTimeSpent(elapsed);
 
-    const historyId = Date.now().toString();
-    await Promise.all([
-      saveResultToHistory(
-        finalUnattempted,
-        elapsed,
+      const historyId = Date.now().toString();
+      await withLoading(
+        () =>
+          Promise.all([
+            saveResultToHistory(
+              finalUnattempted,
+              elapsed,
+              {
+                correct: finalCorrect,
+                wrong: finalWrong,
+                score: finalScore,
+              },
+              null,
+              historyId
+            ),
+            saveQuestionStats(null, { sourceRef: `history:${historyId}`, sourceMode: "exam" }),
+          ]),
         {
-          correct: finalCorrect,
-          wrong: finalWrong,
-          score: finalScore,
-        },
-        null,
-        historyId
-      ),
-      saveQuestionStats(null, { sourceRef: `history:${historyId}`, sourceMode: "exam" }),
-    ]);
-    clearActiveSavedSession();
-    setShowResults(true);
-  }, [cancelAutoNext, questions, quizProgress, examTotalDuration, examTimeLeft, setPoints, saveResultToHistory, saveQuestionStats, clearActiveSavedSession]);
+          message: "Đang nộp bài thi...",
+          description: "Đang chấm điểm và lưu kết quả lên hệ thống",
+        }
+      );
+      clearActiveSavedSession();
+      setShowResults(true);
+    } finally {
+      isSubmittingQuizRef.current = false;
+      setIsSubmittingQuiz(false);
+    }
+  }, [cancelAutoNext, computeSessionStats, quizProgress, examTotalDuration, examTimeLeft, setPoints, withLoading, saveResultToHistory, saveQuestionStats, clearActiveSavedSession]);
 
   // Bộ đếm ngược thời gian khi ở chế độ Thi thử bấm giờ
   useEffect(() => {
     if (!isConfigured || showResults || studyMode !== "exam") return;
     if (examTimeLeft <= 0) {
-      submitExamSession();
+      if (!isSubmittingQuizRef.current) {
+        submitExamSession();
+      }
       return;
     }
     const timer = setInterval(() => {
@@ -1231,26 +1276,41 @@ const Quiz = ({ params }) => {
 
       setTimePerQuestion(0);
     } else {
-      // Đợi lưu lịch sử và thống kê hoàn thành đồng thời để tránh race condition khi component Results render HistorySection
-      const historyId = Date.now().toString();
-      await Promise.all([
-        saveResultToHistory(
-          stats.unattempted,
-          nextTimeSpent,
+      if (isSubmittingQuizRef.current) return;
+      isSubmittingQuizRef.current = true;
+      setIsSubmittingQuiz(true);
+      try {
+        // Đợi lưu lịch sử và thống kê hoàn thành đồng thời để tránh race condition khi component Results render HistorySection
+        const historyId = Date.now().toString();
+        await withLoading(
+          () =>
+            Promise.all([
+              saveResultToHistory(
+                stats.unattempted,
+                nextTimeSpent,
+                {
+                  correct: stats.correct,
+                  wrong: stats.wrong,
+                  score: stats.score,
+                },
+                nextProgress,
+                historyId
+              ),
+              saveQuestionStats(nextProgress, { sourceRef: `history:${historyId}`, sourceMode: studyMode || "practice" }),
+            ]),
           {
-            correct: stats.correct,
-            wrong: stats.wrong,
-            score: stats.score,
-          },
-          nextProgress,
-          historyId
-        ),
-        saveQuestionStats(nextProgress, { sourceRef: `history:${historyId}`, sourceMode: studyMode || "practice" }),
-      ]);
-      clearActiveSavedSession();
-      setShowResults(true);
+            message: "Đang nộp bài & tổng hợp kết quả...",
+            description: "Đang lưu lịch sử làm bài và cập nhật tiến độ",
+          }
+        );
+        clearActiveSavedSession();
+        setShowResults(true);
+      } finally {
+        isSubmittingQuizRef.current = false;
+        setIsSubmittingQuiz(false);
+      }
     }
-  }, [autoNextCountdown, cancelAutoNext, studyMode, totalTimeSpent, isAnswered, quizProgress, currentQuestionIndex, timePerQuestion, questions.length, computeSessionStats, setPoints, saveResultToHistory, saveQuestionStats, submitExamSession, clearActiveSavedSession]);
+  }, [autoNextCountdown, cancelAutoNext, studyMode, totalTimeSpent, isAnswered, quizProgress, currentQuestionIndex, timePerQuestion, questions.length, computeSessionStats, setPoints, withLoading, saveResultToHistory, saveQuestionStats, submitExamSession, clearActiveSavedSession]);
 
   // Luôn giữ tham chiếu tới phiên bản handleNext mới nhất cho timer Auto-Next
   handleNextRef.current = handleNext;
@@ -1346,58 +1406,66 @@ const Quiz = ({ params }) => {
     setAiGeneratingHint(true);
     setAiHintError("");
     try {
-      const res = await fetch("/api/ai/hint-v3", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          subject: decodeURIComponent(subject || ""),
-          question: currentQ.question_text || currentQ.question || "",
-          options: currentQ.options || [],
-          correctAnswer: currentQ.answer || "",
-          username: user?.username || "",
-        }),
-      });
-      if (!res.ok || !res.body) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.error || "Không thể gọi AI tạo gợi ý Hint v3.");
-      }
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let generatedHints = null;
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split(/\r?\n/);
-        buffer = lines.pop() || "";
-        for (const line of lines) {
-          const trimmed = line.trim();
-          if (!trimmed.startsWith("data:")) continue;
-          const raw = trimmed.slice(5).trim();
-          if (!raw) continue;
-          try {
-            const evt = JSON.parse(raw);
-            if (evt.type === "hints" && Array.isArray(evt.data?.optionHints)) {
-              generatedHints = evt.data.optionHints;
-            } else if (evt.type === "error") {
-              throw new Error(evt.message || "AI không thể tạo gợi ý Hint v3.");
-            }
-          } catch (innerErr) {
-            if (innerErr?.message && innerErr.message.includes("AI")) throw innerErr;
+      await withLoading(
+        async () => {
+          const res = await fetch("/api/ai/hint-v3", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              subject: decodeURIComponent(subject || ""),
+              question: currentQ.question_text || currentQ.question || "",
+              options: currentQ.options || [],
+              correctAnswer: currentQ.answer || "",
+              username: user?.username || "",
+            }),
+          });
+          if (!res.ok || !res.body) {
+            const errJson = await res.json().catch(() => ({}));
+            throw new Error(errJson.error || "Không thể gọi AI tạo gợi ý Hint v3.");
           }
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+          let generatedHints = null;
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split(/\r?\n/);
+            buffer = lines.pop() || "";
+            for (const line of lines) {
+              const trimmed = line.trim();
+              if (!trimmed.startsWith("data:")) continue;
+              const raw = trimmed.slice(5).trim();
+              if (!raw) continue;
+              try {
+                const evt = JSON.parse(raw);
+                if (evt.type === "hints" && Array.isArray(evt.data?.optionHints)) {
+                  generatedHints = evt.data.optionHints;
+                } else if (evt.type === "error") {
+                  throw new Error(evt.message || "AI không thể tạo gợi ý Hint v3.");
+                }
+              } catch (innerErr) {
+                if (innerErr?.message && innerErr.message.includes("AI")) throw innerErr;
+              }
+            }
+          }
+          if (!generatedHints) {
+            throw new Error("Không nhận được dữ liệu gợi ý từ AI.");
+          }
+          setHintInputs(generatedHints);
+        },
+        {
+          message: "AI đang biên soạn gợi ý...",
+          description: "Đang tạo giải thích chi tiết cho 4 phương án",
         }
-      }
-      if (!generatedHints) {
-        throw new Error("Không nhận được dữ liệu gợi ý từ AI.");
-      }
-      setHintInputs(generatedHints);
+      );
     } catch (err) {
       setAiHintError(err?.message || "Lỗi khi gọi AI tạo Hint v3.");
     } finally {
       setAiGeneratingHint(false);
     }
-  }, [questions, currentQuestionIndex, aiGeneratingHint, subject]);
+  }, [questions, currentQuestionIndex, aiGeneratingHint, subject, user?.username, withLoading]);
 
   // 3. Xử lý nộp gợi ý giải thích và highlight v3 tổng hợp
   const handleSubmitHint = useCallback(async () => {
@@ -1405,63 +1473,75 @@ const Quiz = ({ params }) => {
     if (!currentQ) return;
 
     setIsSubmittingHint(true);
+    let errorMessage = "";
 
     try {
-      // 1. Thu thập Highlight từ DOM các thẻ contentEditable
-      const questionEl = document.getElementById("question-text-content-edit");
-      const questionHighlight = questionEl ? questionEl.innerHTML.trim() : (currentQ.question || "");
+      await withLoading(
+        async () => {
+          // 1. Thu thập Highlight từ DOM các thẻ contentEditable
+          const questionEl = document.getElementById("question-text-content-edit");
+          const questionHighlight = questionEl ? questionEl.innerHTML.trim() : (currentQ.question || "");
 
-      const updatedOptions = currentQ.options.map((opt, index) => {
-        const optEl = document.getElementById(`option-text-edit-${index}`);
-        const optHighlight = optEl ? optEl.innerHTML.trim() : opt;
-        return {
-          text: optHighlight,
-          hint: (hintInputs[index] || "").trim()
-        };
-      });
+          const updatedOptions = currentQ.options.map((opt, index) => {
+            const optEl = document.getElementById(`option-text-edit-${index}`);
+            const optHighlight = optEl ? optEl.innerHTML.trim() : opt;
+            return {
+              text: optHighlight,
+              hint: (hintInputs[index] || "").trim()
+            };
+          });
 
-      // 2. Đóng gói JSON v3 chuẩn
-      const updatedHintObj = {
-        question_highlight: questionHighlight,
-        options: updatedOptions
-      };
-      const updatedHintString = JSON.stringify(updatedHintObj);
+          // 2. Đóng gói JSON v3 chuẩn
+          const updatedHintObj = {
+            question_highlight: questionHighlight,
+            options: updatedOptions
+          };
+          const updatedHintString = JSON.stringify(updatedHintObj);
 
-      // 3. Gọi API lưu trữ vào DB
-      const res = await fetch(`/api/questions/${currentQ.id}/hint`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          role: user?.isAdmin ? "Admin" : "User",
-          new_hint: updatedHintString,
-          username: user?.username || "Guest"
-        })
-      });
+          // 3. Gọi API lưu trữ vào DB
+          const res = await fetch(`/api/questions/${currentQ.id}/hint`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              role: user?.isAdmin ? "Admin" : "User",
+              new_hint: updatedHintString,
+              username: user?.username || "Guest"
+            })
+          });
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Gặp lỗi khi gửi gợi ý giải thích.");
-      }
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.error || "Gặp lỗi khi gửi gợi ý giải thích.");
+          }
 
-      // Admin hoặc người dùng đóng góp tự động phê duyệt -> cập nhật ngay React states
-      if (user?.isAdmin || !parseHint(currentQ.hint_text, currentQ).options.some(o => o.hint)) {
-        setQuestions(prev => prev.map((q, idx) => 
-          idx === currentQuestionIndex ? { ...q, hint_text: updatedHintString } : q
-        ));
-        setRawQuestions(prev => prev.map(q => 
-          q.id === currentQ.id ? { ...q, hint_text: updatedHintString } : q
-        ));
-      }
+          // Admin hoặc người dùng đóng góp tự động phê duyệt -> cập nhật ngay React states
+          if (user?.isAdmin || !parseHint(currentQ.hint_text, currentQ).options.some(o => o.hint)) {
+            setQuestions(prev => prev.map((q, idx) =>
+              idx === currentQuestionIndex ? { ...q, hint_text: updatedHintString } : q
+            ));
+            setRawQuestions(prev => prev.map(q =>
+              q.id === currentQ.id ? { ...q, hint_text: updatedHintString } : q
+            ));
+          }
 
-      // Tự động tắt chế độ chỉnh sửa gợi ý và quay trở lại màn hình câu hỏi ngay lập tức mà không hiển thị popup thông báo (giúp UX mượt mà hơn)
-      setIsEditingHint(false);
+          // Tự động tắt chế độ chỉnh sửa gợi ý và quay trở lại màn hình câu hỏi ngay lập tức mà không hiển thị popup thông báo (giúp UX mượt mà hơn)
+          setIsEditingHint(false);
+        },
+        {
+          message: "Đang lưu gợi ý & Highlight...",
+          description: "Đang cập nhật dữ liệu lên cơ sở dữ liệu",
+        }
+      );
     } catch (err) {
       console.error("Lỗi khi submit hint v3:", err);
-      alert(err.message || "Gặp lỗi mạng khi lưu gợi ý.");
+      errorMessage = err.message || "Gặp lỗi mạng khi lưu gợi ý.";
     } finally {
       setIsSubmittingHint(false);
     }
-  }, [questions, currentQuestionIndex, hintInputs, user]);
+    if (errorMessage) {
+      alert(errorMessage);
+    }
+  }, [questions, currentQuestionIndex, hintInputs, user, withLoading]);
 
 
   const handleForceFinish = async () => {
@@ -1474,34 +1554,49 @@ const Quiz = ({ params }) => {
       await submitExamSession();
       return;
     }
-    cancelAutoNext();
+    if (isSubmittingQuizRef.current) return;
+    isSubmittingQuizRef.current = true;
+    setIsSubmittingQuiz(true);
+    try {
+      cancelAutoNext();
 
-    const stats = computeSessionStats(quizProgress);
-    const finalTime = totalTimeSpent + (isAnswered ? 0 : timePerQuestion);
-    setCorrectAnswers(stats.correct);
-    setWrongAnswers(stats.wrong);
-    setUnattemptedQuestions(stats.unattempted);
-    setPoints(stats.score);
-    setTotalTimeSpent(finalTime);
-    
-    // Đợi lưu lịch sử và thống kê hoàn thành đồng thời để tránh race condition
-    const historyId = Date.now().toString();
-    await Promise.all([
-      saveResultToHistory(
-        stats.unattempted,
-        finalTime,
+      const stats = computeSessionStats(quizProgress);
+      const finalTime = totalTimeSpent + (isAnswered ? 0 : timePerQuestion);
+      setCorrectAnswers(stats.correct);
+      setWrongAnswers(stats.wrong);
+      setUnattemptedQuestions(stats.unattempted);
+      setPoints(stats.score);
+      setTotalTimeSpent(finalTime);
+
+      // Đợi lưu lịch sử và thống kê hoàn thành đồng thời để tránh race condition
+      const historyId = Date.now().toString();
+      await withLoading(
+        () =>
+          Promise.all([
+            saveResultToHistory(
+              stats.unattempted,
+              finalTime,
+              {
+                correct: stats.correct,
+                wrong: stats.wrong,
+                score: stats.score,
+              },
+              null,
+              historyId
+            ),
+            saveQuestionStats(null, { sourceRef: `history:${historyId}`, sourceMode: studyMode || "practice" }),
+          ]),
         {
-          correct: stats.correct,
-          wrong: stats.wrong,
-          score: stats.score,
-        },
-        null,
-        historyId
-      ),
-      saveQuestionStats(null, { sourceRef: `history:${historyId}`, sourceMode: studyMode || "practice" }),
-    ]);
-    clearActiveSavedSession();
-    setShowResults(true);
+          message: "Đang nộp bài & lưu kết quả...",
+          description: "Đang đồng bộ lịch sử làm bài và thống kê học tập",
+        }
+      );
+      clearActiveSavedSession();
+      setShowResults(true);
+    } finally {
+      isSubmittingQuizRef.current = false;
+      setIsSubmittingQuiz(false);
+    }
   };
 
   const handleRestartSetup = () => {
@@ -1552,8 +1647,8 @@ const Quiz = ({ params }) => {
     const handleKeyDown = (e) => {
       // Đóng thẻ biến thể AI mỗi khi chuyển sang câu hỏi khác
       setVariantPanelOpen(false);
-      // Khóa phím tắt hoàn toàn khi form sửa gợi ý đang hiển thị, chưa cấu hình, đang ở trang kết quả, mở Lightbox ảnh hoặc mở biến thể AI
-      if (showResults || !isConfigured || showHintForm || selectedOptionForEdit !== null || isEditingHint || theoryModalState.open || variantPanelOpen || cheatSheetOpen || document.querySelector('[data-image-lightbox="true"]')) return;
+      // Khóa phím tắt hoàn toàn khi đang nộp bài, form sửa gợi ý đang hiển thị, chưa cấu hình, đang ở trang kết quả, mở Lightbox ảnh hoặc mở biến thể AI
+      if (isSubmittingQuiz || showResults || !isConfigured || showHintForm || selectedOptionForEdit !== null || isEditingHint || theoryModalState.open || variantPanelOpen || cheatSheetOpen || document.querySelector('[data-image-lightbox="true"]')) return;
 
       // Khóa phím tắt khi đang nhập liệu trong bất kỳ input, textarea, math-field, cửa sổ nổi hoặc phần tử contenteditable nào khác
       const activeEl = document.activeElement;
@@ -1610,13 +1705,14 @@ const Quiz = ({ params }) => {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
-    isConfigured, showResults, currentQuestionIndex, questions,
+    isSubmittingQuiz, isConfigured, showResults, currentQuestionIndex, questions,
     autoNextCountdown, isAnswered, selectedOption, variantPanelOpen, cheatSheetOpen,
     handleAnswer, handleNext, handlePrevious, cancelAutoNext,
     showHintForm, selectedOptionForEdit, isEditingHint, theoryModalState.open
   ]);
 
   const handleContainerClick = (e) => {
+    if (isSubmittingQuiz) return;
     // Nếu click trúng bất kỳ button, textarea, input, vùng contenteditable, gallery ảnh, popover phím tắt, panel giải thích hoặc toast -> Bỏ qua không tự chuyển câu
     if (
       e.target.closest("button") ||
@@ -4153,10 +4249,10 @@ const Quiz = ({ params }) => {
                 <button
                   type="button"
                   onClick={handlePrevious}
-                  disabled={currentQuestionIndex === 0}
+                  disabled={currentQuestionIndex === 0 || isSubmittingQuiz}
                   aria-label="Quay lại câu trước"
                   title="Quay lại câu trước"
-                  className={`flex h-11 min-w-0 items-center justify-center gap-1 rounded-xl px-2 text-sm font-black shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 sm:text-base ${currentQuestionIndex === 0 ? "cursor-not-allowed bg-slate-200 text-slate-400" : "cursor-pointer bg-slate-700 text-white hover:bg-slate-800"}`}
+                  className={`flex h-11 min-w-0 items-center justify-center gap-1 rounded-xl px-2 text-sm font-black shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 sm:text-base ${currentQuestionIndex === 0 || isSubmittingQuiz ? "cursor-not-allowed bg-slate-200 text-slate-400" : "cursor-pointer bg-slate-700 text-white hover:bg-slate-800"}`}
                 >
                   <FaChevronLeft aria-hidden="true" />
                   <span className="truncate">Trước</span>
@@ -4164,9 +4260,10 @@ const Quiz = ({ params }) => {
                 <button
                   type="button"
                   onClick={handleForceFinish}
+                  disabled={isSubmittingQuiz}
                   aria-label={studyMode === "exam" ? "Nộp bài và chấm điểm" : studyMode === "flashcard" ? "Thoát bộ thẻ" : "Kết thúc ôn tập"}
                   title={studyMode === "exam" ? "Nộp bài & Chấm điểm" : studyMode === "flashcard" ? "Thoát bộ thẻ" : "Kết thúc ôn tập"}
-                  className="flex h-11 min-w-0 items-center justify-center gap-1 rounded-xl border border-red-200 bg-white px-2 text-sm font-black text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 sm:border-0 sm:bg-gradient-to-r sm:from-red-500 sm:to-rose-600 sm:text-base sm:text-white"
+                  className="flex h-11 min-w-0 items-center justify-center gap-1 rounded-xl border border-red-200 bg-white px-2 text-sm font-black text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 sm:border-0 sm:bg-gradient-to-r sm:from-red-500 sm:to-rose-600 sm:text-base sm:text-white"
                 >
                   <FaStopCircle aria-hidden="true" className="shrink-0" />
                   <span className="truncate">{studyMode === "exam" ? "Nộp" : studyMode === "flashcard" ? "Thoát" : "Kết thúc"}</span>
@@ -4174,9 +4271,10 @@ const Quiz = ({ params }) => {
                 <button
                   type="button"
                   onClick={handleNext}
+                  disabled={isSubmittingQuiz}
                   aria-label={studyMode === "flashcard" ? (currentQuestionIndex === questions.length - 1 ? "Hoàn tất bộ thẻ" : "Thẻ tiếp theo") : studyMode === "exam" ? (currentQuestionIndex === questions.length - 1 ? "Nộp bài thi" : "Câu tiếp theo") : isAnswered ? (currentQuestionIndex === questions.length - 1 ? "Nộp bài và xem kết quả" : autoNextCountdown !== null ? `Đang chuyển câu tiếp theo (${autoNextCountdown} giây)` : "Câu hỏi tiếp theo") : (currentQuestionIndex === questions.length - 1 ? "Bỏ qua và xem kết quả" : "Bỏ qua và câu tiếp theo")}
                   title="Câu tiếp theo"
-                  className="flex h-11 min-w-0 items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-2 text-sm font-black text-white shadow-md transition hover:from-blue-600 hover:to-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 sm:text-base"
+                  className="flex h-11 min-w-0 items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-2 text-sm font-black text-white shadow-md transition hover:from-blue-600 hover:to-indigo-700 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 sm:text-base"
                 >
                   <span className="truncate">
                     {currentQuestionIndex === questions.length - 1

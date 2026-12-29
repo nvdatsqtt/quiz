@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useLoading } from "@/context/LoadingContext";
 import {
   FaHistory,
   FaCalendarAlt,
@@ -28,6 +29,7 @@ const getRatingMeta = (itemPercentage) => {
 };
 
 const HistorySection = ({ currentUser, subjectFilter = null }) => {
+  const { withLoading } = useLoading();
   const [displayHistory, setDisplayHistory] = useState([]);
   const [uniqueUsers, setUniqueUsers] = useState([]);
   const [userFilter, setUserFilter] = useState("all");
@@ -84,21 +86,34 @@ const HistorySection = ({ currentUser, subjectFilter = null }) => {
   // Gửi yêu cầu DELETE kèm thông tin xác thực Admin tới máy chủ
   const clearHistory = async () => {
     if (!window.confirm("Bạn có chắc chắn muốn xóa toàn bộ lịch sử không?")) return;
+    let errorMessage = "";
     try {
-      const params = new URLSearchParams({
-        role: "Admin",
-        actor: currentUser.username,
-      });
-      const res = await fetch(`/api/history?${params.toString()}`, { method: "DELETE" });
-      if (res.ok) {
-        setPage(1);
-        fetchHistory();
-      } else {
-        const err = await res.json().catch(() => ({}));
-        alert(err.error || "Gặp lỗi từ máy chủ khi cố gắng xóa sạch lịch sử thi.");
-      }
+      await withLoading(
+        async () => {
+          const params = new URLSearchParams({
+            role: "Admin",
+            actor: currentUser.username,
+          });
+          const res = await fetch(`/api/history?${params.toString()}`, { method: "DELETE" });
+          if (res.ok) {
+            setPage(1);
+            await fetchHistory();
+          } else {
+            const err = await res.json().catch(() => ({}));
+            errorMessage = err.error || "Gặp lỗi từ máy chủ khi cố gắng xóa sạch lịch sử thi.";
+          }
+        },
+        {
+          message: "Đang xóa lịch sử ôn tập...",
+          description: "Đang dọn dẹp dữ liệu trên máy chủ",
+        }
+      );
     } catch (err) {
       console.error("[Turso Database Error]: Lỗi mạng khi xóa lịch sử:", err);
+      errorMessage = "Lỗi kết nối mạng khi xóa lịch sử ôn tập.";
+    }
+    if (errorMessage) {
+      alert(errorMessage);
     }
   };
 

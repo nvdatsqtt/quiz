@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { useLoading } from '@/context/LoadingContext';
 import { FaUser, FaLock, FaSignInAlt } from 'react-icons/fa';
 import Image from 'next/image';
 
@@ -11,13 +12,17 @@ export default function Login() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const { login } = useAuth();
+  const { withLoading } = useLoading();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setSubmitting(true);
     try {
-      const result = await login(username, password);
+      const result = await withLoading(() => login(username, password), {
+        message: 'Đang đăng nhập...',
+        description: 'Đang xác thực tài khoản của bạn',
+      });
       if (!result?.success) {
         setError(result?.message || 'Đăng nhập thất bại.');
       }

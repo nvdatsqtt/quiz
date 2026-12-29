@@ -6,6 +6,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { PointsProvider } from "@/context/PointsContext";
 import { AuthProvider } from "@/context/AuthContext";
+import { LoadingProvider } from "@/context/LoadingContext";
 
 
 const geistSans = localFont({
@@ -38,10 +39,12 @@ export default function RootLayout({ children }) {
       >
         <AuthProvider>
           <PointsProvider>
-            <Header />
-            <main className="min-h-screen">{children}</main>
-            <SpeedInsights />
-            <Footer />
+            <LoadingProvider>
+              <Header />
+              <main className="min-h-screen">{children}</main>
+              <SpeedInsights />
+              <Footer />
+            </LoadingProvider>
           </PointsProvider>
         </AuthProvider>
       </body>

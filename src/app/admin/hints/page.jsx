@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { useLoading } from '@/context/LoadingContext';
 import { useRouter } from 'next/navigation';
 import RichContent from '@/components/RichContent';
 import AdminNavTabs from '@/components/AdminNavTabs';
@@ -185,6 +186,7 @@ const HintV3CompareView = ({ currentData, pendingData }) => {
 
 export default function AdminHintsReview() {
   const { user, loading: authLoading } = useAuth();
+  const { withLoading } = useLoading();
   const router = useRouter();
   const [hints, setHints] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -221,29 +223,39 @@ export default function AdminHintsReview() {
   };
 
   const handleAction = async (questionId, action, hintStatus, updatedText = null) => {
+    let feedbackMessage = '';
     try {
-      const res = await fetch('/api/admin/hints/review', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          role: 'Admin', 
-          questionId, 
-          action, 
-          hintStatus,
-          updatedHintText: updatedText 
-        })
-      });
-      if (res.ok) {
-        alert(action === 'approve' ? 'Đã duyệt gợi ý thành công' : 'Đã từ chối gợi ý');
-        setEditingId(null);
-        fetchHints();
-      } else {
-        alert('Lỗi khi thực hiện hành động');
-      }
+      await withLoading(
+        async () => {
+          const res = await fetch('/api/admin/hints/review', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              role: 'Admin',
+              questionId,
+              action,
+              hintStatus,
+              updatedHintText: updatedText
+            })
+          });
+          if (res.ok) {
+            feedbackMessage = action === 'approve' ? 'Đã duyệt gợi ý thành công' : 'Đã từ chối gợi ý';
+            setEditingId(null);
+            await fetchHints();
+          } else {
+            feedbackMessage = 'Lỗi khi thực hiện hành động';
+          }
+        },
+        {
+          message: action === 'approve' ? 'Đang phê duyệt gợi ý...' : 'Đang từ chối gợi ý...',
+          description: 'Đang cập nhật dữ liệu lên máy chủ',
+        }
+      );
     } catch (e) {
       console.error(e);
-      alert('Lỗi hệ thống');
+      feedbackMessage = 'Lỗi hệ thống';
     }
+    if (feedbackMessage) alert(feedbackMessage);
   };
 
   const startEditing = (hint) => {

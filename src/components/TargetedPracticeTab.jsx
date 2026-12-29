@@ -20,6 +20,7 @@ import {
   FaTrophy,
 } from "react-icons/fa";
 import RichContent from "@/components/RichContent";
+import { useLoading } from "@/context/LoadingContext";
 
 const OPTION_LABELS = ["A", "B", "C", "D", "E", "F"];
 
@@ -33,6 +34,7 @@ export default function TargetedPracticeTab({
 }) {
   const defaultSubject =
     selectedSubject !== "all" ? selectedSubject : subjects[0]?.name || "";
+  const { withLoading } = useLoading();
 
   const [genSubject, setGenSubject] = useState(defaultSubject);
   const [focusMode, setFocusMode] = useState("all_weak");
@@ -118,12 +120,20 @@ export default function TargetedPracticeTab({
   const handleOpenSavedQuiz = async (quizId) => {
     if (!user?.username) return;
     try {
-      const res = await fetch(
-        `/api/custom-quizzes?username=${encodeURIComponent(user.username)}&id=${encodeURIComponent(quizId)}`
+      await withLoading(
+        async () => {
+          const res = await fetch(
+            `/api/custom-quizzes?username=${encodeURIComponent(user.username)}&id=${encodeURIComponent(quizId)}`
+          );
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data.item) startQuiz(data.item);
+        },
+        {
+          message: "Đang mở bộ đề cá nhân...",
+          description: "Đang tải danh sách câu hỏi đã lưu",
+        }
       );
-      if (!res.ok) return;
-      const data = await res.json();
-      if (data.item) startQuiz(data.item);
     } catch {
       // Bỏ qua
     }
@@ -131,11 +141,19 @@ export default function TargetedPracticeTab({
 
   const handleDeleteQuiz = async (quizId) => {
     if (!user?.username) return;
-    await fetch(
-      `/api/custom-quizzes?username=${encodeURIComponent(user.username)}&id=${encodeURIComponent(quizId)}`,
-      { method: "DELETE" }
-    ).catch(() => {});
-    setSavedQuizzes((prev) => prev.filter((q) => q.id !== quizId));
+    await withLoading(
+      async () => {
+        await fetch(
+          `/api/custom-quizzes?username=${encodeURIComponent(user.username)}&id=${encodeURIComponent(quizId)}`,
+          { method: "DELETE" }
+        ).catch(() => {});
+        setSavedQuizzes((prev) => prev.filter((q) => q.id !== quizId));
+      },
+      {
+        message: "Đang xóa bộ đề...",
+        description: "Đang cập nhật kho đề cá nhân",
+      }
+    );
   };
 
   const handleGenerate = async () => {
@@ -213,28 +231,37 @@ export default function TargetedPracticeTab({
 
   const handleFinishQuiz = async () => {
     if (!activeQuiz) return;
-    setFinished(true);
     const total = activeQuiz.questions.length;
     const correct = activeQuiz.questions.reduce(
       (acc, q, i) => acc + (answersMap[i] === q.answer ? 1 : 0),
       0
     );
     try {
-      const res = await fetch("/api/custom-quizzes", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: activeQuiz.id,
-          username: user?.username,
-          correctCount: correct,
-          totalCount: total,
-        }),
-      });
-      if (res.ok) {
-        loadSavedQuizzes();
-      }
+      await withLoading(
+        async () => {
+          const res = await fetch("/api/custom-quizzes", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              id: activeQuiz.id,
+              username: user?.username,
+              correctCount: correct,
+              totalCount: total,
+            }),
+          });
+          if (res.ok) {
+            await loadSavedQuizzes();
+          }
+        },
+        {
+          message: "Đang nộp bài & lưu điểm...",
+          description: "Đang cập nhật kết quả bộ đề cá nhân",
+        }
+      );
     } catch {
       // Không chặn hiển thị kết quả
+    } finally {
+      setFinished(true);
     }
   };
 

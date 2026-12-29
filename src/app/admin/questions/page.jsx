@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { useLoading } from '@/context/LoadingContext';
 import { useRouter } from 'next/navigation';
 import { FaImage, FaLightbulb, FaPen } from 'react-icons/fa';
 import AdminNavTabs from '@/components/AdminNavTabs';
 
 export default function AdminQuestionsManagement() {
   const { user, loading: authLoading } = useAuth();
+  const { withLoading } = useLoading();
   const router = useRouter();
 
   // State quản trị câu hỏi
@@ -107,40 +109,60 @@ export default function AdminQuestionsManagement() {
   // Thao tác xóa câu hỏi
   const handleDeleteSingle = async (id) => {
     if (!confirm("Bạn có chắc chắn muốn xóa câu hỏi này? Hành động này sẽ thực hiện xóa vĩnh viễn (Hard Delete).")) return;
+    let feedbackMessage = "";
     try {
-      const res = await fetch(`/api/questions/${id}?role=Admin`, { method: 'DELETE' });
-      if (res.ok) {
-        alert("Đã xóa câu hỏi thành công!");
-        fetchQuestions();
-      } else {
-        alert("Lỗi khi xóa câu hỏi.");
-      }
+      await withLoading(
+        async () => {
+          const res = await fetch(`/api/questions/${id}?role=Admin`, { method: 'DELETE' });
+          if (res.ok) {
+            feedbackMessage = "Đã xóa câu hỏi thành công!";
+            await fetchQuestions();
+          } else {
+            feedbackMessage = "Lỗi khi xóa câu hỏi.";
+          }
+        },
+        {
+          message: "Đang xóa câu hỏi...",
+          description: "Đang xóa dữ liệu khỏi cơ sở dữ liệu",
+        }
+      );
     } catch (e) {
       console.error(e);
-      alert("Lỗi máy chủ.");
+      feedbackMessage = "Lỗi máy chủ.";
     }
+    if (feedbackMessage) alert(feedbackMessage);
   };
 
   const handleDeleteBulk = async () => {
     if (selectedIds.length === 0) return;
     if (!confirm(`Bạn có chắc chắn muốn xóa ${selectedIds.length} câu hỏi đã chọn? Hành động này sẽ thực hiện xóa vĩnh viễn (Hard Delete).`)) return;
+    let feedbackMessage = "";
     try {
-      const res = await fetch('/api/admin/questions', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role: 'Admin', ids: selectedIds })
-      });
-      if (res.ok) {
-        alert("Đã xóa hàng loạt câu hỏi thành công!");
-        setSelectedIds([]);
-        fetchQuestions();
-      } else {
-        alert("Lỗi khi xóa hàng loạt.");
-      }
+      await withLoading(
+        async () => {
+          const res = await fetch('/api/admin/questions', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ role: 'Admin', ids: selectedIds })
+          });
+          if (res.ok) {
+            feedbackMessage = "Đã xóa hàng loạt câu hỏi thành công!";
+            setSelectedIds([]);
+            await fetchQuestions();
+          } else {
+            feedbackMessage = "Lỗi khi xóa hàng loạt.";
+          }
+        },
+        {
+          message: `Đang xóa ${selectedIds.length} câu hỏi...`,
+          description: "Đang cập nhật ngân hàng câu hỏi trên máy chủ",
+        }
+      );
     } catch (e) {
       console.error(e);
-      alert("Lỗi máy chủ.");
+      feedbackMessage = "Lỗi máy chủ.";
     }
+    if (feedbackMessage) alert(feedbackMessage);
   };
 
   // Mở modal Thêm / Sửa
@@ -180,58 +202,66 @@ export default function AdminQuestionsManagement() {
     setAiGeneratingHint(true);
     setAiHintStatus('Đang nhờ AI biên soạn Hint v3 cho 4 phương án...');
     try {
-      const subjectName = subjects.find((s) => s.id === formData.subject_id)?.name || '';
-      const res = await fetch('/api/ai/hint-v3', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          subject: subjectName,
-          question: formData.question,
-          options: formData.options,
-          correctAnswer: formData.answer || '',
-        }),
-      });
-      if (!res.ok || !res.body) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.error || 'Không thể gọi AI tạo Hint v3.');
-      }
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-      let optionHints = null;
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split(/\r?\n/);
-        buffer = lines.pop() || '';
-        for (const line of lines) {
-          const trimmed = line.trim();
-          if (!trimmed.startsWith('data:')) continue;
-          const raw = trimmed.slice(5).trim();
-          if (!raw) continue;
-          try {
-            const evt = JSON.parse(raw);
-            if (evt.type === 'hints' && Array.isArray(evt.data?.optionHints)) {
-              optionHints = evt.data.optionHints;
-            } else if (evt.type === 'error') {
-              throw new Error(evt.message || 'AI không tạo được Hint v3.');
-            }
-          } catch (innerErr) {
-            if (innerErr?.message && innerErr.message.includes('AI')) throw innerErr;
+      await withLoading(
+        async () => {
+          const subjectName = subjects.find((s) => s.id === formData.subject_id)?.name || '';
+          const res = await fetch('/api/ai/hint-v3', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              subject: subjectName,
+              question: formData.question,
+              options: formData.options,
+              correctAnswer: formData.answer || '',
+            }),
+          });
+          if (!res.ok || !res.body) {
+            const errJson = await res.json().catch(() => ({}));
+            throw new Error(errJson.error || 'Không thể gọi AI tạo Hint v3.');
           }
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = '';
+          let optionHints = null;
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split(/\r?\n/);
+            buffer = lines.pop() || '';
+            for (const line of lines) {
+              const trimmed = line.trim();
+              if (!trimmed.startsWith('data:')) continue;
+              const raw = trimmed.slice(5).trim();
+              if (!raw) continue;
+              try {
+                const evt = JSON.parse(raw);
+                if (evt.type === 'hints' && Array.isArray(evt.data?.optionHints)) {
+                  optionHints = evt.data.optionHints;
+                } else if (evt.type === 'error') {
+                  throw new Error(evt.message || 'AI không tạo được Hint v3.');
+                }
+              } catch (innerErr) {
+                if (innerErr?.message && innerErr.message.includes('AI')) throw innerErr;
+              }
+            }
+          }
+          if (!optionHints) throw new Error('Không nhận được dữ liệu gợi ý từ AI.');
+          const v3Json = JSON.stringify({
+            question_highlight: formData.question,
+            options: formData.options.map((text, idx) => ({
+              text,
+              hint: optionHints[idx] || '',
+            })),
+          });
+          setFormData((prev) => ({ ...prev, hint_text: v3Json }));
+          setAiHintStatus('Đã tạo xong JSON Hint v3 cho 4 phương án! Bấm Lưu để ghi vào Turso DB.');
+        },
+        {
+          message: 'AI đang biên soạn Hint v3...',
+          description: 'Đang tạo giải thích chi tiết cho 4 phương án',
         }
-      }
-      if (!optionHints) throw new Error('Không nhận được dữ liệu gợi ý từ AI.');
-      const v3Json = JSON.stringify({
-        question_highlight: formData.question,
-        options: formData.options.map((text, idx) => ({
-          text,
-          hint: optionHints[idx] || '',
-        })),
-      });
-      setFormData((prev) => ({ ...prev, hint_text: v3Json }));
-      setAiHintStatus('Đã tạo xong JSON Hint v3 cho 4 phương án! Bấm Lưu để ghi vào Turso DB.');
+      );
     } catch (err) {
       setAiHintStatus(err?.message || 'Lỗi khi gọi AI tạo Hint v3.');
     } finally {
@@ -256,38 +286,48 @@ export default function AdminQuestionsManagement() {
       return;
     }
 
+    let feedbackMessage = "";
     try {
-      if (modalMode === 'add') {
-        const res = await fetch('/api/admin/questions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ role: 'Admin', data: formData })
-        });
-        if (res.ok) {
-          alert("Thêm câu hỏi mới thành công!");
-          setIsModalOpen(false);
-          fetchQuestions();
-        } else {
-          alert("Lỗi khi thêm câu hỏi.");
+      await withLoading(
+        async () => {
+          if (modalMode === 'add') {
+            const res = await fetch('/api/admin/questions', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ role: 'Admin', data: formData })
+            });
+            if (res.ok) {
+              feedbackMessage = "Thêm câu hỏi mới thành công!";
+              setIsModalOpen(false);
+              await fetchQuestions();
+            } else {
+              feedbackMessage = "Lỗi khi thêm câu hỏi.";
+            }
+          } else {
+            const res = await fetch(`/api/questions/${activeId}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ role: 'Admin', data: formData })
+            });
+            if (res.ok) {
+              feedbackMessage = "Cập nhật câu hỏi thành công!";
+              setIsModalOpen(false);
+              await fetchQuestions();
+            } else {
+              feedbackMessage = "Lỗi khi cập nhật câu hỏi.";
+            }
+          }
+        },
+        {
+          message: modalMode === 'add' ? 'Đang thêm câu hỏi mới...' : 'Đang lưu cập nhật câu hỏi...',
+          description: 'Đang đồng bộ dữ liệu lên cơ sở dữ liệu',
         }
-      } else {
-        const res = await fetch(`/api/questions/${activeId}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ role: 'Admin', data: formData })
-        });
-        if (res.ok) {
-          alert("Cập nhật câu hỏi thành công!");
-          setIsModalOpen(false);
-          fetchQuestions();
-        } else {
-          alert("Lỗi khi cập nhật câu hỏi.");
-        }
-      }
+      );
     } catch (e) {
       console.error(e);
-      alert("Lỗi máy chủ.");
+      feedbackMessage = "Lỗi máy chủ.";
     }
+    if (feedbackMessage) alert(feedbackMessage);
   };
 
   if (authLoading || (loading && questions.length === 0)) {

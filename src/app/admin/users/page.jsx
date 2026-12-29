@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { useLoading } from '@/context/LoadingContext';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import AdminNavTabs from '@/components/AdminNavTabs';
@@ -50,6 +51,7 @@ function formatDateTime(iso) {
 
 export default function AdminUsersManagement() {
   const { user, loading: authLoading } = useAuth();
+  const { withLoading } = useLoading();
   const router = useRouter();
 
   // Dữ liệu danh sách và thống kê thành viên
@@ -197,52 +199,60 @@ export default function AdminUsersManagement() {
     setFormSubmitting(true);
 
     try {
-      if (formMode === 'add') {
-        const res = await fetch('/api/admin/users', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            actor: user.username,
-            role: 'Admin',
-            data: formData
-          })
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          setFormError(data.error || 'Không thể tạo thành viên.');
-          return;
-        }
-        setIsFormOpen(false);
-        setFeedback({ type: 'success', text: `Đã tạo thành viên "${data.user.username}" thành công.` });
-        await fetchUsers();
-      } else {
-        const payload = {
-          full_name: formData.full_name,
-          role: formData.role,
-          is_active: formData.is_active
-        };
-        if (formData.password.trim() !== '') {
-          payload.password = formData.password;
-        }
+      await withLoading(
+        async () => {
+          if (formMode === 'add') {
+            const res = await fetch('/api/admin/users', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                actor: user.username,
+                role: 'Admin',
+                data: formData
+              })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              setFormError(data.error || 'Không thể tạo thành viên.');
+              return;
+            }
+            setIsFormOpen(false);
+            setFeedback({ type: 'success', text: `Đã tạo thành viên "${data.user.username}" thành công.` });
+            await fetchUsers();
+          } else {
+            const payload = {
+              full_name: formData.full_name,
+              role: formData.role,
+              is_active: formData.is_active
+            };
+            if (formData.password.trim() !== '') {
+              payload.password = formData.password;
+            }
 
-        const res = await fetch(`/api/admin/users/${encodeURIComponent(formData.username)}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            actor: user.username,
-            role: 'Admin',
-            data: payload
-          })
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          setFormError(data.error || 'Không thể cập nhật thành viên.');
-          return;
+            const res = await fetch(`/api/admin/users/${encodeURIComponent(formData.username)}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                actor: user.username,
+                role: 'Admin',
+                data: payload
+              })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              setFormError(data.error || 'Không thể cập nhật thành viên.');
+              return;
+            }
+            setIsFormOpen(false);
+            setFeedback({ type: 'success', text: `Đã cập nhật thông tin cho "${formData.username}".` });
+            await fetchUsers();
+          }
+        },
+        {
+          message: formMode === 'add' ? 'Đang tạo thành viên mới...' : 'Đang lưu thông tin thành viên...',
+          description: 'Đang cập nhật dữ liệu tài khoản trên máy chủ',
         }
-        setIsFormOpen(false);
-        setFeedback({ type: 'success', text: `Đã cập nhật thông tin cho "${formData.username}".` });
-        await fetchUsers();
-      }
+      );
     } catch (error) {
       console.error('Lỗi khi lưu thành viên:', error);
       setFormError('Lỗi kết nối máy chủ.');
@@ -258,27 +268,35 @@ export default function AdminUsersManagement() {
     const nextIsActive = Number(member.is_active) === 1 ? 0 : 1;
     setFeedback(null);
     try {
-      const res = await fetch(`/api/admin/users/${encodeURIComponent(member.username)}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          actor: user.username,
-          role: 'Admin',
-          data: { is_active: nextIsActive }
-        })
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setFeedback({ type: 'error', text: data.error || 'Không thể thay đổi trạng thái tài khoản.' });
-        return;
-      }
-      setFeedback({
-        type: 'success',
-        text: nextIsActive === 1
-          ? `Đã mở khóa tài khoản "${member.username}".`
-          : `Đã khóa tài khoản "${member.username}".`
-      });
-      await fetchUsers();
+      await withLoading(
+        async () => {
+          const res = await fetch(`/api/admin/users/${encodeURIComponent(member.username)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              actor: user.username,
+              role: 'Admin',
+              data: { is_active: nextIsActive }
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            setFeedback({ type: 'error', text: data.error || 'Không thể thay đổi trạng thái tài khoản.' });
+            return;
+          }
+          setFeedback({
+            type: 'success',
+            text: nextIsActive === 1
+              ? `Đã mở khóa tài khoản "${member.username}".`
+              : `Đã khóa tài khoản "${member.username}".`
+          });
+          await fetchUsers();
+        },
+        {
+          message: nextIsActive === 1 ? 'Đang mở khóa tài khoản...' : 'Đang khóa tài khoản...',
+          description: `Đang cập nhật trạng thái cho "${member.username}"`,
+        }
+      );
     } catch (error) {
       console.error('Lỗi khi đổi trạng thái thành viên:', error);
       setFeedback({ type: 'error', text: 'Lỗi kết nối máy chủ.' });
@@ -293,26 +311,34 @@ export default function AdminUsersManagement() {
     setDeleteSubmitting(true);
     setFeedback(null);
     try {
-      const params = new URLSearchParams({
-        actor: user.username,
-        role: 'Admin'
-      });
-      const res = await fetch(
-        `/api/admin/users/${encodeURIComponent(deleteTarget.username)}?${params.toString()}`,
-        { method: 'DELETE' }
+      await withLoading(
+        async () => {
+          const params = new URLSearchParams({
+            actor: user.username,
+            role: 'Admin'
+          });
+          const res = await fetch(
+            `/api/admin/users/${encodeURIComponent(deleteTarget.username)}?${params.toString()}`,
+            { method: 'DELETE' }
+          );
+          const data = await res.json();
+          if (!res.ok) {
+            setFeedback({ type: 'error', text: data.error || 'Không thể xóa thành viên.' });
+            setDeleteTarget(null);
+            return;
+          }
+          setFeedback({
+            type: 'success',
+            text: `Đã xóa vĩnh viễn thành viên "${data.deletedUsername}" cùng ${data.deletedHistoryCount} lượt lịch sử thi.`
+          });
+          setDeleteTarget(null);
+          await fetchUsers();
+        },
+        {
+          message: 'Đang xóa thành viên...',
+          description: 'Đang xóa tài khoản và lịch sử liên quan',
+        }
       );
-      const data = await res.json();
-      if (!res.ok) {
-        setFeedback({ type: 'error', text: data.error || 'Không thể xóa thành viên.' });
-        setDeleteTarget(null);
-        return;
-      }
-      setFeedback({
-        type: 'success',
-        text: `Đã xóa vĩnh viễn thành viên "${data.deletedUsername}" cùng ${data.deletedHistoryCount} lượt lịch sử thi.`
-      });
-      setDeleteTarget(null);
-      await fetchUsers();
     } catch (error) {
       console.error('Lỗi khi xóa thành viên:', error);
       setFeedback({ type: 'error', text: 'Lỗi kết nối máy chủ khi xóa thành viên.' });
