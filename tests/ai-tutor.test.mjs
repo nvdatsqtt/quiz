@@ -70,8 +70,8 @@ test("buildTutorMessages KHÔNG lộ đáp án đúng khi chưa trả lời (Soc
   assert.equal(msgs[msgs.length - 1].content, "Gợi ý hướng tư duy giúp tôi");
 });
 
-test("buildTutorMessages đưa đủ ngữ cảnh khi đã trả lời và giới hạn lịch sử 8 tin", () => {
-  const longHistory = Array.from({ length: 12 }, (_, i) => ({
+test("buildTutorMessages đưa đủ ngữ cảnh khi đã trả lời và giới hạn lịch sử 20 tin", () => {
+  const longHistory = Array.from({ length: 24 }, (_, i) => ({
     role: i % 2 === 0 ? "user" : "assistant",
     content: `Tin nhắn ${i + 1}`,
   }));
@@ -91,8 +91,8 @@ test("buildTutorMessages đưa đủ ngữ cảnh khi đã trả lời và giớ
   assert.ok(msgs[0].content.includes("Đáp án đúng: 4 giây"));
   assert.ok(msgs[0].content.includes("Phương án học viên đã chọn: 2 giây"));
   assert.ok(msgs[0].content.includes("Chia cho 8 Mb/s"));
-  // system + 8 tin lịch sử gần nhất + 1 userMessage mới = 10 phần tử
-  assert.equal(msgs.length, 10);
+  // system + 20 tin lịch sử gần nhất + 1 userMessage mới = 22 phần tử
+  assert.equal(msgs.length, 22);
   assert.equal(msgs[1].content, "Tin nhắn 5");
 });
 

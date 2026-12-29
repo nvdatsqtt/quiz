@@ -1,18 +1,26 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FaArrowRight,
   FaBolt,
   FaCheck,
+  FaCompress,
   FaExclamationCircle,
-  FaRedoAlt,
+  FaExpandAlt,
   FaRobot,
   FaStopCircle,
   FaTimes,
+  FaTrash,
 } from "react-icons/fa";
 import RichContent from "@/components/RichContent";
 import { markdownToHtml } from "@/lib/markdownToHtml";
+import {
+  makeAiChatLocalKey,
+  makeAiChatLocalPrefix,
+  normalizeAiChatUsername,
+  sanitizeAiChatMessages,
+} from "@/lib/aiChatStorage";
 
 const QUICK_PROMPTS = [
   "Giải thích bằng ví dụ đời thường",
@@ -58,9 +66,35 @@ async function readSse(response, onEvent) {
   }
 }
 
+function readLocalTheoryChat(localKey) {
+  if (typeof window === "undefined" || !localKey) return [];
+  try {
+    const raw = window.localStorage.getItem(localKey);
+    if (!raw) return [];
+    return sanitizeAiChatMessages(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalTheoryChat(localKey, messages) {
+  if (typeof window === "undefined" || !localKey) return;
+  try {
+    const cleaned = sanitizeAiChatMessages(messages);
+    if (cleaned.length === 0) {
+      window.localStorage.removeItem(localKey);
+    } else {
+      window.localStorage.setItem(localKey, JSON.stringify(cleaned));
+    }
+  } catch {
+    // Bỏ qua nếu bộ nhớ trình duyệt đầy
+  }
+}
+
 /**
  * Cột Hỏi AI chuyên biệt nằm bên phải bên trong `TheoryStudyModal` (không che nội dung bài học).
- * Nếu `isAdmin === true`, bổ sung thêm khung để AI đề xuất chỉnh sửa/bổ sung Lý thuyết rồi nạp vào trình sửa.
+ * Hỗ trợ lưu/xóa lịch sử theo tài khoản (Turso DB + cache localStorage), phóng to toàn màn hình
+ * và nếu `isAdmin === true` bổ sung khung để AI đề xuất chỉnh sửa/bổ sung Lý thuyết.
  */
 export default function TheoryAiPanel({
   onClose,
@@ -72,11 +106,18 @@ export default function TheoryAiPanel({
   onApplySuggestion,
   onSaveDirectly,
 }) {
-  const topicKey = `${chapter || ""}|||${topicData?.topic || ""}`;
+  const safeUser = normalizeAiChatUsername(username);
+  const topicKey = `${subject || ""}|||${chapter || ""}|||${topicData?.topic || ""}`;
+  const localKey = makeAiChatLocalKey(username, "theory", topicKey);
+
   const [threadsByTopic, setThreadsByTopic] = useState({});
+  const [sessionEpochByTopic, setSessionEpochByTopic] = useState({});
   const [inputText, setInputText] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [streamError, setStreamError] = useState("");
+  const [syncNotice, setSyncNotice] = useState("");
 
   // State riêng cho tính năng AI đề xuất chỉnh sửa Lý thuyết (chỉ Admin)
   const [editInstruction, setEditInstruction] = useState("");
@@ -89,21 +130,84 @@ export default function TheoryAiPanel({
   const chatAbortRef = useRef(null);
   const suggestAbortRef = useRef(null);
   const bottomRef = useRef(null);
+  const loadedKeysRef = useRef(new Set());
 
   const messages = useMemo(
     () => threadsByTopic[topicKey] || [],
     [threadsByTopic, topicKey]
   );
 
+  // Nạp lịch sử hội thoại Lý thuyết từ localStorage và đồng bộ từ Turso DB theo tài khoản
+  useEffect(() => {
+    if (!topicData?.topic) return;
+    const cacheTag = `${safeUser || "guest"}::${topicKey}`;
+    if (loadedKeysRef.current.has(cacheTag)) return;
+    loadedKeysRef.current.add(cacheTag);
+
+    const cached = readLocalTheoryChat(localKey);
+    if (cached.length > 0) {
+      setThreadsByTopic((prev) => ({ ...prev, [topicKey]: cached }));
+    }
+
+    if (!safeUser) return;
+    let cancelled = false;
+    setIsSyncing(true);
+    fetch(
+      `/api/ai/chats?username=${encodeURIComponent(safeUser)}&scope=theory&contextKey=${encodeURIComponent(topicKey)}`
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data || !Array.isArray(data.messages)) return;
+        const remote = sanitizeAiChatMessages(data.messages);
+        if (remote.length > 0) {
+          setThreadsByTopic((prev) => ({ ...prev, [topicKey]: remote }));
+          writeLocalTheoryChat(localKey, remote);
+        }
+      })
+      .catch(() => {
+        // Giữ dữ liệu cục bộ nếu mạng tạm lỗi
+      })
+      .finally(() => {
+        if (!cancelled) setIsSyncing(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [topicData?.topic, topicKey, safeUser, localKey]);
+
+  // Làm sạch cache trong RAM khi đổi tài khoản
+  useEffect(() => {
+    loadedKeysRef.current = new Set();
+    setThreadsByTopic({});
+    setSessionEpochByTopic({});
+    setSyncNotice("");
+  }, [safeUser]);
+
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages]);
+  }, [messages, isFullscreen]);
+
+  // Nhấn Escape khi đang phóng to chỉ thoát Fullscreen, không đóng TheoryStudyModal
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        e.preventDefault();
+        setIsFullscreen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [isFullscreen]);
 
   // Xóa đề xuất tạm & hủy stream khi đổi chuyên đề
   useEffect(() => {
     setPendingSuggestion(null);
     setSuggestError("");
     setStreamError("");
+    setSyncNotice("");
     return () => {
       chatAbortRef.current?.abort();
       chatAbortRef.current = null;
@@ -112,16 +216,96 @@ export default function TheoryAiPanel({
     };
   }, [topicKey]);
 
+  const persistThread = useCallback(
+    async (targetKey, targetLocalKey, list) => {
+      const cleaned = sanitizeAiChatMessages(list);
+      writeLocalTheoryChat(targetLocalKey, cleaned);
+      if (!safeUser) return;
+      try {
+        await fetch("/api/ai/chats", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: safeUser,
+            scope: "theory",
+            subject: subject || "",
+            contextKey: targetKey,
+            messages: cleaned,
+          }),
+        });
+      } catch {
+        // Đã lưu cục bộ trên localStorage
+      }
+    },
+    [safeUser, subject]
+  );
+
   const stopChat = () => {
     chatAbortRef.current?.abort();
     chatAbortRef.current = null;
     setIsStreaming(false);
   };
 
-  const resetThread = () => {
+  const deleteCurrentThread = async () => {
     stopChat();
     setStreamError("");
     setThreadsByTopic((prev) => ({ ...prev, [topicKey]: [] }));
+    setSessionEpochByTopic((prev) => ({
+      ...prev,
+      [topicKey]: (prev[topicKey] || 0) + 1,
+    }));
+    writeLocalTheoryChat(localKey, []);
+    setSyncNotice("Đã xóa lịch sử chuyên đề này.");
+
+    if (safeUser) {
+      try {
+        await fetch(
+          `/api/ai/chats?username=${encodeURIComponent(safeUser)}&scope=theory&contextKey=${encodeURIComponent(topicKey)}`,
+          { method: "DELETE" }
+        );
+      } catch {
+        // Đã xóa cục bộ
+      }
+    }
+  };
+
+  const deleteAllTheoryChats = async () => {
+    if (typeof window !== "undefined") {
+      const confirmed = window.confirm(
+        "Bạn có chắc muốn xóa TOÀN BỘ lịch sử chat AI Lý thuyết của tài khoản này không?"
+      );
+      if (!confirmed) return;
+    }
+    stopChat();
+    setStreamError("");
+    setThreadsByTopic({});
+    setSessionEpochByTopic((prev) => ({
+      ...prev,
+      [topicKey]: (prev[topicKey] || 0) + 1,
+    }));
+    loadedKeysRef.current = new Set();
+
+    if (typeof window !== "undefined") {
+      const prefix = makeAiChatLocalPrefix(username, "theory");
+      const keysToRemove = [];
+      for (let i = 0; i < window.localStorage.length; i += 1) {
+        const k = window.localStorage.key(i);
+        if (k && k.startsWith(prefix)) keysToRemove.push(k);
+      }
+      keysToRemove.forEach((k) => window.localStorage.removeItem(k));
+    }
+
+    setSyncNotice("Đã xóa toàn bộ lịch sử chat AI Lý thuyết.");
+    if (safeUser) {
+      try {
+        await fetch(
+          `/api/ai/chats?username=${encodeURIComponent(safeUser)}&scope=theory&all=1`,
+          { method: "DELETE" }
+        );
+      } catch {
+        // Đã xóa cục bộ
+      }
+    }
   };
 
   const sendMessage = async (rawText) => {
@@ -129,19 +313,25 @@ export default function TheoryAiPanel({
     if (!text || isStreaming || !topicData?.topic) return;
 
     setStreamError("");
+    setSyncNotice("");
     setInputText("");
 
-    const priorHistory = messages.map((m) => ({
-      role: m.role,
-      content: m.content,
-    }));
-    const userMsg = { id: `u-${Date.now()}`, role: "user", content: text, reasoning: "" };
+    const priorHistory = messages
+      .filter((m) => m && typeof m.content === "string" && m.content.trim().length > 0)
+      .map((m) => ({
+        role: m.role,
+        content: m.content,
+      }));
+    const nowIso = new Date().toISOString();
+    const userMsg = { id: `u-${Date.now()}`, role: "user", content: text, reasoning: "", createdAt: nowIso };
     const assistantId = `a-${Date.now() + 1}`;
-    const placeholder = { id: assistantId, role: "assistant", content: "", reasoning: "" };
+    const placeholder = { id: assistantId, role: "assistant", content: "", reasoning: "", createdAt: nowIso };
 
+    const nextBaseList = [...(threadsByTopic[topicKey] || []), userMsg, placeholder];
+    let latestList = nextBaseList;
     setThreadsByTopic((prev) => ({
       ...prev,
-      [topicKey]: [...(prev[topicKey] || []), userMsg, placeholder],
+      [topicKey]: nextBaseList,
     }));
 
     const controller = new AbortController();
@@ -160,6 +350,7 @@ export default function TheoryAiPanel({
           history: priorHistory,
           userMessage: text,
           username: username || "anon",
+          sessionEpoch: sessionEpochByTopic[topicKey] || 0,
         }),
       });
 
@@ -174,6 +365,9 @@ export default function TheoryAiPanel({
           return;
         }
         if (event.type === "token" && event.text) {
+          latestList = latestList.map((m) =>
+            m.id === assistantId ? { ...m, content: m.content + event.text } : m
+          );
           setThreadsByTopic((prev) => {
             const list = [...(prev[topicKey] || [])];
             const idx = list.findIndex((m) => m.id === assistantId);
@@ -183,6 +377,9 @@ export default function TheoryAiPanel({
             return { ...prev, [topicKey]: list };
           });
         } else if (event.type === "reasoning" && event.text) {
+          latestList = latestList.map((m) =>
+            m.id === assistantId ? { ...m, reasoning: m.reasoning + event.text } : m
+          );
           setThreadsByTopic((prev) => {
             const list = [...(prev[topicKey] || [])];
             const idx = list.findIndex((m) => m.id === assistantId);
@@ -202,6 +399,7 @@ export default function TheoryAiPanel({
         chatAbortRef.current = null;
       }
       setIsStreaming(false);
+      persistThread(topicKey, localKey, latestList);
     }
   };
 
@@ -217,8 +415,8 @@ export default function TheoryAiPanel({
 
     // Đính kèm vài trao đổi gần nhất nếu Admin vừa hỏi AI để đề xuất sát ý hơn
     const chatContext = messages
-      .slice(-4)
-      .map((m) => `${m.role === "user" ? "Học viên" : "AI"}: ${m.content.slice(0, 400)}`)
+      .slice(-6)
+      .map((m) => `${m.role === "user" ? "Học viên" : "AI"}: ${m.content.slice(0, 500)}`)
       .join("\n");
 
     try {
@@ -263,8 +461,15 @@ export default function TheoryAiPanel({
     }
   };
 
-  return (
-    <div className="flex h-full w-full flex-col bg-white border-l border-slate-200">
+  const panelContent = (
+    <div
+      className={
+        isFullscreen
+          ? "fixed inset-2 sm:inset-4 z-[70] flex flex-col overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-2xl"
+          : "flex h-full w-full flex-col bg-white border-l border-slate-200"
+      }
+      data-theory-ai-fullscreen={isFullscreen ? "true" : "false"}
+    >
       {/* Header cột AI */}
       <div className="flex items-center justify-between gap-2 bg-indigo-700 px-3 py-2.5 text-white shrink-0">
         <div className="flex min-w-0 items-center gap-2">
@@ -280,22 +485,54 @@ export default function TheoryAiPanel({
           {messages.length > 0 && (
             <button
               type="button"
-              onClick={resetThread}
+              onClick={deleteCurrentThread}
               className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-white/20 transition"
-              title="Làm mới hội thoại chuyên đề này"
+              title="Xóa lịch sử chuyên đề này"
+              aria-label="Xóa lịch sử chuyên đề này"
             >
-              <FaRedoAlt size={11} />
+              <FaTrash size={11} />
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setIsFullscreen((prev) => !prev)}
+            className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-white/20 transition"
+            title={isFullscreen ? "Thu nhỏ khung chat" : "Phóng to toàn màn hình"}
+            aria-label={isFullscreen ? "Thu nhỏ khung chat" : "Phóng to toàn màn hình"}
+          >
+            {isFullscreen ? <FaCompress size={12} /> : <FaExpandAlt size={12} />}
+          </button>
           <button
             type="button"
             onClick={onClose}
             className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-white/20 transition"
             title="Ẩn cột Hỏi AI"
+            aria-label="Ẩn cột Hỏi AI"
           >
             <FaTimes size={13} />
           </button>
         </div>
+      </div>
+
+      {/* Thanh trạng thái đồng bộ lịch sử theo tài khoản */}
+      <div className="flex items-center justify-between gap-2 border-b border-indigo-100 bg-indigo-50/70 px-3 py-1.5 text-[11px] font-semibold text-indigo-900 shrink-0">
+        <span className="truncate">
+          {isSyncing
+            ? "Đang tải lịch sử chat..."
+            : safeUser
+            ? `Lưu theo tài khoản: ${safeUser}`
+            : "Đăng nhập để lưu lịch sử chat"}
+        </span>
+        {safeUser && (
+          <button
+            type="button"
+            onClick={deleteAllTheoryChats}
+            className="shrink-0 rounded border border-rose-200 bg-white px-2 py-0.5 text-[10px] font-bold text-rose-700 hover:bg-rose-50 transition"
+            title="Xóa toàn bộ lịch sử chat AI Lý thuyết của tài khoản này"
+          >
+            Xóa tất cả
+          </button>
+        )}
       </div>
 
       {/* Khung AI đề xuất chỉnh sửa Lý thuyết (chỉ Admin) */}
@@ -441,10 +678,15 @@ export default function TheoryAiPanel({
 
       {/* Vùng hội thoại */}
       <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-2.5 text-left">
+        {syncNotice && (
+          <div className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-center text-[11px] font-semibold text-slate-600">
+            {syncNotice}
+          </div>
+        )}
         {messages.length === 0 ? (
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-center text-xs text-slate-600 space-y-1">
             <p className="font-bold text-slate-800">Hỏi đáp ngay trên bài học</p>
-            <p>AI đã nắm toàn bộ nguyên lý, bảng công thức và bẫy thi của chuyên đề này.</p>
+            <p>AI đã nắm toàn bộ nguyên lý, bảng công thức, bẫy thi và tối đa 20 tin nhắn ngữ cảnh.</p>
           </div>
         ) : (
           messages.map((msg) => (
@@ -453,7 +695,7 @@ export default function TheoryAiPanel({
               className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
             >
               <div
-                className={`max-w-[94%] rounded-2xl px-3 py-2 text-xs sm:text-[13px] ${
+                className={`${isFullscreen ? "max-w-[78ch]" : "max-w-[94%]"} rounded-2xl px-3 py-2 text-xs sm:text-[13px] ${
                   msg.role === "user"
                     ? "bg-indigo-600 text-white font-medium"
                     : "border border-slate-200 bg-slate-50 text-slate-800"
@@ -512,7 +754,7 @@ export default function TheoryAiPanel({
       <div className="border-t border-slate-200 bg-white p-2.5 shrink-0">
         <div className="flex items-end gap-1.5">
           <textarea
-            rows={2}
+            rows={isFullscreen ? 3 : 2}
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             onKeyDown={(e) => {
@@ -547,4 +789,19 @@ export default function TheoryAiPanel({
       </div>
     </div>
   );
+
+  if (isFullscreen) {
+    return (
+      <>
+        <div
+          className="fixed inset-0 z-[65] bg-slate-900/50 backdrop-blur-[1px]"
+          onClick={() => setIsFullscreen(false)}
+          aria-hidden="true"
+        />
+        {panelContent}
+      </>
+    );
+  }
+
+  return panelContent;
 }

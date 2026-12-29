@@ -4,7 +4,8 @@
  */
 
 const OPTION_LABELS = ["A", "B", "C", "D", "E", "F"];
-const MAX_HISTORY_MESSAGES = 8;
+export const MAX_HISTORY_MESSAGES = 20;
+const MAX_SINGLE_HISTORY_LENGTH = 2000;
 const MAX_THEORY_LENGTH = 1200;
 const MAX_REPORT_LENGTH = 12000;
 
@@ -146,7 +147,10 @@ export function buildTutorMessages({
             m.content.trim().length > 0
         )
         .slice(-MAX_HISTORY_MESSAGES)
-        .map((m) => ({ role: m.role, content: m.content.trim() }))
+        .map((m) => ({
+          role: m.role,
+          content: m.content.trim().slice(0, MAX_SINGLE_HISTORY_LENGTH),
+        }))
     : [];
 
   return [
@@ -244,7 +248,10 @@ export function buildTheoryTutorMessages({
             m.content.trim().length > 0
         )
         .slice(-MAX_HISTORY_MESSAGES)
-        .map((m) => ({ role: m.role, content: m.content.trim() }))
+        .map((m) => ({
+          role: m.role,
+          content: m.content.trim().slice(0, MAX_SINGLE_HISTORY_LENGTH),
+        }))
     : [];
 
   return [

@@ -305,6 +305,22 @@ export async function initDb() {
         "CREATE INDEX IF NOT EXISTS idx_user_quiz_sessions_user_subj ON user_quiz_sessions(username, subject);"
       );
 
+      // Bảng lưu lịch sử hội thoại AI Gia sư (Quiz & Lý thuyết) theo từng tài khoản
+      await client.execute(`
+        CREATE TABLE IF NOT EXISTS user_ai_chats (
+          chat_key TEXT PRIMARY KEY,
+          username TEXT NOT NULL,
+          scope TEXT NOT NULL,
+          subject TEXT NOT NULL DEFAULT '',
+          context_key TEXT NOT NULL,
+          messages_json TEXT NOT NULL DEFAULT '[]',
+          updated_at TEXT NOT NULL DEFAULT ''
+        );
+      `);
+      await client.execute(
+        "CREATE INDEX IF NOT EXISTS idx_user_ai_chats_user_scope ON user_ai_chats(username, scope, updated_at);"
+      );
+
       // Đánh dấu đã khởi tạo thành công
       global.isDbInitialized = true;
     } catch (err) {

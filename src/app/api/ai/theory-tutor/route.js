@@ -17,6 +17,7 @@ export async function POST(request) {
     const history = Array.isArray(body?.history) ? body.history : [];
     const userMessage = String(body?.userMessage || "").trim();
     const username = String(body?.username || "anon").trim() || "anon";
+    const sessionEpoch = String(body?.sessionEpoch || "0").trim().slice(0, 32) || "0";
 
     if (!topicData?.topic || !userMessage) {
       return NextResponse.json(
@@ -33,7 +34,8 @@ export async function POST(request) {
       userMessage,
     });
 
-    const sessionId = `quiz-theory-${username}-${chapter}-${topicData.topic}`;
+    // Gắn sessionEpoch để khi xóa lịch sử chat thì upstream AI mở phiên mới
+    const sessionId = `quiz-theory-${username}-${chapter}-${topicData.topic}-${sessionEpoch}`;
     const stream = await streamChatCompletion({
       messages,
       sessionId,

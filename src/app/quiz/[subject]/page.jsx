@@ -29,6 +29,7 @@ import FeynmanCheckBox from "@/components/FeynmanCheckBox";
 import { rankDueQuestions } from "@/lib/spacedRepetition";
 import { parseHint, stripHTMLTags } from "@/lib/hintUtils";
 import { serializeAttemptQuestions } from "@/lib/historyUtils";
+import { clampChatPanelWidth } from "@/lib/aiChatStorage";
 import { getCurriculumForSubject } from "@/data/mmt-curriculum";
 import {
   buildStudySessionQuestions,
@@ -96,11 +97,59 @@ const Quiz = ({ params }) => {
   const [theoryOverrides, setTheoryOverrides] = useState([]); // Bản chỉnh sửa Lý thuyết lâu dài từ Turso DB
   const [theoryModalState, setTheoryModalState] = useState({ open: false, chapter: "", topic: "" });
   const [isAiTutorOpen, setIsAiTutorOpen] = useState(false);
+  const [aiDrawerWidth, setAiDrawerWidth] = useState(420);
   const [variantPanelOpen, setVariantPanelOpen] = useState(false);
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
   const [aiGeneratingHint, setAiGeneratingHint] = useState(false);
   const [aiHintError, setAiHintError] = useState("");
   const sessionSyncTimerRef = useRef(null);
+
+  // Khôi phục độ rộng khung chat AI đã kéo trước đó trên màn hình lớn
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const saved = Number(window.localStorage.getItem("quiz_ai_drawer_width_v1"));
+      if (Number.isFinite(saved) && saved >= 340) {
+        setAiDrawerWidth(clampChatPanelWidth(saved, window.innerWidth));
+      }
+    } catch {
+      // Bỏ qua nếu trình duyệt chặn localStorage
+    }
+  }, []);
+
+  const handleStartAiDrawerResize = useCallback(
+    (e) => {
+      if (typeof window === "undefined" || window.innerWidth < 1024) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const startX = e.clientX;
+      const startWidth = aiDrawerWidth;
+      document.body.style.cursor = "col-resize";
+      document.body.style.userSelect = "none";
+
+      let latestWidth = startWidth;
+      const onPointerMove = (moveEvent) => {
+        const delta = startX - moveEvent.clientX;
+        latestWidth = clampChatPanelWidth(startWidth + delta, window.innerWidth);
+        setAiDrawerWidth(latestWidth);
+      };
+      const onPointerUp = () => {
+        window.removeEventListener("pointermove", onPointerMove);
+        window.removeEventListener("pointerup", onPointerUp);
+        document.body.style.cursor = "";
+        document.body.style.userSelect = "";
+        try {
+          window.localStorage.setItem("quiz_ai_drawer_width_v1", String(latestWidth));
+        } catch {
+          // Bỏ qua lỗi lưu trữ
+        }
+      };
+
+      window.addEventListener("pointermove", onPointerMove);
+      window.addEventListener("pointerup", onPointerUp);
+    },
+    [aiDrawerWidth]
+  );
   const readTopicsRef = useRef({});
   const quickChecksRef = useRef({});
   const theorySyncTimerRef = useRef(null);
@@ -3731,8 +3780,26 @@ const Quiz = ({ params }) => {
           <aside
             data-ai-tutor-panel="true"
             onClick={(e) => e.stopPropagation()}
-            className="w-full lg:w-[400px] xl:w-[440px] shrink-0 lg:sticky lg:top-4 h-[70vh] lg:h-[calc(100vh-3rem)]"
+            style={{ "--ai-drawer-w": `${aiDrawerWidth}px` }}
+            className="relative w-full lg:w-[var(--ai-drawer-w)] shrink-0 lg:sticky lg:top-4 h-[70vh] lg:h-[calc(100vh-3rem)]"
           >
+            {/* Tay kéo resize cạnh trái khung AI Gia sư trên desktop (nhấp đúp để đặt lại 420px) */}
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Kéo để thay đổi độ rộng khung chat AI"
+              title="Kéo để thay đổi độ rộng (nhấp đúp đặt lại mặc định)"
+              onPointerDown={handleStartAiDrawerResize}
+              onDoubleClick={() => {
+                setAiDrawerWidth(420);
+                try {
+                  window.localStorage.setItem("quiz_ai_drawer_width_v1", "420");
+                } catch {}
+              }}
+              className="hidden lg:flex absolute -left-2 top-0 bottom-0 w-3 z-20 cursor-col-resize items-center justify-center group"
+            >
+              <span className="h-14 w-1 rounded-full bg-slate-300/80 group-hover:bg-indigo-500 transition-colors" />
+            </div>
             <AiTutorDrawer
               isOpen={isAiTutorOpen}
               onClose={() => setIsAiTutorOpen(false)}

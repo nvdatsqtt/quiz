@@ -38,6 +38,7 @@ import TheoryAiPanel from "@/components/TheoryAiPanel";
 import TheoryMiniLab from "@/components/TheoryMiniLab";
 import FeynmanCheckBox from "@/components/FeynmanCheckBox";
 import { makeTopicReadKey } from "@/lib/learningPath";
+import { clampChatPanelWidth } from "@/lib/aiChatStorage";
 
 const OPTION_LETTERS = ["A", "B", "C", "D"];
 // Danh sách chuyên đề có tích hợp Mini-Lab tương tác để hiển thị đúng nút nhảy mục
@@ -73,6 +74,7 @@ export default function TheoryStudyModal({
   const [showChapterMasterSheet, setShowChapterMasterSheet] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
+  const [aiPanelWidth, setAiPanelWidth] = useState(400);
   // Điều khiển chế độ Drawer gọn bên phải khi tra cứu nhanh trong Quiz và cột ghim công thức
   const [forceFullModal, setForceFullModal] = useState(false);
   const [pinnedFormulaOpen, setPinnedFormulaOpen] = useState(false);
@@ -101,6 +103,50 @@ export default function TheoryStudyModal({
       setCheckSelections(initialCheckSelections);
     }
   }, [initialCheckSelections]);
+
+  // Khôi phục độ rộng cột Hỏi AI Lý thuyết đã kéo trước đó trên desktop
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const saved = Number(window.localStorage.getItem("theory_ai_panel_width_v1"));
+      if (Number.isFinite(saved) && saved >= 340) {
+        setAiPanelWidth(clampChatPanelWidth(saved, window.innerWidth));
+      }
+    } catch {
+      // Bỏ qua nếu trình duyệt chặn localStorage
+    }
+  }, []);
+
+  const handleStartTheoryAiResize = (e) => {
+    if (typeof window === "undefined" || window.innerWidth < 1024) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startWidth = aiPanelWidth;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+
+    let latestWidth = startWidth;
+    const onPointerMove = (moveEvent) => {
+      const delta = startX - moveEvent.clientX;
+      latestWidth = clampChatPanelWidth(startWidth + delta, window.innerWidth);
+      setAiPanelWidth(latestWidth);
+    };
+    const onPointerUp = () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      try {
+        window.localStorage.setItem("theory_ai_panel_width_v1", String(latestWidth));
+      } catch {
+        // Bỏ qua lỗi lưu trữ
+      }
+    };
+
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+  };
 
   // Tự động cấu hình bố cục khi mở Modal: Quick-Lookup thu gọn sidebar, màn hình lớn bật sẵn cột ghim công thức
   useEffect(() => {
@@ -1385,9 +1431,28 @@ export default function TheoryStudyModal({
             </aside>
           )}
 
-          {/* Cột Hỏi AI bên phải (không che nội dung bài học) */}
+          {/* Cột Hỏi AI bên phải (không che nội dung bài học, hỗ trợ kéo resize trên desktop) */}
           {aiPanelOpen && activeTopicData && (
-            <aside className="absolute lg:static inset-y-0 right-0 z-30 w-full sm:w-[380px] xl:w-[420px] shrink-0 shadow-2xl lg:shadow-none">
+            <aside
+              style={{ "--theory-ai-w": `${aiPanelWidth}px` }}
+              className="absolute lg:relative inset-y-0 right-0 z-30 w-full sm:w-[380px] lg:w-[var(--theory-ai-w)] shrink-0 shadow-2xl lg:shadow-none"
+            >
+              <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Kéo để thay đổi độ rộng cột Hỏi AI"
+                title="Kéo để thay đổi độ rộng (nhấp đúp đặt lại mặc định)"
+                onPointerDown={handleStartTheoryAiResize}
+                onDoubleClick={() => {
+                  setAiPanelWidth(400);
+                  try {
+                    window.localStorage.setItem("theory_ai_panel_width_v1", "400");
+                  } catch {}
+                }}
+                className="hidden lg:flex absolute -left-2 top-0 bottom-0 w-3 z-20 cursor-col-resize items-center justify-center group"
+              >
+                <span className="h-14 w-1 rounded-full bg-slate-300/80 group-hover:bg-indigo-500 transition-colors" />
+              </div>
               <TheoryAiPanel
                 onClose={() => setAiPanelOpen(false)}
                 subject={subject}
