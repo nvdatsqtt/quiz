@@ -6,7 +6,10 @@
  */
 
 const Footer = () => (
-  <footer className="bg-gray-800 text-white py-6 px-4 text-center">
+  <footer
+    data-site-footer="true"
+    className="bg-gray-800 text-white py-6 px-4 text-center"
+  >
     <div className="max-w-screen-lg mx-auto flex flex-col sm:flex-row items-center justify-between text-gray-400 text-sm">
       <p>
         &copy; 2026. Tất cả các quyền được bảo lưu.

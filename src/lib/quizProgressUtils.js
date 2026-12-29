@@ -42,3 +42,90 @@ export function applySkipIfUnanswered({
     didSkip: true,
   };
 }
+
+/**
+ * Tính toán tỷ lệ các phân đoạn màu trên thanh tiến trình (đúng / sai / bỏ qua hoặc đã chọn).
+ * @param {object} params
+ * @param {number} params.totalQuestions - Tổng số câu hỏi trong phiên.
+ * @param {Record<number, object>} params.quizProgress - Bản đồ tiến trình theo chỉ số câu hỏi.
+ * @param {"practice"|"exam"|"flashcard"} params.studyMode - Chế độ học tập hiện tại.
+ * @param {number} params.currentQuestionIndex - Chỉ số câu hỏi hiện tại (0-based).
+ * @returns {{
+ *   correctCount: number,
+ *   wrongCount: number,
+ *   otherCount: number,
+ *   correctPct: number,
+ *   wrongPct: number,
+ *   otherPct: number,
+ *   answeredCount: number,
+ *   total: number
+ * }} Số lượng và phần trăm của từng phân đoạn màu.
+ */
+export function computeProgressSegments({
+  totalQuestions = 0,
+  quizProgress = {},
+  studyMode = "practice",
+  currentQuestionIndex = 0,
+}) {
+  const total = Math.max(0, Number(totalQuestions) || 0);
+  if (total === 0) {
+    return {
+      correctCount: 0,
+      wrongCount: 0,
+      otherCount: 0,
+      correctPct: 0,
+      wrongPct: 0,
+      otherPct: 0,
+      answeredCount: 0,
+      total: 0,
+    };
+  }
+
+  let correctCount = 0;
+  let wrongCount = 0;
+  let otherCount = 0;
+  let answeredCount = 0;
+
+  if (studyMode === "flashcard") {
+    const safeIndex = Math.max(0, Number(currentQuestionIndex) || 0);
+    otherCount = Math.min(total, safeIndex + 1);
+    answeredCount = otherCount;
+  } else if (studyMode === "exam") {
+    for (let i = 0; i < total; i += 1) {
+      if (quizProgress?.[i]?.isAnswered) {
+        otherCount += 1;
+        answeredCount += 1;
+      }
+    }
+  } else {
+    for (let i = 0; i < total; i += 1) {
+      const entry = quizProgress?.[i];
+      if (!entry) continue;
+      if (entry.isAnswered) {
+        answeredCount += 1;
+        if (entry.isCorrect) {
+          correctCount += 1;
+        } else {
+          wrongCount += 1;
+        }
+      } else if (entry.isSkipped) {
+        otherCount += 1;
+      }
+    }
+  }
+
+  const correctPct = (correctCount / total) * 100;
+  const wrongPct = (wrongCount / total) * 100;
+  const otherPct = (otherCount / total) * 100;
+
+  return {
+    correctCount,
+    wrongCount,
+    otherCount,
+    correctPct,
+    wrongPct,
+    otherPct,
+    answeredCount,
+    total,
+  };
+}

@@ -57,7 +57,10 @@ const Header = () => {
   }, [adminMenuOpen]);
 
   return (
-    <header className="bg-gray-900 text-white px-3 py-3 sm:px-6 sm:py-3.5 flex justify-between items-center shadow-lg border-b border-gray-800">
+    <header
+      data-site-header="true"
+      className="bg-gray-900 text-white px-3 py-3 sm:px-6 sm:py-3.5 flex justify-between items-center shadow-lg border-b border-gray-800"
+    >
       {/* Logo / Link quay về Trang chủ */}
       <Link
         href="/"
