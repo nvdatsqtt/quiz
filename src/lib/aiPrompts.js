@@ -439,3 +439,99 @@ export function parseTheorySuggestionJson(rawText) {
     return null;
   }
 }
+
+/**
+ * Xây dựng mảng `messages` yêu cầu AI sinh 1 câu hỏi trắc nghiệm biến thể
+ * (đổi số liệu giữ nguyên công thức với câu tính toán, hoặc đổi tình huống cùng nguyên lý).
+ * @param {Object} params Ngữ cảnh câu hỏi gốc.
+ * @returns {Array<{role: string, content: string}>}
+ */
+export function buildVariantQuestionMessages({
+  subject = "",
+  chapter = "",
+  topic = "",
+  question = "",
+  options = [],
+  correctAnswer = "",
+  hintText = "",
+  qType = "theory",
+} = {}) {
+  const isCalc = String(qType || "").toLowerCase() === "calculation";
+  const formattedOptions = Array.isArray(options)
+    ? options
+        .map((opt, idx) => `${OPTION_LABELS[idx] || idx + 1}. ${stripHtmlForPrompt(opt)}`)
+        .join("\n")
+    : "";
+
+  const systemContent = [
+    `Bạn là Giảng viên ra đề môn ${subject || "Mạng máy tính"}.`,
+    isCalc
+      ? "Nhiệm vụ: Tạo 1 câu hỏi TÍNH TOÁN biến thể — đổi số liệu đầu vào khác hoàn toàn câu gốc, giữ nguyên bản chất công thức/phương pháp giải, và tự kiểm tra lại kết quả số học chính xác trước khi trả về."
+      : "Nhiệm vụ: Tạo 1 câu hỏi TRẮC NGHIỆM biến thể — đổi bối cảnh, tình huống hoặc cách diễn đạt khác câu gốc để chống học vẹt nhưng vẫn kiểm tra đúng cùng một nguyên lý cốt lõi.",
+    "Bắt buộc trả về DUY NHẤT 1 đối tượng JSON hợp lệ (không giải thích ngoài JSON) theo đúng schema:",
+    `{
+  "question": "nội dung câu hỏi biến thể (hỗ trợ HTML cơ bản như <code> và LaTeX $...$)",
+  "options": ["phương án A", "phương án B", "phương án C", "phương án D"],
+  "answerIndex": 0,
+  "explanation": "giải thích ngắn gọn từng bước cách suy ra đáp án đúng"
+}`,
+    "Ràng buộc bắt buộc: `options` phải có ĐÚNG 4 phương án khác nhau hoàn toàn, `answerIndex` là số nguyên từ 0 đến 3.",
+  ].join("\n");
+
+  const userParts = [
+    chapter ? `Chương: ${chapter}` : "",
+    topic ? `Chuyên đề: ${topic}` : "",
+    `Dạng câu hỏi: ${qType || "theory"}`,
+    `Câu hỏi gốc:\n${stripHtmlForPrompt(question)}`,
+    formattedOptions ? `Các phương án gốc:\n${formattedOptions}` : "",
+    correctAnswer ? `Đáp án đúng gốc: ${stripHtmlForPrompt(correctAnswer)}` : "",
+    hintText ? `Ghi chú bản chất gốc:\n${stripHtmlForPrompt(hintText).slice(0, 600)}` : "",
+  ].filter(Boolean);
+
+  return [
+    { role: "system", content: systemContent },
+    { role: "user", content: userParts.join("\n\n") },
+  ];
+}
+
+/**
+ * Bóc tách và kiểm tra nghiêm ngặt đối tượng câu hỏi biến thể do AI sinh ra.
+ * @param {string} rawText Chuỗi văn bản AI trả về.
+ * @returns {{question: string, options: string[], answerIndex: number, explanation: string}|null}
+ */
+export function parseVariantQuestionJson(rawText) {
+  if (!rawText) return null;
+  let text = String(rawText).trim();
+
+  const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenceMatch) {
+    text = fenceMatch[1].trim();
+  }
+
+  const firstBrace = text.indexOf("{");
+  const lastBrace = text.lastIndexOf("}");
+  if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) return null;
+
+  try {
+    const parsed = JSON.parse(text.slice(firstBrace, lastBrace + 1));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+
+    const question = typeof parsed.question === "string" ? parsed.question.trim() : "";
+    const explanation = typeof parsed.explanation === "string" ? parsed.explanation.trim() : "";
+    const options = Array.isArray(parsed.options)
+      ? parsed.options.map((opt) => String(opt ?? "").trim())
+      : [];
+    const answerIndex = Number(parsed.answerIndex);
+
+    if (!question || !explanation) return null;
+    if (options.length !== 4 || options.some((opt) => opt.length === 0)) return null;
+    // Từ chối nếu 4 phương án bị trùng nội dung sau khi cắt khoảng trắng
+    const uniqueOptions = new Set(options.map((opt) => opt.toLowerCase()));
+    if (uniqueOptions.size !== 4) return null;
+    if (!Number.isInteger(answerIndex) || answerIndex < 0 || answerIndex > 3) return null;
+
+    return { question, options, answerIndex, explanation };
+  } catch {
+    return null;
+  }
+}

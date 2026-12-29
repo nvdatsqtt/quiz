@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import client, { initDb } from "@/lib/turso";
+import { computeSm2Update } from "@/lib/spacedRepetition";
 
 export const dynamic = 'force-dynamic';
 
@@ -77,7 +78,12 @@ export async function GET(request) {
           appears_count: item.countMeet || 0,
           wrong_count: item.countCorrect !== undefined ? (item.countCorrect < 0 ? -item.countCorrect : 0) : 0, // Fallback for UI if needed
           countMeet: item.countMeet || 0,
-          countCorrect: item.countCorrect || 0
+          countCorrect: item.countCorrect || 0,
+          nextReviewAt: item.nextReviewAt || null,
+          intervalDays: Number.isFinite(Number(item.intervalDays)) ? Number(item.intervalDays) : 0,
+          easeFactor: Number.isFinite(Number(item.easeFactor)) ? Number(item.easeFactor) : 2.5,
+          repetitions: Number.isFinite(Number(item.repetitions)) ? Number(item.repetitions) : 0,
+          lastReviewedAt: item.lastReviewedAt || null,
         });
       }
     });
@@ -162,6 +168,11 @@ export async function POST(request) {
           stats[existingIndex].countCorrect += 1;
         } else if (s.isCorrect === false) {
           stats[existingIndex].countCorrect -= 1;
+        }
+        // Cập nhật lịch lặp lại ngắt quãng SM-2 ngay trong object JSON của câu hỏi
+        if (s.isCorrect === true || s.isCorrect === false) {
+          const sm2 = computeSm2Update(stats[existingIndex], { isCorrect: s.isCorrect });
+          Object.assign(stats[existingIndex], sm2);
         }
       }
     });

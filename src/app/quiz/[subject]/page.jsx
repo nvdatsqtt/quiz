@@ -23,6 +23,8 @@ import QuestionImageGallery from "@/components/QuestionImageGallery";
 import AssessmentExportModal from "@/components/AssessmentExportModal";
 import TheoryStudyModal from "@/components/TheoryStudyModal";
 import AiTutorDrawer from "@/components/AiTutorDrawer";
+import QuestionVariantPanel from "@/components/QuestionVariantPanel";
+import { rankDueQuestions } from "@/lib/spacedRepetition";
 import { parseHint, stripHTMLTags } from "@/lib/hintUtils";
 import { getCurriculumForSubject } from "@/data/mmt-curriculum";
 import {
@@ -47,7 +49,7 @@ import {
   saveQuizSession,
 } from "@/lib/quizSessionStorage";
 import { applySkipIfUnanswered } from "@/lib/quizProgressUtils";
-import { FaPen, FaCheckCircle, FaTimesCircle, FaUser, FaSlidersH, FaPlay, FaHistory, FaBookOpen, FaFilter, FaLayerGroup, FaClock, FaFlag, FaBolt, FaEye, FaEyeSlash, FaChartBar, FaBookmark, FaRegBookmark, FaRedoAlt, FaForward, FaChevronDown, FaChevronLeft, FaChevronRight, FaStopCircle, FaRobot } from "react-icons/fa";
+import { FaPen, FaCheckCircle, FaTimesCircle, FaUser, FaSlidersH, FaPlay, FaHistory, FaBookOpen, FaFilter, FaLayerGroup, FaClock, FaFlag, FaBolt, FaEye, FaEyeSlash, FaChartBar, FaBookmark, FaRegBookmark, FaRedoAlt, FaForward, FaChevronDown, FaChevronLeft, FaChevronRight, FaStopCircle, FaRobot, FaCalendarAlt } from "react-icons/fa";
 
 // Component chỉnh sửa nội dung tối ưu hóa hiệu năng, triệt tiêu hoàn toàn re-render khi bôi đen
 // Tác giả: Nguyễn Văn Đạt | Giúp bảo toàn selection và cursor của trình duyệt
@@ -76,7 +78,7 @@ const Quiz = ({ params }) => {
   
   // Các state mới hỗ trợ Thống kê câu hỏi & Bộ lọc + Chế độ ôn tập
   const [questionStatsMap, setQuestionStatsMap] = useState({});
-  const [practiceMode, setPracticeMode] = useState("normal"); // "normal" | "unseen" | "wrong"
+  const [practiceMode, setPracticeMode] = useState("normal"); // "normal" | "unseen" | "wrong" | "deep_dive" | "due_today"
   const [studyMode, setStudyMode] = useState("practice"); // "practice" | "exam" | "flashcard"
   const [autoNextEnabled, setAutoNextEnabled] = useState(true); // Bật/tắt tự chuyển câu sau 3s
   const [selectedChapters, setSelectedChapters] = useState([]); // Rỗng = tất cả chương
@@ -91,6 +93,7 @@ const Quiz = ({ params }) => {
   const [theoryOverrides, setTheoryOverrides] = useState([]); // Bản chỉnh sửa Lý thuyết lâu dài từ Turso DB
   const [theoryModalState, setTheoryModalState] = useState({ open: false, chapter: "", topic: "" });
   const [isAiTutorOpen, setIsAiTutorOpen] = useState(false);
+  const [variantPanelOpen, setVariantPanelOpen] = useState(false);
   const sessionSyncTimerRef = useRef(null);
   const readTopicsRef = useRef({});
   const quickChecksRef = useRef({});
@@ -295,10 +298,15 @@ const Quiz = ({ params }) => {
         const statsMap = {};
         data.forEach((item) => {
           const statPayload = {
-            appears_count: item.appears_count ?? item.countMeet ?? 0,
+            appears_count: item.countMeet ?? item.appears_count ?? 0,
             wrong_count: item.wrong_count ?? 0,
             countMeet: item.countMeet ?? item.appears_count ?? 0,
             countCorrect: item.countCorrect ?? 0,
+            nextReviewAt: item.nextReviewAt || null,
+            intervalDays: Number.isFinite(Number(item.intervalDays)) ? Number(item.intervalDays) : 0,
+            easeFactor: Number.isFinite(Number(item.easeFactor)) ? Number(item.easeFactor) : 2.5,
+            repetitions: Number.isFinite(Number(item.repetitions)) ? Number(item.repetitions) : 0,
+            lastReviewedAt: item.lastReviewedAt || null,
           };
           // Hỗ trợ tra cứu kép theo UUID câu hỏi và nội dung gốc
           if (item.id) {
@@ -1344,8 +1352,10 @@ const Quiz = ({ params }) => {
   // 2. Xử lý phím tắt bàn phím
   useEffect(() => {
     const handleKeyDown = (e) => {
-      // Khóa phím tắt hoàn toàn khi form sửa gợi ý đang hiển thị, chưa cấu hình, đang ở trang kết quả hoặc đang mở Lightbox ảnh
-      if (showResults || !isConfigured || showHintForm || selectedOptionForEdit !== null || isEditingHint || theoryModalState.open || document.querySelector('[data-image-lightbox="true"]')) return;
+      // Đóng thẻ biến thể AI mỗi khi chuyển sang câu hỏi khác
+      setVariantPanelOpen(false);
+      // Khóa phím tắt hoàn toàn khi form sửa gợi ý đang hiển thị, chưa cấu hình, đang ở trang kết quả, mở Lightbox ảnh hoặc mở biến thể AI
+      if (showResults || !isConfigured || showHintForm || selectedOptionForEdit !== null || isEditingHint || theoryModalState.open || variantPanelOpen || document.querySelector('[data-image-lightbox="true"]')) return;
 
       // Khóa phím tắt khi đang nhập liệu trong bất kỳ input, textarea hoặc phần tử contenteditable nào khác
       const activeEl = document.activeElement;
@@ -1398,7 +1408,7 @@ const Quiz = ({ params }) => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
     isConfigured, showResults, currentQuestionIndex, questions,
-    autoNextCountdown, isAnswered, selectedOption,
+    autoNextCountdown, isAnswered, selectedOption, variantPanelOpen,
     handleAnswer, handleNext, handlePrevious, cancelAutoNext,
     showHintForm, selectedOptionForEdit, isEditingHint, theoryModalState.open
   ]);
@@ -1551,6 +1561,11 @@ const Quiz = ({ params }) => {
     return filteredQuestions.filter((q) => Boolean(deepDiveMap[q.id]));
   }, [filteredQuestions, deepDiveMap]);
 
+  // Danh sách câu hỏi đến hạn ôn tập theo thuật toán lặp lại ngắt quãng SM-2
+  const dueTodayQuestionsList = useMemo(() => {
+    return rankDueQuestions(filteredQuestions, questionStatsMap);
+  }, [filteredQuestions, questionStatsMap]);
+
     // Tính toán phân bố độ chính xác theo từng Chương để truyền sang Results (Topic Mastery)
   const chapterBreakdown = useMemo(() => {
     const map = new Map();
@@ -1579,8 +1594,9 @@ const Quiz = ({ params }) => {
     if (practiceMode === "wrong") return wrongQuestionsList.length;
     if (practiceMode === "unseen") return unseenQuestionsList.length;
     if (practiceMode === "deep_dive") return deepDiveQuestionsList.length;
+    if (practiceMode === "due_today") return dueTodayQuestionsList.length;
     return filteredQuestions.length;
-  }, [practiceMode, wrongQuestionsList.length, unseenQuestionsList.length, deepDiveQuestionsList.length, filteredQuestions.length]);
+  }, [practiceMode, wrongQuestionsList.length, unseenQuestionsList.length, deepDiveQuestionsList.length, dueTodayQuestionsList.length, filteredQuestions.length]);
 
   // Tự động đồng bộ lại giới hạn slider khi người dùng thay đổi bộ lọc Chương/Nguồn/Chế độ
   useEffect(() => {
@@ -2211,7 +2227,7 @@ const Quiz = ({ params }) => {
                   <FaBookOpen className="text-blue-600 text-lg" />
                   Chọn chế độ làm bài:
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
                   {/* Chế độ 1: Ôn luyện thông minh */}
                   <button
                     type="button"
@@ -2357,6 +2373,47 @@ const Quiz = ({ params }) => {
                       </p>
                     </div>
                   </button>
+
+                  {/* Chế độ 5: Ôn đến hạn hôm nay (SM-2 Spaced Repetition) */}
+                  <button
+                    type="button"
+                    disabled={dueTodayQuestionsList.length === 0}
+                    onClick={() => handleModeChange("due_today")}
+                    className={`min-h-11 p-4 sm:p-5 rounded-2xl border-2 text-left transition-all duration-300 flex gap-3 ${
+                      dueTodayQuestionsList.length === 0
+                        ? "border-slate-100 bg-slate-50 text-slate-400 cursor-not-allowed opacity-60"
+                        : practiceMode === "due_today"
+                        ? "border-indigo-600 bg-indigo-50/50 shadow-sm hover:shadow-md"
+                        : "border-slate-200 bg-white hover:border-indigo-300 hover:shadow-md"
+                    }`}
+                  >
+                    <div className={`w-8 h-8 rounded-full shrink-0 flex items-center justify-center font-bold ${
+                      dueTodayQuestionsList.length === 0
+                        ? "bg-slate-200 text-slate-300"
+                        : practiceMode === "due_today"
+                        ? "bg-indigo-600 text-white animate-pulse"
+                        : "bg-slate-100 text-slate-500"
+                    }`}>
+                      <FaCalendarAlt className="text-xs" />
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <h5 className={`font-black text-sm md:text-base ${dueTodayQuestionsList.length === 0 ? "text-slate-400" : "text-slate-800"}`}>
+                          Đến hạn SM-2
+                        </h5>
+                        {dueTodayQuestionsList.length > 0 && (
+                          <span className="text-[10px] bg-indigo-600 text-white font-extrabold px-1.5 py-0.5 rounded-full shadow-sm">
+                            {dueTodayQuestionsList.length}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500 mt-1 font-medium leading-relaxed">
+                        {dueTodayQuestionsList.length === 0
+                          ? "Không có câu nào đến hạn ôn tập hôm nay."
+                          : "Lặp lại ngắt quãng các câu quá hạn hoặc dễ quên."}
+                      </p>
+                    </div>
+                  </button>
                 </div>
               </div>
 
@@ -2459,6 +2516,8 @@ const Quiz = ({ params }) => {
                   ? "MỞ BỘ THẺ GHI NHỚ"
                   : practiceMode === "wrong"
                   ? "BẮT ĐẦU ÔN LUYỆN ĐIỂM YẾU"
+                  : practiceMode === "due_today"
+                  ? "BẮT ĐẦU ÔN ĐẾN HẠN HÔM NAY (SM-2)"
                   : practiceMode === "unseen"
                   ? "BẮT ĐẦU CHINH PHỤC CÂU CHƯA GẶP"
                   : "BẮT ĐẦU ÔN LUYỆN THÔNG MINH"}
@@ -3086,6 +3145,51 @@ const Quiz = ({ params }) => {
                   );
                 })}
               </div>
+
+              {/* Nút & Panel AI Sinh câu hỏi biến thể tức thì (chống học vẹt) */}
+              {studyMode === "practice" && isAnswered && !isEditingHint && questions[currentQuestionIndex] && (() => {
+                const currQ = questions[currentQuestionIndex];
+                const isCalc = currQ.q_type === "calculation";
+                const isWrong = selectedOption && selectedOption !== currQ.answer;
+                const highlightVariant = isCalc || isWrong;
+                return (
+                  <div className="mt-3 sm:mt-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          cancelAutoNext();
+                          setVariantPanelOpen((prev) => !prev);
+                        }}
+                        className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs sm:text-sm font-black transition ${
+                          variantPanelOpen
+                            ? "border-indigo-600 bg-indigo-600 text-white shadow-sm"
+                            : highlightVariant
+                            ? "border-indigo-400 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 shadow-sm"
+                            : "border-slate-300 bg-white text-slate-700 hover:border-indigo-300 hover:text-indigo-700"
+                        }`}
+                      >
+                        <FaBolt className={variantPanelOpen ? "text-amber-300" : "text-indigo-600"} />
+                        {variantPanelOpen
+                          ? "Ẩn câu biến thể AI"
+                          : isCalc
+                          ? "Thử 1 câu tương tự (đổi số liệu)"
+                          : isWrong
+                          ? "Thử 1 câu tương tự để nhớ chắc"
+                          : "Thử 1 câu tương tự (AI)"}
+                      </button>
+                    </div>
+                    <QuestionVariantPanel
+                      subject={decodedSubject}
+                      questionObj={currQ}
+                      isOpen={variantPanelOpen}
+                      onClose={() => setVariantPanelOpen(false)}
+                      username={user?.username || "guest"}
+                    />
+                  </div>
+                );
+              })()}
             </>
           )}
 

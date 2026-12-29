@@ -2,7 +2,7 @@ export const QUIZ_SESSION_VERSION = 1;
 export const QUIZ_SESSION_PREFIX = "quiz-progress-v1";
 
 const STUDY_MODES = new Set(["practice", "exam", "flashcard"]);
-const PRACTICE_MODES = new Set(["normal", "unseen", "wrong", "deep_dive"]);
+const PRACTICE_MODES = new Set(["normal", "unseen", "wrong", "deep_dive", "due_today"]);
 const SOURCE_FILTERS = new Set(["all", "core", "tier1", "tier1_2", "tier2", "tier3", "tier4"]);
 const Q_TYPE_FILTERS = new Set(["all", "theory", "calculation", "packet_analysis", "scenario_cli"]);
 const DIFFICULTY_FILTERS = new Set(["all", "easy", "medium", "hard"]);

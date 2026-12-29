@@ -3,6 +3,8 @@
  * Thiết kế thuần JavaScript (không phụ thuộc React/DOM) để kiểm thử tự động độc lập 100%.
  */
 
+import { rankDueQuestions } from "./spacedRepetition.js";
+
 const DIFFICULTY_RANK = { easy: 0, medium: 1, hard: 2 };
 const TIER_RANK = { tier1: 0, tier2: 1, tier3: 2, tier4: 3 };
 const QTYPE_RANK = {
@@ -19,11 +21,24 @@ const QTYPE_RANK = {
  * @returns {{countMeet: number, countCorrect: number}}
  */
 export function getQuestionStat(q, statsMap) {
-  if (!q || !statsMap) return { countMeet: 0, countCorrect: 0 };
+  if (!q || !statsMap) {
+    return {
+      countMeet: 0,
+      countCorrect: 0,
+      nextReviewAt: null,
+      intervalDays: 0,
+      easeFactor: 2.5,
+      repetitions: 0,
+    };
+  }
   const st = statsMap[q.id] || statsMap[q.question] || null;
   return {
     countMeet: Number(st?.countMeet ?? st?.appears_count ?? 0),
     countCorrect: Number(st?.countCorrect ?? 0),
+    nextReviewAt: st?.nextReviewAt || null,
+    intervalDays: Number.isFinite(Number(st?.intervalDays)) ? Number(st.intervalDays) : 0,
+    easeFactor: Number.isFinite(Number(st?.easeFactor)) ? Number(st.easeFactor) : 2.5,
+    repetitions: Number.isFinite(Number(st?.repetitions)) ? Number(st.repetitions) : 0,
   };
 }
 
@@ -177,7 +192,7 @@ export function buildStudySessionQuestions({
     return [];
   }
 
-  // 1. Lọc tập nguồn chính theo chế độ ôn tập (normal / unseen / wrong / deep_dive)
+  // 1. Lọc tập nguồn chính theo chế độ ôn tập (normal / unseen / wrong / deep_dive / due_today)
   let primaryCandidates = filteredPool;
   if (practiceMode === "wrong") {
     primaryCandidates = filteredPool.filter(
@@ -189,6 +204,8 @@ export function buildStudySessionQuestions({
     );
   } else if (practiceMode === "deep_dive") {
     primaryCandidates = filteredPool.filter((q) => Boolean(deepDiveMap[q.id]));
+  } else if (practiceMode === "due_today") {
+    primaryCandidates = rankDueQuestions(filteredPool, questionStatsMap);
   }
 
   if (primaryCandidates.length === 0) return [];
@@ -250,7 +267,11 @@ export function buildStudySessionQuestions({
   );
 
   let chosenPrimary = [];
-  if (practiceMode === "wrong") {
+  if (practiceMode === "due_today") {
+    // Giữ thứ tự ưu tiên quá hạn lâu nhất của rankDueQuestions, trừ khi chọn ngẫu nhiên
+    const baseDue = orderMode === "random" ? shuffleList(primaryCandidates, rng) : primaryCandidates;
+    chosenPrimary = baseDue.slice(0, primaryLimit);
+  } else if (practiceMode === "wrong") {
     chosenPrimary = [...primaryCandidates]
       .map((q) => ({ q, corr: getQuestionStat(q, questionStatsMap).countCorrect, r: rng() }))
       .sort((a, b) => a.corr - b.corr || a.r - b.r)
