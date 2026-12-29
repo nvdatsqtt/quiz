@@ -24,6 +24,8 @@ import AssessmentExportModal from "@/components/AssessmentExportModal";
 import TheoryStudyModal from "@/components/TheoryStudyModal";
 import AiTutorDrawer from "@/components/AiTutorDrawer";
 import QuestionVariantPanel from "@/components/QuestionVariantPanel";
+import CheatSheetScratchpadDrawer from "@/components/CheatSheetScratchpadDrawer";
+import FeynmanCheckBox from "@/components/FeynmanCheckBox";
 import { rankDueQuestions } from "@/lib/spacedRepetition";
 import { parseHint, stripHTMLTags } from "@/lib/hintUtils";
 import { getCurriculumForSubject } from "@/data/mmt-curriculum";
@@ -49,7 +51,7 @@ import {
   saveQuizSession,
 } from "@/lib/quizSessionStorage";
 import { applySkipIfUnanswered } from "@/lib/quizProgressUtils";
-import { FaPen, FaCheckCircle, FaTimesCircle, FaUser, FaSlidersH, FaPlay, FaHistory, FaBookOpen, FaFilter, FaLayerGroup, FaClock, FaFlag, FaBolt, FaEye, FaEyeSlash, FaChartBar, FaBookmark, FaRegBookmark, FaRedoAlt, FaForward, FaChevronDown, FaChevronLeft, FaChevronRight, FaStopCircle, FaRobot, FaCalendarAlt } from "react-icons/fa";
+import { FaPen, FaCheckCircle, FaTimesCircle, FaUser, FaSlidersH, FaPlay, FaHistory, FaBookOpen, FaFilter, FaLayerGroup, FaClock, FaFlag, FaBolt, FaEye, FaEyeSlash, FaChartBar, FaBookmark, FaRegBookmark, FaRedoAlt, FaForward, FaChevronDown, FaChevronLeft, FaChevronRight, FaStopCircle, FaRobot, FaCalendarAlt, FaCalculator } from "react-icons/fa";
 
 // Component chỉnh sửa nội dung tối ưu hóa hiệu năng, triệt tiêu hoàn toàn re-render khi bôi đen
 // Tác giả: Nguyễn Văn Đạt | Giúp bảo toàn selection và cursor của trình duyệt
@@ -94,6 +96,9 @@ const Quiz = ({ params }) => {
   const [theoryModalState, setTheoryModalState] = useState({ open: false, chapter: "", topic: "" });
   const [isAiTutorOpen, setIsAiTutorOpen] = useState(false);
   const [variantPanelOpen, setVariantPanelOpen] = useState(false);
+  const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
+  const [aiGeneratingHint, setAiGeneratingHint] = useState(false);
+  const [aiHintError, setAiHintError] = useState("");
   const sessionSyncTimerRef = useRef(null);
   const readTopicsRef = useRef({});
   const quickChecksRef = useRef({});
@@ -1208,6 +1213,65 @@ const Quiz = ({ params }) => {
     }
   }, [currentQuestionIndex, cancelAutoNext, quizProgress, studyMode]);
 
+  // Nhờ AI tự tạo và chuẩn hóa gợi ý Hint v3 cho đủ các phương án đang chỉnh sửa
+  const handleGenerateAiHintV3 = useCallback(async () => {
+    const currentQ = questions[currentQuestionIndex];
+    if (!currentQ || aiGeneratingHint) return;
+    setAiGeneratingHint(true);
+    setAiHintError("");
+    try {
+      const res = await fetch("/api/ai/hint-v3", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          subject: decodeURIComponent(subject || ""),
+          question: currentQ.question_text || currentQ.question || "",
+          options: currentQ.options || [],
+          correctAnswer: currentQ.answer || "",
+        }),
+      });
+      if (!res.ok || !res.body) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error || "Không thể gọi AI tạo gợi ý Hint v3.");
+      }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let generatedHints = null;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split(/\r?\n/);
+        buffer = lines.pop() || "";
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith("data:")) continue;
+          const raw = trimmed.slice(5).trim();
+          if (!raw) continue;
+          try {
+            const evt = JSON.parse(raw);
+            if (evt.type === "hints" && Array.isArray(evt.data?.optionHints)) {
+              generatedHints = evt.data.optionHints;
+            } else if (evt.type === "error") {
+              throw new Error(evt.message || "AI không thể tạo gợi ý Hint v3.");
+            }
+          } catch (innerErr) {
+            if (innerErr?.message && innerErr.message.includes("AI")) throw innerErr;
+          }
+        }
+      }
+      if (!generatedHints) {
+        throw new Error("Không nhận được dữ liệu gợi ý từ AI.");
+      }
+      setHintInputs(generatedHints);
+    } catch (err) {
+      setAiHintError(err?.message || "Lỗi khi gọi AI tạo Hint v3.");
+    } finally {
+      setAiGeneratingHint(false);
+    }
+  }, [questions, currentQuestionIndex, aiGeneratingHint, subject]);
+
   // 3. Xử lý nộp gợi ý giải thích và highlight v3 tổng hợp
   const handleSubmitHint = useCallback(async () => {
     const currentQ = questions[currentQuestionIndex];
@@ -1355,7 +1419,7 @@ const Quiz = ({ params }) => {
       // Đóng thẻ biến thể AI mỗi khi chuyển sang câu hỏi khác
       setVariantPanelOpen(false);
       // Khóa phím tắt hoàn toàn khi form sửa gợi ý đang hiển thị, chưa cấu hình, đang ở trang kết quả, mở Lightbox ảnh hoặc mở biến thể AI
-      if (showResults || !isConfigured || showHintForm || selectedOptionForEdit !== null || isEditingHint || theoryModalState.open || variantPanelOpen || document.querySelector('[data-image-lightbox="true"]')) return;
+      if (showResults || !isConfigured || showHintForm || selectedOptionForEdit !== null || isEditingHint || theoryModalState.open || variantPanelOpen || cheatSheetOpen || document.querySelector('[data-image-lightbox="true"]')) return;
 
       // Khóa phím tắt khi đang nhập liệu trong bất kỳ input, textarea hoặc phần tử contenteditable nào khác
       const activeEl = document.activeElement;
@@ -1408,7 +1472,7 @@ const Quiz = ({ params }) => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
     isConfigured, showResults, currentQuestionIndex, questions,
-    autoNextCountdown, isAnswered, selectedOption, variantPanelOpen,
+    autoNextCountdown, isAnswered, selectedOption, variantPanelOpen, cheatSheetOpen,
     handleAnswer, handleNext, handlePrevious, cancelAutoNext,
     showHintForm, selectedOptionForEdit, isEditingHint, theoryModalState.open
   ]);
@@ -2811,8 +2875,26 @@ const Quiz = ({ params }) => {
                   onClick={clearHighlight}
                   className="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-emerald-400 rounded-lg font-bold text-xs transition"
                   title="Xóa định dạng">Clear</button>
+                <div className="w-[1px] h-5 bg-slate-600 mx-1"></div>
+                <button
+                  type="button"
+                  disabled={aiGeneratingHint}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onTouchStart={(e) => e.preventDefault()}
+                  onClick={handleGenerateAiHintV3}
+                  className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-black text-xs transition flex items-center gap-1.5 disabled:opacity-60"
+                  title="AI tự viết gợi ý giải thích chuẩn Hint v3 cho đủ 4 phương án"
+                >
+                  <FaRobot className="text-[11px]" />
+                  {aiGeneratingHint ? "AI đang viết..." : "AI tạo gợi ý 4 phương án"}
+                </button>
                 <span className="text-slate-400 text-[9px] ml-auto hidden sm:inline">Bôi đen chữ → nhấn nút định dạng</span>
               </div>
+              {aiHintError && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
+                  {aiHintError}
+                </div>
+              )}
 
               {/* 1. Phần Câu hỏi chỉnh sửa */}
               <div className="p-5 sm:p-6 bg-amber-50/50 border border-amber-200 rounded-2xl shadow-sm leading-relaxed relative">
@@ -2946,6 +3028,21 @@ const Quiz = ({ params }) => {
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
+                            cancelAutoNext();
+                            setCheatSheetOpen(true);
+                          }}
+                          className="flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-cyan-300 bg-cyan-50 px-3 text-xs font-black text-cyan-900 transition hover:bg-cyan-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 focus-visible:ring-offset-2"
+                          title="Mở Bảng công thức nhanh & Máy tính nháp"
+                        >
+                          <FaCalculator aria-hidden="true" className="text-cyan-700" />
+                          <span className="hidden md:inline">Nháp</span>
+                        </button>
+                      )}
+                      {subjectCurriculum && studyMode !== "exam" && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
                             openTheoryModal(
                               questions[currentQuestionIndex]?.chapter || "",
                               questions[currentQuestionIndex]?.topic || ""
@@ -3048,6 +3145,18 @@ const Quiz = ({ params }) => {
                     {flashcardRevealed ? <FaEyeSlash /> : <FaEye />}
                     {flashcardRevealed ? "Ẩn đáp án & giải thích" : "Lật xem đáp án đúng & Giải thích Hint v3"}
                   </button>
+                  {questions[currentQuestionIndex] && (
+                    <FeynmanCheckBox
+                      compact
+                      subject={decodedSubject}
+                      title={questions[currentQuestionIndex].question_text || questions[currentQuestionIndex].question || ""}
+                      referenceContent={[
+                        `Đáp án đúng: ${questions[currentQuestionIndex].answer || ""}`,
+                        questions[currentQuestionIndex].hint_text || "",
+                      ].join("\n")}
+                      username={user?.username || "guest"}
+                    />
+                  )}
                 </div>
               )}
 
@@ -3337,6 +3446,14 @@ const Quiz = ({ params }) => {
           onQuickChecksChange={handleQuickChecksChange}
           onSaveTheoryOverride={handleSaveTheoryOverride}
           onResetTheoryOverride={handleResetTheoryOverride}
+        />
+      )}
+      {subjectCurriculum && (
+        <CheatSheetScratchpadDrawer
+          isOpen={cheatSheetOpen}
+          onClose={() => setCheatSheetOpen(false)}
+          curriculum={subjectCurriculum}
+          initialChapter={questions[currentQuestionIndex]?.chapter || ""}
         />
       )}
     </div>

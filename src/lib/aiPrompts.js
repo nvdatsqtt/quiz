@@ -535,3 +535,153 @@ export function parseVariantQuestionJson(rawText) {
     return null;
   }
 }
+
+/**
+ * Xây dựng mảng `messages` yêu cầu AI tạo gợi ý giải thích chi tiết (Hint v3) cho từng phương án.
+ * @param {Object} params `{ subject, question, options, correctAnswer }`.
+ * @returns {Array<{role: string, content: string}>}
+ */
+export function buildHintV3Messages({
+  subject = "",
+  question = "",
+  options = [],
+  correctAnswer = "",
+} = {}) {
+  const safeOptions = Array.isArray(options) ? options : [];
+  const formattedOptions = safeOptions
+    .map((opt, idx) => `${OPTION_LABELS[idx] || idx + 1}. ${stripHtmlForPrompt(opt)}`)
+    .join("\n");
+
+  const systemContent = [
+    `Bạn là Giảng viên biên soạn đáp án chi tiết môn ${subject || "Mạng máy tính"}.`,
+    `Nhiệm vụ: Viết giải thích ngắn gọn (1–2 câu rõ ràng, hỗ trợ LaTeX $...$) cho TỪNG phương án trong đúng ${safeOptions.length} phương án.`,
+    "- Với phương án ĐÚNG: giải thích trực diện bản chất hoặc công thức tính ra đáp án đúng.",
+    "- Với phương án SAI: chỉ rõ vì sao sai hoặc bẫy nhầm lẫn nào khiến người học chọn nhầm.",
+    "Bắt buộc trả về DUY NHẤT 1 đối tượng JSON hợp lệ (không giải thích ngoài JSON):",
+    `{ "optionHints": [${safeOptions.map((_, i) => `"giải thích phương án ${OPTION_LABELS[i] || i + 1}"`).join(", ")}] }`,
+  ].join("\n");
+
+  const userContent = [
+    `Câu hỏi:\n${stripHtmlForPrompt(question)}`,
+    `Các phương án:\n${formattedOptions}`,
+    correctAnswer ? `Đáp án ĐÚNG: ${stripHtmlForPrompt(correctAnswer)}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  return [
+    { role: "system", content: systemContent },
+    { role: "user", content: userContent },
+  ];
+}
+
+/**
+ * Trích xuất và kiểm tra mảng `optionHints` cho Hint v3.
+ * @param {string} rawText Chuỗi văn bản AI trả về.
+ * @param {number} expectedCount Số lượng phương án cần khớp.
+ * @returns {{optionHints: string[]}|null}
+ */
+export function parseHintV3Json(rawText, expectedCount = 4) {
+  if (!rawText) return null;
+  let text = String(rawText).trim();
+  const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenceMatch) text = fenceMatch[1].trim();
+  const firstBrace = text.indexOf("{");
+  const lastBrace = text.lastIndexOf("}");
+  if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) return null;
+
+  try {
+    const parsed = JSON.parse(text.slice(firstBrace, lastBrace + 1));
+    if (!parsed || !Array.isArray(parsed.optionHints)) return null;
+    const optionHints = parsed.optionHints.map((item) => String(item ?? "").trim());
+    if (optionHints.length !== expectedCount || optionHints.some((h) => h.length === 0)) {
+      return null;
+    }
+    return { optionHints };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Xây dựng mảng `messages` chấm độ hiểu sâu theo kỹ thuật Feynman.
+ * @param {Object} params `{ subject, title, referenceContent, userExplanation }`.
+ * @returns {Array<{role: string, content: string}>}
+ */
+export function buildFeynmanEvalMessages({
+  subject = "",
+  title = "",
+  referenceContent = "",
+  userExplanation = "",
+} = {}) {
+  const systemContent = [
+    `Bạn là Giám khảo chấm hiểu sâu theo kỹ thuật Feynman môn ${subject || "Mạng máy tính"}.`,
+    "Nhiệm vụ: So sánh phần tự diễn đạt bằng lời của học viên với nội dung chuẩn, đánh giá độ chính xác bản chất (không chấm soi từng chữ học thuộc).",
+    "Bắt buộc trả về DUY NHẤT 1 đối tượng JSON hợp lệ (không giải thích ngoài JSON):",
+    `{
+  "score": 80,
+  "verdict": "nhận xét ngắn gọn 1 câu",
+  "strengths": ["ý học viên diễn đạt đúng bản chất"],
+  "missingPoints": ["ý quan trọng còn thiếu hoặc hiểu nhầm cần sửa"],
+  "conciseSummary": "câu chốt chuẩn 1–2 câu dễ nhớ"
+}`,
+    "`score` là số nguyên từ 0 đến 100.",
+  ].join("\n");
+
+  const userContent = [
+    title ? `Chủ đề / Câu hỏi: ${stripHtmlForPrompt(title)}` : "",
+    referenceContent ? `Kiến thức chuẩn tham chiếu:\n${stripHtmlForPrompt(referenceContent).slice(0, 2200)}` : "",
+    `Phần tự diễn đạt của học viên:\n${String(userExplanation || "").trim().slice(0, 1500)}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  return [
+    { role: "system", content: systemContent },
+    { role: "user", content: userContent },
+  ];
+}
+
+/**
+ * Trích xuất và chuẩn hóa kết quả chấm hiểu sâu Feynman.
+ * @param {string} rawText Chuỗi văn bản AI trả về.
+ * @returns {{score: number, verdict: string, strengths: string[], missingPoints: string[], conciseSummary: string}|null}
+ */
+export function parseFeynmanEvalJson(rawText) {
+  if (!rawText) return null;
+  let text = String(rawText).trim();
+  const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenceMatch) text = fenceMatch[1].trim();
+  const firstBrace = text.indexOf("{");
+  const lastBrace = text.lastIndexOf("}");
+  if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) return null;
+
+  try {
+    const parsed = JSON.parse(text.slice(firstBrace, lastBrace + 1));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+
+    const rawScore = Number(parsed.score);
+    if (!Number.isFinite(rawScore)) return null;
+    const score = Math.min(100, Math.max(0, Math.round(rawScore)));
+    const verdict = typeof parsed.verdict === "string" ? parsed.verdict.trim() : "";
+    const conciseSummary =
+      typeof parsed.conciseSummary === "string" ? parsed.conciseSummary.trim() : "";
+    const strengths = Array.isArray(parsed.strengths)
+      ? parsed.strengths.map((x) => String(x ?? "").trim()).filter(Boolean)
+      : [];
+    const missingPoints = Array.isArray(parsed.missingPoints)
+      ? parsed.missingPoints.map((x) => String(x ?? "").trim()).filter(Boolean)
+      : [];
+
+    if (!verdict && !conciseSummary) return null;
+    return {
+      score,
+      verdict: verdict || "Đã đánh giá phần diễn đạt của bạn.",
+      strengths,
+      missingPoints,
+      conciseSummary,
+    };
+  } catch {
+    return null;
+  }
+}

@@ -27,6 +27,8 @@ export default function AdminQuestionsManagement() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState('add'); // 'add' hoặc 'edit'
   const [activeId, setActiveId] = useState(null);
+  const [aiGeneratingHint, setAiGeneratingHint] = useState(false);
+  const [aiHintStatus, setAiHintStatus] = useState('');
   const [formData, setFormData] = useState({
     subject_id: '',
     question: '',
@@ -165,6 +167,74 @@ export default function AdminQuestionsManagement() {
       images: Array.isArray(q.images) ? q.images.map(img => ({ ...img })) : []
     });
     setIsModalOpen(true);
+  };
+
+  const handleGenerateAiHintV3 = async () => {
+    if (aiGeneratingHint) return;
+    if (!formData.question.trim() || formData.options.some((opt) => !opt.trim())) {
+      setAiHintStatus('Cần điền đủ câu hỏi và 4 phương án trước khi tạo Hint v3.');
+      return;
+    }
+    setAiGeneratingHint(true);
+    setAiHintStatus('Đang nhờ AI biên soạn Hint v3 cho 4 phương án...');
+    try {
+      const subjectName = subjects.find((s) => s.id === formData.subject_id)?.name || '';
+      const res = await fetch('/api/ai/hint-v3', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subject: subjectName,
+          question: formData.question,
+          options: formData.options,
+          correctAnswer: formData.answer || '',
+        }),
+      });
+      if (!res.ok || !res.body) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error || 'Không thể gọi AI tạo Hint v3.');
+      }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let optionHints = null;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split(/\r?\n/);
+        buffer = lines.pop() || '';
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith('data:')) continue;
+          const raw = trimmed.slice(5).trim();
+          if (!raw) continue;
+          try {
+            const evt = JSON.parse(raw);
+            if (evt.type === 'hints' && Array.isArray(evt.data?.optionHints)) {
+              optionHints = evt.data.optionHints;
+            } else if (evt.type === 'error') {
+              throw new Error(evt.message || 'AI không tạo được Hint v3.');
+            }
+          } catch (innerErr) {
+            if (innerErr?.message && innerErr.message.includes('AI')) throw innerErr;
+          }
+        }
+      }
+      if (!optionHints) throw new Error('Không nhận được dữ liệu gợi ý từ AI.');
+      const v3Json = JSON.stringify({
+        question_highlight: formData.question,
+        options: formData.options.map((text, idx) => ({
+          text,
+          hint: optionHints[idx] || '',
+        })),
+      });
+      setFormData((prev) => ({ ...prev, hint_text: v3Json }));
+      setAiHintStatus('Đã tạo xong JSON Hint v3 cho 4 phương án! Bấm Lưu để ghi vào Turso DB.');
+    } catch (err) {
+      setAiHintStatus(err?.message || 'Lỗi khi gọi AI tạo Hint v3.');
+    } finally {
+      setAiGeneratingHint(false);
+    }
   };
 
   const handleOptionChange = (idx, value) => {
@@ -547,14 +617,27 @@ export default function AdminQuestionsManagement() {
 
               {/* Hint giải thích */}
               <div>
-                <label className="block text-xs font-black uppercase text-slate-400 mb-1">Gợi ý & Giải thích (Hint - Tùy chọn)</label>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                  <label className="block text-xs font-black uppercase text-slate-400">Gợi ý &amp; Giải thích (Hint - Tùy chọn)</label>
+                  <button
+                    type="button"
+                    disabled={aiGeneratingHint}
+                    onClick={handleGenerateAiHintV3}
+                    className="px-3 py-1 bg-indigo-600/20 text-indigo-300 border border-indigo-500/40 rounded-lg text-xs font-bold hover:bg-indigo-600/35 transition disabled:opacity-50"
+                  >
+                    {aiGeneratingHint ? 'Đang tạo Hint v3...' : 'AI tạo Hint v3 (4 phương án)'}
+                  </button>
+                </div>
                 <textarea 
                   value={formData.hint_text}
                   onChange={(e) => setFormData({ ...formData, hint_text: e.target.value })}
                   placeholder="Ví dụ: Sử dụng quy tắc bàn tay trái..."
-                  rows={2}
+                  rows={3}
                   className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500"
                 />
+                {aiHintStatus && (
+                  <p className="mt-1 text-xs font-semibold text-indigo-300">{aiHintStatus}</p>
+                )}
               </div>
 
               {/* Hình ảnh đính kèm câu hỏi */}

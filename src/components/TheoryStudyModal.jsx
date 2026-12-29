@@ -31,6 +31,8 @@ import RichContent from "@/components/RichContent";
 import TheoryDiagram from "@/components/TheoryDiagram";
 import QuestionImageGallery from "@/components/QuestionImageGallery";
 import TheoryAiPanel from "@/components/TheoryAiPanel";
+import TheoryMiniLab from "@/components/TheoryMiniLab";
+import FeynmanCheckBox from "@/components/FeynmanCheckBox";
 import { makeTopicReadKey } from "@/lib/learningPath";
 
 const OPTION_LETTERS = ["A", "B", "C", "D"];
@@ -796,6 +798,9 @@ export default function TheoryStudyModal({
                     />
                   </section>
 
+                  {/* Khối 2.5: Interactive Mini-Lab trực quan (tự ẩn với các chuyên đề không áp dụng) */}
+                  <TheoryMiniLab topic={activeTopicData.topic} />
+
                   {/* Khối 3: Bẫy trắc nghiệm thường gặp */}
                   <section className="p-3.5 sm:p-4 rounded-xl bg-rose-50/60 border border-rose-200 space-y-1.5">
                     <h5 className="text-xs sm:text-sm font-black uppercase text-rose-900 tracking-wide flex items-center gap-2">
@@ -809,6 +814,19 @@ export default function TheoryStudyModal({
                       ))}
                     </ul>
                   </section>
+
+                  {/* Khối 3.5: Kiểm tra hiểu sâu Feynman */}
+                  <FeynmanCheckBox
+                    subject={subject}
+                    title={activeTopicData.topic}
+                    referenceContent={[
+                      activeTopicData.contextIntro || "",
+                      ...(activeTopicData.corePrinciples || []),
+                      activeTopicData.quickFormulas || "",
+                      ...(activeTopicData.examTraps || []),
+                    ].join("\n")}
+                    username={username}
+                  />
 
                   {/* Khối 4: Kiểm tra nhanh xác nhận nắm vững (thay thế nút bấm thụ động) */}
                   {quickChecks.length > 0 && (
