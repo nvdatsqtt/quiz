@@ -628,7 +628,7 @@ const Quiz = ({ params }) => {
   );
 
   const handleSaveTheoryOverride = useCallback(
-    async ({ chapter, topic, inheritsFrom, corePrinciples, quickFormulas, examTraps }) => {
+    async ({ chapter, topic, inheritsFrom, contextIntro, corePrinciples, quickFormulas, examTraps }) => {
       const res = await fetch("/api/theory/overrides", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -639,6 +639,7 @@ const Quiz = ({ params }) => {
           chapter,
           topic,
           inheritsFrom,
+          contextIntro,
           corePrinciples,
           quickFormulas,
           examTraps,

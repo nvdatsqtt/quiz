@@ -16,6 +16,7 @@ import {
   FaCalculator,
   FaCheckCircle,
   FaExclamationTriangle,
+  FaLightbulb,
   FaLink,
   FaPen,
   FaPlay,
@@ -63,6 +64,7 @@ export default function TheoryStudyModal({
   const [isEditingTheory, setIsEditingTheory] = useState(false);
   const [editDraft, setEditDraft] = useState({
     inheritsFrom: "",
+    contextIntro: "",
     corePrinciplesText: "",
     quickFormulas: "",
     examTrapsText: "",
@@ -134,7 +136,7 @@ export default function TheoryStudyModal({
     const q = searchQuery.trim().toLowerCase();
     if (!q) return activeStage.topics || [];
     return (activeStage.topics || []).filter((t) => {
-      const hay = `${t.topic} ${t.inheritsFrom} ${(t.corePrinciples || []).join(" ")} ${t.quickFormulas || ""}`.toLowerCase();
+      const hay = `${t.topic} ${t.inheritsFrom} ${t.contextIntro || ""} ${(t.corePrinciples || []).join(" ")} ${t.quickFormulas || ""}`.toLowerCase();
       return hay.includes(q);
     });
   }, [activeStage, searchQuery]);
@@ -234,6 +236,7 @@ export default function TheoryStudyModal({
     if (!sourceData) return;
     setEditDraft({
       inheritsFrom: sourceData.inheritsFrom || "",
+      contextIntro: sourceData.contextIntro || "",
       corePrinciplesText: Array.isArray(sourceData.corePrinciples)
         ? sourceData.corePrinciples.join("\n")
         : "",
@@ -259,6 +262,7 @@ export default function TheoryStudyModal({
         chapter: activeStage.chapter,
         topic: activeTopicData.topic,
         inheritsFrom: editDraft.inheritsFrom.trim(),
+        contextIntro: editDraft.contextIntro.trim(),
         corePrinciples: editDraft.corePrinciplesText
           .split(/\r?\n/)
           .map((s) => s.trim())
@@ -649,6 +653,20 @@ export default function TheoryStudyModal({
 
                       <div>
                         <label className="block text-xs font-black text-slate-700 mb-1">
+                          Mở đầu &amp; Đặt vấn đề (Bối cảnh bài học)
+                        </label>
+                        <textarea
+                          rows={3}
+                          value={editDraft.contextIntro}
+                          onChange={(e) =>
+                            setEditDraft((prev) => ({ ...prev, contextIntro: e.target.value }))
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 outline-none focus:ring-2 focus:ring-emerald-400"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-black text-slate-700 mb-1">
                           Nguyên lý cốt lõi (mỗi dòng 1 ý, hỗ trợ HTML &amp; KaTeX $...$)
                         </label>
                         <textarea
@@ -714,6 +732,20 @@ export default function TheoryStudyModal({
                           {savingTheory ? "Đang lưu..." : "Lưu lâu dài lên DB"}
                         </button>
                       </div>
+                    </section>
+                  )}
+
+                  {/* Khối 0: Mở đầu & Đặt vấn đề giúp nhận định bối cảnh bài học */}
+                  {activeTopicData.contextIntro && (
+                    <section className="p-3.5 sm:p-4 rounded-xl bg-sky-50/70 border border-sky-200 space-y-1.5">
+                      <h5 className="text-xs sm:text-sm font-black uppercase text-sky-900 tracking-wide flex items-center gap-2">
+                        <FaLightbulb className="text-sky-600" /> Mở đầu &amp; Đặt vấn đề (Bối cảnh bài học)
+                      </h5>
+                      <RichContent
+                        as="div"
+                        content={activeTopicData.contextIntro}
+                        className="text-sm sm:text-[15px] text-slate-800 leading-relaxed"
+                      />
                     </section>
                   )}
 
@@ -967,6 +999,7 @@ export default function TheoryStudyModal({
                           chapter: activeStage.chapter,
                           topic: activeTopicData.topic,
                           inheritsFrom: String(nextData?.inheritsFrom ?? "").trim(),
+                          contextIntro: String(nextData?.contextIntro ?? "").trim(),
                           corePrinciples: Array.isArray(nextData?.corePrinciples)
                             ? nextData.corePrinciples
                             : [],

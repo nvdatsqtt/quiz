@@ -10,6 +10,8 @@ export const CH4_TOPICS = [
     images: [{"url":"/images/questions/mmt/transport_vs_network_domain.webp","caption":"Phân biệt phạm vi giao tiếp của Tầng Giao vận (tiến trình–tiến trình) và Tầng Mạng (máy–máy)","placement":"question"}],
     order: 1,
     inheritsFrom: "Chặng 1 & 3: Địa chỉ IP (host-to-host) và đóng gói Segment/Datagram.",
+    contextIntro:
+      "Địa chỉ IP mới chỉ đưa gói tin đến đúng chiếc máy tính, nhưng trên máy tính đó có cả trình duyệt, Zalo, game và Zoom cùng chạy song song. <strong>Tầng Giao vận</strong> dùng <strong>số cổng (Port) và Socket</strong> để giao dữ liệu chính xác tới từng tiến trình ứng dụng (<em>process-to-process</em>). Học xong bài này, bạn sẽ phân biệt rõ cơ chế tách kênh bộ 2 của UDP và bộ 4 của TCP.",
     corePrinciples: [
       "Tầng Mạng cung cấp truyền thông logic giữa các máy chủ (host-to-host), còn Tầng Giao vận cung cấp truyền thông logic giữa các <strong>tiến trình ứng dụng (process-to-process)</strong> chạy trên các máy chủ khác nhau.",
       "Số cổng (Port Number) dài 16 bit ($0..65535$), chia làm 3 dải: Well-known Ports ($0..1023$ cho dịch vụ chuẩn), Registered Ports ($1024..49151$), Dynamic/Ephemeral Ports ($49152..65535$ cho client tạm thời).",
@@ -23,6 +25,7 @@ export const CH4_TOPICS = [
       "</tbody></table>",
     examTraps: [
       "Nhầm TCP và UDP tách kênh giống nhau — chỉ có TCP mới phân biệt bằng đầy đủ bộ 4 (4-tuple).",
+      "Nhầm dải Well-known Ports (<code>0–1023</code>, dành cho dịch vụ hệ thống chuẩn) với dải Ephemeral/Dynamic Ports (<code>49152–65535</code>, do hệ điều hành cấp tạm cho client).",
     ],
     quickChecks: [
       {
@@ -54,6 +57,8 @@ export const CH4_TOPICS = [
     images: [{"url":"/images/questions/mmt/udp_header_format.webp","caption":"Cấu trúc Header UDP 8 Byte (Source Port, Dest Port, Length, Checksum)","placement":"question"},{"url":"/images/questions/mmt/udp_datagram_structure.webp","caption":"Cấu trúc đầy đủ của gói UDP Datagram","placement":"question"}],
     order: 2,
     inheritsFrom: "Số cổng 16-bit và Internet Checksum bù 1 (Chặng 2).",
+    contextIntro:
+      "Với cuộc gọi thoại VoIP, livestream hay truy vấn DNS ngắn ngủi, việc chờ bắt tay và truyền lại gói cũ chỉ làm tăng độ trễ vô ích. <strong>UDP</strong> chọn cách tối giản tối đa: không kết nối, Header cố định chỉ <strong>8 byte</strong> và giao gói ngay lập tức. Nắm vững bài học giúp bạn đọc nhanh Header UDP dạng Hex, tính đúng kích thước Payload và chọn đúng khi nào nên dùng UDP thay vì TCP.",
     corePrinciples: [
       "UDP (User Datagram Protocol) là giao thức không kết nối (không bắt tay), không đảm bảo tin cậy, không kiểm soát luồng/nghẽn → độ trễ thấp, tiêu đề cực gọn cố định <strong>8 byte</strong>.",
       "4 trường của Header UDP (mỗi trường 2 byte = 16 bit): Source Port (byte 1–2), Destination Port (byte 3–4), Length (byte 5–6, bằng 8 + độ dài Payload), Checksum (byte 7–8). Phần dữ liệu UDP bắt đầu từ <strong>byte thứ 9</strong>.",
@@ -66,6 +71,7 @@ export const CH4_TOPICS = [
       "<p>$\\text{UDP Payload} = \\text{UDP Length} - 8\\text{ byte}$.</p>",
     examTraps: [
       "Quên trừ 8 byte tiêu đề UDP khi tính kích thước phần dữ liệu (Payload) từ trường Length.",
+      "Nhầm Checksum của UDP trên IPv6 là tùy chọn như IPv4 — trên <strong>IPv6</strong>, UDP Checksum là <strong>bắt buộc</strong> (vì IPv6 không còn Header Checksum ở tầng Mạng).",
     ],
     quickChecks: [
       {
@@ -97,6 +103,8 @@ export const CH4_TOPICS = [
     diagramKey: "tcp_header_handshake",
     order: 3,
     inheritsFrom: "UDP Header và truyền theo luồng byte.",
+    contextIntro:
+      "Khác với gọi thoại, khi tải một tệp phần mềm hay giao dịch ngân hàng thì thiếu hoặc đảo dù chỉ 1 byte cũng gây hỏng toàn bộ dữ liệu. <strong>TCP</strong> xây dựng một luồng byte tin cậy trên nền IP bằng cách đánh số thứ tự từng byte và gắn các cờ điều khiển (<code>SYN, ACK, FIN, RST, PSH, URG</code>). Bài học giúp bạn tính nhanh <code>Seq/Ack</code> và giải mã chiều dài TCP Header từ trường <code>Data Offset</code>.",
     corePrinciples: [
       "TCP là giao thức hướng kết nối, song công toàn phần (full-duplex), truyền dữ liệu theo <strong>luồng byte có đánh số thứ tự</strong>.",
       "<code>Sequence Number (Seq)</code> là chỉ số của <strong>byte dữ liệu đầu tiên</strong> trong segment. <code>Acknowledgment Number (Ack)</code> là chỉ số của <strong>byte tiếp theo đang mong đợi</strong> (ACK tích lũy: Ack = $X$ nghĩa là đã nhận đủ mọi byte tới $X - 1$).",
@@ -133,6 +141,8 @@ export const CH4_TOPICS = [
     images: [{"url":"/images/questions/mmt/wireshark_tcp_handshake_trace.webp","caption":"Dấu vết Wireshark quá trình bắt tay 3 bước TCP thực tế","placement":"question"}],
     order: 4,
     inheritsFrom: "Cờ SYN, ACK, FIN và số thứ tự Seq/Ack.",
+    contextIntro:
+      "Trước khi trao đổi dữ liệu tin cậy, hai đầu TCP cần thống nhất số thứ tự khởi đầu và trạng thái sẵn sàng — đó là lý do tồn tại <strong>bắt tay 3 bước (3-way Handshake)</strong>. Tương tự, khi kết thúc cũng cần đóng độc lập từng chiều (4 bước) và chờ <code>TIME_WAIT</code> để không bị gói trễ của phiên cũ làm nhiễu phiên mới. Học xong, bạn sẽ theo dõi chuẩn xác từng số <code>Seq/Ack</code> qua suốt vòng đời kết nối TCP.",
     corePrinciples: [
       "Thiết lập kết nối bằng <strong>Bắt tay 3 bước (3-way Handshake)</strong>: (1) Client gửi <code>SYN</code> ($Seq = x$), (2) Server trả <code>SYN+ACK</code> ($Seq = y, Ack = x+1$), (3) Client gửi <code>ACK</code> ($Seq = x+1, Ack = y+1$, có thể mang kèm dữ liệu). SYN tiêu tốn 1 số thứ tự.",
       "Đóng kết nối chuẩn (4 bước nửa-đóng): mỗi chiều tự đóng độc lập bằng cặp <code>FIN</code> → <code>ACK</code>. Cờ <code>FIN</code> cũng tiêu tốn 1 số thứ tự.",
@@ -143,6 +153,7 @@ export const CH4_TOPICS = [
       "<p><strong>Trạng thái <code>TIME_WAIT</code>:</strong> Thời lượng $= 2 \\times \\text{MSL}$ tại bên <strong>chủ động đóng</strong> kết nối.</p>",
     examTraps: [
       "Quên tăng <code>Ack</code> thêm 1 cho gói <code>SYN</code> và <code>FIN</code> dù phần payload bằng 0 byte.",
+      "Nhầm cả hai bên đều vào trạng thái <code>TIME_WAIT</code> khi đóng kết nối — chỉ có bên <strong>chủ động đóng</strong> (bên gửi <code>FIN</code> trước và gửi <code>ACK</code> cuối) mới chờ $2\\text{MSL}$.",
     ],
     quickChecks: [
       {
@@ -169,6 +180,8 @@ export const CH4_TOPICS = [
     images: [{"url":"/images/questions/mmt/tcp_rto_vs_fast_retransmit.webp","caption":"So sánh truyền lại do hết giờ (RTO Timeout) và Truyền lại nhanh (Fast Retransmit khi nhận 3 Dup ACKs)","placement":"question"}],
     order: 5,
     inheritsFrom: "Cơ chế ARQ (Chặng 2) và RTT (Chặng 1).",
+    contextIntro:
+      "Độ trễ trên Internet thay đổi từng giây: nếu đặt thời gian chờ truyền lại (<code>RTO</code>) quá ngắn sẽ gây gửi lại thừa, còn quá dài sẽ khiến mạng chậm chạp khi mất gói. Chuyên đề này trình bày cách TCP tự đo <strong>RTT</strong> theo trung bình động (RFC 6298) để chọn <code>RTO</code> thích nghi và dùng <strong>Fast Retransmit</strong> (3 DupACKs) để cứu gói mất sớm mà không cần chờ hết giờ.",
     corePrinciples: [
       "TCP kết hợp các ý tưởng của GBN và SR: dùng <strong>ACK tích lũy</strong> nhưng bên nhận thường đệm lại các segment đến sớm sai thứ tự; khi segment bị hỏng checksum thì bên nhận âm thầm hủy bỏ và gửi lại ACK lặp cho byte kế tiếp đang thiếu.",
       "Truyền lại kích hoạt bởi 2 sự kiện: (1) Hết thời gian chờ <strong>Timeout (RTO)</strong>, hoặc (2) Nhận <strong>3 ACK trùng lặp (Triple Duplicate ACKs)</strong> → kích hoạt <strong>Fast Retransmit</strong> gửi lại ngay segment bị mất mà không chờ hết RTO.",
@@ -182,6 +195,7 @@ export const CH4_TOPICS = [
       "<li>$\\text{RTO} = \\text{EstimatedRTT}_{\\text{mới}} + 4 \\cdot \\text{DevRTT}_{\\text{mới}}$</li></ol>",
     examTraps: [
       "Dùng nhầm <code>EstimatedRTT</code> MỚI thay vì <code>EstimatedRTT</code> CŨ khi tính <code>DevRTT</code> — đây là lỗi tính lệch RTO phổ biến nhất!",
+      "Nhầm Fast Retransmit chạy khi có đúng 1 hoặc 2 ACK trùng lặp — theo chuẩn TCP, bên gửi cần nhận đủ <strong>3 Duplicate ACKs</strong> (tức tổng cộng 4 gói ACK cùng một giá trị Ack) mới truyền lại nhanh.",
     ],
     quickChecks: [
       {
@@ -213,6 +227,8 @@ export const CH4_TOPICS = [
     images: [{"url":"/images/questions/mmt/tcp_flow_rwnd.webp","caption":"Cơ chế cửa sổ nhận rwnd chống tràn bộ đệm bên thu trong TCP","placement":"question"}],
     order: 6,
     inheritsFrom: "Điều khiển luồng và bộ đệm nhận (Chặng 2).",
+    contextIntro:
+      "Ngay cả khi đường truyền Internet hoàn toàn thông thoáng, một máy chủ tốc độ cao vẫn có thể làm tràn bộ nhớ của chiếc điện thoại nhận dữ liệu chậm hơn. Cơ chế <strong>kiểm soát luồng qua cửa sổ <code>rwnd</code></strong> giúp bên nhận liên tục báo lại dung lượng đệm còn trống. Sau bài học, bạn sẽ tính ngay được số byte tối đa được gửi thêm và hiểu cách TCP tránh bế tắc khi <code>rwnd = 0</code>.",
     corePrinciples: [
       "Kiểm soát luồng (Flow Control) bảo vệ <strong>bộ đệm bên nhận</strong> khỏi bị tràn (khác với Kiểm soát tắc nghẽn bảo vệ mạng trung gian).",
       "Bên nhận quảng bá dung lượng bộ đệm còn trống trong trường <code>rwnd</code> (Receive Window / Advertised Window) ở mọi TCP header gửi về: $\\text{rwnd} = \\text{RcvBuffer} - (\\text{LastByteRcvd} - \\text{LastByteRead})$.",
@@ -224,6 +240,7 @@ export const CH4_TOPICS = [
       "<p><strong>Window Scale:</strong> $\\text{rwnd thực tế} = \\text{Window thô} \\times 2^{\\text{Shift Count}}$.</p>",
     examTraps: [
       "Nhầm lẫn mục đích của Kiểm soát luồng (bảo vệ máy nhận qua <code>rwnd</code>) với Kiểm soát tắc nghẽn (bảo vệ mạng lõi qua <code>cwnd</code>).",
+      "Quên cơ chế Zero Window Probe (Persist Timer): khi <code>rwnd = 0</code>, bên gửi không được im lặng vô thời hạn mà vẫn thăm dò 1 byte định kỳ để không bị deadlock.",
     ],
     quickChecks: [
       {
@@ -251,6 +268,8 @@ export const CH4_TOPICS = [
     images: [{"url":"/images/questions/mmt/tcp_congestion_cwnd.webp","caption":"Diễn biến cửa sổ tắc nghẽn cwnd qua các pha Slow Start và Congestion Avoidance","placement":"question"}],
     order: 7,
     inheritsFrom: "Kiểm soát luồng rwnd và Fast Retransmit.",
+    contextIntro:
+      "Nếu hàng triệu máy tính đồng loạt đẩy tối đa tốc độ ra Internet khi các Router lõi đang nghẽn, mạng sẽ rơi vào sụp đổ tắc nghẽn (<em>congestion collapse</em>) vì gói tin liên tục bị rơi và gửi lại. <strong>Kiểm soát tắc nghẽn TCP</strong> (Slow Start, AIMD, Fast Recovery) tự động thăm dò năng lực mạng bằng cửa sổ <code>cwnd</code>. Nắm chắc bảng phản ứng TCP Reno giúp bạn ăn trọn điểm dạng bài tính <code>cwnd</code> và <code>ssthresh</code>.",
     corePrinciples: [
       "Bên gửi duy trì cửa sổ tắc nghẽn <code>cwnd</code> và ngưỡng <code>ssthresh</code>; cửa sổ gửi thực tế bị chặn bởi $\\min(rwnd, cwnd)$.",
       "3 giai đoạn của TCP Reno cổ điển: (1) <strong>Slow Start</strong> (khi $cwnd < ssthresh$): mỗi ACK mới tăng $cwnd$ thêm $1\\text{ MSS}$ → tăng <strong>gấp đôi</strong> sau mỗi RTT; (2) <strong>Congestion Avoidance (AIMD)</strong> (khi $cwnd \\ge ssthresh$): tăng tuyến tính $+1\\text{ MSS}$ sau mỗi RTT; (3) <strong>Fast Recovery</strong> sau khi nhận 3 Duplicate ACKs.",

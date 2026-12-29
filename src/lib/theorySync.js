@@ -70,6 +70,12 @@ export function applyTheoryOverrides(curriculum, overridesList = []) {
         typeof (ov.inherits_from ?? ov.inheritsFrom) === "string"
           ? ov.inherits_from ?? ov.inheritsFrom
           : topicItem.inheritsFrom;
+      // Giữ nguyên contextIntro gốc nếu bản ghi override cũ trong DB chưa có cột context_intro (null/undefined)
+      const rawContextIntro = ov.context_intro ?? ov.contextIntro;
+      const nextContextIntro =
+        typeof rawContextIntro === "string" && rawContextIntro.trim().length > 0
+          ? rawContextIntro
+          : topicItem.contextIntro;
       const nextFormulas =
         typeof (ov.quick_formulas ?? ov.quickFormulas) === "string"
           ? ov.quick_formulas ?? ov.quickFormulas
@@ -78,6 +84,7 @@ export function applyTheoryOverrides(curriculum, overridesList = []) {
       return {
         ...topicItem,
         inheritsFrom: nextInherits,
+        contextIntro: nextContextIntro,
         corePrinciples: parsedPrinciples !== null ? parsedPrinciples : topicItem.corePrinciples,
         quickFormulas: nextFormulas,
         examTraps: parsedTraps !== null ? parsedTraps : topicItem.examTraps,
@@ -86,6 +93,7 @@ export function applyTheoryOverrides(curriculum, overridesList = []) {
         _updatedAt: ov.updated_at ?? ov.updatedAt ?? "",
         _original: {
           inheritsFrom: topicItem.inheritsFrom || "",
+          contextIntro: topicItem.contextIntro || "",
           corePrinciples: [...(topicItem.corePrinciples || [])],
           quickFormulas: topicItem.quickFormulas || "",
           examTraps: [...(topicItem.examTraps || [])],
@@ -191,6 +199,7 @@ export function mergeQuizSessionEntries(localEntries = [], remoteEntries = []) {
  */
 export function applyTheoryPatch(currentTopicData = {}, suggestion = null) {
   const baseInherits = String(currentTopicData?.inheritsFrom || "");
+  const baseContextIntro = String(currentTopicData?.contextIntro || "");
   const basePrinciples = Array.isArray(currentTopicData?.corePrinciples)
     ? [...currentTopicData.corePrinciples]
     : [];
@@ -205,6 +214,7 @@ export function applyTheoryPatch(currentTopicData = {}, suggestion = null) {
       changeSummary: "",
       nextData: {
         inheritsFrom: baseInherits,
+        contextIntro: baseContextIntro,
         corePrinciples: basePrinciples,
         quickFormulas: baseFormulas,
         examTraps: baseTraps,
@@ -220,6 +230,10 @@ export function applyTheoryPatch(currentTopicData = {}, suggestion = null) {
       typeof suggestion.inheritsFrom === "string" && suggestion.inheritsFrom
         ? suggestion.inheritsFrom
         : baseInherits;
+    const nextContextIntro =
+      typeof suggestion.contextIntro === "string" && suggestion.contextIntro
+        ? suggestion.contextIntro
+        : baseContextIntro;
     const nextPrinciples =
       Array.isArray(suggestion.corePrinciples) && suggestion.corePrinciples.length > 0
         ? suggestion.corePrinciples
@@ -240,6 +254,15 @@ export function applyTheoryPatch(currentTopicData = {}, suggestion = null) {
         type: "modified",
         before: baseInherits,
         after: nextInherits,
+      });
+    }
+    if (nextContextIntro !== baseContextIntro) {
+      diffs.push({
+        field: "contextIntro",
+        fieldLabel: "Mở đầu & Đặt vấn đề",
+        type: baseContextIntro ? "modified" : "added",
+        before: baseContextIntro,
+        after: nextContextIntro,
       });
     }
     const maxP = Math.max(basePrinciples.length, nextPrinciples.length);
@@ -277,6 +300,7 @@ export function applyTheoryPatch(currentTopicData = {}, suggestion = null) {
       changeSummary: suggestion.changeSummary || "Đã đề xuất cập nhật nội dung lý thuyết.",
       nextData: {
         inheritsFrom: nextInherits,
+        contextIntro: nextContextIntro,
         corePrinciples: nextPrinciples,
         quickFormulas: nextFormulas,
         examTraps: nextTraps,
@@ -295,6 +319,18 @@ export function applyTheoryPatch(currentTopicData = {}, suggestion = null) {
       type: baseInherits ? "modified" : "added",
       before: baseInherits,
       after: nextInherits,
+    });
+  }
+
+  let nextContextIntro = baseContextIntro;
+  if (typeof suggestion.contextIntro === "string" && suggestion.contextIntro !== baseContextIntro) {
+    nextContextIntro = suggestion.contextIntro;
+    diffs.push({
+      field: "contextIntro",
+      fieldLabel: "Mở đầu & Đặt vấn đề",
+      type: baseContextIntro ? "modified" : "added",
+      before: baseContextIntro,
+      after: nextContextIntro,
     });
   }
 
@@ -410,6 +446,7 @@ export function applyTheoryPatch(currentTopicData = {}, suggestion = null) {
     changeSummary: suggestion.changeSummary || "Đã đề xuất bản vá nội dung lý thuyết.",
     nextData: {
       inheritsFrom: nextInherits,
+      contextIntro: nextContextIntro,
       corePrinciples: nextPrinciples,
       quickFormulas: nextFormulas,
       examTraps: nextTraps,

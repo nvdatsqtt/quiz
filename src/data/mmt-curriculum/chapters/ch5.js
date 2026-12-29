@@ -9,6 +9,8 @@ export const CH5_TOPICS = [
     diagramKey: "client_server_vs_p2p",
     order: 1,
     inheritsFrom: "Chặng 1 & 4: Mô hình Client–Server/P2P và Số cổng TCP/UDP.",
+    contextIntro:
+      "Mọi lý thuyết ở các tầng dưới cuối cùng đều phục vụ cho các ứng dụng người dùng hằng ngày như lướt Web, gửi mail, tải tệp hay xem phim trực tuyến. Chuyên đề mở đầu Chặng 5 hệ thống hóa toàn bộ <strong>bảng ánh xạ Giao thức – Cổng – TCP/UDP</strong> và so sánh toán học tốc độ phân phối tệp giữa <strong>Client–Server và P2P</strong> để làm nền cho toàn bộ chương.",
     corePrinciples: [
       "Một máy chủ chạy đồng thời nhiều dịch vụ (như HTTP và FTP) trên cùng địa chỉ IP phân biệt yêu cầu thuộc dịch vụ nào dựa vào <strong>số cổng đích (Destination Port)</strong>.",
       "Nhớ chính xác cặp Giao thức — Cổng mặc định — Giao vận nền là yêu cầu bắt buộc của Chương 5: HTTP (80/TCP), HTTPS (443/TCP), FTP (21 điều khiển & 20 dữ liệu Active/TCP), SSH (22/TCP), TELNET (23/TCP), SMTP (25/TCP), DNS (53/UDP & TCP), DHCP (67 server & 68 client/UDP), POP3 (110/TCP), IMAP4 (143/TCP).",
@@ -21,6 +23,7 @@ export const CH5_TOPICS = [
       "</tbody></table>",
     examTraps: [
       "Nhầm cổng SMTP (25) với POP3 (110) hoặc SSH (22) với Telnet (23).",
+      "Nhầm mô hình Client–Server luôn nhanh hơn P2P khi số máy tải $N$ rất lớn — băng thông tải lên của 1 máy chủ ($u_s$) nhanh chóng bị nghẽn, khiến thời gian phân phối tăng tuyến tính theo $N \\cdot F / u_s$.",
     ],
     quickChecks: [
       {
@@ -48,6 +51,8 @@ export const CH5_TOPICS = [
     images: [{"url":"/images/questions/mmt/wireshark_tcp_http_post.webp","caption":"Dấu vết Wireshark phân tích thông điệp HTTP POST chạy trên TCP","placement":"question"}],
     order: 2,
     inheritsFrom: "Chặng 4: Bắt tay 3 bước TCP ($1\\text{ RTT}$) và luồng byte.",
+    contextIntro:
+      "Mỗi khi bạn mở một trang Web có nhiều hình ảnh, trình duyệt phải mở kết nối TCP và trao đổi hàng loạt thông điệp <strong>HTTP</strong>. Việc hiểu sự khác nhau giữa <strong>Non-persistent và Persistent</strong>, vai trò của Cookie/Web Cache cùng các nhóm mã trạng thái <code>2xx–5xx</code> giúp bạn tính chính xác số RTT tải trang và giải thích cách Web hiện đại tối ưu tốc độ.",
     corePrinciples: [
       "Trình duyệt Web (Giáo trình MTA/Slide 13 Ch05) gồm 3 thành phần: Bộ điều khiển (Controller), Giao thức khách (Client Protocols — HTTP/FTP) và Bộ thông dịch (Interpreters — HTML/CSS/JS). Tài liệu Web chia 3 loại: Tĩnh (Static — lưu sẵn), Động (Dynamic — sinh tại Server khi có yêu cầu), Chủ động (Active — chạy mã tại Browser/Client).",
       "HTTP là giao thức không trạng thái (Stateless) chạy trên TCP cổng 80 (HTTPS cổng 443). Phương thức <code>GET</code> lấy tài nguyên, <code>POST</code> gửi dữ liệu biểu mẫu lên máy chủ xử lý, <code>HEAD</code> chỉ lấy tiêu đề.",
@@ -95,6 +100,8 @@ export const CH5_TOPICS = [
     images: [{"url":"/images/questions/mmt/dns_nslookup_example.webp","caption":"Kết quả lệnh nslookup minh họa phân giải tên miền DNS thực tế","placement":"question"}],
     order: 3,
     inheritsFrom: "UDP cổng 53, IPv4/IPv6 và kiến trúc phân cấp.",
+    contextIntro:
+      "Con người dễ nhớ tên miền như <code>vnexpress.net</code> nhưng Router và máy tính chỉ định tuyến bằng địa chỉ IP khô khan. <strong>DNS</strong> đóng vai trò 'danh bạ toàn cầu' phân cấp gồm Root → TLD → Authoritative để dịch tên miền sang IP cực nhanh mà không bị quá tải. Học xong bài này, bạn sẽ nắm chắc truy vấn đệ quy/lặp, các bản ghi <code>A, AAAA, CNAME, MX, NS, PTR</code> và mẹo đảo octet.",
     corePrinciples: [
       "DNS phân giải tên miền sang địa chỉ IP (và ngược lại) theo cấu trúc cây phân cấp 3 lớp máy chủ: <strong>Root DNS → TLD DNS (.vn, .com, .edu) → Authoritative DNS</strong>. Tên miền đọc từ phải sang trái theo cấp giảm dần; mỗi nhãn tối đa 63 ký tự, toàn tên tối đa 255 byte.",
       "Phân giải Đệ quy (Recursive — máy khách hỏi Local DNS, Local DNS lo đi tìm trọn gói) vs Phân giải Lặp (Iterative — Local DNS tự lần lượt hỏi Root → TLD → Authoritative theo địa chỉ giới thiệu). Bản ghi DNS được lưu đệm (Cache) theo thời gian <code>TTL</code>; Bộ nhớ đệm âm (Negative Caching) lưu tạm kết quả không tồn tại (<code>NXDOMAIN</code>).",
@@ -133,6 +140,8 @@ export const CH5_TOPICS = [
     diagramKey: "email_ftp_architecture",
     order: 4,
     inheritsFrom: "DNS bản ghi MX và giao thức TCP.",
+    contextIntro:
+      "Khác với trang Web bạn bấm là mở ngay, gửi một bức thư điện tử không yêu cầu máy tính người nhận phải đang bật lúc đó — bức thư cần đi qua các 'bưu cục trung gian' (Mail Server). Chuyên đề này làm rõ sự phối hợp giữa <strong>SMTP (đẩy thư đi)</strong>, <strong>MIME (đính kèm tệp)</strong> và <strong>POP3/IMAP4 (kéo thư về)</strong> trong kiến trúc Email hoàn chỉnh.",
     corePrinciples: [
       "Kiến trúc hệ thống Email chuẩn gồm 3 thành phần: <strong>UA (User Agent</strong> — phần mềm đọc/soạn thư như Outlook/Webmail), <strong>MTA (Mail Transfer Agent</strong> — máy chủ chuyển tiếp thư dùng SMTP), và <strong>MAA (Message Access Agent</strong> — dịch vụ lấy thư về hộp thư người dùng bằng POP3/IMAP4).",
       "<strong>SMTP (TCP cổng 25)</strong> là giao thức <strong>đẩy (Push)</strong> dùng để gửi thư từ máy khách lên máy chủ gửi và chuyển tiếp giữa các máy chủ thư (MTA ↔ MTA). Tiêu chuẩn <strong>MIME</strong> mở rộng SMTP để đính kèm tệp nhị phân, ảnh và ký tự không phải ASCII (tiếng Việt UTF-8).",
@@ -142,6 +151,7 @@ export const CH5_TOPICS = [
       "<p><strong>Luồng đi 1 bức thư chuẩn:</strong> <code>Người gửi (UA)</code> —[SMTP/HTTPS]→ <code>Mail Server gửi (MTA)</code> —[SMTP:25]→ <code>Mail Server nhận (MTA)</code> —[POP3:110 / IMAP4:143 / HTTPS]→ <code>Người nhận (UA)</code>.</p>",
     examTraps: [
       "Nhầm SMTP dùng để lấy thư từ hộp thư nhận về máy người dùng — SMTP chỉ dùng để <strong>đẩy thư đi</strong>; lấy thư về phải dùng POP3, IMAP4 hoặc HTTPS (Webmail).",
+      "Nhầm POP3 đồng bộ trạng thái đã đọc/thư mục giữa điện thoại và laptop giống IMAP4 — chỉ có <strong>IMAP4</strong> (cổng 143) giữ thư và đồng bộ đầy đủ trên máy chủ.",
     ],
     quickChecks: [
       {
@@ -168,6 +178,8 @@ export const CH5_TOPICS = [
     diagramKey: "email_ftp_architecture",
     order: 5,
     inheritsFrom: "TCP và kiến trúc Client–Server có trạng thái.",
+    contextIntro:
+      "Khi truyền các tệp lớn hai chiều giữa máy trạm và máy chủ, <strong>FTP</strong> tách hẳn kênh gửi lệnh (đăng nhập, chuyển thư mục) khỏi kênh truyền dữ liệu tệp để dễ kiểm soát và ngắt truyền kịp thời. Hiểu rõ kiến trúc <strong>2 kết nối TCP (ngoài băng)</strong> và sự khác nhau giữa <strong>Active vs Passive mode</strong> sẽ giúp bạn tránh bẫy về cổng 20/21 và lỗi tường lửa/NAT.",
     corePrinciples: [
       "FTP (File Transfer Protocol) chạy trên TCP và sử dụng <strong>điều khiển ngoài băng (Out-of-band control)</strong> bằng 2 kết nối TCP tách biệt: Kết nối Điều khiển (Control — cổng <code>21</code>, giữ suốt phiên đăng nhập) và Kết nối Dữ liệu (Data — mở mới cho mỗi lần truyền tệp/danh sách thư mục).",
       "FTP là giao thức <strong>có trạng thái (Stateful)</strong> vì máy chủ phải lưu thư mục hiện hành và trạng thái xác thực của từng phiên.",
@@ -177,6 +189,7 @@ export const CH5_TOPICS = [
       "<p><strong>Hai kênh FTP (TCP):</strong> Kênh lệnh <code>Port 21</code> (duy trì suốt phiên) | Kênh dữ liệu <code>Port 20</code> (chỉ phía server trong <strong>Active Mode</strong>; Passive Mode dùng cổng tạm &gt; 1023).</p>",
     examTraps: [
       "Khẳng định cứng rằng FTP luôn dùng cổng 20 cho mọi chế độ — cổng 20 chỉ là cổng nguồn phía máy chủ trong <strong>Active FTP</strong>.",
+      "Nhầm FTP là giao thức không trạng thái (Stateless) như HTTP — FTP phải nhớ trạng thái đăng nhập và thư mục hiện hành của từng phiên nên là <strong>Stateful</strong>.",
     ],
     quickChecks: [
       {
@@ -203,14 +216,18 @@ export const CH5_TOPICS = [
     diagramKey: "dhcp_dora_arp",
     order: 6,
     inheritsFrom: "Chặng 3: IPv4, Subnet Mask, Gateway và UDP.",
+    contextIntro:
+      "Thử tưởng tượng bạn phải tự gõ tay IP, Subnet Mask, Gateway và DNS mỗi khi bước vào quán cà phê hay lớp học mới — vừa chậm vừa dễ trùng IP. <strong>DHCP</strong> tự động hóa hoàn toàn việc đó chỉ trong vài mili-giây bằng chu trình <strong>DORA</strong> trên nền UDP Broadcast. Bài học giúp bạn nắm chắc cặp cổng <code>67/68</code>, 4 thông số cấp phát và khái niệm thời hạn thuê (Lease Time).",
     corePrinciples: [
       "DHCP (Dynamic Host Configuration Protocol) chạy ở tầng Ứng dụng trên nền <strong>UDP (Server cổng 67, Client cổng 68)</strong>, giúp tự động cấp phát 4 thông số mạng thiết yếu: Địa chỉ IP, Mặt nạ mạng con (Subnet Mask), Cổng mặc định (Default Gateway) và Máy chủ DNS.",
       "Chu trình cấp phát 4 bước <strong>DORA</strong> (Discover → Offer → Request → ACK) kèm thời hạn thuê địa chỉ (Lease Time) để thu hồi và tái sử dụng IP khi thiết bị rời mạng.",
+      "Nếu máy chủ DHCP nằm ở mạng con khác, Router biên đóng vai trò <strong>DHCP Relay Agent</strong> chuyển tiếp bản tin quảng bá Discover/Request thành gói Unicast gửi thẳng tới DHCP Server (vì mặc định Router chặn Broadcast).",
     ],
     quickFormulas:
       "<p><strong>Ghi nhớ DHCP:</strong> Giao vận <code>UDP 67/68</code> | Quy trình <code>D-O-R-A</code> | Cấp: <code>IP + Mask + Gateway + DNS</code>.</p>",
     examTraps: [
       "Nhầm DHCP chạy trên TCP — vì máy khách mới vào mạng chưa có địa chỉ IP nên không thể bắt tay 3 bước TCP, bắt buộc phải dùng UDP Broadcast.",
+      "Đảo nhầm cổng Server (<code>67</code>) với cổng Client (<code>68</code>) trong DHCP, hoặc quên rằng máy chủ DHCP khác mạng con cần có DHCP Relay Agent.",
     ],
     quickChecks: [
       {
@@ -236,9 +253,12 @@ export const CH5_TOPICS = [
     topic: "TELNET và SSH",
     order: 7,
     inheritsFrom: "TCP và mật mã hóa kênh truyền.",
+    contextIntro:
+      "Quản trị viên mạng thường xuyên phải đăng nhập từ xa vào Switch, Router hoặc máy chủ Linux đặt ở phòng máy cách hàng trăm kilômét. Trước đây <strong>TELNET</strong> làm việc này nhưng để lộ nguyên mật khẩu dạng văn bản rõ trên đường dây, dẫn tới sự ra đời của <strong>SSH</strong> mã hóa toàn bộ phiên. Sau bài học, bạn sẽ ghi nhớ ngay cặp cổng <code>22/23</code> và lý do bảo mật đằng sau.",
     corePrinciples: [
       "TELNET (TCP cổng <code>23</code>) cho phép truy cập dòng lệnh từ xa nhưng truyền toàn bộ dữ liệu (bao gồm tên đăng nhập và mật khẩu) ở dạng <strong>văn bản rõ (plaintext)</strong> nên rất dễ bị nghe lén bằng Wireshark.",
       "SSH (Secure Shell — TCP cổng <code>22</code>) thay thế an toàn cho Telnet bằng cách mã hóa toàn bộ phiên làm việc, xác thực máy chủ/người dùng bằng mật mã khóa công khai và đảm bảo toàn vẹn dữ liệu.",
+      "Ngoài dòng lệnh từ xa, SSH còn hỗ trợ truyền tệp an toàn qua các kênh tích hợp như <strong>SCP / SFTP</strong> và tạo đường hầm mã hóa (SSH Tunneling / Port Forwarding) bảo vệ lưu lượng ứng dụng khác.",
     ],
     quickFormulas:
       "<table><thead><tr><th>Giao thức</th><th>Cổng TCP</th><th>Mã hóa kênh truyền</th><th>Khuyến nghị thực tế</th></tr></thead><tbody>" +
@@ -247,6 +267,7 @@ export const CH5_TOPICS = [
       "</tbody></table>",
     examTraps: [
       "Đảo nhầm số cổng giữa SSH (22) và Telnet (23).",
+      "Nhầm SFTP chạy trên FTP cổng 21 — thực tế SFTP (và SCP) chạy bên trong kết nối mã hóa của <strong>SSH (TCP cổng 22)</strong>.",
     ],
     quickChecks: [
       {
@@ -273,6 +294,8 @@ export const CH5_TOPICS = [
     diagramKey: "socket_tcp_flow",
     order: 8,
     inheritsFrom: "Chặng 4: Socket TCP (4-tuple) và Socket UDP (2-tuple).",
+    contextIntro:
+      "Mọi giao thức tầng Ứng dụng (HTTP, DNS, SSH, chat...) khi biến thành mã nguồn chạy được đều phải đi qua giao diện <strong>Socket API</strong> do hệ điều hành cung cấp. Chuyên đề này đặt hai luồng gọi hàm <strong>TCP Server/Client</strong> và <strong>UDP Server/Client</strong> cạnh nhau để bạn nhớ ngay hàm nào chỉ thuộc về TCP (<code>listen, accept</code>) và hàm nào dùng cho UDP (<code>recvfrom, sendto</code>).",
     corePrinciples: [
       "Socket là giao diện lập trình (API) giữa tầng Ứng dụng và tầng Giao vận do Hệ điều hành cung cấp.",
       "Trình tự chuẩn của <strong>TCP Server</strong>: <code>socket(SOCK_STREAM)</code> → <code>bind()</code> (gắn IP/Port) → <code>listen()</code> (chờ kết nối) → <code>accept()</code> (chấp nhận và tạo <strong>socket kết nối mới riêng biệt</strong> cho từng client) → <code>recv()/send()</code> → <code>close()</code>. <strong>TCP Client</strong> chỉ cần <code>socket()</code> → <code>connect()</code> → <code>send()/recv()</code>.",
@@ -283,6 +306,7 @@ export const CH5_TOPICS = [
       "<p><strong>UDP Server:</strong> <code>socket() → bind() → recvfrom/sendto() → close()</code> (KHÔNG có <code>listen/accept/connect</code> bắt buộc).</p>",
     examTraps: [
       "Nhầm TCP Server chỉ dùng 1 socket duy nhất cho mọi client — socket ở <code>listen()</code> là Welcoming Socket, còn mỗi lệnh <code>accept()</code> trả về một Connection Socket riêng.",
+      "Nhầm UDP Server phải gọi <code>listen()</code> và <code>accept()</code> giống TCP Server — UDP không hướng kết nối nên chỉ cần <code>socket() → bind() → recvfrom()/sendto()</code>.",
     ],
     quickChecks: [
       {

@@ -8,6 +8,8 @@ export const CH1_TOPICS = [
     topic: "Giao thức và chuẩn hóa",
     order: 1,
     inheritsFrom: "Khái niệm nền tảng mở đầu toàn môn Mạng máy tính.",
+    contextIntro:
+      "Khi hàng tỉ thiết bị từ nhiều hãng sản xuất khác nhau cùng kết nối vào Internet, chúng không thể hiểu nhau nếu mỗi bên tự đặt một cách nói chuyện riêng. <strong>Giao thức và chuẩn hóa</strong> chính là bộ luật chung (do các tổ chức quốc tế ban hành) giúp mọi máy tính trao đổi dữ liệu thống nhất. Học xong bài này, bạn sẽ nắm 3 yếu tố bắt buộc của giao thức và phân biệt đúng vai trò của IETF, IEEE, ISO, ICANN/IANA.",
     corePrinciples: [
       "Giao thức mạng (Protocol) là tập hợp quy tắc chi phối truyền thông dữ liệu giữa các thực thể mạng, gồm 3 yếu tố bắt buộc: Cú pháp (Syntax — khuôn dạng/thứ tự bit), Ngữ nghĩa (Semantics — ý nghĩa từng trường) và Thời điểm/Định thời (Timing — khi nào gửi, tốc độ bao nhiêu).",
       "Ngăn xếp giao thức (Protocol Stack) là danh sách các giao thức theo từng tầng mà một hệ thống sử dụng cùng nhau.",
@@ -55,6 +57,8 @@ export const CH1_TOPICS = [
     diagramKey: "topology_comparison",
     order: 2,
     inheritsFrom: "Khái niệm mạng máy tính cơ bản.",
+    contextIntro:
+      "Không phải mọi hệ thống mạng đều được thiết kế giống nhau: kết nối tai nghe cách 2 mét khác hoàn toàn với mạng trục liên tỉnh hay mạng văn phòng 50 máy. Chuyên đề này giúp bạn phân loại mạng theo <strong>phạm vi địa lý</strong> và lựa chọn <strong>hình thái kết nối (topology)</strong> cân bằng giữa chi phí dây dẫn và độ dự phòng. Nắm chắc bài học sẽ giúp bạn tính nhanh số liên kết Full Mesh và nhận diện điểm lỗi đơn của từng sơ đồ.",
     corePrinciples: [
       "Phân loại theo phạm vi địa lý: PAN (cá nhân vài mét — Bluetooth/đồng hồ thông minh), LAN (cục bộ tòa nhà/cơ quan), MAN (đô thị thành phố), WAN (diện rộng liên tỉnh/quốc gia).",
       "Topology vật lý cốt lõi: Bus (1 cáp trục chung, đứt cáp trục là sập toàn mạng), Ring (vòng khép kín), Star (mọi máy nối vào hub/switch trung tâm — dễ quản trị nhưng trung tâm là điểm lỗi đơn), Tree (phân cấp nhiều tầng phù hợp tổ chức lớn), Mesh (nối đa đường — độ dự phòng cao nhất, dùng cho mạng xương sống).",
@@ -93,6 +97,8 @@ export const CH1_TOPICS = [
     diagramKey: "device_domains",
     order: 3,
     inheritsFrom: "Phân loại mạng và mô hình phân tầng cơ bản.",
+    contextIntro:
+      "Khi mở rộng một mạng LAN vượt quá vài máy tính, chúng ta cần biết nên cắm thêm Hub, Switch hay Router để mạng không bị nghẽn và tách biệt đúng các miền lưu lượng. Bài học đặt mỗi thiết bị vào đúng <strong>tầng OSI tương ứng</strong> để thấy rõ đơn vị dữ liệu mà nó đọc và xử lý. Nhờ đó, bạn sẽ tránh nhầm lẫn giữa khả năng tách miền xung đột và tách miền quảng bá trong các câu hỏi tình huống.",
     corePrinciples: [
       "Card mạng NIC (Network Interface Card) là phần cứng giúp máy tính kết nối vật lý vào mạng, hoạt động chủ yếu ở tầng Vật lý và Liên kết dữ liệu (mang địa chỉ MAC 48-bit).",
       "Phân biệt DTE (Data Terminal Equipment — thiết bị đầu cuối sinh/nhận dữ liệu như PC, Router) và DCE (Data Circuit-terminating Equipment — thiết bị giao tiếp/điều chế đường truyền như Modem, CSU/DSU).",
@@ -129,9 +135,12 @@ export const CH1_TOPICS = [
     diagramKey: "duplex_modes",
     order: 4,
     inheritsFrom: "Thành phần phần cứng truyền tin.",
+    contextIntro:
+      "Trước khi bàn đến các giao thức phức tạp ở tầng trên, dữ liệu vẫn phải được đưa qua cáp đồng, cáp quang hoặc sóng vô tuyến theo một chiều truyền xác định. Chuyên đề này làm rõ sự khác nhau giữa truyền <strong>một chiều, luân phiên hay đồng thời</strong> cùng ưu nhược điểm của từng loại cáp vật lý. Sau bài học, bạn sẽ chọn đúng chế độ truyền và môi trường dẫn phù hợp cho từng yêu cầu cự ly, tốc độ và chống nhiễu.",
     corePrinciples: [
       "Ba chế độ truyền theo chiều dữ liệu: Simplex (đơn công — chỉ 1 chiều cố định như TV/Radio), Half-Duplex (bán song công — truyền 2 chiều nhưng tại mỗi thời điểm chỉ 1 bên phát như bộ đàm, Hub Ethernet cũ), Full-Duplex (song công toàn phần — gửi và nhận đồng thời trên 2 kênh độc lập như Switch hiện đại, điện thoại).",
       "Cáp quang (Fiber Optic) truyền bằng xung ánh sáng nên đạt tốc độ rất cao, cự ly hàng chục km và miễn nhiễm hoàn toàn với nhiễu điện từ (EMI).",
+      "Môi trường có hướng (Guided) gồm cáp xoắn đôi UTP/STP (phổ biến trong LAN, dễ thi công, cự ly thường $\\le 100\\text{ m}$), cáp đồng trục và cáp quang; môi trường không hướng (Unguided) là sóng vô tuyến Wi-Fi, vi ba, vệ tinh dễ bị suy hao và nhiễu hơn.",
     ],
     quickFormulas:
       "<table><thead><tr><th>Chế độ</th><th>Chiều truyền</th><th>Đồng thời?</th><th>Ví dụ điển hình</th></tr></thead><tbody>" +
@@ -141,6 +150,7 @@ export const CH1_TOPICS = [
       "</tbody></table>",
     examTraps: [
       "Nhầm Half-Duplex chỉ truyền được 1 chiều (thực tế truyền được cả 2 chiều nhưng không đồng thời).",
+      "Nhầm cáp xoắn đôi UTP chống nhiễu điện từ tốt như cáp quang — chỉ cáp quang truyền bằng ánh sáng mới miễn nhiễm hoàn toàn với EMI.",
     ],
     quickChecks: [
       {
@@ -167,6 +177,8 @@ export const CH1_TOPICS = [
     diagramKey: "switching_comparison",
     order: 5,
     inheritsFrom: "Thành phần thiết bị mạng và đường truyền chia sẻ.",
+    contextIntro:
+      "Hàng triệu người dùng Internet không thể mỗi người sở hữu một sợi cáp riêng tới máy chủ Google hay Facebook. <strong>Kỹ thuật chuyển mạch</strong> giải quyết bài toán dùng chung hạ tầng đường trục bằng cách quyết định dữ liệu sẽ chiếm trọn kênh (Circuit) hay chia thành gói nhỏ đi xen kẽ (Packet). Học xong bài này, bạn sẽ phân biệt rạch ròi Circuit Switching, Datagram (IP), Virtual Circuit và tế bào ATM.",
     corePrinciples: [
       "Chuyển mạch kênh (Circuit Switching): Thiết lập kênh vật lý dành riêng trước khi truyền (3 pha: Thiết lập → Truyền → Giải phóng). Đảm bảo băng thông ổn định nhưng lãng phí nghiêm trọng với lưu lượng máy tính có tính đột biến (bursty).",
       "Chuyển mạch thông báo (Message Switching): Nút trung gian lưu toàn bộ thông điệp lớn vào bộ nhớ rồi mới chuyển tiếp (store-and-forward toàn thông điệp) → độ trễ rất lớn và cần bộ đệm khổng lồ.",
@@ -214,6 +226,8 @@ export const CH1_TOPICS = [
     images: [{"url":"/images/questions/mmt/tcpip_5_layer_protocols.webp","caption":"Sơ đồ 5 tầng TCP/IP cùng các giao thức đại diện từng tầng","placement":"question"}],
     order: 6,
     inheritsFrom: "Giao thức mạng và nguyên lý chia để trị (modularization).",
+    contextIntro:
+      "Xây dựng toàn bộ hệ thống truyền tin từ tín hiệu điện đến ứng dụng Web trong một khối duy nhất sẽ cực kỳ rối và khó nâng cấp. <strong>Kiến trúc phân tầng</strong> chia nhỏ bài toán thành các tầng độc lập để có thể thay đổi Wi-Fi sang Ethernet mà không phải viết lại trình duyệt. Bài học này là 'bản đồ xương sống' của cả môn, giúp bạn ánh xạ chuẩn xác giữa mô hình OSI 7 tầng và TCP/IP 4–5 tầng.",
     corePrinciples: [
       "Kiến trúc phân tầng chia bài toán truyền thông phức tạp thành các tầng độc lập: mỗi tầng cung cấp dịch vụ cho tầng trên qua giao diện (interface) và che giấu chi tiết cài đặt bên trong (tính trừu tượng hóa).",
       "Nguyên tắc giao tiếp đồng cấp (Peer-to-Peer): Tầng $k$ ở máy gửi trao đổi logic trực tiếp với đúng tầng $k$ ở máy nhận bằng giao thức tầng $k$ (tiêu đề do tầng Giao vận máy A gắn sẽ do tầng Giao vận máy B đọc và xử lý).",
@@ -257,6 +271,8 @@ export const CH1_TOPICS = [
     diagramKey: "encapsulation_addressing",
     order: 7,
     inheritsFrom: "Kiến trúc phân tầng OSI và TCP/IP.",
+    contextIntro:
+      "Khi bạn gửi một yêu cầu Web, dữ liệu không bay đi 'trần trụi' mà giống như một bức thư được lồng qua nhiều phong bì: ứng dụng, cổng giao vận, địa chỉ IP và khung MAC. Chuyên đề này giúp bạn theo dõi chính xác <strong>đơn vị dữ liệu (PDU)</strong> đổi tên thế nào qua từng tầng và <strong>địa chỉ nào thay đổi, địa chỉ nào giữ nguyên</strong> khi đi qua Router. Đây là chìa khóa để đọc hiểu mọi dấu vết gói tin ở các chương sau.",
     corePrinciples: [
       "Đóng gói (Encapsulation): Khi đi từ tầng trên xuống tầng dưới tại máy gửi, mỗi tầng thêm tiêu đề (Header) — riêng tầng Liên kết thêm cả phần đuôi (Trailer/FCS). Khi giải đóng gói (Decapsulation) đi từ dưới lên ở máy nhận, mỗi tầng đọc và gỡ bỏ đúng tiêu đề của tầng mình.",
       "Tên gọi PDU chuẩn theo từng tầng: Ứng dụng = Message (Thông điệp) → Giao vận TCP = Segment (Phân đoạn) / UDP = Datagram → Mạng = Packet/Datagram (Gói tin) → Liên kết dữ liệu = Frame (Khung) → Vật lý = Bit.",
@@ -301,6 +317,8 @@ export const CH1_TOPICS = [
     diagramKey: "nodal_delay_pipeline",
     order: 8,
     inheritsFrom: "Kỹ thuật chuyển mạch gói và kích thước đơn vị dữ liệu.",
+    contextIntro:
+      "Vì sao đường truyền quảng cáo 100 Mbps nhưng xem video vẫn bị giật hoặc chơi game có ping cao? Câu trả lời nằm ở sự phân biệt giữa <strong>tốc độ đẩy bit ra dây ($d_{trans}$)</strong>, <strong>thời gian sóng/ánh sáng lan truyền ($d_{prop}$)</strong> và <strong>nút cổ chai băng thông</strong>. Nắm vững bài học này, bạn sẽ giải nhanh mọi bài toán tính độ trễ 1 gói, pipeline $N$ gói qua $M$ chặng và thông lượng đầu–cuối.",
     corePrinciples: [
       "Tổng độ trễ tại một nút mạng (Nodal Delay) gồm 4 thành phần: $d_{nodal} = d_{proc} + d_{queue} + d_{trans} + d_{prop}$. Khi lưu lượng đến vượt dung lượng liên kết ra, độ trễ hàng đợi ($d_{queue}$) tăng vọt và tràn bộ đệm gây mất gói (packet loss).",
       "Phân biệt rạch ròi $d_{trans} = L/R$ (phụ thuộc kích thước gói $L$ và tốc độ liên kết $R$) với $d_{prop} = d/s$ (phụ thuộc khoảng cách vật lý $d$ và tốc độ lan truyền tín hiệu $s$, hoàn toàn không phụ thuộc kích thước gói!).",
@@ -339,6 +357,8 @@ export const CH1_TOPICS = [
     diagramKey: "client_server_vs_p2p",
     order: 9,
     inheritsFrom: "Khái niệm tiến trình mạng và kiến trúc đầu cuối.",
+    contextIntro:
+      "Trước khi lập trình hay triển khai một dịch vụ mạng, kiến trúc sư phải quyết định: dữ liệu nên đặt tập trung ở một máy chủ luôn trực hay chia đều cho mọi người dùng cùng gánh tải? Chuyên đề này đặt lên bàn cân hai mô hình cốt lõi là <strong>Client–Server</strong> và <strong>Peer-to-Peer (P2P)</strong> cùng cách tổ chức tìm kiếm bằng DHT. Học xong, bạn sẽ nhận diện đúng ưu nhược điểm và khả năng mở rộng của từng mô hình trong đề thi.",
     corePrinciples: [
       "Mô hình Khách–Chủ (Client–Server): Máy chủ (Server) luôn hoạt động với địa chỉ IP cố định, quản trị tập trung và bảo mật tốt cho tổ chức lớn; Máy khách (Client) chủ động khởi tạo yêu cầu. Thin Client phụ thuộc phần lớn xử lý vào máy chủ, còn Thick Client tự xử lý nhiều cục bộ.",
       "Mô hình Ngang hàng (P2P — Peer-to-Peer): Các nút vừa là khách vừa là chủ, tự mở rộng năng lực khi số người dùng tăng (ví dụ BitTorrent), không cần máy chủ trung tâm chạy liên tục.",
@@ -353,6 +373,7 @@ export const CH1_TOPICS = [
       "</tbody></table>",
     examTraps: [
       "Nhầm máy khách luôn phải có IP tĩnh (chỉ máy chủ mới cần IP cố định/tên miền ổn định).",
+      "Nhầm P2P không cấu trúc tìm kiếm nhanh hơn P2P có cấu trúc — thực tế P2P không cấu trúc phải flooding tốn băng thông, còn P2P có cấu trúc dùng bảng băm phân tán (DHT).",
     ],
     quickChecks: [
       {
@@ -384,6 +405,8 @@ export const CH1_TOPICS = [
     images: [{"url":"/images/questions/mmt/wireshark_tcp_handshake_trace.webp","caption":"Mẫu dấu vết Wireshark bắt tay 3 bước TCP (SYN → SYN-ACK → ACK)","placement":"question"}],
     order: 10,
     inheritsFrom: "Đóng gói PDU qua các tầng OSI/TCP-IP.",
+    contextIntro:
+      "Học mạng mà chỉ nhìn sơ đồ trên giấy rất khó tin rằng gói tin thực sự được đóng gói nhiều tầng như lý thuyết. Chuyên đề này giới thiệu bộ công cụ 'kính hiển vi' và 'phòng thí nghiệm ảo' như <strong>Wireshark, lệnh ping, Packet Tracer và GNS3/Mininet</strong> để quan sát trực tiếp luồng dữ liệu. Nắm chắc bài học giúp bạn phân biệt đúng công cụ mô phỏng (Simulation) với giả lập (Emulation) và đọc nhanh 3 vùng của Wireshark.",
     corePrinciples: [
       "Wireshark là công cụ bắt và phân tích gói tin theo từng tầng giao thức, gồm 3 vùng hiển thị chính: (1) Packet List (danh sách gói theo thời gian), (2) Packet Details (cây phân tích tiêu đề các tầng từ Frame → IP → TCP/UDP → App), (3) Packet Bytes (dữ liệu thô dạng Hex và ASCII).",
       "Lệnh <code>ping</code> dùng bản tin ICMP (Echo Request / Echo Reply) để kiểm tra khả năng tới được (reachability) và đo RTT tới máy đích.",
@@ -393,6 +416,7 @@ export const CH1_TOPICS = [
       "<p><strong>3 vùng Wireshark:</strong> <code>Packet List</code> (trên) → <code>Packet Details</code> (giữa, cấu trúc phân tầng) → <code>Packet Bytes</code> (dưới, Hex/ASCII).</p>",
     examTraps: [
       "Nhầm lệnh <code>ping</code> chạy trên TCP hoặc UDP — <code>ping</code> dùng trực tiếp giao thức <strong>ICMP</strong> ở Tầng Mạng.",
+      "Nhầm Cisco Packet Tracer (mô phỏng sự kiện rời rạc — Simulation) với GNS3/EVE-NG/Mininet (giả lập chạy hệ điều hành/giao thức thật — Emulation).",
     ],
     quickChecks: [
       {

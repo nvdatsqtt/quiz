@@ -226,6 +226,7 @@ export function buildTheoryTutorMessages({
     `CHƯƠNG: ${chapter || "(không rõ)"}`,
     `CHUYÊN ĐỀ: ${topicData?.topic || "(không rõ)"}`,
     topicData?.inheritsFrom ? `KẾ THỪA / DẪN NHẬP:\n${stripHtmlForPrompt(topicData.inheritsFrom)}` : "",
+    topicData?.contextIntro ? `MỞ ĐẦU & ĐẶT VẤN ĐỀ:\n${stripHtmlForPrompt(topicData.contextIntro)}` : "",
     principles ? `NGUYÊN LÝ CỐT LÕI:\n${principles}` : "",
     formulas ? `BẢNG CÔNG THỨC / GHI CHÚ:\n${formulas}` : "",
     traps ? `BẪY THI THƯỜNG GẶP:\n${traps}` : "",
@@ -283,6 +284,7 @@ export function buildTheoryEditSuggestionMessages({
     `{
   "changeSummary": "tóm tắt ngắn gọn 1-2 câu về phần thay đổi",
   "inheritsFrom": null,
+  "contextIntro": null,
   "addPrinciples": [{ "position": "start", "text": "nội dung ý mới (dùng start để chèn đầu, end để chèn cuối)" }],
   "replacePrinciples": [{ "index": 0, "text": "nội dung mới thay thế đúng ý [0]" }],
   "removePrincipleIndexes": [],
@@ -298,6 +300,7 @@ export function buildTheoryEditSuggestionMessages({
     `Chương: ${chapter || ""}`,
     `Chuyên đề: ${topicData?.topic || ""}`,
     `Kế thừa hiện tại: ${topicData?.inheritsFrom || "(trống)"}`,
+    `Mở đầu & Đặt vấn đề hiện tại: ${topicData?.contextIntro || "(trống)"}`,
     `Nguyên lý cốt lõi hiện tại (kèm chỉ mục):\n${numberedPrinciples || "(trống)"}`,
     `Bảng công thức hiện tại (rút gọn nếu dài):\n${String(topicData?.quickFormulas || "(trống)").slice(0, 1500)}`,
     `Bẫy thi hiện tại (kèm chỉ mục):\n${numberedTraps || "(trống)"}`,
@@ -375,6 +378,7 @@ export function parseTheorySuggestionJson(rawText) {
         : [];
 
     const hasPatchKeys =
+      "contextIntro" in parsed ||
       "addPrinciples" in parsed ||
       "replacePrinciples" in parsed ||
       "removePrincipleIndexes" in parsed ||
@@ -395,6 +399,10 @@ export function parseTheorySuggestionJson(rawText) {
         inheritsFrom:
           typeof parsed.inheritsFrom === "string" && parsed.inheritsFrom.trim()
             ? parsed.inheritsFrom.trim()
+            : null,
+        contextIntro:
+          typeof parsed.contextIntro === "string" && parsed.contextIntro.trim()
+            ? parsed.contextIntro.trim()
             : null,
         addPrinciples: toAddPrinciples(parsed.addPrinciples),
         replacePrinciples: toIndexedList(parsed.replacePrinciples),
@@ -421,6 +429,7 @@ export function parseTheorySuggestionJson(rawText) {
     return {
       mode: "full",
       inheritsFrom: typeof parsed.inheritsFrom === "string" ? parsed.inheritsFrom.trim() : "",
+      contextIntro: typeof parsed.contextIntro === "string" ? parsed.contextIntro.trim() : "",
       corePrinciples: toStringList(parsed.corePrinciples),
       quickFormulas: typeof parsed.quickFormulas === "string" ? parsed.quickFormulas.trim() : "",
       examTraps: toStringList(parsed.examTraps),

@@ -9,6 +9,8 @@ export const CH3_TOPICS = [
     diagramKey: "routing_vs_forwarding",
     order: 1,
     inheritsFrom: "Chặng 1–2: Chuyển mạch Datagram, địa chỉ IP vs MAC.",
+    contextIntro:
+      "Tầng Liên kết chỉ lo đưa khung giữa hai thiết bị kề nhau, nhưng để dữ liệu vượt qua hàng chục mạng khác nhau từ Việt Nam sang Mỹ thì cần <strong>Tầng Mạng (IP)</strong> và các Router. Bài học mở đầu Chặng 3 phân tách rạch ròi hai công việc cốt lõi của Router: <strong>Định tuyến (lập bản đồ)</strong> và <strong>Chuyển tiếp (đẩy gói ra cổng)</strong>, kèm vòng lặp xử lý TTL và Checksum tại mỗi chặng.",
     corePrinciples: [
       "Giao thức IPv4 hoạt động theo mô hình Datagram: không kết nối (connectionless) và nỗ lực tối đa (best-effort), không bảo đảm thứ tự hay chống mất gói.",
       "Phân biệt 2 chức năng cốt lõi: Định tuyến (Routing — mặt phẳng điều khiển, dùng thuật toán tính toán tuyến tốt nhất toàn mạng để xây bảng định tuyến) và Chuyển tiếp (Forwarding — mặt phẳng dữ liệu, thao tác cục bộ tại router đọc IP đích và đẩy gói ra đúng cổng ra).",
@@ -19,6 +21,7 @@ export const CH3_TOPICS = [
       "<p><strong>Vòng lặp xử lý tại Router IPv4:</strong> Kiểm tra Header Checksum → Giảm <code>TTL</code> đi 1 (nếu $=0$ hủy + gửi ICMP Time Exceeded) → Tra bảng định tuyến theo <strong>LPM</strong> → Tính lại Header Checksum → Đóng khung Layer 2 mới với MAC Next-hop.</p>",
     examTraps: [
       "Nhầm lẫn giữa Định tuyến (Routing — toàn cục, xây bảng) và Chuyển tiếp (Forwarding — cục bộ, tra bảng đẩy gói).",
+      "Quên rằng khi Router giảm <code>TTL</code> đi 1 thì cũng bắt buộc phải tính lại <code>Header Checksum</code> của gói IPv4.",
     ],
     quickChecks: [
       {
@@ -50,6 +53,8 @@ export const CH3_TOPICS = [
     diagramKey: "ipv4_classes_cidr",
     order: 2,
     inheritsFrom: "Hệ nhị phân 8-bit (0–255) và phân cấp mạng–máy.",
+    contextIntro:
+      "Để định danh duy nhất hàng tỉ thiết bị trên toàn cầu và giúp Router tìm đường nhanh thay vì lưu từng máy riêng lẻ, <strong>địa chỉ IPv4 32-bit</strong> được chia thành phần mạng và phần máy. Học xong bài này, bạn sẽ nhận diện ngay lớp A/B/C/D/E chỉ từ octet đầu tiên, thuộc lòng 3 dải Private IP (RFC 1918) và ý nghĩa các địa chỉ đặc biệt như <code>0.0.0.0</code>, <code>127.0.0.1</code>, <code>255.255.255.255</code>.",
     corePrinciples: [
       "Địa chỉ IPv4 dài 32 bit ($2^{32} \\approx 4{,}29$ tỉ địa chỉ), chia thành 4 octet thập phân có dấu chấm (mỗi octet $0..255$, không viết số 0 vô nghĩa ở đầu).",
       "Phân lớp IPv4 truyền thống (Classful) nhận diện qua các bit đầu của octet thứ nhất: Lớp A (<code>0...</code>: 0–127, <code>/8</code>), Lớp B (<code>10...</code>: 128–191, <code>/16</code>), Lớp C (<code>110...</code>: 192–223, <code>/24</code>), Lớp D Multicast (<code>1110...</code>: 224–239), Lớp E Dự phòng (<code>1111...</code>: 240–255).",
@@ -93,6 +98,8 @@ export const CH3_TOPICS = [
     diagramKey: "ipv4_classes_cidr",
     order: 3,
     inheritsFrom: "Địa chỉ IPv4 32-bit và lũy thừa của 2 ($2^0..2^{10}$).",
+    contextIntro:
+      "Cách chia lớp A/B/C cứng nhắc gây lãng phí địa chỉ IPv4 khủng khiếp — một công ty cần 500 máy phải lấy cả khối lớp B 65.534 IP. <strong>CIDR, Subnetting và VLSM</strong> giải quyết triệt để bằng cách cắt ranh giới mạng/host linh hoạt theo từng bit. Đây là chuyên đề <em>chiếm tỉ trọng bài tập cao nhất</em> trong đề thi Mạng máy tính, giúp bạn tính nhanh Network, Broadcast, số host và gộp tuyến.",
     corePrinciples: [
       "CIDR bỏ ranh giới lớp A/B/C cứng nhắc bằng ký hiệu tiền tố <code>/n</code> ($n$ bit 1 bên trái làm phần mạng, $h = 32 - n$ bit 0 bên phải làm phần host). Điều kiện khối CIDR hợp lệ: số địa chỉ là $N = 2^h$ và địa chỉ bắt đầu phải chia hết cho $N$.",
       "Chia đều thành ít nhất $S$ mạng con: mượn $b$ bit sao cho $2^b \\ge S$ (chọn $b$ nhỏ nhất). Mặt nạ mới là <code>/(n + b)</code>. Số host khả dụng mỗi mạng con là $2^h - 2$ (trừ Network ID và Broadcast; riêng liên kết point-to-point RFC 3021 có thể dùng <code>/31</code>).",
@@ -139,6 +146,8 @@ export const CH3_TOPICS = [
     diagramKey: "ipv4_header_fragmentation",
     order: 4,
     inheritsFrom: "MTU (Chặng 1) và phép tính byte/bit.",
+    contextIntro:
+      "Một gói tin IPv4 kích thước lớn khi đi vào liên kết có <strong>MTU nhỏ hơn</strong> sẽ không thể chui lọt nguyên khối — Router buộc phải cắt gói thành nhiều mảnh nhỏ và để máy đích lắp ráp lại. Chuyên đề này giúp bạn giải mã các trường then chốt trong Header IPv4 (<code>HLEN</code>, <code>Total Length</code>, <code>TTL</code>, <code>Protocol</code>) và làm chủ quy tắc tính <code>MF</code>, <code>Fragment Offset</code> (chia 8).",
     corePrinciples: [
       "Header IPv4 tối thiểu 20 byte (<code>HLEN = 5</code>, đơn vị là từ 4-byte) và tối đa 60 byte (<code>HLEN = 15</code>, tối đa 40 byte Options). Nếu 4 bit đầu là <code>0100</code> (=4, IPv4) mà 4 bit HLEN nhỏ hơn 5 (như <code>0010</code> = 2) thì gói tin lỗi và bị hủy ngay.",
       "Trường <code>Total Length</code> (16 bit) là tổng kích thước gói IP (Header + Payload). Trường <code>Protocol</code> cho biết giao thức tầng trên: <code>1</code> = ICMP, <code>6</code> = TCP, <code>17</code> = UDP. Trường <code>TTL</code> giảm 1 sau mỗi router để chống lặp vô hạn.",
@@ -181,6 +190,8 @@ export const CH3_TOPICS = [
     diagramKey: "dhcp_dora_arp",
     order: 5,
     inheritsFrom: "Ethernet Broadcast (Chặng 2) và giao thức IPv4.",
+    contextIntro:
+      "Chỉ riêng giao thức IPv4 chưa đủ để một máy tính hoạt động được trong mạng thực tế: nó còn cần biết <em>địa chỉ MAC của hàng xóm</em> (ARP), <em>tự động xin IP khi mới cắm dây</em> (DHCP), <em>báo lỗi khi mất đường</em> (ICMP) và <em>tham gia nhóm Multicast</em> (IGMP). Bài học tổng hợp trọn bộ 4 giao thức phụ trợ sống còn của tầng Mạng IPv4.",
     corePrinciples: [
       "ARP ánh xạ IPv4 → MAC trong cùng LAN. Proxy ARP cho phép router trả lời hộ bằng MAC của chính mình khi máy nguồn cấu hình sai subnet mask và gửi ARP cho IP ở mạng khác.",
       "DHCP cấp phát tự động IP, Subnet Mask, Default Gateway và DNS theo 4 bước <strong>DORA</strong>: Discover (Broadcast) → Offer → Request (Broadcast) → ACK.",
@@ -192,6 +203,7 @@ export const CH3_TOPICS = [
       "<p><strong>3 ngoại lệ không gửi ICMP error:</strong> (1) Gói gây lỗi là ICMP error, (2) Mảnh phân mảnh không phải mảnh đầu, (3) Đích là Broadcast/Multicast.</p>",
     examTraps: [
       "Nhầm chiều gửi ICMP Destination Unreachable: Router gặp sự cố luôn gửi ngược về <strong>địa chỉ IP nguồn</strong> của gói tin gốc.",
+      "Nhầm ARP Request gửi dạng Unicast — thực tế máy gửi chưa biết MAC đích nên ARP Request phải gửi <strong>Broadcast</strong> (<code>FF:FF:FF:FF:FF:FF</code>), còn ARP Reply mới gửi Unicast.",
     ],
     quickChecks: [
       {
@@ -223,6 +235,8 @@ export const CH3_TOPICS = [
     diagramKey: "nat_pat_table",
     order: 6,
     inheritsFrom: "Private IP (RFC 1918) và Số cổng Port.",
+    contextIntro:
+      "Không gian IPv4 công cộng chỉ có khoảng 4,29 tỉ địa chỉ nên không thể cấp riêng cho từng điện thoại, laptop hay camera trong mỗi gia đình. <strong>NAT / PAT (NAT Overload)</strong> chính là 'cứu cánh' giúp hàng chục thiết bị dùng dải IP riêng (như <code>192.168.1.x</code>) cùng ra Internet qua đúng <strong>1 địa chỉ Public IP</strong> bằng cách phân biệt qua số cổng Port.",
     corePrinciples: [
       "NAT (Network Address Translation) ra đời để khắc phục cạn kiệt IPv4 công cộng bằng cách cho phép mạng nội bộ dùng Private IP và dịch sang Public IP tại router biên.",
       "PAT / NAPT (NAT Overload — phổ biến nhất tại gia đình/doanh nghiệp) dùng <strong>1 địa chỉ Public IP duy nhất</strong> cho nhiều máy nội bộ bằng cách ánh xạ đồng thời cặp <code>(IP nội bộ, Port nguồn) ↔ (IP công cộng, Port tạm duy nhất)</code> trong bảng NAT.",
@@ -232,6 +246,7 @@ export const CH3_TOPICS = [
       "<p><strong>Bảng PAT (NAT Overload):</strong> Chiều đi đổi <code>(Src IP, Src Port)</code> → <code>(Public IP, Mapped Port)</code>; chiều về tra ngược <code>Mapped Port</code> để trả đúng về máy nội bộ.</p>",
     examTraps: [
       "Nhầm NAT tăng tốc độ/băng thông mạng — NAT chỉ tiết kiệm địa chỉ IPv4 công cộng và ẩn cấu trúc IP nội bộ, thậm chí phá vỡ nguyên tắc end-to-end thuần túy.",
+      "Nhầm PAT chỉ dịch địa chỉ IP mà không đụng tới số cổng — để nhiều máy nội bộ dùng chung 1 Public IP, PAT bắt buộc ánh xạ cả <code>Port nguồn</code> sang một <code>Port tạm</code> duy nhất.",
     ],
     quickChecks: [
       {
@@ -258,6 +273,8 @@ export const CH3_TOPICS = [
     diagramKey: "igp_egp_routing",
     order: 7,
     inheritsFrom: "CIDR/Subnetting và thuật toán đồ thị.",
+    contextIntro:
+      "Mạng Internet gồm hàng trăm nghìn mạng con thay đổi liên tục nên con người không thể cấu hình đường đi thủ công cho mọi Router. Các giao thức định tuyến động (<strong>RIP, OSPF, BGP</strong>) tự động trao đổi thông tin để tìm đường tốt nhất, còn Router dùng nguyên tắc <strong>LPM</strong> để chọn đúng tuyến. Học xong bài này, bạn sẽ so sánh rạch ròi Distance Vector, Link State và Path Vector.",
     corePrinciples: [
       "Khi nhiều mục trong bảng định tuyến cùng khớp với địa chỉ IP đích, Router luôn chọn mục có <strong>tiền tố dài nhất (LPM — Longest Prefix Match)</strong>.",
       "Phân loại giao thức định tuyến: Nội miền <strong>IGP</strong> (chạy trong 1 Hệ tự trị AS: RIP, OSPF, EIGRP) và Ngoại miền <strong>EGP</strong> (chạy giữa các AS: BGP).",
@@ -298,6 +315,8 @@ export const CH3_TOPICS = [
     topic: "IPv6 & chuyển đổi IPv4/IPv6",
     order: 8,
     inheritsFrom: "Địa chỉ IPv4, Header IPv4 và Subnetting.",
+    contextIntro:
+      "Khi NAT chỉ là giải pháp tình thế trước sự cạn kiệt IPv4 và sự bùng nổ của thiết bị IoT, thế giới mạng cần một thế hệ địa chỉ mới rộng lớn và tinh gọn hơn. <strong>IPv6 (128-bit)</strong> mang lại nguồn địa chỉ gần như vô tận, Header cố định 40 byte và loại bỏ Broadcast/phân mảnh tại Router. Sau bài học, bạn sẽ rút gọn chuẩn xác địa chỉ IPv6 và phân biệt 3 kỹ thuật chuyển đổi Dual-Stack, Tunneling, Translation.",
     corePrinciples: [
       "IPv6 dùng không gian địa chỉ <strong>128 bit</strong> ($2^{128}$ địa chỉ — 8 nhóm 16-bit viết bằng chữ số Hex ngăn cách bằng dấu <code>:</code>), giải quyết triệt để cạn kiệt IPv4 và đơn giản hóa Header cố định <strong>40 byte</strong>.",
       "Quy tắc rút gọn địa chỉ IPv6: (1) Bỏ các số 0 đứng đầu trong mỗi nhóm 4 ký tự hex, (2) Thay một dãy liên tiếp các nhóm toàn 0 bằng <code>::</code> (<strong>chỉ được dùng tối đa 1 lần</strong> trong toàn địa chỉ để tránh nhập nhằng).",
@@ -308,6 +327,7 @@ export const CH3_TOPICS = [
       "<p><strong>Dải IPv6 cần nhớ:</strong> Loopback <code>::1/128</code> | Link-local <code>fe80::/10</code> (tự sinh trên mọi giao diện) | Global Unicast <code>2000::/3</code> | Multicast <code>ff00::/8</code>.</p>",
     examTraps: [
       "Dùng <code>::</code> hai lần trong cùng một địa chỉ IPv6 là SAI cú pháp (không xác định được mỗi chỗ rút gọn bao nhiêu nhóm 0).",
+      "Nhầm IPv6 vẫn còn địa chỉ Broadcast và vẫn dùng ARP như IPv4 — IPv6 bỏ Broadcast (thay bằng Multicast/Anycast) và dùng <strong>NDP (ICMPv6)</strong> thay cho ARP.",
     ],
     quickChecks: [
       {

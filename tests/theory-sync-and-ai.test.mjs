@@ -24,7 +24,7 @@ test("makeTheoryOverrideId chuẩn hóa subject và giữ nguyên chapter/topic"
   );
 });
 
-test("applyTheoryOverrides ghi đè đúng chuyên đề và giữ bản gốc _original", () => {
+test("applyTheoryOverrides ghi đè đúng chuyên đề, giữ bản gốc _original và tương thích bản ghi cũ thiếu context_intro", () => {
   const curriculum = [
     {
       stage: 1,
@@ -34,9 +34,19 @@ test("applyTheoryOverrides ghi đè đúng chuyên đề và giữ bản gốc _
           topic: "Thông lượng",
           order: 1,
           inheritsFrom: "Gốc",
+          contextIntro: "Mở đầu gốc của Thông lượng.",
           corePrinciples: ["Ý gốc"],
           quickFormulas: "$R$",
           examTraps: ["Bẫy gốc"],
+        },
+        {
+          topic: "Độ trễ",
+          order: 2,
+          inheritsFrom: "Gốc 2",
+          contextIntro: "Mở đầu gốc của Độ trễ.",
+          corePrinciples: ["Ý gốc 2"],
+          quickFormulas: "$d$",
+          examTraps: ["Bẫy gốc 2"],
         },
       ],
     },
@@ -47,21 +57,37 @@ test("applyTheoryOverrides ghi đè đúng chuyên đề và giữ bản gốc _
       chapter: "Chương 1",
       topic: "Thông lượng",
       inherits_from: "Đã cập nhật",
+      context_intro: "Mở đầu đã tùy chỉnh.",
       core_principles: JSON.stringify(["Ý mới 1", "Ý mới 2"]),
       quick_formulas: "$\\min(R_1, R_2)$",
       exam_traps: JSON.stringify(["Bẫy mới"]),
       updated_by: "Admin",
       updated_at: "2026-12-28T10:00:00.000Z",
     },
+    {
+      chapter: "Chương 1",
+      topic: "Độ trễ",
+      inherits_from: "Ghi đè cũ",
+      context_intro: null,
+      core_principles: JSON.stringify(["Ý mới 2"]),
+      quick_formulas: "$d_{trans}$",
+      exam_traps: JSON.stringify(["Bẫy mới 2"]),
+      updated_by: "Admin",
+      updated_at: "2026-12-27T10:00:00.000Z",
+    },
   ]);
 
   const item = merged[0].topics[0];
   assert.equal(item.inheritsFrom, "Đã cập nhật");
+  assert.equal(item.contextIntro, "Mở đầu đã tùy chỉnh.");
   assert.deepEqual(item.corePrinciples, ["Ý mới 1", "Ý mới 2"]);
   assert.equal(item.quickFormulas, "$\\min(R_1, R_2)$");
   assert.equal(item._isCustomized, true);
   assert.equal(item._updatedBy, "Admin");
   assert.equal(item._original.inheritsFrom, "Gốc");
+  assert.equal(item._original.contextIntro, "Mở đầu gốc của Thông lượng.");
+  // Bản ghi cũ chưa có cột context_intro (null) phải giữ nguyên mở đầu gốc
+  assert.equal(merged[0].topics[1].contextIntro, "Mở đầu gốc của Độ trễ.");
   // Không biến đổi object gốc
   assert.equal(curriculum[0].topics[0].inheritsFrom, "Gốc");
 });
@@ -145,6 +171,7 @@ test("isValidHttpUrl chặn giá trị AI_BASE_URL sai định dạng", () => {
 test("parseTheorySuggestionJson và applyTheoryPatch giữ nguyên phần không sửa và sinh diffs đúng", () => {
   const current = {
     inheritsFrom: "Đóng khung, CRC",
+    contextIntro: "Mở đầu gốc.",
     corePrinciples: ["Ý 0 gốc", "Ý 1 gốc"],
     quickFormulas: "<table>A</table>",
     examTraps: ["Bẫy 0 gốc"],
@@ -153,6 +180,7 @@ test("parseTheorySuggestionJson và applyTheoryPatch giữ nguyên phần không
   const patchText = JSON.stringify({
     changeSummary: "Chèn câu dẫn nhập đầu bài và thêm 1 bẫy thi",
     inheritsFrom: null,
+    contextIntro: "Mở đầu mới dễ hiểu hơn.",
     addPrinciples: [{ position: "start", text: "Mục tiêu: hiểu rõ Ethernet II." }],
     replacePrinciples: [{ index: 1, text: "Ý 1 đã làm rõ" }],
     removePrincipleIndexes: [],
@@ -168,6 +196,7 @@ test("parseTheorySuggestionJson và applyTheoryPatch giữ nguyên phần không
   const result = applyTheoryPatch(current, parsed);
   assert.equal(result.mode, "patch");
   assert.equal(result.nextData.inheritsFrom, "Đóng khung, CRC");
+  assert.equal(result.nextData.contextIntro, "Mở đầu mới dễ hiểu hơn.");
   assert.deepEqual(result.nextData.corePrinciples, [
     "Mục tiêu: hiểu rõ Ethernet II.",
     "Ý 0 gốc",
@@ -179,7 +208,8 @@ test("parseTheorySuggestionJson và applyTheoryPatch giữ nguyên phần không
     "Bẫy 0 gốc",
     "Nhầm MAC Unicast và Multicast",
   ]);
-  assert.equal(result.diffs.length, 4);
+  assert.equal(result.diffs.length, 5);
+  assert.ok(result.diffs.some((d) => d.field === "contextIntro" && d.fieldLabel === "Mở đầu & Đặt vấn đề"));
   assert.ok(result.diffs.some((d) => d.type === "added" && d.field === "corePrinciples"));
   assert.ok(result.diffs.some((d) => d.type === "modified" && d.before === "Ý 1 gốc"));
   // Không biến đổi mảng gốc

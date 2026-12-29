@@ -20,7 +20,7 @@ export async function GET(request) {
     }
 
     const result = await client.execute({
-      sql: `SELECT id, subject, chapter, topic, inherits_from, core_principles, quick_formulas, exam_traps, updated_by, updated_at
+      sql: `SELECT id, subject, chapter, topic, inherits_from, context_intro, core_principles, quick_formulas, exam_traps, updated_by, updated_at
             FROM theory_overrides
             WHERE LOWER(subject) = LOWER(?)`,
       args: [subject],
@@ -61,6 +61,7 @@ export async function PUT(request) {
     }
 
     const inheritsFrom = String(body?.inheritsFrom ?? "").trim();
+    const contextIntro = String(body?.contextIntro ?? "").trim();
     const quickFormulas = String(body?.quickFormulas ?? "").trim();
     const corePrinciples = Array.isArray(body?.corePrinciples)
       ? body.corePrinciples.map((x) => String(x ?? "").trim()).filter(Boolean)
@@ -74,14 +75,15 @@ export async function PUT(request) {
 
     await client.execute({
       sql: `INSERT OR REPLACE INTO theory_overrides
-              (id, subject, chapter, topic, inherits_from, core_principles, quick_formulas, exam_traps, updated_by, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              (id, subject, chapter, topic, inherits_from, context_intro, core_principles, quick_formulas, exam_traps, updated_by, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
         id,
         subject,
         chapter,
         topic,
         inheritsFrom,
+        contextIntro,
         JSON.stringify(corePrinciples),
         quickFormulas,
         JSON.stringify(examTraps),
@@ -98,6 +100,7 @@ export async function PUT(request) {
         chapter,
         topic,
         inherits_from: inheritsFrom,
+        context_intro: contextIntro,
         core_principles: JSON.stringify(corePrinciples),
         quick_formulas: quickFormulas,
         exam_traps: JSON.stringify(examTraps),

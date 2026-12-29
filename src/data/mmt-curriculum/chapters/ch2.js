@@ -8,6 +8,8 @@ export const CH2_TOPICS = [
     topic: "Tổng quan tầng liên kết",
     order: 1,
     inheritsFrom: "Chặng 1: Đóng gói Frame và truyền thông giữa các nút kề nhau.",
+    contextIntro:
+      "Để một gói tin đi xuyên qua Internet, nó phải vượt qua từng chặng kết nối vật lý liền kề như PC → Switch → Router. <strong>Tầng Liên kết Dữ liệu</strong> đảm nhiệm đúng phạm vi <em>hop-to-hop</em> đó bằng cách đóng gói bit thành khung (Frame) và kiểm soát truy cập đường truyền chung. Học xong bài này, bạn sẽ nắm vai trò hai lớp con LLC và MAC theo chuẩn IEEE 802.",
     corePrinciples: [
       "Phạm vi của Tầng Liên kết Dữ liệu là truyền khung (Frame) giữa hai nút kề nhau (node-to-node / hop-to-hop) trên cùng một liên kết vật lý hoặc mạng LAN.",
       "Ủy ban IEEE 802 chia tầng Liên kết Dữ liệu thành 2 lớp con: LLC (Logical Link Control — giao tiếp với tầng Mạng, điều khiển luồng/lỗi logic) và MAC (Media Access Control — định địa chỉ vật lý, đóng khung và điều khiển truy cập đường truyền chung).",
@@ -17,6 +19,7 @@ export const CH2_TOPICS = [
       "<p><strong>Cấu trúc 2 lớp con IEEE 802:</strong> Tầng Mạng ↕ <code>LLC (802.2)</code> ↕ <code>MAC (802.3 / 802.11)</code> ↕ Tầng Vật lý.</p>",
     examTraps: [
       "Nhầm phạm vi Tầng Liên kết (hop-to-hop giữa hai nút liền kề) với Tầng Mạng (host-to-host qua nhiều router).",
+      "Nhầm lớp con LLC (giao tiếp tầng Mạng, điều khiển logic) với lớp con MAC (địa chỉ vật lý 48-bit và điều khiển truy cập môi trường truyền).",
     ],
     quickChecks: [
       {
@@ -44,6 +47,8 @@ export const CH2_TOPICS = [
     images: [{"url":"/images/questions/mmt/bit_stuffing_diagram.webp","caption":"Minh họa chèn bit 0 sau mỗi 5 bit 1 liên tiếp (Bit Stuffing)","placement":"question"}],
     order: 2,
     inheritsFrom: "Tổng quan tầng liên kết và ranh giới khung.",
+    contextIntro:
+      "Trên dây dẫn, mọi thứ chỉ là một dòng bit 0 và 1 liên tục — vậy làm sao máy nhận biết được đâu là điểm bắt đầu và kết thúc của một khung dữ liệu? Người ta dùng cờ đánh dấu <code>01111110</code>, nhưng lại nảy sinh vấn đề dữ liệu người dùng có thể tình cờ chứa y hệt chuỗi cờ đó. Kỹ thuật <strong>nhồi bit / nhồi byte (Stuffing)</strong> ra đời để giải quyết triệt để sự nhầm lẫn này, và bạn sẽ thực hành thuần thục quy tắc chèn bit <code>0</code> sau mỗi 5 bit <code>1</code>.",
     corePrinciples: [
       "Đóng khung hướng ký tự (Byte-oriented) dùng byte đặc biệt FLAG và ESC: mỗi khi trong dữ liệu xuất hiện byte trùng FLAG hoặc ESC, bên gửi chèn thêm 1 byte ESC ngay trước nó (Byte stuffing). Cách này kém linh hoạt với dữ liệu nhị phân tự do ngày nay.",
       "Đóng khung hướng bit (Bit-oriented, điển hình là HDLC) dùng chuỗi cờ 8-bit <code>01111110</code> (6 bit 1 liên tiếp) đánh dấu đầu và cuối khung.",
@@ -82,9 +87,12 @@ export const CH2_TOPICS = [
     images: [{"url":"/images/questions/mmt/hdlc_frame_format.webp","caption":"Cấu trúc chuẩn của khung HDLC (Flag · Address · Control · Data · FCS · Flag)","placement":"question"}],
     order: 3,
     inheritsFrom: "Đóng khung hướng bit và liên kết điểm–điểm.",
+    contextIntro:
+      "Khi hai router nối trực tiếp với nhau qua đường truyền WAN điểm–điểm (không có nhiều máy tranh chấp như LAN), ta cần giao thức gọn nhẹ nhưng vẫn thiết lập, xác thực và cấu hình IP được. <strong>HDLC</strong> (nền tảng hướng bit) và <strong>PPP</strong> (phổ biến trên đường nối tiếp/DSL) chính là hai giao thức tiêu biểu giải quyết bài toán đó. Sau bài học, bạn sẽ phân biệt được 3 loại khung HDLC (I/S/U) và 3 thành phần của PPP (LCP, PAP/CHAP, NCP).",
     corePrinciples: [
       "HDLC (High-level Data Link Control) định nghĩa 3 loại khung dựa trên trường Control: Khung I (Information — mang dữ liệu người dùng và piggyback ACK), Khung S (Supervisory — điều khiển luồng/lỗi như RR, RNR, REJ, SREJ), Khung U (Unnumbered — quản lý thiết lập/ngắt liên kết).",
       "PPP (Point-to-Point Protocol) là giao thức điểm–điểm phổ biến trên đường truyền nối tiếp/DSL gồm 3 thành phần chính: LCP (Link Control Protocol — thiết lập, cấu hình, kiểm tra và ngắt liên kết), giao thức xác thực (PAP bản rõ hoặc CHAP thách thức-phản hồi), và NCP (Network Control Protocol — cấu hình giao thức tầng mạng như IPCP cho IPv4).",
+      "Khác với PAP gửi tên đăng nhập và mật khẩu dạng bản rõ (2 chiều đơn giản), CHAP dùng cơ chế thách thức–phản hồi (3 bước dựa trên hàm băm MD5) nên không truyền mật khẩu gốc qua đường truyền và an toàn hơn hẳn.",
     ],
     quickFormulas:
       "<table><thead><tr><th>Thành phần PPP</th><th>Chức năng chính</th></tr></thead><tbody>" +
@@ -94,6 +102,7 @@ export const CH2_TOPICS = [
       "</tbody></table>",
     examTraps: [
       "Nhầm vai trò LCP (tầng liên kết) với NCP/IPCP (cấu hình tầng mạng IP).",
+      "Nhầm PAP an toàn hơn CHAP — thực tế PAP gửi mật khẩu bản rõ, còn CHAP dùng thách thức–phản hồi (challenge–response) nên bảo mật hơn.",
     ],
     quickChecks: [
       {
@@ -119,6 +128,8 @@ export const CH2_TOPICS = [
     topic: "Phát hiện và sửa lỗi",
     order: 4,
     inheritsFrom: "Truyền bit qua kênh có nhiễu.",
+    contextIntro:
+      "Nhiễu điện từ và suy hao luôn có thể làm lật bit từ 0 thành 1 (hoặc ngược lại) khi khung di chuyển qua cáp/sóng. Thay vì tin mù quáng vào dữ liệu nhận được, tầng Liên kết thêm các <strong>bit dư thừa</strong> để máy nhận phát hiện hoặc tự sửa sai. Học xong bài này, bạn sẽ tính thành thạo khoảng cách Hamming $d_{min}$ và xác định ngay số bit tối đa phát hiện được ($t$) hoặc sửa được ($s$).",
     corePrinciples: [
       "Lỗi đơn bit (Single-bit error) chỉ có đúng 1 bit bị đảo; Lỗi cụm (Burst error) có từ 2 bit trở lên bị đảo trong cùng một đơn vị dữ liệu (độ dài lỗi cụm tính từ bit lỗi đầu tiên đến bit lỗi cuối cùng).",
       "Phát hiện lỗi (Error Detection) chỉ biết khung bị hỏng để hủy và yêu cầu truyền lại (ARQ); Sửa lỗi hướng tới (FEC — Forward Error Correction) tự tính toán khôi phục bit lỗi tại máy nhận mà không cần truyền lại (cần nhiều bit dư thừa hơn).",
@@ -161,6 +172,8 @@ export const CH2_TOPICS = [
     diagramKey: "crc_division_flow",
     order: 5,
     inheritsFrom: "Phát hiện lỗi khối và phép toán modulo-2 (XOR).",
+    contextIntro:
+      "Bit chẵn lẻ đơn giản (Parity) bỏ lọt hoàn toàn các lỗi chẵn bit, nên mạng thực tế cần những mã kiểm tra mạnh mẽ hơn như <strong>CRC</strong> (ở tầng Liên kết — Ethernet) và <strong>Internet Checksum</strong> (ở IP/TCP/UDP). Cả hai đều dựa trên phép toán nhị phân cực nhanh cho phần cứng/phần mềm. Sau bài học, bạn sẽ nắm chắc 3 bước chia XOR tìm FCS và mẹo kiểm tra tính hợp lệ ở bên nhận.",
     corePrinciples: [
       "CRC (Cyclic Redundancy Check) dùng phép chia đa thức modulo-2 (không nhớ, cộng và trừ đều là XOR). Với đa thức sinh $G(x)$ bậc $r$ (độ dài $r+1$ bit), bên gửi thêm $r$ bit <code>0</code> vào cuối dữ liệu, chia cho $G(x)$ lấy phần dư $r$ bit gọi là FCS rồi ghép vào cuối dữ liệu tạo từ mã.",
       "Tại bên nhận, chia toàn bộ từ mã nhận được cho $G(x)$: nếu phần dư (syndrome) bằng 0 thì chấp nhận (không phát hiện lỗi), khác 0 thì chắc chắn có lỗi và hủy khung.",
@@ -202,6 +215,8 @@ export const CH2_TOPICS = [
     diagramKey: "arq_sliding_window",
     order: 6,
     inheritsFrom: "Chặng 1 ($d_{trans}, d_{prop}$) và phát hiện lỗi khung.",
+    contextIntro:
+      "Phát hiện ra khung bị lỗi thôi chưa đủ: bên gửi còn phải biết gửi lại thế nào cho đúng và không bắn quá nhanh làm tràn bộ đệm bên nhận. Họ giao thức <strong>ARQ cửa sổ trượt</strong> (Stop-and-Wait, Go-Back-N, Selective Repeat) cân bằng giữa độ tin cậy và hiệu suất đường truyền. Đây là nền tảng trực tiếp để bạn hiểu cơ chế truyền tin cậy của TCP ở Chặng 4.",
     corePrinciples: [
       "Điều khiển luồng (Flow Control) điều tiết tốc độ bên gửi để không làm tràn bộ đệm của bên nhận. Piggybacking là kỹ thuật gắn kèm ACK vào khung dữ liệu chiều ngược lại để tiết kiệm băng thông.",
       "Stop-and-Wait ARQ chỉ gửi 1 khung rồi chờ ACK nên cần không gian số thứ tự tối thiểu 2 giá trị (1 bit: 0 và 1) để phân biệt khung mới với khung gửi lại khi mất ACK. Hiệu suất rất thấp trên đường truyền có BDP lớn.",
@@ -244,6 +259,8 @@ export const CH2_TOPICS = [
     diagramKey: "csma_cd_vs_ca",
     order: 7,
     inheritsFrom: "Chế độ truyền bán song công và độ trễ lan truyền $T_p$.",
+    contextIntro:
+      "Khi hàng chục máy tính hoặc điện thoại cùng dùng chung một sợi cáp hay một kênh sóng Wi-Fi, nếu hai bên phát cùng lúc thì tín hiệu sẽ đâm sầm vào nhau (xung đột). Chuyên đề này trình bày cách mạng giải quyết tranh chấp kênh truyền: từ <strong>ALOHA</strong> cơ bản đến <strong>CSMA/CD</strong> (Ethernet có dây) và <strong>CSMA/CA</strong> (Wi-Fi). Học xong, bạn sẽ giải nhanh bài toán hiệu suất ALOHA, khung tối thiểu $L_{min}$ và cơ chế Backoff.",
     corePrinciples: [
       "3 nhóm giao thức đa truy cập: (1) Truy cập ngẫu nhiên (Random Access: ALOHA, CSMA, CSMA/CD, CSMA/CA), (2) Truy cập có điều khiển (Controlled Access: Reservation, Polling với khung Select/Poll, Token Passing), (3) Phân kênh (Channelization: FDMA theo tần số, TDMA theo thời gian, CDMA theo mã trực giao).",
       "Pure ALOHA phát bất cứ lúc nào (vùng dễ tổn thương $2T_{fr}$, thông lượng cực đại $18{,}4\\%$ tại $G=0{,}5$). Slotted ALOHA chỉ phát đầu khe thời gian (vùng dễ tổn thương $T_{fr}$, thông lượng cực đại $36{,}8\\%$ tại $G=1$).",
@@ -286,6 +303,8 @@ export const CH2_TOPICS = [
     diagramKey: "ethernet_frame_mac",
     order: 8,
     inheritsFrom: "Đóng khung, CRC và CSMA/CD.",
+    contextIntro:
+      "Ethernet là công nghệ mạng LAN có dây thống trị thế giới suốt nhiều thập kỷ, và mỗi card mạng đều mang một dấu vân tay riêng là <strong>địa chỉ MAC 48-bit</strong>. Chuyên đề này bóc tách cấu trúc khung Ethernet II (tối thiểu 64 B, tối đa 1518 B) và cách phân biệt nhanh MAC Unicast, Multicast, Broadcast. Nắm chắc bài học giúp bạn xử lý tức thì các câu hỏi nhận diện MAC và mã EtherType.",
     corePrinciples: [
       "Khung Ethernet II chuẩn gồm: Dest MAC (6 B) + Src MAC (6 B) + EtherType (2 B, ví dụ <code>0x0800</code> = IPv4, <code>0x0806</code> = ARP, <code>0x86DD</code> = IPv6) + Payload (46–1500 byte) + FCS/CRC-32 (4 B). Preamble (7 B) + SFD (1 B) thuộc phần đồng bộ tầng Vật lý đứng trước khung.",
       "Phân loại địa chỉ MAC 48-bit dựa vào <strong>bit thấp nhất (LSB) của byte đầu tiên</strong>: bit này bằng <code>0</code> (chữ số hex thứ 2 là chẵn: 0,2,4,6,8,A,C,E) là <strong>Unicast</strong>; bằng <code>1</code> (hex thứ 2 lẻ) là <strong>Multicast</strong>; toàn <code>FF:FF:FF:FF:FF:FF</code> là <strong>Broadcast</strong>. Địa chỉ MAC nguồn luôn phải là Unicast.",
@@ -327,6 +346,8 @@ export const CH2_TOPICS = [
     diagramKey: "switch_vlan_trunk",
     order: 9,
     inheritsFrom: "Ethernet, địa chỉ MAC và thiết bị tầng 2.",
+    contextIntro:
+      "Thay vì dùng Hub làm mọi máy cùng tranh chấp chung một miền xung đột, mạng LAN hiện đại đặt <strong>Switch tầng 2</strong> ở trung tâm để chuyển khung riêng tới đúng cổng đích. Hiểu rõ cách Switch tự động <em>học bảng MAC</em>, khi nào Forward/Filter/Flood và sự khác nhau với Hub/Router là kiến thức cốt lõi cho cả thi lý thuyết lẫn cấu hình mạng thực tế.",
     corePrinciples: [
       "3 chức năng cốt lõi của Switch tầng 2 / Transparent Bridge: (1) Học địa chỉ MAC (Learning — dựa vào <strong>MAC nguồn</strong> và cổng vào của khung), (2) Chuyển tiếp/Lọc khung (Forwarding/Filtering — dựa vào <strong>MAC đích</strong> tra bảng MAC), (3) Tránh vòng lặp (Loop avoidance bằng STP).",
       "Xử lý khung tại Switch: Nếu MAC đích có trong bảng và khác cổng vào → gửi duy nhất ra cổng đích (Forward); cùng cổng vào → lọc bỏ (Filter); chưa có trong bảng (Unknown Unicast) hoặc là Broadcast (<code>FF:FF:FF:FF:FF:FF</code>) → phát tràn (Flood) ra mọi cổng trừ cổng vào.",
@@ -372,6 +393,8 @@ export const CH2_TOPICS = [
     diagramKey: "switch_vlan_trunk",
     order: 10,
     inheritsFrom: "CSMA/CA và Switch tầng 2.",
+    contextIntro:
+      "Trong một doanh nghiệp, phòng Kế toán và phòng Khách có thể cắm chung vào một Switch nhưng lại cần tách biệt hoàn toàn lưu lượng broadcast và bảo mật — đó là lý do <strong>VLAN (802.1Q)</strong> ra đời. Song song đó, <strong>Wi-Fi (802.11)</strong> mang lại sự di động nhưng phải đối mặt với suy hao và truyền đa đường. Bài học giúp bạn nắm rõ quy tắc liên thông VLAN và đặc thù môi trường vô tuyến.",
     corePrinciples: [
       "VLAN (Virtual LAN — IEEE 802.1Q) chia một Switch vật lý thành nhiều mạng LAN logic tách biệt: cô lập miền quảng bá (giảm nhiễu broadcast), tăng cường bảo mật và linh hoạt gom nhóm người dùng không phụ thuộc vị trí vật lý.",
       "Mạng không dây Wi-Fi (IEEE 802.11) gồm chế độ Hạ tầng (Infrastructure — qua Access Point) và chế độ Ad-hoc (IBSS — các thiết bị giao tiếp trực tiếp không cần AP).",
@@ -381,6 +404,7 @@ export const CH2_TOPICS = [
       "<p><strong>Quy tắc VLAN:</strong> Mỗi VLAN tương ứng với <strong>1 miền quảng bá riêng</strong> và thường gắn với <strong>1 mạng con IP riêng</strong>; giao tiếp giữa hai VLAN khác nhau bắt buộc đi qua thiết bị Tầng 3 (Router / Switch L3).</p>",
     examTraps: [
       "Nghĩ rằng hai máy khác VLAN cắm trên cùng một Switch tầng 2 có thể ping thẳng nhau mà không cần Router/Switch L3.",
+      "Nhầm chỉ số SNR thấp là tín hiệu sạch — SNR (Signal-to-Noise Ratio) càng <strong>cao</strong> thì tín hiệu càng nổi trội so với nhiễu nền và tốc độ truyền càng tốt.",
     ],
     quickChecks: [
       {

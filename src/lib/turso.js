@@ -263,6 +263,7 @@ export async function initDb() {
           chapter TEXT NOT NULL,
           topic TEXT NOT NULL,
           inherits_from TEXT,
+          context_intro TEXT,
           core_principles TEXT,
           quick_formulas TEXT,
           exam_traps TEXT,
@@ -270,6 +271,12 @@ export async function initDb() {
           updated_at TEXT NOT NULL DEFAULT ''
         );
       `);
+      // Bổ sung cột context_intro an toàn cho DB cũ (giữ nguyên dữ liệu bản ghi đã lưu)
+      try {
+        await client.execute("ALTER TABLE theory_overrides ADD COLUMN context_intro TEXT;");
+      } catch (e) {
+        // Bỏ qua lỗi nếu cột đã tồn tại
+      }
       await client.execute(
         "CREATE INDEX IF NOT EXISTS idx_theory_overrides_subject ON theory_overrides(subject);"
       );

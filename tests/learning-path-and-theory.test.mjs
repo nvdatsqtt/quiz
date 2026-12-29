@@ -32,12 +32,13 @@ test("MMT curriculum covers all 7 chapters and 52 topics with complete theory & 
 
     for (const t of stage.topics) {
       topicCount += 1;
-      assert.ok(Array.isArray(t.corePrinciples) && t.corePrinciples.length >= 2, `Thiếu nguyên lý ở ${t.topic}`);
+      assert.ok(typeof t.contextIntro === "string" && t.contextIntro.trim().length >= 80, `Thiếu mở đầu/đặt vấn đề ở ${t.topic}`);
+      assert.ok(Array.isArray(t.corePrinciples) && t.corePrinciples.length >= 3, `Nguyên lý quá mỏng (<3) ở ${t.topic}`);
       assert.ok(typeof t.quickFormulas === "string" && t.quickFormulas.length > 15, `Thiếu công thức ở ${t.topic}`);
-      assert.ok(Array.isArray(t.examTraps) && t.examTraps.length >= 1, `Thiếu bẫy thi ở ${t.topic}`);
+      assert.ok(Array.isArray(t.examTraps) && t.examTraps.length >= 2, `Bẫy thi quá mỏng (<2) ở ${t.topic}`);
 
-      // Kiểm tra cân bằng dấu $ KaTeX trong nội dung lý thuyết
-      const combined = [t.inheritsFrom, ...t.corePrinciples, t.quickFormulas, ...t.examTraps].join(" ");
+      // Kiểm tra cân bằng dấu $ KaTeX trong nội dung lý thuyết (kể cả phần mở đầu)
+      const combined = [t.inheritsFrom, t.contextIntro, ...t.corePrinciples, t.quickFormulas, ...t.examTraps].join(" ");
       const inlineDollars = (combined.replace(/\$\$[\s\S]+?\$\$/g, "").match(/(?<!\\)\$/g) || []).length;
       assert.equal(inlineDollars % 2, 0, `Lệch cặp dấu $ KaTeX tại chuyên đề: ${t.topic}`);
 
