@@ -1,16 +1,20 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
+import client, { initDb } from "@/lib/turso";
 import { buildAiUserIdentity, streamChatCompletion } from "@/lib/aiClient";
 import {
   buildVariantQuestionMessages,
   parseVariantQuestionJson,
 } from "@/lib/aiPrompts";
+import { buildHintV3FromVariant } from "@/lib/questionGroupUtils";
 
 export const dynamic = "force-dynamic";
 
 /**
  * API POST /api/ai/variant
  * Sinh 1 câu hỏi trắc nghiệm biến thể qua luồng SSE (tránh timeout 10s của Vercel Hobby).
- * Cho phép mọi học viên đã đăng nhập sử dụng để chống học vẹt.
+ * Ngay khi AI trả về câu hỏi hợp lệ, tự động lưu vào Turso DB cùng nhóm (`parent_question_id`)
+ * với câu đại diện gốc để học viên luyện lại nhiều lần và phục vụ thống kê hiểu thực chất.
  */
 export async function POST(request) {
   try {
@@ -23,6 +27,9 @@ export async function POST(request) {
     const correctAnswer = String(body?.correctAnswer || "").trim();
     const hintText = String(body?.hintText || "").trim();
     const qType = String(body?.qType || "theory").trim();
+    const questionId = String(body?.questionId || "").trim();
+    const parentQuestionId = String(body?.parentQuestionId || "").trim();
+    const existingStems = Array.isArray(body?.existingStems) ? body.existingStems : [];
     const username = String(body?.username || "guest").trim();
     const fullName = String(body?.fullName || "").trim();
     const identity = buildAiUserIdentity(username, fullName);
@@ -45,6 +52,7 @@ export async function POST(request) {
       correctAnswer,
       hintText,
       qType,
+      existingStems,
     });
 
     const upstreamStream = await streamChatCompletion({
@@ -107,12 +115,97 @@ export async function POST(request) {
           if (!variant) {
             sendEvent({
               type: "error",
-              message: "AI không trả về câu hỏi biến thể hợp lệ. Bạn hãy bấm Sinh câu khác để thử lại.",
+              message: "AI không trả về câu hỏi biến thể hợp lệ. Bạn hãy bấm Tạo thêm để thử lại.",
             });
             return;
           }
 
-          sendEvent({ type: "variant", data: variant });
+          // Tự động lưu câu biến thể mới vào Turso DB cùng nhóm với câu đại diện gốc
+          let savedQuestion = null;
+          let saved = false;
+          const rootCandidateId = parentQuestionId || questionId;
+          if (rootCandidateId) {
+            try {
+              await initDb();
+              const rootRes = await client.execute({
+                sql: `SELECT id, subject_id, chapter, topic, difficulty, source_tier, q_type, concept_tag, theory_refs, parent_question_id
+                      FROM questions
+                      WHERE id = ?
+                      LIMIT 1`,
+                args: [rootCandidateId],
+              });
+              const rootRow = rootRes.rows[0];
+              if (rootRow) {
+                const trueRootId = rootRow.parent_question_id
+                  ? String(rootRow.parent_question_id)
+                  : String(rootRow.id);
+                const newId = crypto.randomUUID();
+                const hintJson = buildHintV3FromVariant(variant);
+                const answerText = variant.options[variant.answerIndex];
+                const externalKey = `mmt-var-live-${trueRootId.slice(0, 8)}-${Date.now().toString(36)}`;
+                const theoryRefsStr = String(rootRow.theory_refs || "[]");
+                let parsedTheoryRefs = [];
+                try {
+                  parsedTheoryRefs = JSON.parse(theoryRefsStr);
+                  if (!Array.isArray(parsedTheoryRefs)) parsedTheoryRefs = [];
+                } catch {
+                  parsedTheoryRefs = [];
+                }
+
+                await client.execute({
+                  sql: `INSERT INTO questions (
+                          id, subject_id, question, options, answer, hint_text, hint_status, hint_updated_by,
+                          chapter, topic, difficulty, source_tier, q_type, external_key, images, theory_refs,
+                          question_role, parent_question_id, concept_tag
+                        ) VALUES (?, ?, ?, ?, ?, ?, 'done', 'muse-variant-ai', ?, ?, ?, ?, ?, ?, '[]', ?, 'variant', ?, ?)`,
+                  args: [
+                    newId,
+                    String(rootRow.subject_id),
+                    variant.question,
+                    JSON.stringify(variant.options),
+                    answerText,
+                    hintJson,
+                    String(rootRow.chapter || chapter),
+                    String(rootRow.topic || topic),
+                    String(rootRow.difficulty || "medium"),
+                    String(rootRow.source_tier || "tier1"),
+                    String(rootRow.q_type || qType),
+                    externalKey,
+                    theoryRefsStr,
+                    trueRootId,
+                    String(rootRow.concept_tag || ""),
+                  ],
+                });
+
+                savedQuestion = {
+                  id: newId,
+                  question: variant.question,
+                  options: variant.options,
+                  answer: answerText,
+                  hint_text: hintJson,
+                  hint_status: "done",
+                  hint_pending_text: null,
+                  hint_updated_by: "muse-variant-ai",
+                  chapter: String(rootRow.chapter || chapter),
+                  topic: String(rootRow.topic || topic),
+                  difficulty: String(rootRow.difficulty || "medium"),
+                  source_tier: String(rootRow.source_tier || "tier1"),
+                  q_type: String(rootRow.q_type || qType),
+                  external_key: externalKey,
+                  images: [],
+                  theory_refs: parsedTheoryRefs,
+                  question_role: "variant",
+                  parent_question_id: trueRootId,
+                  concept_tag: String(rootRow.concept_tag || ""),
+                };
+                saved = true;
+              }
+            } catch (dbErr) {
+              console.error("[API POST /api/ai/variant Save Error]:", dbErr?.message || dbErr);
+            }
+          }
+
+          sendEvent({ type: "variant", data: { ...variant, saved, savedQuestion } });
           sendEvent({ type: "done" });
         } catch (err) {
           if (!request.signal?.aborted) {

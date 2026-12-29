@@ -9,6 +9,8 @@
  *  - mastered        : Đã vững (làm đúng ổn định / đã khắc phục bền vững sau tái sai)
  */
 
+import { buildGroupMasterySummary } from "./questionGroupUtils.js";
+
 export const MASTERY_LABELS = {
   unseen: "Chưa gặp",
   persistent_weak: "Sai dai dẳng",
@@ -507,6 +509,21 @@ export function buildLearningAnalyticsReport({
     masteryPctOnSeen,
   };
 
+  // Tổng hợp năng lực hiểu thực chất theo nhóm câu đại diện <-> biến thể
+  const attemptStatsByQid = {};
+  for (const att of Array.isArray(attempts) ? attempts : []) {
+    const qid = String(att?.question_id || "");
+    if (!qid) continue;
+    if (!attemptStatsByQid[qid]) {
+      attemptStatsByQid[qid] = { correctAttempts: 0, wrongAttempts: 0, lastOutcome: null };
+    }
+    const ok = att.is_correct === true || Number(att.is_correct) === 1;
+    if (ok) attemptStatsByQid[qid].correctAttempts += 1;
+    else attemptStatsByQid[qid].wrongAttempts += 1;
+    attemptStatsByQid[qid].lastOutcome = ok ? "C" : "W";
+  }
+  const groupMastery = buildGroupMasterySummary(questions, attemptStatsByQid);
+
   // Sinh tóm tắt Markdown gọn nhẹ (< 10.000 ký tự) phục vụ trực tiếp cho AI Coach Tổng & xuất file .md
   const fmtOutcomes = (arr) =>
     arr && arr.length > 0 ? arr.map((c) => (c === "C" ? "✓" : "✗")).join(" ") : "—";
@@ -517,6 +534,7 @@ export function buildLearningAnalyticsReport({
     `- **Tổng quan:** Đã gặp ${overall.encountered}/${overall.totalQuestions} câu (${overall.coveragePct}%) | Độ vững trên câu đã gặp: **${overall.masteryPctOnSeen}%**`,
     `- **Phân nhóm 5 trạng thái:** Sai dai dẳng: **${overall.persistent_weak}** | Nắm chưa chắc / Tái sai: **${overall.fragile}** | Đang khắc phục: **${overall.recovering}** | Đã vững: **${overall.mastered}** | Chưa gặp: **${overall.unseen}**`,
     `- **Tín hiệu bổ sung:** Tổng lượt trả lời đã ghi nhận: ${overall.totalAttempts} | Tổng lần đúng→sai (tái sai): **${overall.totalRegressions}** | Lượt hỏi AI Gia sư: **${overall.totalAiUserQuestions}** (trên ${overall.aiChatThreadCount} chủ đề/câu hỏi)`,
+    `- **Hiểu thực chất (Câu đại diện ↔ Biến thể):** Hiểu sâu: **${groupMastery.trueMasteredCount}** nhóm | **Cảnh báo học vẹt (đúng gốc, sai biến thể): ${groupMastery.roteMemorizedCount} nhóm** | Chưa kiểm chứng biến thể: **${groupMastery.untestedVariantsCount}** nhóm | Yếu cả nhóm: **${groupMastery.weakCount}** nhóm`,
     ``,
     `## 1. Thống kê theo Chương (Ưu tiên rủi ro cao nhất)`,
     `| Chương | Đã gặp/Tổng | Sai dai dẳng | Chưa chắc/Tái sai | Đang khắc phục | Đã vững | Hỏi AI | Độ vững |`,
@@ -583,6 +601,7 @@ export function buildLearningAnalyticsReport({
     username,
     subject,
     overall,
+    groupMastery,
     byChapter,
     byTopic,
     byQType,

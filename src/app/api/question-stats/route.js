@@ -66,12 +66,37 @@ export async function GET(request) {
       args: [subjectName]
     });
 
-    const subjectQuestions = qResult.rows;
+    // Tổng hợp thêm số lượt Đúng/Sai chính xác từ bảng user_question_attempts (gồm cả làm câu biến thể)
+    const exactAttemptsMap = new Map();
+    try {
+      const attRes = await client.execute({
+        sql: `SELECT question_id,
+                     SUM(CASE WHEN is_correct = 1 THEN 1 ELSE 0 END) AS exact_correct,
+                     SUM(CASE WHEN is_correct = 0 THEN 1 ELSE 0 END) AS exact_wrong
+              FROM user_question_attempts
+              WHERE lower(username) = ? AND lower(subject) = ?
+              GROUP BY question_id`,
+        args: [username.trim().toLowerCase(), subjectName.trim().toLowerCase()],
+      });
+      for (const r of attRes.rows) {
+        exactAttemptsMap.set(String(r.question_id), {
+          correct: Number(r.exact_correct || 0),
+          wrong: Number(r.exact_wrong || 0),
+        });
+      }
+    } catch {
+      // Tương thích ngược nếu bảng chưa có dữ liệu
+    }
+
+    const qById = new Map(subjectQuestions.map((q) => [String(q.id), q]));
+    const seenIds = new Set();
     const statsResponse = [];
 
     stats.forEach(item => {
-      const qMatch = subjectQuestions.find(q => q.id === item.id);
+      const qMatch = qById.get(String(item.id));
       if (qMatch) {
+        seenIds.add(String(qMatch.id));
+        const exact = exactAttemptsMap.get(String(qMatch.id));
         statsResponse.push({
           id: qMatch.id,
           question_text: qMatch.question,
@@ -79,6 +104,8 @@ export async function GET(request) {
           wrong_count: item.countCorrect !== undefined ? (item.countCorrect < 0 ? -item.countCorrect : 0) : 0, // Fallback for UI if needed
           countMeet: item.countMeet || 0,
           countCorrect: item.countCorrect || 0,
+          correctAttempts: exact ? exact.correct : undefined,
+          wrongAttempts: exact ? exact.wrong : undefined,
           nextReviewAt: item.nextReviewAt || null,
           intervalDays: Number.isFinite(Number(item.intervalDays)) ? Number(item.intervalDays) : 0,
           easeFactor: Number.isFinite(Number(item.easeFactor)) ? Number(item.easeFactor) : 2.5,
@@ -87,6 +114,29 @@ export async function GET(request) {
         });
       }
     });
+
+    // Bổ sung các câu chỉ mới có lượt làm trong user_question_attempts (ví dụ làm từ panel biến thể)
+    for (const [qid, exact] of exactAttemptsMap.entries()) {
+      if (seenIds.has(qid)) continue;
+      const qMatch = qById.get(qid);
+      if (!qMatch) continue;
+      const total = exact.correct + exact.wrong;
+      statsResponse.push({
+        id: qMatch.id,
+        question_text: qMatch.question,
+        appears_count: total,
+        wrong_count: exact.wrong,
+        countMeet: total,
+        countCorrect: exact.correct - exact.wrong,
+        correctAttempts: exact.correct,
+        wrongAttempts: exact.wrong,
+        nextReviewAt: null,
+        intervalDays: 0,
+        easeFactor: 2.5,
+        repetitions: 0,
+        lastReviewedAt: null,
+      });
+    }
 
     return NextResponse.json(statsResponse);
   } catch (error) {

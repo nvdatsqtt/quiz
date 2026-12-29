@@ -1,39 +1,75 @@
 "use client";
 
 /**
- * Thẻ luyện thử câu hỏi biến thể do AI sinh tức thì (SSE streaming) ngay dưới câu hỏi hiện tại.
- * Hoàn toàn độc lập với `quizProgress` và điểm số của phiên thi chính để học viên rèn tư duy
- * chống học vẹt mà không ảnh hưởng lịch sử làm bài.
+ * Thẻ luyện câu hỏi tương tự (Câu đại diện <-> Biến thể) ngay dưới câu hỏi hiện tại.
+ * - Hiển thị ngay các câu hỏi cùng nhóm đã lưu sẵn trong Turso DB kèm số lần Đúng/Sai (`✓ X · ✗ Y`).
+ * - Hỗ trợ làm trực tiếp từng câu tương tự và ghi nhận lịch sử vào `user_question_attempts`
+ *   để đánh giá Hiểu thực chất / phát hiện học vẹt.
+ * - Giữ nút "Tạo thêm câu tương tự (AI)" (SSE streaming) và tự động lưu vào DB cùng nhóm.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FaBolt,
   FaCheckCircle,
+  FaLayerGroup,
   FaLightbulb,
-  FaRedo,
+  FaPlus,
   FaTimes,
   FaTimesCircle,
+  FaTrash,
 } from "react-icons/fa";
 import RichContent from "@/components/RichContent";
+import { getQuestionGroupRootId, resolveAttemptCounts } from "@/lib/questionGroupUtils";
 
 const OPTION_LETTERS = ["A", "B", "C", "D"];
+
+/**
+ * Trích lời giải đúng từ chuỗi JSON Hint v3 hoặc fallback sang `explanation`.
+ */
+function getCorrectExplanation(qObj) {
+  if (!qObj) return "";
+  if (qObj.explanation) return String(qObj.explanation);
+  try {
+    const parsed = typeof qObj.hint_text === "string" ? JSON.parse(qObj.hint_text || "{}") : qObj.hint_text;
+    const opts = Array.isArray(qObj.options) ? qObj.options : [];
+    const ansIdx = opts.indexOf(qObj.answer);
+    if (ansIdx >= 0 && parsed?.options?.[ansIdx]?.hint) {
+      return String(parsed.options[ansIdx].hint);
+    }
+    const found = (parsed?.options || []).find((o) => /^đúng/i.test(String(o?.hint || "").trim()));
+    if (found?.hint) return String(found.hint);
+  } catch {
+    // Bỏ qua nếu hint không phải JSON
+  }
+  return typeof qObj.hint_text === "string" && !qObj.hint_text.trim().startsWith("{")
+    ? qObj.hint_text
+    : "";
+}
 
 export default function QuestionVariantPanel({
   subject = "",
   questionObj = null,
+  siblingQuestions = [],
+  questionStatsMap = {},
   isOpen = false,
+  isAdmin = false,
   onClose,
+  onRecordVariantAttempt,
+  onVariantCreated,
+  onDeleteVariant,
   username = "",
   fullName = "",
 }) {
+  const [selectedId, setSelectedId] = useState(null);
   const [loading, setLoading] = useState(false);
   const [progressChars, setProgressChars] = useState(0);
   const [error, setError] = useState("");
-  const [variant, setVariant] = useState(null);
-  const [pickedIndex, setPickedIndex] = useState(null);
+  const [pickedByQid, setPickedByQid] = useState({});
+  const [savedNotice, setSavedNotice] = useState("");
+  const [deletingId, setDeletingId] = useState(null);
   const abortRef = useRef(null);
-  const lastQuestionIdRef = useRef(null);
+  const lastRootIdRef = useRef(null);
 
   const stopStream = useCallback(() => {
     if (abortRef.current) {
@@ -42,8 +78,34 @@ export default function QuestionVariantPanel({
     }
   }, []);
 
-  const generateVariant = useCallback(async () => {
-    if (!questionObj?.question_text && !questionObj?.question) return;
+  // Chọn mặc định câu tương tự đầu tiên khi mở panel hoặc đổi sang câu hỏi khác
+  useEffect(() => {
+    if (!isOpen) {
+      stopStream();
+      return;
+    }
+    const qKey = questionObj?.id || "";
+    if (qKey && lastRootIdRef.current !== qKey) {
+      lastRootIdRef.current = qKey;
+      setError("");
+      setSavedNotice("");
+      setPickedByQid({});
+      setSelectedId(siblingQuestions[0]?.id || null);
+    } else if (!selectedId && siblingQuestions.length > 0) {
+      setSelectedId(siblingQuestions[0].id);
+    }
+  }, [isOpen, questionObj?.id, siblingQuestions, selectedId, stopStream]);
+
+  // Dọn dẹp AbortController khi unmount
+  useEffect(() => () => stopStream(), [stopStream]);
+
+  const activeQuestion = useMemo(() => {
+    if (!selectedId) return siblingQuestions[0] || null;
+    return siblingQuestions.find((q) => q.id === selectedId) || siblingQuestions[0] || null;
+  }, [siblingQuestions, selectedId]);
+
+  const generateAndSaveVariant = useCallback(async () => {
+    if (!questionObj?.question) return;
     stopStream();
 
     const controller = new AbortController();
@@ -52,10 +114,15 @@ export default function QuestionVariantPanel({
     setLoading(true);
     setProgressChars(0);
     setError("");
-    setVariant(null);
-    setPickedIndex(null);
+    setSavedNotice("");
 
     try {
+      const rootId = getQuestionGroupRootId(questionObj);
+      const existingStems = [
+        questionObj.question,
+        ...siblingQuestions.map((s) => s.question),
+      ].slice(0, 6);
+
       const res = await fetch("/api/ai/variant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -64,11 +131,14 @@ export default function QuestionVariantPanel({
           subject,
           chapter: questionObj.chapter || "",
           topic: questionObj.topic || "",
-          question: questionObj.question_text || questionObj.question || "",
+          question: questionObj.question || "",
           options: Array.isArray(questionObj.options) ? questionObj.options : [],
           correctAnswer: questionObj.answer || "",
           hintText: questionObj.hint_text || "",
           qType: questionObj.q_type || "theory",
+          questionId: questionObj.id || "",
+          parentQuestionId: rootId,
+          existingStems,
           username: username || "guest",
           fullName: fullName || "",
         }),
@@ -101,7 +171,14 @@ export default function QuestionVariantPanel({
             if (evt.type === "progress") {
               setProgressChars(Number(evt.chars) || 0);
             } else if (evt.type === "variant" && evt.data) {
-              setVariant(evt.data);
+              const savedQ = evt.data.savedQuestion;
+              if (savedQ) {
+                onVariantCreated?.(savedQ);
+                setSelectedId(savedQ.id);
+                setSavedNotice("Đã tạo và tự động lưu câu biến thể mới vào kho cùng nhóm.");
+              } else {
+                setSavedNotice("Đã tạo câu biến thể (lưu kho tạm chưa hoàn tất).");
+              }
             } else if (evt.type === "error") {
               setError(evt.message || "AI không thể tạo câu biến thể lúc này.");
             }
@@ -120,47 +197,70 @@ export default function QuestionVariantPanel({
       }
       setLoading(false);
     }
-  }, [questionObj, subject, username, fullName, stopStream]);
+  }, [questionObj, siblingQuestions, subject, username, fullName, onVariantCreated, stopStream]);
 
-  // Tự động sinh biến thể khi mở panel lần đầu cho một câu hỏi mới
-  useEffect(() => {
-    if (!isOpen) {
-      stopStream();
+  const handlePickOption = (qObj, optIndex) => {
+    if (!qObj || pickedByQid[qObj.id] !== undefined) return;
+    const opts = Array.isArray(qObj.options) ? qObj.options : [];
+    const selectedText = String(opts[optIndex] ?? "");
+    const isCorrect = selectedText === qObj.answer;
+
+    setPickedByQid((prev) => ({ ...prev, [qObj.id]: optIndex }));
+    onRecordVariantAttempt?.(qObj, isCorrect, selectedText);
+  };
+
+  const handleDelete = async (qObj) => {
+    if (!isAdmin || !qObj?.id || qObj.question_role !== "variant") return;
+    if (typeof window !== "undefined" && !window.confirm("Xóa câu biến thể này khỏi kho Turso DB?")) {
       return;
     }
-    const qKey = questionObj?.id || questionObj?.question || "";
-    if (qKey && lastQuestionIdRef.current !== qKey) {
-      lastQuestionIdRef.current = qKey;
-      generateVariant();
+    setDeletingId(qObj.id);
+    setError("");
+    try {
+      const res = await fetch(`/api/questions/${encodeURIComponent(qObj.id)}?role=Admin`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || "Không thể xóa câu biến thể.");
+      }
+      onDeleteVariant?.(qObj.id);
+      const remaining = siblingQuestions.filter((s) => s.id !== qObj.id);
+      setSelectedId(remaining[0]?.id || null);
+      setSavedNotice("Đã xóa câu biến thể khỏi kho.");
+    } catch (err) {
+      setError(err?.message || "Lỗi khi xóa câu biến thể.");
+    } finally {
+      setDeletingId(null);
     }
-  }, [isOpen, questionObj?.id, questionObj?.question, generateVariant, stopStream]);
-
-  // Dọn dẹp AbortController khi unmount
-  useEffect(() => () => stopStream(), [stopStream]);
+  };
 
   if (!isOpen) return null;
 
-  const isAnsweredVariant = pickedIndex !== null;
-  const isVariantCorrect = variant && pickedIndex === variant.answerIndex;
+  const activeOptions = Array.isArray(activeQuestion?.options) ? activeQuestion.options : [];
+  const pickedIndex = activeQuestion ? pickedByQid[activeQuestion.id] : undefined;
+  const isAnsweredVariant = pickedIndex !== undefined;
+  const correctIndex = activeQuestion ? activeOptions.indexOf(activeQuestion.answer) : -1;
+  const isVariantCorrect = isAnsweredVariant && pickedIndex === correctIndex;
+  const explanationText = getCorrectExplanation(activeQuestion);
 
   return (
     <section
       onClick={(e) => e.stopPropagation()}
       className="mt-4 rounded-2xl border-2 border-indigo-200 bg-gradient-to-br from-indigo-50/80 via-white to-sky-50/70 p-4 sm:p-5 text-left shadow-sm space-y-3"
     >
+      {/* Header panel */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-100 pb-2.5">
         <div className="flex items-center gap-2">
           <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
-            <FaBolt className="text-sm" />
+            <FaLayerGroup className="text-sm" />
           </span>
           <div>
             <h5 className="text-sm font-black text-indigo-950 leading-tight">
-              Thử 1 câu tương tự (Biến thể AI — không tính điểm lượt thi)
+              Câu hỏi tương tự cùng nhóm ({siblingQuestions.length})
             </h5>
             <p className="text-[11px] font-semibold text-indigo-700">
-              {questionObj?.q_type === "calculation"
-                ? "Đổi số liệu đầu vào, giữ nguyên bản chất công thức để chống học vẹt."
-                : "Đổi tình huống & cách hỏi để kiểm chứng hiểu sâu nguyên lý gốc."}
+              Luyện biến thể đã lưu sẵn để kiểm chứng hiểu sâu — tự động lưu lịch sử Đúng/Sai.
             </p>
           </div>
         </div>
@@ -168,10 +268,10 @@ export default function QuestionVariantPanel({
           <button
             type="button"
             disabled={loading}
-            onClick={generateVariant}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-indigo-300 bg-white px-3 text-xs font-bold text-indigo-800 hover:bg-indigo-50 disabled:opacity-50"
+            onClick={generateAndSaveVariant}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-indigo-600 bg-indigo-600 px-3 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-50"
           >
-            <FaRedo className="text-[10px]" /> Sinh câu khác
+            <FaPlus className="text-[10px]" /> Tạo thêm câu tương tự (AI)
           </button>
           <button
             type="button"
@@ -179,7 +279,7 @@ export default function QuestionVariantPanel({
               stopStream();
               onClose?.();
             }}
-            aria-label="Đóng câu biến thể"
+            aria-label="Đóng panel câu tương tự"
             className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
           >
             <FaTimes className="text-xs" />
@@ -187,10 +287,66 @@ export default function QuestionVariantPanel({
         </div>
       </div>
 
+      {/* Thanh chọn nhanh các câu tương tự trong nhóm kèm huy hiệu Đúng/Sai */}
+      {siblingQuestions.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {siblingQuestions.map((sq, idx) => {
+            const isActive = activeQuestion?.id === sq.id;
+            const counts = resolveAttemptCounts(questionStatsMap[sq.id] || sq.attemptCounts || null);
+            const label = sq.isRepresentative ? "Câu đại diện" : `Biến thể ${idx + 1}`;
+            return (
+              <button
+                key={sq.id}
+                type="button"
+                onClick={() => {
+                  setSelectedId(sq.id);
+                  setSavedNotice("");
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition ${
+                  isActive
+                    ? "border-indigo-600 bg-indigo-600 text-white shadow-sm"
+                    : "border-slate-200 bg-white text-slate-700 hover:border-indigo-300"
+                }`}
+              >
+                <span>{label}</span>
+                {counts.total > 0 ? (
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-black tabular-nums ${
+                      isActive
+                        ? "bg-white/20 text-white"
+                        : counts.wrong > counts.correct
+                        ? "bg-rose-100 text-rose-700"
+                        : "bg-emerald-100 text-emerald-700"
+                    }`}
+                  >
+                    ✓{counts.correct} · ✗{counts.wrong}
+                  </span>
+                ) : (
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-black ${
+                      isActive ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
+                    }`}
+                  >
+                    Mới
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {savedNotice && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800">
+          {savedNotice}
+        </div>
+      )}
+
       {loading && (
         <div className="rounded-xl border border-indigo-200 bg-white/80 p-4 flex flex-wrap items-center justify-between gap-2 text-sm text-indigo-900">
-          <span className="font-bold">
-            Đang nhờ AI biên soạn câu biến thể{progressChars > 0 ? ` (${progressChars} ký tự...)` : "..."}
+          <span className="font-bold flex items-center gap-2">
+            <FaBolt className="text-amber-500" />
+            Đang nhờ AI biên soạn &amp; lưu câu biến thể{progressChars > 0 ? ` (${progressChars} ký tự...)` : "..."}
           </span>
           <button
             type="button"
@@ -208,15 +364,34 @@ export default function QuestionVariantPanel({
         </div>
       )}
 
-      {!loading && variant && (
-        <div className="space-y-3">
-          <div className="text-sm sm:text-base font-bold text-slate-900 leading-relaxed">
-            <RichContent content={variant.question} />
+      {!loading && !activeQuestion && siblingQuestions.length === 0 && (
+        <div className="rounded-xl border border-dashed border-indigo-300 bg-white/70 p-4 text-center text-xs sm:text-sm text-slate-600">
+          Chưa có câu tương tự lưu sẵn cho câu hỏi này. Hãy bấm <strong>Tạo thêm câu tương tự (AI)</strong> để sinh và lưu ngay vào kho!
+        </div>
+      )}
+
+      {activeQuestion && (
+        <div className="space-y-3 rounded-xl border border-indigo-100 bg-white/90 p-3.5 sm:p-4">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="text-sm sm:text-base font-bold text-slate-900 leading-relaxed flex-1">
+              <RichContent content={activeQuestion.question} />
+            </div>
+            {isAdmin && activeQuestion.question_role === "variant" && (
+              <button
+                type="button"
+                disabled={deletingId === activeQuestion.id}
+                onClick={() => handleDelete(activeQuestion)}
+                title="Xóa câu biến thể này (Admin)"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 disabled:opacity-50"
+              >
+                <FaTrash className="text-xs" />
+              </button>
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-2">
-            {variant.options.map((opt, idx) => {
-              const isCorrectOpt = idx === variant.answerIndex;
+            {activeOptions.map((opt, idx) => {
+              const isCorrectOpt = idx === correctIndex;
               const isPickedOpt = idx === pickedIndex;
 
               let cls = "border-slate-200 bg-white text-slate-800 hover:border-indigo-400 hover:bg-indigo-50/50";
@@ -232,10 +407,10 @@ export default function QuestionVariantPanel({
 
               return (
                 <button
-                  key={`${idx}-${opt.slice(0, 12)}`}
+                  key={`${activeQuestion.id}-${idx}`}
                   type="button"
                   disabled={isAnsweredVariant}
-                  onClick={() => setPickedIndex(idx)}
+                  onClick={() => handlePickOption(activeQuestion, idx)}
                   className={`flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-xs sm:text-sm font-semibold transition ${cls}`}
                 >
                   <span
@@ -272,10 +447,10 @@ export default function QuestionVariantPanel({
               <p className="font-black flex items-center gap-1.5">
                 <FaLightbulb className={isVariantCorrect ? "text-emerald-600" : "text-amber-600"} />
                 {isVariantCorrect
-                  ? "Chính xác! Bạn đã nắm vững bản chất bài toán."
-                  : `Chưa đúng. Đáp án chính xác là ${OPTION_LETTERS[variant.answerIndex]}.`}
+                  ? "Chính xác! Đã ghi nhận lượt đúng cho nhóm kiến thức này."
+                  : `Chưa đúng. Đáp án chính xác là ${OPTION_LETTERS[correctIndex] || "?"}.`}
               </p>
-              <RichContent as="div" content={variant.explanation} />
+              {explanationText && <RichContent as="div" content={explanationText} />}
             </div>
           )}
         </div>

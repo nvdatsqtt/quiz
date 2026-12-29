@@ -20,7 +20,7 @@ import {
   sortQuestionsProgressively,
 } from "../src/lib/learningPath.js";
 
-test("MMT curriculum covers exact 5 chapters and 35 topics matching teacher outline with balanced KaTeX", () => {
+test("MMT curriculum covers exact 5 chapters and 37 topics matching teacher outline with balanced KaTeX", () => {
   assert.equal(MMT_CURRICULUM.length, 5);
   assert.equal(getCurriculumForSubject("Mạng Máy tính"), MMT_CURRICULUM);
   assert.equal(getCurriculumForSubject("Kiểm tra chính trị 2026"), null);
@@ -62,7 +62,7 @@ test("MMT curriculum covers exact 5 chapters and 35 topics matching teacher outl
     }
   }
 
-  assert.equal(topicCount, 35);
+  assert.equal(topicCount, 37);
   const sample = getTopicTheory(
     MMT_CURRICULUM,
     "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",

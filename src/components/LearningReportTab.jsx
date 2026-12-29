@@ -165,6 +165,58 @@ export default function LearningReportTab({
         </div>
       </div>
 
+      {/* Thẻ KPI tổng quan */}
+      {report.groupMastery && report.groupMastery.totalVariants > 0 && (
+        <div className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50/70 via-white to-sky-50/60 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-black text-indigo-950">
+                Đánh giá Hiểu thực chất (Câu đại diện ↔ Biến thể)
+              </h3>
+              <p className="text-xs font-medium text-slate-600">
+                Phân biệt học thuộc đáp án (đúng câu gốc, sai biến thể) với hiểu sâu bản chất ({report.groupMastery.groupsWithVariants} nhóm có {report.groupMastery.totalVariants} biến thể).
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div className="rounded-xl border border-emerald-200 bg-white p-3">
+              <div className="text-[11px] font-black uppercase text-emerald-700">Hiểu thực chất</div>
+              <div className="mt-1 text-xl font-black text-emerald-900 tabular-nums">{report.groupMastery.trueMasteredCount}</div>
+              <div className="text-[10px] font-semibold text-slate-500">Đúng cả gốc &amp; biến thể</div>
+            </div>
+            <div className="rounded-xl border border-rose-200 bg-white p-3">
+              <div className="text-[11px] font-black uppercase text-rose-700">Cảnh báo học vẹt</div>
+              <div className="mt-1 text-xl font-black text-rose-900 tabular-nums">{report.groupMastery.roteMemorizedCount}</div>
+              <div className="text-[10px] font-semibold text-slate-500">Đúng gốc, sai biến thể</div>
+            </div>
+            <div className="rounded-xl border border-amber-200 bg-white p-3">
+              <div className="text-[11px] font-black uppercase text-amber-700">Chưa thử biến thể</div>
+              <div className="mt-1 text-xl font-black text-amber-900 tabular-nums">{report.groupMastery.untestedVariantsCount}</div>
+              <div className="text-[10px] font-semibold text-slate-500">Mới đúng câu gốc</div>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-3">
+              <div className="text-[11px] font-black uppercase text-slate-600">Yếu cả nhóm</div>
+              <div className="mt-1 text-xl font-black text-slate-900 tabular-nums">{report.groupMastery.weakCount}</div>
+              <div className="text-[10px] font-semibold text-slate-500">Cần đọc lại lý thuyết</div>
+            </div>
+          </div>
+          {report.groupMastery.roteMemorizedGroups?.length > 0 && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3 space-y-1.5">
+              <div className="text-xs font-black text-rose-900">
+                Nhóm có dấu hiệu học vẹt cần ôn lại bằng biến thể:
+              </div>
+              <ul className="space-y-1 text-xs text-rose-900/90 list-disc pl-4">
+                {report.groupMastery.roteMemorizedGroups.slice(0, 6).map((g) => (
+                  <li key={g.rootId}>
+                    <strong>[{g.topic}]</strong> — sai {g.varLastWrongCount}/{g.totalVariants} biến thể (câu gốc đúng {g.repCorrect} lần)
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Thanh tác vụ nhanh */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3">
         <div className="text-xs font-semibold text-slate-600">

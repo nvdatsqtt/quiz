@@ -131,6 +131,9 @@ export async function initDb() {
           external_key TEXT,
           images TEXT DEFAULT '[]',
           theory_refs TEXT DEFAULT '[]',
+          question_role TEXT DEFAULT 'representative',
+          parent_question_id TEXT DEFAULT NULL,
+          concept_tag TEXT DEFAULT '',
           FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE
         );
       `);
@@ -144,7 +147,10 @@ export async function initDb() {
         "ALTER TABLE questions ADD COLUMN q_type TEXT DEFAULT 'theory';",
         "ALTER TABLE questions ADD COLUMN external_key TEXT;",
         "ALTER TABLE questions ADD COLUMN images TEXT DEFAULT '[]';",
-        "ALTER TABLE questions ADD COLUMN theory_refs TEXT DEFAULT '[]';"
+        "ALTER TABLE questions ADD COLUMN theory_refs TEXT DEFAULT '[]';",
+        "ALTER TABLE questions ADD COLUMN question_role TEXT DEFAULT 'representative';",
+        "ALTER TABLE questions ADD COLUMN parent_question_id TEXT DEFAULT NULL;",
+        "ALTER TABLE questions ADD COLUMN concept_tag TEXT DEFAULT '';"
       ];
       for (const alterSql of metadataColumns) {
         try {
@@ -160,6 +166,12 @@ export async function initDb() {
       );
       await client.execute(
         "CREATE INDEX IF NOT EXISTS idx_questions_subject_extkey ON questions(subject_id, external_key);"
+      );
+      await client.execute(
+        "CREATE INDEX IF NOT EXISTS idx_questions_subject_role ON questions(subject_id, question_role);"
+      );
+      await client.execute(
+        "CREATE INDEX IF NOT EXISTS idx_questions_parent ON questions(parent_question_id);"
       );
       console.log("[Turso Database]: Đã kiểm tra và khởi tạo bảng questions thành công!");
 

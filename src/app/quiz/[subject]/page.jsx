@@ -25,6 +25,7 @@ import AssessmentExportModal from "@/components/AssessmentExportModal";
 import TheoryStudyModal from "@/components/TheoryStudyModal";
 import AiTutorDrawer from "@/components/AiTutorDrawer";
 import QuestionVariantPanel from "@/components/QuestionVariantPanel";
+import { getSiblingQuestions } from "@/lib/questionGroupUtils";
 import CheatSheetScratchpadDrawer from "@/components/CheatSheetScratchpadDrawer";
 import FeynmanCheckBox from "@/components/FeynmanCheckBox";
 import { rankDueQuestions } from "@/lib/spacedRepetition";
@@ -94,6 +95,7 @@ const Quiz = ({ params }) => {
   const [selectedChapters, setSelectedChapters] = useState([]); // Rỗng = tất cả chương
   const [selectedTopics, setSelectedTopics] = useState([]); // Rỗng = tất cả chuyên đề con
   const [sourceFilter, setSourceFilter] = useState("all"); // "all" | "core" | "tier1" | "tier1_2" | "tier4"
+  const [practiceStage, setPracticeStage] = useState("representative"); // "representative" | "variant" | "all"
   const [qTypeFilter, setQTypeFilter] = useState("all"); // "all" | "theory" | "calculation" | "packet_analysis" | "scenario_cli"
   const [difficultyFilter, setDifficultyFilter] = useState("all"); // "all" | "easy" | "medium" | "hard"
   const [orderMode, setOrderMode] = useState("progressive"); // "progressive" | "random"
@@ -1758,6 +1760,7 @@ const Quiz = ({ params }) => {
       sourceFilter,
       qTypeFilter: "all",
       difficultyFilter: "all",
+      roleFilter: practiceStage,
     });
     const map = new Map();
     for (const q of sourcePool) {
@@ -1777,7 +1780,7 @@ const Quiz = ({ params }) => {
       return list.sort((a, b) => (orderMap.get(a.name) ?? 99) - (orderMap.get(b.name) ?? 99));
     }
     return list.sort((a, b) => a.name.localeCompare(b.name, "vi"));
-  }, [rawQuestions, sourceFilter, questionStatsMap, subjectCurriculum]);
+  }, [rawQuestions, sourceFilter, practiceStage, questionStatsMap, subjectCurriculum]);
 
   // Danh sách chuyên đề con (topic) thuộc các chương đang chọn, sắp xếp theo mạch kế thừa
   const availableTopics = useMemo(() => {
@@ -1834,7 +1837,18 @@ const Quiz = ({ params }) => {
     return Array.from(set);
   }, [rawQuestions]);
 
-  // Lọc câu hỏi theo Chương, Chuyên đề con, Tầng nguồn, Dạng câu hỏi và Độ khó
+  // Đếm nhanh số lượng câu đại diện (Giai đoạn 1) và biến thể (Giai đoạn 2) hiện có trong kho
+  const roleCounts = useMemo(() => {
+    let rep = 0;
+    let variant = 0;
+    for (const q of rawQuestions) {
+      if ((q.question_role || "representative").toLowerCase() === "variant") variant += 1;
+      else rep += 1;
+    }
+    return { rep, variant, all: rawQuestions.length };
+  }, [rawQuestions]);
+
+  // Lọc câu hỏi theo Giai đoạn (Đại diện/Biến thể), Chương, Chuyên đề con, Tầng nguồn, Dạng câu hỏi và Độ khó
   const filteredQuestions = useMemo(() => {
     return filterQuestionsByCriteria(rawQuestions, {
       selectedChapters,
@@ -1842,8 +1856,9 @@ const Quiz = ({ params }) => {
       sourceFilter,
       qTypeFilter,
       difficultyFilter,
+      roleFilter: practiceStage,
     });
-  }, [rawQuestions, selectedChapters, selectedTopics, sourceFilter, qTypeFilter, difficultyFilter]);
+  }, [rawQuestions, selectedChapters, selectedTopics, sourceFilter, qTypeFilter, difficultyFilter, practiceStage]);
 
   const wrongQuestionsList = useMemo(() => {
     return filteredQuestions.filter((q) => {
@@ -2728,6 +2743,35 @@ const Quiz = ({ params }) => {
                             </button>
                           );
                         })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Chọn Giai đoạn ôn luyện: Câu đại diện (Giai đoạn 1) vs Câu biến thể (Giai đoạn 2) */}
+                  {roleCounts.variant > 0 && (
+                    <div className="pt-1">
+                      <label className="block text-xs font-bold text-slate-500 mb-1.5">
+                        Giai đoạn ôn luyện (Câu đại diện ↔ Biến thể):
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        {[
+                          { key: "representative", label: `Giai đoạn 1: Câu đại diện (${roleCounts.rep})` },
+                          { key: "variant", label: `Giai đoạn 2: Luyện biến thể (${roleCounts.variant})` },
+                          { key: "all", label: `Tất cả (${roleCounts.all})` },
+                        ].map((opt) => (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            onClick={() => setPracticeStage(opt.key)}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-black border transition ${
+                              practiceStage === opt.key
+                                ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
+                                : "bg-white text-slate-700 border-slate-200 hover:border-indigo-300"
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
                       </div>
                     </div>
                   )}
@@ -4125,6 +4169,7 @@ const Quiz = ({ params }) => {
                 const highlightVariant = isCalc || isWrong;
                 const linkedTheoryRefs = subjectCurriculum ? resolveQuestionTheoryRefs(currQ, subjectCurriculum) : [];
                 const refBadges = linkedTheoryRefs.map((r) => r.badge).join(", ");
+                const siblingQuestions = getSiblingQuestions(currQ, rawQuestions, questionStatsMap);
                 return (
                   <div className="mt-2">
                     <div className="flex flex-wrap items-center gap-2">
@@ -4171,12 +4216,14 @@ const Quiz = ({ params }) => {
                         >
                           <FaBolt className={variantPanelOpen ? "text-amber-300" : "text-indigo-600"} />
                           {variantPanelOpen
-                            ? "Ẩn câu biến thể AI"
+                            ? "Ẩn câu tương tự"
+                            : siblingQuestions.length > 0
+                            ? `Câu tương tự cùng nhóm (${siblingQuestions.length})`
                             : isCalc
-                            ? "Thử 1 câu tương tự (đổi số liệu)"
+                            ? "Tạo câu tương tự (đổi số liệu)"
                             : isWrong
-                            ? "Thử 1 câu tương tự để nhớ chắc"
-                            : "Thử 1 câu tương tự (AI)"}
+                            ? "Tạo câu tương tự để nhớ chắc"
+                            : "Tạo câu tương tự (AI)"}
                         </button>
                       )}
                     </div>
@@ -4230,8 +4277,65 @@ const Quiz = ({ params }) => {
                       <QuestionVariantPanel
                         subject={decodedSubject}
                         questionObj={currQ}
+                        siblingQuestions={siblingQuestions}
+                        questionStatsMap={questionStatsMap}
                         isOpen={variantPanelOpen}
+                        isAdmin={user?.role === "Admin"}
                         onClose={() => setVariantPanelOpen(false)}
+                        onRecordVariantAttempt={(variantQ, isCorrect, selectedText) => {
+                          // Cập nhật lạc quan thống kê ngay trên client để huy hiệu Đúng/Sai đổi tức thì
+                          setQuestionStatsMap((prev) => {
+                            const existing = prev[variantQ.id] || {
+                              id: variantQ.id,
+                              countMeet: 0,
+                              countCorrect: 0,
+                              correctAttempts: 0,
+                              wrongAttempts: 0,
+                            };
+                            const nextCorrect = Number(existing.correctAttempts || 0) + (isCorrect ? 1 : 0);
+                            const nextWrong = Number(existing.wrongAttempts || 0) + (isCorrect ? 0 : 1);
+                            return {
+                              ...prev,
+                              [variantQ.id]: {
+                                ...existing,
+                                countMeet: Number(existing.countMeet || 0) + 1,
+                                countCorrect: Number(existing.countCorrect || 0) + (isCorrect ? 1 : -1),
+                                correctAttempts: nextCorrect,
+                                wrongAttempts: nextWrong,
+                                lastOutcome: isCorrect ? "C" : "W",
+                              },
+                            };
+                          });
+                          if (user?.username) {
+                            fetch("/api/question-stats", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                username: user.username,
+                                subject: decodedSubject,
+                                sourceMode: "variant_panel",
+                                sourceRef: `variant:${currQ.id}`,
+                                stats: [
+                                  {
+                                    id: variantQ.id,
+                                    question_text: variantQ.question,
+                                    isCorrect,
+                                    selectedText,
+                                    answeredAt: new Date().toISOString(),
+                                  },
+                                ],
+                              }),
+                            }).catch(() => {});
+                          }
+                        }}
+                        onVariantCreated={(savedQ) => {
+                          setRawQuestions((prev) =>
+                            prev.some((q) => q.id === savedQ.id) ? prev : [...prev, savedQ]
+                          );
+                        }}
+                        onDeleteVariant={(deletedId) => {
+                          setRawQuestions((prev) => prev.filter((q) => q.id !== deletedId));
+                        }}
                         username={user?.username || "guest"}
                         fullName={user?.fullName || ""}
                       />

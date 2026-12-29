@@ -1,5 +1,5 @@
 /**
- * Cấu hình Lộ trình Học Cuốn Chiếu theo Đề cương Ôn thi Chính thức (5 Chương · 35 Chuyên đề)
+ * Cấu hình Lộ trình Học Cuốn Chiếu theo Đề cương Ôn thi Chính thức (5 Chương · 37 Chuyên đề)
  * cho học phần Mạng Máy tính (Học viện Kỹ thuật Quân sự — Giáo trình 2022, trình tự Top-Down).
  * Giữ nguyên chuỗi khóa `chapter` để tương thích tuyệt đối với dữ liệu bảng `questions` trên Turso DB.
  */
@@ -132,12 +132,14 @@ export const MMT_ROADMAP_STAGES = [
       "</tbody></table>",
     topicOrder: [
       "Tổng quan tầng liên kết",
+      "Đóng khung và nhồi bit/byte",
       "Phát hiện và sửa lỗi",
       "CRC và checksum",
       "Điều khiển luồng và ARQ",
       "Đa truy cập kênh truyền",
       "Ethernet và địa chỉ MAC",
       "Switch và chuyển mạch LAN",
+      "WLAN và VLAN",
     ],
   },
 ];

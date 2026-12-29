@@ -1,0 +1,1137 @@
+{
+  "meta": {
+    "packName": "mmt-p1-remediation-20261229",
+    "subjectId": "f6f612e5-23ba-4efe-8f39-4d49f3542dcf",
+    "subjectName": "Mạng Máy tính",
+    "description": "Gói bổ sung 48 câu hỏi đại diện vá P1: 26 câu Chương 3 (Header TCP/UDP bit-byte, tình huống Seq/ACK, ARQ, rwnd), 10 câu vá 5 mục PARTIAL Layer 2, và 12 câu mảng mỏng Ch1/Ch2/Ch4."
+  },
+  "questions": [
+    {
+      "external_key": "mmt-p1-20261229-ch3-01",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: segment, số thứ tự và cờ điều khiển",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "concept_tag": "ch3_tcp_header_bitbyte",
+      "question": "Trong phần cố định 20 byte của TCP Header (đánh số byte từ 1 đến 20), trường <code>Receive Window</code> (16 bit) nằm ở vị trí nào?",
+      "options": [
+        "Byte 13 đến byte 14 (bit 96–111).",
+        "Byte 15 đến byte 16 (bit 112–127).",
+        "Byte 17 đến byte 18 (bit 128–143).",
+        "Byte 19 đến byte 20 (bit 144–159)."
+      ],
+      "answer": "Byte 15 đến byte 16 (bit 112–127).",
+      "option_hints": [
+        "Sai: Byte 13–14 chứa Data Offset, Reserved và các cờ điều khiển TCP.",
+        "Đúng: Sau Port (B1–4), Seq (B5–8), Ack (B9–12), Offset+Flags (B13–14), trường Receive Window 16 bit nằm đúng ở byte 15–16 (bit 112–127).",
+        "Sai: Byte 17–18 là trường Checksum 16 bit của TCP.",
+        "Sai: Byte 19–20 là trường Urgent Pointer 16 bit của TCP."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch3-02",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: segment, số thứ tự và cờ điều khiển",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "concept_tag": "ch3_tcp_header_bitbyte",
+      "question": "Trong TCP Header chuẩn (byte 1..20), trường <code>Checksum</code> (16 bit) và <code>Urgent Pointer</code> (16 bit) lần lượt nằm ở vị trí nào?",
+      "options": [
+        "Byte 15–16 và byte 17–18.",
+        "Byte 17–18 và byte 19–20.",
+        "Byte 9–10 và byte 11–12.",
+        "Byte 13–14 và byte 15–16."
+      ],
+      "answer": "Byte 17–18 và byte 19–20.",
+      "option_hints": [
+        "Sai: Byte 15–16 là Receive Window, còn byte 17–18 mới là Checksum.",
+        "Đúng: Hai trường 16 bit cuối cùng của phần cố định 20 byte TCP Header là Checksum (byte 17–18, bit 128–143) và Urgent Pointer (byte 19–20, bit 144–159).",
+        "Sai: Byte 9–12 dành cho trường Acknowledgment Number 32 bit.",
+        "Sai: Byte 13–14 chứa Data Offset, bit dự trữ và 6 cờ điều khiển."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch3-03",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: segment, số thứ tự và cờ điều khiển",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch3_tcp_flags",
+      "question": "Trường <code>Urgent Pointer</code> (byte 19–20) trong TCP Header chỉ có hiệu lực khi cờ điều khiển nào được bật lên <code>1</code>?",
+      "options": [
+        "Cờ <code>PSH</code> (Push).",
+        "Cờ <code>URG</code> (Urgent).",
+        "Cờ <code>RST</code> (Reset).",
+        "Cờ <code>SYN</code> (Synchronize)."
+      ],
+      "answer": "Cờ <code>URG</code> (Urgent).",
+      "option_hints": [
+        "Sai: PSH yêu cầu đẩy dữ liệu lên ứng dụng ngay nhưng không kích hoạt trường Urgent Pointer.",
+        "Đúng: Khi cờ URG = 1, trường Urgent Pointer 16 bit chỉ ra vị trí kết thúc của dữ liệu khẩn trong segment.",
+        "Sai: RST dùng để hủy ngay kết nối TCP khi gặp lỗi nghiêm trọng.",
+        "Sai: SYN dùng để đồng bộ số thứ tự ban đầu khi thiết lập kết nối."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch3-04",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: segment, số thứ tự và cờ điều khiển",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "concept_tag": "ch3_tcp_header_bitbyte",
+      "question": "Một TCP segment có trường <code>Data Offset = 1001</code> (nhị phân). Phần <code>Options</code> (gồm cả padding) của header này dài bao nhiêu byte?",
+      "options": [
+        "12 byte.",
+        "16 byte.",
+        "20 byte.",
+        "36 byte."
+      ],
+      "answer": "16 byte.",
+      "option_hints": [
+        "Sai: 12 byte tương ứng với Data Offset = 8 (32 - 20 = 12).",
+        "Đúng: 1001 (nhị phân) = 9; tổng TCP Header = 9 × 4 = 36 byte. Trừ đi 20 byte cố định, phần Options dài 36 - 20 = 16 byte.",
+        "Sai: 20 byte là phần cố định tối thiểu của TCP Header.",
+        "Sai: 36 byte là tổng chiều dài toàn bộ Header chứ không phải riêng phần Options."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch3-05",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: segment, số thứ tự và cờ điều khiển",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch3_tcp_flags",
+      "question": "Trong TCP, cờ điều khiển nào được gửi khi một ứng dụng muốn đẩy dữ liệu đang nằm trong bộ đệm ngay lập tức lên tiến trình nhận mà không chờ đệm đầy?",
+      "options": [
+        "Cờ <code>SYN</code>.",
+        "Cờ <code>PSH</code>.",
+        "Cờ <code>FIN</code>.",
+        "Cờ <code>ACK</code>."
+      ],
+      "answer": "Cờ <code>PSH</code>.",
+      "option_hints": [
+        "Sai: SYN chỉ dùng trong bước khởi tạo bắt tay 3 bước.",
+        "Đúng: Cờ PSH (Push) ra hiệu bên gửi và bên nhận đẩy dữ liệu ngay lên tầng ứng dụng thay vì chờ gom đủ kích thước đệm.",
+        "Sai: FIN dùng để thông báo bên gửi không còn dữ liệu và muốn đóng chiều truyền.",
+        "Sai: ACK chỉ xác nhận giá trị trong trường Acknowledgment Number là hợp lệ."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch3-06",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: segment, số thứ tự và cờ điều khiển",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch3_tcp_header_bitbyte",
+      "question": "Trường <code>Data Offset</code> (4 bit, bit 96–99) trong TCP Header cho phép biểu diễn chiều dài TCP Header tối đa là bao nhiêu byte?",
+      "options": [
+        "20 byte.",
+        "40 byte.",
+        "60 byte.",
+        "64 byte."
+      ],
+      "answer": "60 byte.",
+      "option_hints": [
+        "Sai: 20 byte là chiều dài tối thiểu (Data Offset = 5).",
+        "Sai: 40 byte là chiều dài tối đa riêng của phần Options (60 - 20 = 40).",
+        "Đúng: Giá trị 4 bit tối đa là 15; vì mỗi đơn vị là 4 byte nên chiều dài tối đa = 15 × 4 = 60 byte.",
+        "Sai: 15 × 4 = 60 byte chứ không phải 16 × 4 = 64 byte."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch3-07",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: segment, số thứ tự và cờ điều khiển",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "concept_tag": "ch3_seq_ack_scenario",
+      "question": "Host A gửi 3 segment TCP liên tiếp cho Host B: S1 (<code>Seq = 1001</code>, dài 300 byte), S2 (<code>Seq = 1301</code>, dài 400 byte), S3 (<code>Seq = 1701</code>, dài 200 byte). Nếu S2 bị mất trên đường truyền còn S1 và S3 đến B nguyên vẹn, giá trị <code>ACK</code> mà B gửi lại ngay sau khi nhận S3 là bao nhiêu?",
+      "options": [
+        "<code>ACK = 1901</code>.",
+        "<code>ACK = 1701</code>.",
+        "<code>ACK = 1301</code>.",
+        "<code>ACK = 1001</code>."
+      ],
+      "answer": "<code>ACK = 1301</code>.",
+      "option_hints": [
+        "Sai: B chưa nhận được đoạn byte 1301–1700 nên không thể xác nhận tích lũy tới 1901.",
+        "Sai: 1701 là byte đầu của S3 đã tới, không phải byte đầu tiên còn thiếu.",
+        "Đúng: TCP dùng ACK tích lũy; sau khi nhận S1 (1001..1300), B mong chờ byte 1301. Dù S3 tới sớm, S2 vẫn thiếu nên B gửi Duplicate ACK = 1301.",
+        "Sai: S1 (1001..1300) đã tới an toàn nên B không xin lại từ 1001."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch3-08",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: segment, số thứ tự và cờ điều khiển",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "concept_tag": "ch3_seq_ack_scenario",
+      "question": "Host B đang chờ gói tin TCP tiếp theo bắt đầu từ byte <code>Seq = 2501</code>. B nhận được một segment có <code>Seq = 2501</code> và tổng chiều dài gói IPv4 chứa nó là 540 byte (IPv4 Header = 20 byte, TCP Header = 20 byte). Hỏi giá trị <code>ACK</code> tiếp theo B gửi trả là bao nhiêu?",
+      "options": [
+        "<code>ACK = 3001</code>.",
+        "<code>ACK = 3041</code>.",
+        "<code>ACK = 3021</code>.",
+        "<code>ACK = 2541</code>."
+      ],
+      "answer": "<code>ACK = 3001</code>.",
+      "option_hints": [
+        "Đúng: Dữ liệu TCP = 540 - 20 (IPv4) - 20 (TCP) = 500 byte (byte 2501..3000) ⇒ ACK mong đợi = 2501 + 500 = 3001.",
+        "Sai: Đã cộng nhầm cả 40 byte Header IPv4 + TCP vào số thứ tự byte dữ liệu.",
+        "Sai: Đã quên trừ 20 byte TCP Header.",
+        "Sai: 2541 chỉ cộng 40 byte Header thay vì 500 byte payload."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch3-09",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: segment, số thứ tự và cờ điều khiển",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "concept_tag": "ch3_seq_ack_scenario",
+      "question": "Trong kết nối TCP, sau khi bắt tay 3 bước xong, client gửi đúng 1.200 byte dữ liệu bắt đầu từ <code>Seq = 501</code> rồi nhận được xác nhận từ server. Giá trị <code>ACK</code> hợp lệ khi server đã nhận đủ toàn bộ dữ liệu trên là gì?",
+      "options": [
+        "<code>ACK = 1700</code>.",
+        "<code>ACK = 1701</code>.",
+        "<code>ACK = 1201</code>.",
+        "<code>ACK = 501</code>."
+      ],
+      "answer": "<code>ACK = 1701</code>.",
+      "option_hints": [
+        "Sai: 1700 là chỉ số của byte cuối cùng đã nhận, không phải byte tiếp theo mong chờ.",
+        "Đúng: Byte gửi gồm 501..1700 (đủ 1200 byte), nên TCP ACK mang giá trị byte tiếp theo mong đợi là 501 + 1200 = 1701.",
+        "Sai: Quên cộng chỉ số Seq khởi đầu 501.",
+        "Sai: 501 là byte đầu tiên của dữ liệu vừa gửi."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch3-10",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: thiết lập và đóng kết nối",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "concept_tag": "ch3_seq_ack_scenario",
+      "question": "Trong bắt tay 3 bước TCP, client gửi <code>SYN</code> với <code>Seq = 4000</code>. Server trả lời <code>SYN-ACK</code> với <code>Seq = 9000</code>. Cặp giá trị <code>(Seq, ACK)</code> của gói <code>ACK</code> thứ 3 do client gửi đi là gì?",
+      "options": [
+        "<code>Seq = 4000, ACK = 9000</code>.",
+        "<code>Seq = 4001, ACK = 9001</code>.",
+        "<code>Seq = 4000, ACK = 9001</code>.",
+        "<code>Seq = 4001, ACK = 9000</code>."
+      ],
+      "answer": "<code>Seq = 4001, ACK = 9001</code>.",
+      "option_hints": [
+        "Sai: Cả cờ SYN của client và cờ SYN của server đều tiêu tốn 1 số thứ tự ảo.",
+        "Đúng: Client đã dùng số 4000 cho SYN nên gói kế tiếp mang Seq = 4001; server dùng số 9000 cho SYN nên client xác nhận ACK = 9001.",
+        "Sai: Thiếu tăng Seq của client sau khi gửi SYN.",
+        "Sai: Thiếu tăng ACK xác nhận cờ SYN của server."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch3-11",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: thiết lập và đóng kết nối",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "concept_tag": "ch3_seq_ack_scenario",
+      "question": "Client gửi segment đóng kết nối TCP có cờ <code>FIN = 1</code>, <code>Seq = 7200</code> và không chứa dữ liệu (0 byte payload). Giá trị <code>ACK</code> mà server gửi trả để xác nhận segment <code>FIN</code> này là bao nhiêu?",
+      "options": [
+        "<code>ACK = 7200</code>.",
+        "<code>ACK = 7201</code>.",
+        "<code>ACK = 7202</code>.",
+        "<code>ACK = 7204</code>."
+      ],
+      "answer": "<code>ACK = 7201</code>.",
+      "option_hints": [
+        "Sai: Dù không có payload, cờ FIN vẫn tiêu tốn đúng 1 số thứ tự trong không gian Seq/ACK.",
+        "Đúng: Giống như SYN, cờ FIN tiêu tốn 1 số thứ tự ảo ⇒ server trả ACK = 7200 + 1 = 7201.",
+        "Sai: Chỉ cộng 1 cho cờ FIN, không cộng 2.",
+        "Sai: Không liên quan tới kích thước từ 4 byte."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch3-12",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: truyền tin cậy và ước lượng RTT",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "concept_tag": "ch3_arq_calculation",
+      "question": "Một liên kết dùng giao thức <strong>Stop-and-Wait</strong> có tốc độ truyền 1 Mbps, kích thước khung $L = 1000\\text{ bit}$ và độ trễ lan truyền một chiều $T_p = 4{,}5\\text{ ms}$ (bỏ qua độ trễ xử lý và kích thước ACK). Hiệu suất sử dụng đường truyền $U$ bằng bao nhiêu?",
+      "options": [
+        "$U = 10\\%$.",
+        "$U = 18{,}2\\%$.",
+        "$U = 50\\%$.",
+        "$U = 90\\%$."
+      ],
+      "answer": "$U = 10\\%$.",
+      "option_hints": [
+        "Đúng: $T_{fr} = 1000 / 10^6 = 1\\text{ ms}$, $\\text{RTT} = 2T_p = 9\\text{ ms}$ ⇒ $U = T_{fr} / (T_{fr} + \\text{RTT}) = 1 / (1 + 9) = 10\\%$.",
+        "Sai: Đã dùng nhầm $T_p = 4{,}5\\text{ ms}$ thay vì $\\text{RTT} = 2T_p = 9\\text{ ms}$ ($1/5{,}5 \\approx 18{,}2\\%$).",
+        "Sai: 50% chỉ đúng khi $\\text{RTT} = T_{fr}$.",
+        "Sai: 90% là tỉ lệ thời gian đường truyền đang rảnh chờ ACK."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch3-13",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: truyền tin cậy và ước lượng RTT",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "concept_tag": "ch3_arq_calculation",
+      "question": "Giao thức <strong>Go-Back-N (GBN)</strong> và <strong>Selective Repeat (SR)</strong> dùng trường số thứ tự dài $m = 4$ bit. Cửa sổ gửi tối đa $W_s$ của GBN và SR lần lượt là bao nhiêu?",
+      "options": [
+        "16 và 8.",
+        "15 và 8.",
+        "15 và 7.",
+        "8 và 4."
+      ],
+      "answer": "15 và 8.",
+      "option_hints": [
+        "Sai: Cửa sổ GBN phải nhỏ hơn $2^m$ ít nhất 1 đơn vị để tránh nhập nhằng ACK vòng.",
+        "Đúng: GBN có $W_s \\le 2^4 - 1 = 15$; SR có $W_s \\le 2^{4-1} = 8$.",
+        "Sai: Với SR, công thức đúng là $2^{m-1} = 8$ chứ không phải $2^{m-1} - 1$.",
+        "Sai: 8 và 4 tương ứng với trường $m = 3$ bit."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch3-14",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: truyền tin cậy và ước lượng RTT",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch3_seq_ack_scenario",
+      "question": "Bên gửi dùng <strong>Go-Back-N</strong> (cửa sổ gửi 4) đã gửi liên tiếp các gói 1, 2, 3, 4 nhưng chỉ gói 2 bị mất trên đường truyền (gói 1, 3, 4 đến nơi nguyên vẹn). Sau timeout, bên gửi phải truyền lại bao nhiêu gói?",
+      "options": [
+        "Chỉ truyền lại 1 gói (gói 2).",
+        "Truyền lại 2 gói (gói 2 và 3).",
+        "Truyền lại 3 gói (gói 2, 3 và 4).",
+        "Truyền lại toàn bộ 4 gói (1, 2, 3 và 4)."
+      ],
+      "answer": "Truyền lại 3 gói (gói 2, 3 và 4).",
+      "option_hints": [
+        "Sai: Chỉ truyền lại đúng gói 2 là cơ chế của Selective Repeat, không phải Go-Back-N.",
+        "Sai: Gói 4 cũng bị bên nhận GBN hủy do đến sai thứ tự nên vẫn phải gửi lại.",
+        "Đúng: Trong GBN, cửa sổ nhận bằng 1 nên gói 3 và 4 đến sớm bị hủy; khi timeout xảy ra, bên gửi phát lại từ gói 2 trở đi (gói 2, 3, 4).",
+        "Sai: Gói 1 đã đến đúng thứ tự và được xác nhận nên không phải truyền lại."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch3-15",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: truyền tin cậy và ước lượng RTT",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch3_seq_ack_scenario",
+      "question": "Cùng tình huống trên nhưng bên gửi và bên nhận dùng <strong>Selective Repeat (SR)</strong> với bộ đệm đủ lớn. Khi gói 2 bị mất còn gói 3, 4 đến nguyên vẹn, bên nhận và bên gửi xử lý thế nào?",
+      "options": [
+        "Bên nhận hủy gói 3, 4 và yêu cầu gửi lại từ gói 2 trở đi.",
+        "Bên nhận đệm gói 3, 4 và gửi ACK riêng cho chúng; bên gửi chỉ truyền lại gói 2.",
+        "Bên nhận lập tức giao gói 3, 4 lên tầng ứng dụng trước khi có gói 2.",
+        "Bên gửi dừng vĩnh viễn kết nối mà không truyền lại."
+      ],
+      "answer": "Bên nhận đệm gói 3, 4 và gửi ACK riêng cho chúng; bên gửi chỉ truyền lại gói 2.",
+      "option_hints": [
+        "Sai: Đây là hành vi của Go-Back-N, không phải Selective Repeat.",
+        "Đúng: SR giữ bộ đệm ở bên nhận ($W_r > 1$) để lưu tạm gói đến sớm, gửi ACK chọn lọc và chỉ phát lại đúng gói 2 bị mất.",
+        "Sai: Tầng giao vận phải đảm bảo giao dữ liệu đúng thứ tự lên tầng ứng dụng.",
+        "Sai: SR luôn tự khôi phục lỗi khi hết timeout của gói 2."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch3-16",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: truyền tin cậy và ước lượng RTT",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "concept_tag": "ch3_rtt_rto_msl",
+      "question": "Theo RFC 6298, biết trước khi nhận mẫu mới có <code>EstimatedRTT = 100 ms</code> và <code>DevRTT = 10 ms</code>. Nay đo được mẫu mới <code>SampleRTT = 140 ms</code> (dùng $\\alpha = 0{,}125$, $\\beta = 0{,}25$). Giá trị <code>EstimatedRTT</code> mới và <code>DevRTT</code> mới lần lượt là bao nhiêu?",
+      "options": [
+        "<code>105 ms</code> và <code>17,5 ms</code>.",
+        "<code>105 ms</code> và <code>16,25 ms</code>.",
+        "<code>110 ms</code> và <code>17,5 ms</code>.",
+        "<code>140 ms</code> và <code>10 ms</code>."
+      ],
+      "answer": "<code>105 ms</code> và <code>17,5 ms</code>.",
+      "option_hints": [
+        "Đúng: $E' = 0{,}875 \\times 100 + 0{,}125 \\times 140 = 105\\text{ ms}$; $\\text{Dev}' = 0{,}75 \\times 10 + 0{,}25 \\times |140 - 100| = 7{,}5 + 10 = 17{,}5\\text{ ms}$.",
+        "Sai: 16,25 ms là lỗi dùng EstimatedRTT mới (105) thay vì cũ (100) khi tính |SampleRTT - EstimatedRTT|.",
+        "Sai: Đã tính sai trọng số trung bình trượt của EstimatedRTT.",
+        "Sai: Không được gán trực tiếp SampleRTT làm EstimatedRTT."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch3-17",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: truyền tin cậy và ước lượng RTT",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch3_rtt_rto_msl",
+      "question": "Trong TCP, cơ chế <strong>Fast Retransmit</strong> (truyền lại nhanh) thường được kích hoạt ngay khi bên gửi nhận được bao nhiêu gói <strong>Duplicate ACK</strong> liên tiếp?",
+      "options": [
+        "1 Duplicate ACK.",
+        "2 Duplicate ACK.",
+        "3 Duplicate ACK.",
+        "10 Duplicate ACK."
+      ],
+      "answer": "3 Duplicate ACK.",
+      "option_hints": [
+        "Sai: 1 Duplicate ACK có thể chỉ do gói tin đi lạc thứ tự tạm thời.",
+        "Sai: Chuẩn TCP không kích hoạt Fast Retransmit ở mức 2 Duplicate ACK.",
+        "Đúng: Khi nhận 3 Duplicate ACK (tổng cộng 4 ACK mang cùng 1 số), bên gửi suy ra segment đã mất và truyền lại ngay không chờ hết RTO.",
+        "Sai: Chờ tới 10 Duplicate ACK làm giảm tốc độ phục hồi lỗi quá mức."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch3-18",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "Tổng quan tầng giao vận, cổng và socket",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch3_tcp_vs_udp_choice",
+      "question": "Một hệ thống phát trực tiếp âm thanh/hình ảnh thời gian thực (VoIP) nhạy cảm với độ trễ nhưng chấp nhận mất vài gói nhỏ nên chọn giao thức giao vận nào và vì sao?",
+      "options": [
+        "TCP vì nó tự động truyền lại mọi gói bị mất để đảm bảo đúng 100%.",
+        "UDP vì tiêu đề nhỏ (8 byte), không bắt tay 3 bước và không dừng chờ truyền lại.",
+        "HTTP vì nó chạy không trạng thái và sử dụng Cookie.",
+        "ARP vì nó phân giải trực tiếp địa chỉ IP sang MAC."
+      ],
+      "answer": "UDP vì tiêu đề nhỏ (8 byte), không bắt tay 3 bước và không dừng chờ truyền lại.",
+      "option_hints": [
+        "Sai: Việc truyền lại gói thoại bị mất gây trễ lớn, làm âm thanh bị giật/đứt quãng.",
+        "Đúng: Ứng dụng thời gian thực (VoIP, live streaming) ưu tiên độ trễ thấp nên chọn UDP gọn nhẹ (Header 8 B, không bắt tay, không retransmit).",
+        "Sai: HTTP là giao thức tầng Ứng dụng chạy trên TCP.",
+        "Sai: ARP hỗ trợ phân giải địa chỉ nội bộ LAN, không dùng để vận chuyển VoIP."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch3-19",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "Tổng quan tầng giao vận, cổng và socket",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch3_tcp_vs_udp_choice",
+      "question": "Trong số các cặp ứng dụng dưới đây, cặp nào bắt buộc ưu tiên <strong>TCP</strong> để không làm hỏng dữ liệu dù có độ trễ lớn hơn UDP?",
+      "options": [
+        "Truy vấn DNS nhanh và cấp phát động DHCP.",
+        "Truyền tệp FTP và giao dịch ngân hàng qua HTTPS.",
+        "Gọi thoại VoIP và phát video hội nghị trực tuyến.",
+        "Trò chơi bắn súng góc nhìn thứ nhất đồng bộ vị trí tức thời."
+      ],
+      "answer": "Truyền tệp FTP và giao dịch ngân hàng qua HTTPS.",
+      "option_hints": [
+        "Sai: DNS truy vấn thường và DHCP đều chạy chủ yếu trên UDP.",
+        "Đúng: Truyền tệp (FTP) và giao dịch tài chính (HTTPS) yêu cầu toàn vẹn và đúng thứ tự 100% nên bắt buộc dùng TCP.",
+        "Sai: VoIP và hội nghị trực tuyến nhạy cảm độ trễ nên thường ưu tiên UDP.",
+        "Sai: Game thời gian thực ưu tiên độ trễ cực thấp hơn việc truyền lại gói vị trí cũ."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch3-20",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "UDP: cấu trúc, checksum và ứng dụng",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "concept_tag": "ch3_udp_header_bitbyte",
+      "question": "Trong một UDP Datagram (Header cố định 8 byte), phần dữ liệu ứng dụng (Payload) bắt đầu từ byte thứ mấy và nếu trường <code>Length = 520</code> thì Payload dài bao nhiêu byte?",
+      "options": [
+        "Bắt đầu từ byte 8; Payload = 520 byte.",
+        "Bắt đầu từ byte 9; Payload = 512 byte.",
+        "Bắt đầu từ byte 9; Payload = 528 byte.",
+        "Bắt đầu từ byte 21; Payload = 500 byte."
+      ],
+      "answer": "Bắt đầu từ byte 9; Payload = 512 byte.",
+      "option_hints": [
+        "Sai: Byte 8 vẫn thuộc trường Checksum của UDP Header.",
+        "Đúng: UDP Header chiếm byte 1–8 nên Payload bắt đầu từ byte thứ 9 và có độ dài = 520 - 8 = 512 byte.",
+        "Sai: Trường Length đã bao gồm cả 8 byte Header nên phải trừ đi 8, không cộng thêm.",
+        "Sai: Byte 21 là vị trí bắt đầu Payload của TCP Header cơ bản, không phải UDP."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch3-21",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "UDP: cấu trúc, checksum và ứng dụng",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch3_udp_header_bitbyte",
+      "question": "Khi chạy trên nền giao thức <strong>IPv6</strong>, trường <code>Checksum</code> của UDP có bắt buộc phải tính hay không và vì sao?",
+      "options": [
+        "Không bắt buộc vì IPv6 đã có trường Header Checksum kiểm tra toàn bộ gói.",
+        "Bắt buộc vì Header IPv6 đã loại bỏ hoàn toàn trường Header Checksum.",
+        "Chỉ bắt buộc khi kích thước gói tin vượt quá 1500 byte.",
+        "Chỉ bắt buộc đối với gói tin DNS, các dịch vụ khác được phép đặt bằng 0."
+      ],
+      "answer": "Bắt buộc vì Header IPv6 đã loại bỏ hoàn toàn trường Header Checksum.",
+      "option_hints": [
+        "Sai: Chính IPv4 mới có Header Checksum; IPv6 đã bỏ hẳn trường này để tăng tốc router.",
+        "Đúng: Trên IPv6 không còn Header Checksum ở tầng Mạng nên RFC bắt buộc UDP phải tính Checksum (không được bỏ trống bằng 0).",
+        "Sai: Quy định này áp dụng cho mọi UDP datagram trên IPv6 bất kể kích thước.",
+        "Sai: Áp dụng bắt buộc cho toàn bộ ứng dụng chạy UDP trên IPv6."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch3-22",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "UDP: cấu trúc, checksum và ứng dụng",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch3_udp_header_bitbyte",
+      "question": "Phát biểu nào đúng nhất về cơ chế xử lý lỗi của UDP so với TCP?",
+      "options": [
+        "UDP dùng Checksum để phát hiện lỗi; khi phát hiện datagram hỏng nó hủy gói và không tự yêu cầu truyền lại.",
+        "UDP hoàn toàn không có trường Checksum trong Header.",
+        "UDP gửi bản tin NAK để yêu cầu bên gửi phát lại ngay lập tức.",
+        "UDP tự động sửa mọi lỗi 1 bit bằng mã Hamming."
+      ],
+      "answer": "UDP dùng Checksum để phát hiện lỗi; khi phát hiện datagram hỏng nó hủy gói và không tự yêu cầu truyền lại.",
+      "option_hints": [
+        "Đúng: UDP có trường Checksum 16 bit (byte 7–8) để phát hiện lỗi, nhưng không có ACK/NAK hay cơ chế retransmit nên chỉ loại bỏ gói lỗi.",
+        "Sai: UDP Header luôn có trường Checksum 16 bit ở byte 7–8.",
+        "Sai: UDP không gửi NAK và không yêu cầu truyền lại.",
+        "Sai: UDP không sử dụng mã sửa lỗi Hamming."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch3-23",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: kiểm soát luồng",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "concept_tag": "ch3_flow_control_rwnd",
+      "question": "Trong kiểm soát luồng TCP, biết <code>LastByteSent = 6400</code>, <code>LastByteAcked = 4400</code> và bên nhận báo <code>rwnd = 3500</code> byte. Bên gửi còn được phép gửi thêm tối đa bao nhiêu byte chưa có ACK?",
+      "options": [
+        "1.500 byte.",
+        "2.000 byte.",
+        "3.500 byte.",
+        "5.500 byte."
+      ],
+      "answer": "1.500 byte.",
+      "option_hints": [
+        "Đúng: Số byte đang bay = 6400 - 4400 = 2000 byte; còn gửi thêm tối đa = rwnd - 2000 = 3500 - 2000 = 1500 byte.",
+        "Sai: 2000 byte là số byte đã gửi nhưng chưa được ACK.",
+        "Sai: 3500 byte là toàn bộ cửa sổ nhận, chưa trừ phần đã gửi đang bay.",
+        "Sai: Đã cộng thay vì trừ số byte đang bay."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch3-24",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: kiểm soát luồng",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch3_flow_control_rwnd",
+      "question": "Trong TCP, biến <code>rwnd</code> (Receive Window) được tính toán bởi bên nào và nhằm mục đích chính là gì?",
+      "options": [
+        "Do router trung gian tính để chống tắc nghẽn toàn mạng.",
+        "Do bên nhận tính (bằng dung lượng đệm còn trống) để bên gửi không làm tràn bộ đệm nhận.",
+        "Do DNS server cấp để định tuyến nhanh hơn.",
+        "Do tầng Vật lý đặt cố định bằng 1500 byte."
+      ],
+      "answer": "Do bên nhận tính (bằng dung lượng đệm còn trống) để bên gửi không làm tràn bộ đệm nhận.",
+      "option_hints": [
+        "Sai: Tránh tắc nghẽn mạng là nhiệm vụ của biến cwnd trong kiểm soát tắc nghẽn.",
+        "Đúng: Bên nhận quảng bá dung lượng đệm còn trống qua trường rwnd (byte 15–16) để thực hiện kiểm soát luồng.",
+        "Sai: DNS không tham gia điều khiển luồng TCP.",
+        "Sai: 1500 byte là MTU phổ biến của Ethernet Payload, không phải rwnd."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch3-25",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "TCP: thiết lập và đóng kết nối",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch3_rtt_rto_msl",
+      "question": "Giá trị thời gian duy trì trạng thái <code>TIME_WAIT</code> trong quá trình đóng kết nối TCP thường bằng bao nhiêu lần <code>MSL</code> (Maximum Segment Lifetime)?",
+      "options": [
+        "1 × MSL.",
+        "2 × MSL.",
+        "3 × MSL.",
+        "4 × MSL."
+      ],
+      "answer": "2 × MSL.",
+      "option_hints": [
+        "Sai: 1 MSL không đủ cho cả chiều đi của ACK cuối lẫn chiều về của FIN phát lại.",
+        "Đúng: TIME_WAIT kéo dài 2 × MSL để đảm bảo gửi lại ACK nếu FIN bị lặp và mọi gói cũ trên mạng hết hạn trước khi mở lại cùng socket.",
+        "Sai: Chuẩn RFC 793 quy định 2 MSL, không phải 3 MSL.",
+        "Sai: Không phải 4 MSL."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch3-26",
+      "chapter": "Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn)",
+      "topic": "Tổng quan tầng giao vận, cổng và socket",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch3_tcp_socket_demux",
+      "question": "Một máy chủ Web có thể phục vụ đồng thời nhiều kết nối TCP từ cùng một trình duyệt client tới cổng 443 vì socket TCP được phân kênh (demultiplex) dựa trên bộ mấy thông số?",
+      "options": [
+        "Chỉ 1 thông số: cổng đích.",
+        "Bộ 2 thông số: IP đích và cổng đích.",
+        "Bộ 4 thông số: IP nguồn, cổng nguồn, IP đích và cổng đích.",
+        "Chỉ dựa trên địa chỉ MAC nguồn và MAC đích."
+      ],
+      "answer": "Bộ 4 thông số: IP nguồn, cổng nguồn, IP đích và cổng đích.",
+      "option_hints": [
+        "Sai: Một cổng đích không thể phân biệt nhiều luồng kết nối song song.",
+        "Sai: Bộ 2 (IP đích, cổng đích) là cơ chế phân kênh của UDP, không phải TCP.",
+        "Đúng: Socket TCP được định danh duy nhất bởi bộ 4 (srcIP, srcPort, dstIP, dstPort).",
+        "Sai: Địa chỉ MAC thuộc tầng Liên kết dữ liệu và đổi theo từng chặng."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-l2-01",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Tổng quan tầng liên kết",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch5_layer_endpoints",
+      "question": "Ghép đúng phạm vi truyền thông giữa hai đầu cuối lần lượt cho 4 tầng: (1) Liên kết dữ liệu, (2) Mạng, (3) Giao vận, (4) Ứng dụng?",
+      "options": [
+        "(1) host–host, (2) node–node, (3) tiến trình–tiến trình, (4) ứng dụng–ứng dụng.",
+        "(1) node–node, (2) host–host, (3) tiến trình–tiến trình, (4) ứng dụng–ứng dụng.",
+        "(1) node–node, (2) tiến trình–tiến trình, (3) host–host, (4) ứng dụng–ứng dụng.",
+        "(1) tiến trình–tiến trình, (2) host–host, (3) node–node, (4) ứng dụng–ứng dụng."
+      ],
+      "answer": "(1) node–node, (2) host–host, (3) tiến trình–tiến trình, (4) ứng dụng–ứng dụng.",
+      "option_hints": [
+        "Sai: Đã đảo nhầm phạm vi giữa tầng Liên kết dữ liệu và tầng Mạng.",
+        "Đúng: Đúng theo Câu 1 bộ 54 câu chuẩn Layer 2: L2 = node–node, L3 = host–host, L4 = process–process, L7 = application–application.",
+        "Sai: Đã đảo nhầm giữa tầng Mạng và tầng Giao vận.",
+        "Sai: Tầng Liên kết dữ liệu chỉ truyền giữa hai nút kề nhau (node–node)."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-l2-02",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "CRC và checksum",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "concept_tag": "ch5_crc_division",
+      "question": "Bên gửi tạo từ mã CRC với dữ liệu <code>1101</code> và đa thức sinh <code>G(x) = x³ + x + 1</code> (bộ chia <code>1011</code>). Chuỗi 7 bit truyền đi (dữ liệu + 3 bit FCS) là chuỗi nào?",
+      "options": [
+        "<code>1101001</code>.",
+        "<code>1101011</code>.",
+        "<code>1101100</code>.",
+        "<code>1101110</code>."
+      ],
+      "answer": "<code>1101001</code>.",
+      "option_hints": [
+        "Đúng: Thêm 3 số 0 được 1101000. Chia XOR cho 1011: 1101⊕1011=0110 → 1100⊕1011=0111 → 1110⊕1011=0101 → 1010⊕1011=0001 ⇒ FCS = 001 ⇒ từ mã 1101001.",
+        "Sai: Kiểm tra lại bước XOR cuối: 1010 XOR 1011 cho phần dư 001, không phải 011.",
+        "Sai: Phần dư 100 không chia hết khi thử lại từ mã 1101100 cho 1011.",
+        "Sai: Phần dư 110 không hợp lệ với bộ chia 1011."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-l2-03",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "CRC và checksum",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "concept_tag": "ch5_crc_division",
+      "question": "Bên nhận sử dụng đa thức sinh CRC <code>1011</code> (bậc 3) và nhận được từ mã 7 bit <code>1101101</code>. Phần dư (syndrome) khi chia modulo-2 bằng bao nhiêu và khung tin có được chấp nhận không?",
+      "options": [
+        "Syndrome = <code>000</code> — chấp nhận khung.",
+        "Syndrome = <code>100</code> — loại bỏ khung lỗi.",
+        "Syndrome = <code>011</code> — loại bỏ khung lỗi.",
+        "Syndrome = <code>111</code> — chấp nhận khung."
+      ],
+      "answer": "Syndrome = <code>100</code> — loại bỏ khung lỗi.",
+      "option_hints": [
+        "Sai: 1101001 mới cho syndrome 000; 1101101 bị lỗi ở bit thứ 5 từ trái sang.",
+        "Đúng: Chia modulo-2: 1101101 = 1101001 ⊕ 0000100; do 1101001 chia hết cho 1011 nên phần dư (syndrome) bằng 100 ≠ 0 ⇒ loại bỏ khung lỗi.",
+        "Sai: 011 không phải phần dư đúng khi chia 1101101 cho 1011.",
+        "Sai: Syndrome khác 0 thì luôn loại bỏ khung."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-l2-04",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "CRC và checksum",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch5_crc_poly_compare",
+      "question": "So sánh hai đa thức sinh bậc 3 là $G_1(x) = x^3 + x + 1$ (<code>1011</code>) và $G_2(x) = x^3 + 1$ (<code>1001</code>). Vì sao $G_2(x)$ phát hiện lỗi 2 bit kém hơn $G_1(x)$?",
+      "options": [
+        "Vì $G_2(x)$ chỉ tạo ra 2 bit kiểm tra thay vì 3 bit.",
+        "Vì $x^{3k} + 1$ chia hết cho $x^3 + 1$ nên bỏ sót lỗi 2 bit cách nhau bội số của 3.",
+        "Vì $G_2(x)$ không có hệ số hằng bằng 1.",
+        "Vì $G_2(x)$ chỉ áp dụng được cho tầng Vật lý."
+      ],
+      "answer": "Vì $x^{3k} + 1$ chia hết cho $x^3 + 1$ nên bỏ sót lỗi 2 bit cách nhau bội số của 3.",
+      "option_hints": [
+        "Sai: Cả hai đa thức bậc 3 đều tạo ra đúng 3 bit kiểm tra CRC.",
+        "Đúng: Đa thức 1001 (x³+1) chia hết mọi đa thức lỗi 2 bit dạng x^(3k)+1 (hai bit lỗi cách nhau 3, 6, 9... bit) nên không phát hiện được.",
+        "Sai: Hệ số hằng của x³+1 vẫn bằng 1.",
+        "Sai: Cả hai đều là đa thức sinh CRC dùng ở tầng Liên kết dữ liệu."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-l2-05",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Phát hiện và sửa lỗi",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "concept_tag": "ch5_hamming_distance",
+      "question": "Một bộ mã gồm 4 từ mã: <code>00000</code>, <code>01110</code>, <code>10101</code>, <code>11011</code>. Khoảng cách Hamming tối thiểu $d_{\\min}$ và số bit lỗi tối đa đảm bảo <strong>phát hiện</strong> được là bao nhiêu?",
+      "options": [
+        "$d_{\\min} = 2$, phát hiện tối đa 1 bit lỗi.",
+        "$d_{\\min} = 3$, phát hiện tối đa 2 bit lỗi.",
+        "$d_{\\min} = 4$, phát hiện tối đa 3 bit lỗi.",
+        "$d_{\\min} = 3$, phát hiện tối đa 3 bit lỗi."
+      ],
+      "answer": "$d_{\\min} = 3$, phát hiện tối đa 2 bit lỗi.",
+      "option_hints": [
+        "Sai: Khoảng cách nhỏ nhất giữa hai từ mã bất kỳ trong bộ này là 3, không phải 2.",
+        "Đúng: Trọng số nhỏ nhất (so với 00000) là 3 (từ mã 01110, 10101); kiểm tra các cặp khác đều ≥ 3 ⇒ $d_{\\min}=3$, phát hiện tối đa $d_{\\min}-1=2$ bit lỗi.",
+        "Sai: Cặp 00000 và 01110 chỉ khác nhau đúng 3 vị trí bit.",
+        "Sai: Công thức phát hiện lỗi tối đa là $d_{\\min}-1$, không phải $d_{\\min}$."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-l2-06",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đa truy cập kênh truyền",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch5_multiple_access_groups",
+      "question": "Ba nhóm giao thức đa truy cập kênh truyền thường được ứng dụng tương ứng cho những loại mạng nào sau đây?",
+      "options": [
+        "Ngẫu nhiên cho thông tin di động; Có điều khiển cho LAN; Kênh hóa cho mạng vòng cũ.",
+        "Ngẫu nhiên cho mạng LAN; Có điều khiển cho mạng vòng cũ (ít dùng); Kênh hóa (FDMA/TDMA/CDMA) cho thông tin di động.",
+        "Kênh hóa cho mạng Ethernet có dây; Ngẫu nhiên cho mạng điện thoại cố định; Có điều khiển cho Wi-Fi.",
+        "Cả 3 nhóm đều chỉ dùng trong mạng cá nhân PAN."
+      ],
+      "answer": "Ngẫu nhiên cho mạng LAN; Có điều khiển cho mạng vòng cũ (ít dùng); Kênh hóa (FDMA/TDMA/CDMA) cho thông tin di động.",
+      "option_hints": [
+        "Sai: Đã ghép sai ứng dụng của cả 3 nhóm đa truy cập.",
+        "Đúng: Khớp chính xác Câu 30 trong 54 câu chuẩn Layer 2: Random Access → LAN; Controlled Access → mạng vòng cũ; Channelization → thông tin di động.",
+        "Sai: Ethernet dùng CSMA/CD (Random Access), không dùng kênh hóa.",
+        "Sai: Các giao thức này áp dụng rộng rãi trong LAN và mạng di động."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-l2-07",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đa truy cập kênh truyền",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch5_csma_ca_mechanisms",
+      "question": "Trong 3 cơ chế tránh xung đột của <strong>CSMA/CA</strong>, vai trò chính của khoảng <strong>Không gian liên khung (IFS)</strong> là gì?",
+      "options": [
+        "Đề phòng trường hợp vừa nghe kênh rảnh nhưng thực chất một trạm ở xa đang phát và sóng chưa truyền tới nơi.",
+        "Tạo ra số ngẫu nhiên để phân biệt các địa chỉ MAC nguồn.",
+        "Mã hóa dữ liệu Wi-Fi thay thế cho WPA2.",
+        "Thay thế hoàn toàn nhu cầu gửi khung xác nhận ACK từ trạm đích."
+      ],
+      "answer": "Đề phòng trường hợp vừa nghe kênh rảnh nhưng thực chất một trạm ở xa đang phát và sóng chưa truyền tới nơi.",
+      "option_hints": [
+        "Đúng: Đúng Câu 35 bộ 54 câu chuẩn Layer 2: chờ hết IFS đảm bảo không có tín hiệu từ trạm xa đang trên đường lan truyền tới.",
+        "Sai: Tạo thời gian chờ ngẫu nhiên giữa nhiều trạm cùng chờ hết IFS là nhiệm vụ của Contention Window.",
+        "Sai: IFS là khoảng thời gian chờ, không phải cơ chế mã hóa.",
+        "Sai: CSMA/CA vẫn bắt buộc dùng khung ACK để xác nhận truyền thành công."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-l2-08",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đa truy cập kênh truyền",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch5_csma_ca_mechanisms",
+      "question": "Trong <strong>CSMA/CA</strong>, khi nhiều hơn một trạm cùng muốn phát và cùng chờ hết khoảng <strong>IFS</strong>, cơ chế nào giúp phân tán thời điểm phát để tránh va chạm đồng thời?",
+      "options": [
+        "Tín hiệu gây nhiễu Jamming signal.",
+        "Cửa sổ tranh chấp (Contention Window).",
+        "Kiểm tra chẵn lẻ Parity Check.",
+        "Phân mảnh gói tin IPv4."
+      ],
+      "answer": "Cửa sổ tranh chấp (Contention Window).",
+      "option_hints": [
+        "Sai: Jamming signal thuộc CSMA/CD trong mạng có dây.",
+        "Đúng: Contention Window chia thành các khe thời gian chờ ngẫu nhiên khác nhau cho từng trạm để giảm khả năng cùng phát ngay sau IFS.",
+        "Sai: Parity Check chỉ dùng để phát hiện lỗi bit.",
+        "Sai: Phân mảnh IPv4 thuộc tầng Mạng."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-l2-09",
+      "chapter": "Chủ đề 2: Tầng Liên kết Dữ liệu & Mạng Cục bộ",
+      "topic": "Đa truy cập kênh truyền",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "concept_tag": "ch5_aloha_calc",
+      "question": "Mạng <strong>Pure ALOHA</strong> có tốc độ kênh 1 Mbps, mỗi khung dài 1000 bit. Nếu toàn hệ thống sinh ra 2000 khung/giây thì tải $G$ và thông lượng chuẩn hóa $S = G e^{-2G}$ xấp xỉ bằng bao nhiêu?",
+      "options": [
+        "$G = 2$, $S \\approx 3{,}7\\%$.",
+        "$G = 2$, $S \\approx 27{,}1\\%$.",
+        "$G = 0{,}5$, $S \\approx 18{,}4\\%$.",
+        "$G = 1$, $S \\approx 13{,}5\\%$."
+      ],
+      "answer": "$G = 2$, $S \\approx 3{,}7\\%$.",
+      "option_hints": [
+        "Đúng: $T_{fr} = 1000 / 10^6 = 1\\text{ ms}$; $G = 2000 \\times 0{,}001 = 2$; Pure ALOHA: $S = 2 \\cdot e^{-4} \\approx 0{,}0366 \\approx 3{,}7\\%$.",
+        "Sai: 27,1% là kết quả dùng nhầm công thức của Slotted ALOHA ($2 \\cdot e^{-2}$).",
+        "Sai: G = 0,5 tương ứng 500 khung/giây, không phải 2000 khung/giây.",
+        "Sai: G = 1 tương ứng 1000 khung/giây."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch1-01",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Phân loại mạng và topology",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch1_network_types",
+      "question": "Một doanh nghiệp có nhiều chi nhánh muốn kết nối mạng nội bộ an toàn qua hạ tầng Internet công cộng mà không tốn chi phí thuê đường riêng vật lý. Giải pháp mạng phù hợp nhất là gì?",
+      "options": [
+        "Mạng cá nhân PAN (Bluetooth).",
+        "Mạng riêng ảo VPN (Virtual Private Network).",
+        "Mạng hình tuyến Bus dùng cáp đồng trục.",
+        "Mạng nội bộ không dây Ad-hoc."
+      ],
+      "answer": "Mạng riêng ảo VPN (Virtual Private Network).",
+      "option_hints": [
+        "Sai: PAN chỉ phủ phạm vi vài mét quanh cá nhân.",
+        "Đúng: VPN thiết lập đường hầm logic được mã hóa trên nền Internet công cộng giúp kết nối an toàn các chi nhánh doanh nghiệp.",
+        "Sai: Cáp Bus không phù hợp kết nối liên chi nhánh qua Internet.",
+        "Sai: Ad-hoc chỉ dành cho thiết bị Wi-Fi gần nhau không cần hạ tầng."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch1-02",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Mô hình ứng dụng mạng",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch1_cloud_sdn",
+      "question": "Trong kiến trúc điều khiển mạng bằng phần mềm (<strong>SDN — Software-Defined Networking</strong>), đặc điểm đổi mới cốt lõi nhất so với mạng truyền thống là gì?",
+      "options": [
+        "Tách rời mặt phẳng điều khiển (Control Plane) khỏi mặt phẳng dữ liệu (Data Plane) và điều khiển tập trung.",
+        "Gộp toàn bộ định tuyến và chuyển tiếp gói vào từng card mạng máy trạm.",
+        "Loại bỏ hoàn toàn địa chỉ IPv4 và chuyển sang dùng cáp đồng trục.",
+        "Thay thế mọi Switch tầng 2 bằng Hub tầng 1."
+      ],
+      "answer": "Tách rời mặt phẳng điều khiển (Control Plane) khỏi mặt phẳng dữ liệu (Data Plane) và điều khiển tập trung.",
+      "option_hints": [
+        "Đúng: SDN tách Control Plane lên bộ điều khiển tập trung (Controller), còn thiết bị mạng chỉ làm Data Plane chuyển tiếp gói theo luật được lập trình.",
+        "Sai: Ngược với SDN — SDN tập trung hóa điều khiển chứ không phân tán xuống từng NIC.",
+        "Sai: SDN vẫn hỗ trợ IPv4/IPv6 bình thường.",
+        "Sai: SDN không thay thế Switch bằng Hub."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch1-03",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Đóng gói, PDU và địa chỉ",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch1_pdu_encapsulation",
+      "question": "Khi một gói dữ liệu Web đi từ trình duyệt xuống cáp mạng theo chiều <strong>đóng gói (Encapsulation)</strong>, thứ tự tên gọi PDU đúng từ trên xuống là gì?",
+      "options": [
+        "Data → Packet → Segment → Frame → Bit.",
+        "Data → Segment → Packet → Frame → Bit.",
+        "Frame → Packet → Segment → Data → Bit.",
+        "Data → Frame → Segment → Packet → Bit."
+      ],
+      "answer": "Data → Segment → Packet → Frame → Bit.",
+      "option_hints": [
+        "Sai: Đã đảo nhầm giữa Packet (tầng Mạng) và Segment (tầng Giao vận).",
+        "Đúng: Ứng dụng (Data/Message) → Giao vận (Segment) → Mạng (Packet) → Liên kết (Frame) → Vật lý (Bit).",
+        "Sai: Đây là thứ tự gần giống chiều bóc tách từ dưới lên, không phải đóng gói.",
+        "Sai: Frame chỉ xuất hiện ở tầng Liên kết dữ liệu, ngay trước khi thành Bit."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch1-04",
+      "chapter": "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng",
+      "topic": "Thành phần và thiết bị mạng",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch1_devices_by_layer",
+      "question": "Sắp xếp các thiết bị <code>Repeater</code>, <code>Switch</code>, <code>Router</code> tương ứng đúng theo tầng hoạt động chính trong mô hình OSI?",
+      "options": [
+        "Tầng 1 (Vật lý), Tầng 2 (Liên kết dữ liệu), Tầng 3 (Mạng).",
+        "Tầng 2 (Liên kết dữ liệu), Tầng 1 (Vật lý), Tầng 3 (Mạng).",
+        "Tầng 1 (Vật lý), Tầng 3 (Mạng), Tầng 4 (Giao vận).",
+        "Tầng 3 (Mạng), Tầng 2 (Liên kết dữ liệu), Tầng 1 (Vật lý)."
+      ],
+      "answer": "Tầng 1 (Vật lý), Tầng 2 (Liên kết dữ liệu), Tầng 3 (Mạng).",
+      "option_hints": [
+        "Đúng: Repeater/Hub khuếch đại tín hiệu (Tầng 1); Bridge/Switch học bảng MAC (Tầng 2); Router định tuyến theo IP (Tầng 3).",
+        "Sai: Repeater không xử lý khung hay địa chỉ MAC ở Tầng 2.",
+        "Sai: Switch thuần làm việc ở Tầng 2, Router làm việc ở Tầng 3.",
+        "Sai: Thứ tự bị đảo ngược hoàn toàn."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch2-01",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "Web và HTTP",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch2_web_access_flow",
+      "question": "Khi người dùng gõ <code>https://example.edu.vn</code> vào trình duyệt (cache trống), thứ tự các bước chính xác diễn ra để tải trang chủ là gì?",
+      "options": [
+        "Gửi HTTP GET → Bắt tay TCP 3 bước → Truy vấn DNS → Bắt tay TLS.",
+        "Truy vấn DNS tìm IP → Bắt tay TCP 3 bước → Bắt tay TLS → Gửi HTTP Request & nhận Response.",
+        "Bắt tay TLS → Truy vấn DNS → Gửi HTTP Response → Bắt tay TCP.",
+        "Gửi ARP đến Web server ngoài Internet → Truy vấn DNS → Gửi HTTP GET."
+      ],
+      "answer": "Truy vấn DNS tìm IP → Bắt tay TCP 3 bước → Bắt tay TLS → Gửi HTTP Request & nhận Response.",
+      "option_hints": [
+        "Sai: Chưa biết địa chỉ IP từ DNS thì không thể mở kết nối TCP hay gửi HTTP GET.",
+        "Đúng: Luồng truy cập Web tổng hợp chuẩn: DNS phân giải tên miền sang IP → TCP 3-way handshake (cổng 443) → TLS handshake → trao đổi HTTP Request/Response.",
+        "Sai: Bắt tay TLS chỉ chạy sau khi đã có IP và kết nối TCP.",
+        "Sai: ARP broadcast không đi xuyên qua Router tới Web server ngoài Internet."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch2-02",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "DNS",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch2_dns_records",
+      "question": "Trong hệ thống tên miền DNS, loại bản ghi tài nguyên (Resource Record) nào dùng để <strong>phân giải ngược</strong> từ địa chỉ IP sang tên miền?",
+      "options": [
+        "Bản ghi <code>A</code>.",
+        "Bản ghi <code>CNAME</code>.",
+        "Bản ghi <code>PTR</code>.",
+        "Bản ghi <code>MX</code>."
+      ],
+      "answer": "Bản ghi <code>PTR</code>.",
+      "option_hints": [
+        "Sai: Bản ghi A ánh xạ xuôi từ tên miền sang địa chỉ IPv4.",
+        "Sai: CNAME ánh xạ tên bí danh (alias) sang tên miền chuẩn (canonical).",
+        "Đúng: PTR (Pointer Record) phục vụ tra cứu ngược từ địa chỉ IP (vùng in-addr.arpa / ip6.arpa) về tên miền.",
+        "Sai: MX dùng chỉ định máy chủ thư điện tử của tên miền."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch2-03",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "Thư điện tử",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch2_ports_mapping",
+      "question": "Tập hợp cổng TCP mặc định tương ứng lần lượt cho <code>HTTPS</code>, <code>POP3</code> và <code>IMAP4</code> là gì?",
+      "options": [
+        "80, 25, 110.",
+        "443, 110, 143.",
+        "443, 143, 25.",
+        "22, 110, 143."
+      ],
+      "answer": "443, 110, 143.",
+      "option_hints": [
+        "Sai: 80 là HTTP và 25 là SMTP.",
+        "Đúng: HTTPS chạy cổng 443/TCP, POP3 chạy cổng 110/TCP và IMAP4 chạy cổng 143/TCP.",
+        "Sai: Đã nhầm thứ tự POP3/IMAP4 và gán 25 (SMTP).",
+        "Sai: Cổng 22 là SSH, không phải HTTPS."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch2-04",
+      "chapter": "Chủ đề 5: Tầng Ứng dụng & Lập trình Socket",
+      "topic": "DHCP",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch2_dhcp_dora",
+      "question": "Trong quy trình 4 bước <strong>DORA</strong> của DHCPv4, thứ tự chính xác các thông điệp là gì và giao thức chạy trên cặp cổng UDP nào?",
+      "options": [
+        "Discover → Offer → Request → ACK; cổng 67 (Server) / 68 (Client).",
+        "Discover → Request → Offer → ACK; cổng 53 (Server) / 54 (Client).",
+        "Offer → Discover → ACK → Request; cổng 80 (Server) / 81 (Client).",
+        "Request → Discover → Offer → ACK; cổng 20 (Server) / 21 (Client)."
+      ],
+      "answer": "Discover → Offer → Request → ACK; cổng 67 (Server) / 68 (Client).",
+      "option_hints": [
+        "Đúng: DORA gồm Discover (Client→Broadcast), Offer, Request, ACK; chạy UDP cổng 67 (Server) và 68 (Client).",
+        "Sai: Sai cả thứ tự bước lẫn số cổng (53 là DNS).",
+        "Sai: Server không thể gửi Offer trước khi Client gửi Discover.",
+        "Sai: Cổng 20/21 là FTP trên TCP."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch4-01",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "IPv6 & chuyển đổi IPv4/IPv6",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "concept_tag": "ch4_ipv6_header_bitbyte",
+      "question": "Trong Header cố định 40 byte của gói tin <strong>IPv6</strong>, hai trường <code>Next Header</code> và <code>Hop Limit</code> (mỗi trường 8 bit) nằm lần lượt ở byte thứ mấy?",
+      "options": [
+        "Byte 5 và byte 6.",
+        "Byte 7 (bit 48–55) và byte 8 (bit 56–63).",
+        "Byte 9 và byte 10.",
+        "Byte 17 và byte 18."
+      ],
+      "answer": "Byte 7 (bit 48–55) và byte 8 (bit 56–63).",
+      "option_hints": [
+        "Sai: Byte 5–6 chứa trường Payload Length (16 bit).",
+        "Đúng: Sau 4 byte đầu (Ver+TC+Flow Label) và 2 byte Payload Length (B5–6), Next Header nằm ở byte 7 (bit 48–55) và Hop Limit nằm ở byte 8 (bit 56–63).",
+        "Sai: Byte 9–24 là trường Source Address IPv6 (128 bit).",
+        "Sai: Byte 17 vẫn đang nằm trong địa chỉ IPv6 nguồn."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch4-02",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "IPv6 & chuyển đổi IPv4/IPv6",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "concept_tag": "ch4_ipv6_shorten",
+      "question": "Áp dụng đúng quy tắc rút gọn địa chỉ IPv6 (bỏ số 0 ở đầu mỗi nhóm và thay chuỗi nhóm 0 liên tiếp dài nhất bằng <code>::</code> duy nhất 1 lần), địa chỉ <code>2001:0db8:0000:0000:0000:0000:0001:00ab</code> rút gọn thành gì?",
+      "options": [
+        "<code>2001:db8::1:ab</code>.",
+        "<code>2001:db8::0:1:ab</code>.",
+        "<code>2001:db8::1::ab</code>.",
+        "<code>2001:0db8::1:ab</code>."
+      ],
+      "answer": "<code>2001:db8::1:ab</code>.",
+      "option_hints": [
+        "Đúng: Bỏ 0 đầu: 0db8→db8, 0001→1, 00ab→ab; gộp cả 4 nhóm 0000 liên tiếp thành :: ⇒ 2001:db8::1:ab.",
+        "Sai: Vẫn còn dư một nhóm :0: chưa gộp hết vào ::.",
+        "Sai: Chỉ được phép dùng ký hiệu :: duy nhất 1 lần trong một địa chỉ IPv6.",
+        "Sai: Nhóm 0db8 vẫn chưa bỏ số 0 đứng đầu."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch4-03",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "CIDR, chia mạng con & VLSM",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "concept_tag": "ch4_subnet_optimal",
+      "question": "Cần cấp subnet tối ưu nhất (ít lãng phí IP nhất) cho 4 phòng máy có số lượng máy tính lần lượt là <strong>5, 10, 100 và 1000</strong> máy. Bộ tiền tố CIDR tối ưu tương ứng là gì?",
+      "options": [
+        "<code>/29, /28, /25, /22</code>.",
+        "<code>/30, /28, /25, /22</code>.",
+        "<code>/29, /27, /24, /21</code>.",
+        "<code>/28, /28, /26, /23</code>."
+      ],
+      "answer": "<code>/29, /28, /25, /22</code>.",
+      "option_hints": [
+        "Đúng: 5 máy → 2³-2=6 (/29); 10 máy → 2⁴-2=14 (/28); 100 máy → 2⁷-2=126 (/25); 1000 máy → 2¹⁰-2=1022 (/22).",
+        "Sai: /30 chỉ có 2 host khả dụng, không đủ cho 5 máy.",
+        "Sai: /27, /24, /21 đều dư thừa nhiều địa chỉ hơn mức tối ưu.",
+        "Sai: /26 (62 host) không đủ cho 100 máy và /23 (510 host) không đủ cho 1000 máy."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch4-04",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "CIDR, chia mạng con & VLSM",
+      "difficulty": "hard",
+      "source_tier": "tier1",
+      "q_type": "calculation",
+      "concept_tag": "ch4_subnet_optimal",
+      "question": "Được cấp dải <code>192.168.10.0/24</code> để chia bằng <strong>VLSM</strong> cho 3 mạng LAN theo thứ tự giảm dần: LAN1 cần 100 host, LAN2 cần 50 host, LAN3 cần 25 host. Ba mạng con tối ưu lần lượt là gì?",
+      "options": [
+        "<code>.0/25</code>, <code>.128/26</code>, <code>.192/27</code>.",
+        "<code>.0/25</code>, <code>.128/25</code>, <code>.192/26</code>.",
+        "<code>.0/26</code>, <code>.64/26</code>, <code>.128/27</code>.",
+        "<code>.0/24</code>, <code>.128/26</code>, <code>.192/28</code>."
+      ],
+      "answer": "<code>.0/25</code>, <code>.128/26</code>, <code>.192/27</code>.",
+      "option_hints": [
+        "Đúng: LAN1 (100)→/25 (.0–.127, 126 host); LAN2 (50)→/26 (.128–.191, 62 host); LAN3 (25)→/27 (.192–.223, 30 host).",
+        "Sai: Hai mạng /25 đã dùng hết toàn bộ 256 IP của /24, chồng lấn với mạng thứ 3.",
+        "Sai: /26 chỉ cấp được 62 host, không đủ cho LAN1 (100 host).",
+        "Sai: /28 chỉ có 14 host khả dụng, không đủ cho LAN3 (25 host)."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch4-05",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "Bảo mật tầng mạng (IPsec)",
+      "difficulty": "medium",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch4_ipsec",
+      "question": "Trong giao thức bảo mật tầng mạng <strong>IPsec</strong> (Mục 5.7 Giáo trình MMT), giá trị trường <code>Protocol</code> của gói IPv4 khi đóng gói giao thức <strong>ESP</strong> và <strong>AH</strong> lần lượt là bao nhiêu?",
+      "options": [
+        "<code>ESP = 50</code>, <code>AH = 51</code>.",
+        "<code>ESP = 51</code>, <code>AH = 50</code>.",
+        "<code>ESP = 6</code>, <code>AH = 17</code>.",
+        "<code>ESP = 1</code>, <code>AH = 89</code>."
+      ],
+      "answer": "<code>ESP = 50</code>, <code>AH = 51</code>.",
+      "option_hints": [
+        "Đúng: Theo chuẩn IPsec (Mục 5.7 MMT.pdf): Protocol 50 dành cho ESP (mã hóa + xác thực) và Protocol 51 dành cho AH (chỉ xác thực, toàn vẹn).",
+        "Sai: Bị đảo ngược giá trị giữa ESP và AH.",
+        "Sai: Protocol 6 là TCP, 17 là UDP.",
+        "Sai: Protocol 1 là ICMP, 89 là OSPF."
+      ]
+    },
+    {
+      "external_key": "mmt-p1-20261229-ch4-06",
+      "chapter": "Chủ đề 3: Tầng Mạng, Định địa chỉ IP & Định tuyến",
+      "topic": "Địa chỉ IPv4 & phân lớp",
+      "difficulty": "easy",
+      "source_tier": "tier1",
+      "q_type": "theory",
+      "concept_tag": "ch4_special_ipv4",
+      "question": "Cặp địa chỉ IPv4 đặc biệt nào tương ứng đúng với địa chỉ <strong>Loopback</strong> (kiểm tra ngăn xếp TCP/IP cục bộ) và địa chỉ <strong>Limited Broadcast</strong> (quảng bá trong LAN hiện tại)?",
+      "options": [
+        "<code>127.0.0.1</code> và <code>255.255.255.255</code>.",
+        "<code>0.0.0.0</code> và <code>192.168.1.1</code>.",
+        "<code>127.0.0.1</code> và <code>169.254.0.1</code>.",
+        "<code>10.0.0.1</code> và <code>255.255.255.255</code>."
+      ],
+      "answer": "<code>127.0.0.1</code> và <code>255.255.255.255</code>.",
+      "option_hints": [
+        "Đúng: 127.0.0.1 (dải 127.0.0.0/8) là địa chỉ loopback nội bộ; 255.255.255.255 là limited broadcast không vượt qua Router.",
+        "Sai: 0.0.0.0 biểu thị mọi giao diện/chưa có IP, còn 192.168.1.1 thường là địa chỉ private của gateway.",
+        "Sai: 169.254.0.1 thuộc dải link-local APIPA.",
+        "Sai: 10.0.0.1 là địa chỉ IPv4 private lớp A."
+      ]
+    }
+  ]
+}

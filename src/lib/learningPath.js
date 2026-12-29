@@ -66,6 +66,7 @@ export function filterQuestionsByCriteria(
     sourceFilter = "all",
     qTypeFilter = "all",
     difficultyFilter = "all",
+    roleFilter = "all",
   } = {}
 ) {
   if (!Array.isArray(rawQuestions)) return [];
@@ -75,6 +76,10 @@ export function filterQuestionsByCriteria(
     const tier = q.source_tier || "tier1";
     const qt = q.q_type || "theory";
     const diff = q.difficulty || "medium";
+    const role = (q.question_role || "representative").trim().toLowerCase();
+
+    if (roleFilter === "representative" && role === "variant") return false;
+    if (roleFilter === "variant" && role !== "variant") return false;
 
     if (selectedChapters.length > 0 && !selectedChapters.includes(ch)) {
       return false;
@@ -319,8 +324,12 @@ export function buildBalancedExamQuestions({
     return [];
   }
 
-  // Chỉ sử dụng câu hỏi thuộc đề cương chính thức (loại bỏ hoàn toàn lớp 4 mở rộng / ngoài phạm vi)
-  const corePool = rawQuestions.filter((q) => (q.source_tier || "tier1") !== "tier4");
+  // Chỉ sử dụng câu hỏi đại diện thuộc đề cương chính thức (loại bỏ lớp 4 mở rộng và không bốc trùng biến thể)
+  const corePool = rawQuestions.filter(
+    (q) =>
+      (q.source_tier || "tier1") !== "tier4" &&
+      String(q.question_role || "representative").toLowerCase() !== "variant"
+  );
   const validChapters = Array.isArray(curriculum) ? curriculum.map((st) => st.chapter) : [];
   const targetChapters =
     Array.isArray(selectedChapters) && selectedChapters.length > 0

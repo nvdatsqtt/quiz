@@ -506,6 +506,7 @@ export function buildVariantQuestionMessages({
   correctAnswer = "",
   hintText = "",
   qType = "theory",
+  existingStems = [],
 } = {}) {
   const isCalc = String(qType || "").toLowerCase() === "calculation";
   const formattedOptions = Array.isArray(options)
@@ -513,21 +514,29 @@ export function buildVariantQuestionMessages({
         .map((opt, idx) => `${OPTION_LABELS[idx] || idx + 1}. ${stripHtmlForPrompt(opt)}`)
         .join("\n")
     : "";
+  const existingBlock =
+    Array.isArray(existingStems) && existingStems.length > 0
+      ? `Các câu đã có trong cùng nhóm (TUYỆT ĐỐI KHÔNG trùng số liệu hoặc trùng góc hỏi với các câu này):\n${existingStems
+          .slice(0, 6)
+          .map((s, i) => `- ${i + 1}. ${stripHtmlForPrompt(s).slice(0, 200)}`)
+          .join("\n")}`
+      : "";
 
   const systemContent = [
     `Bạn là Giảng viên ra đề môn ${subject || "Mạng máy tính"}.`,
     buildUserMemoryContextBlock({ username, fullName }),
     isCalc
-      ? "Nhiệm vụ: Tạo 1 câu hỏi TÍNH TOÁN biến thể — đổi số liệu đầu vào khác hoàn toàn câu gốc, giữ nguyên bản chất công thức/phương pháp giải, và tự kiểm tra lại kết quả số học chính xác trước khi trả về."
-      : "Nhiệm vụ: Tạo 1 câu hỏi TRẮC NGHIỆM biến thể — đổi bối cảnh, tình huống hoặc cách diễn đạt khác câu gốc để chống học vẹt nhưng vẫn kiểm tra đúng cùng một nguyên lý cốt lõi.",
+      ? "Nhiệm vụ: Tạo 1 câu hỏi TÍNH TOÁN biến thể — đổi số liệu đầu vào khác hoàn toàn câu gốc và các câu cùng nhóm, giữ nguyên bản chất công thức/phương pháp giải, và tự kiểm tra lại kết quả số học chính xác trước khi trả về."
+      : "Nhiệm vụ: Tạo 1 câu hỏi TRẮC NGHIỆM biến thể — nếu là cấu trúc Header/giao thức thì hỏi TRƯỜNG KHÁC, CỜ KHÁC hoặc vị trí bit/byte khác trong cùng chủ đề; nếu là nguyên lý thì đổi bối cảnh/tình huống để kiểm chứng hiểu thực chất (chống học vẹt).",
     "Bắt buộc trả về DUY NHẤT 1 đối tượng JSON hợp lệ (không giải thích ngoài JSON) theo đúng schema:",
     `{
   "question": "nội dung câu hỏi biến thể (hỗ trợ HTML cơ bản như <code> và LaTeX $...$)",
   "options": ["phương án A", "phương án B", "phương án C", "phương án D"],
   "answerIndex": 0,
-  "explanation": "giải thích ngắn gọn từng bước cách suy ra đáp án đúng"
+  "explanation": "giải thích ngắn gọn từng bước cách suy ra đáp án đúng",
+  "option_hints": ["giải thích vì sao A đúng/sai", "giải thích vì sao B đúng/sai", "giải thích vì sao C đúng/sai", "giải thích vì sao D đúng/sai"]
 }`,
-    "Ràng buộc bắt buộc: `options` phải có ĐÚNG 4 phương án khác nhau hoàn toàn, `answerIndex` là số nguyên từ 0 đến 3.",
+    "Ràng buộc bắt buộc: `options` phải có ĐÚNG 4 phương án khác nhau hoàn toàn, độ dài cân bằng, `answerIndex` là số nguyên từ 0 đến 3.",
   ].join("\n");
 
   const userParts = [
@@ -538,6 +547,7 @@ export function buildVariantQuestionMessages({
     formattedOptions ? `Các phương án gốc:\n${formattedOptions}` : "",
     correctAnswer ? `Đáp án đúng gốc: ${stripHtmlForPrompt(correctAnswer)}` : "",
     hintText ? `Ghi chú bản chất gốc:\n${stripHtmlForPrompt(hintText).slice(0, 600)}` : "",
+    existingBlock,
   ].filter(Boolean);
 
   return [
@@ -582,7 +592,11 @@ export function parseVariantQuestionJson(rawText) {
     if (uniqueOptions.size !== 4) return null;
     if (!Number.isInteger(answerIndex) || answerIndex < 0 || answerIndex > 3) return null;
 
-    return { question, options, answerIndex, explanation };
+    const optionHints = Array.isArray(parsed.option_hints)
+      ? parsed.option_hints.slice(0, 4).map((h) => String(h ?? "").trim())
+      : [];
+
+    return { question, options, answerIndex, explanation, optionHints };
   } catch {
     return null;
   }

@@ -236,12 +236,14 @@ export async function loadUserLearningReport({ username, subject = "all" }) {
 
   const qRes = await client.execute(
     isAll
-      ? `SELECT q.id, q.external_key, q.chapter, q.topic, q.difficulty, q.q_type, q.question, q.answer, s.name AS subject_name
+      ? `SELECT q.id, q.external_key, q.chapter, q.topic, q.difficulty, q.source_tier, q.q_type,
+                q.question_role, q.parent_question_id, q.concept_tag, q.question, q.answer, s.name AS subject_name
          FROM questions q
          JOIN subjects s ON q.subject_id = s.id
          WHERE COALESCE(s.is_hidden, 0) = 0;`
       : {
-          sql: `SELECT q.id, q.external_key, q.chapter, q.topic, q.difficulty, q.q_type, q.question, q.answer, s.name AS subject_name
+          sql: `SELECT q.id, q.external_key, q.chapter, q.topic, q.difficulty, q.source_tier, q.q_type,
+                       q.question_role, q.parent_question_id, q.concept_tag, q.question, q.answer, s.name AS subject_name
                 FROM questions q
                 JOIN subjects s ON q.subject_id = s.id
                 WHERE lower(s.name) = lower(?);`,

@@ -46,6 +46,9 @@ function formatQuestionRow(q) {
     external_key: q.external_key || null,
     images: parsedImages,
     theory_refs: parsedTheoryRefs,
+    question_role: q.question_role || 'representative',
+    parent_question_id: q.parent_question_id || null,
+    concept_tag: q.concept_tag || '',
   };
 }
 
