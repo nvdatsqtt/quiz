@@ -89,13 +89,47 @@ function encodeSseEvent(encoder, payload) {
   return encoder.encode(`data: ${JSON.stringify(payload)}\n\n`);
 }
 
+const ANONYMOUS_USERS = new Set(["", "anon", "anonymous", "guest"]);
+
 /**
- * Gọi endpoint OpenAI-compatible có bật streaming.
- * @param {Object} provider Cấu hình `{ baseUrl, apiKey, model }`.
- * @param {Object} options `{ messages, sessionId, temperature, signal }`.
- * @returns {Promise<Response>}
+ * Chuẩn hóa thông tin định danh người dùng gửi kèm Muse AI (HTTP header + body `user` + System Prompt).
+ * Bỏ qua tài khoản rỗng/ẩn danh để không trộn lẫn bộ nhớ cá nhân giữa các phiên khách.
+ * @param {string} username Tên đăng nhập.
+ * @param {string} [fullName=""] Họ tên hiển thị (tùy chọn).
+ * @returns {{userId: string, username: string, fullName: string, displayName: string}}
  */
-async function requestProviderStream(provider, { messages, sessionId, temperature, signal }) {
+export function buildAiUserIdentity(username = "", fullName = "") {
+  const cleanUser = String(username || "").trim();
+  const cleanFull = String(fullName || "").trim().slice(0, 80);
+  if (ANONYMOUS_USERS.has(cleanUser.toLowerCase())) {
+    return { userId: "", username: "", fullName: "", displayName: "" };
+  }
+  const slug = cleanUser
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 64);
+  if (!slug) {
+    return { userId: "", username: "", fullName: "", displayName: "" };
+  }
+  return {
+    userId: `quiz:${slug}`,
+    username: cleanUser.slice(0, 64),
+    fullName: cleanFull,
+    displayName: cleanFull ? `${cleanFull} (@${cleanUser})` : cleanUser,
+  };
+}
+
+/**
+ * Đóng gói header & JSON body chuẩn OpenAI-compatible kèm định danh người dùng (`user` & `X-User-Id`).
+ * @param {Object} provider `{ baseUrl, apiKey, model }`.
+ * @param {Object} options `{ messages, sessionId, userId, temperature }`.
+ * @returns {{headers: Record<string, string>, body: Object}}
+ */
+export function buildChatCompletionRequest(
+  provider,
+  { messages, sessionId = "", userId = "", temperature = 0.4 } = {}
+) {
   const headers = {
     "Content-Type": "application/json",
     Authorization: `Bearer ${provider.apiKey}`,
@@ -103,29 +137,56 @@ async function requestProviderStream(provider, { messages, sessionId, temperatur
   if (sessionId) {
     headers["X-Session-Id"] = String(sessionId).slice(0, 128);
   }
+  const cleanUserId = String(userId || "").trim().slice(0, 96);
+  if (cleanUserId) {
+    headers["X-User-Id"] = cleanUserId;
+  }
+
+  const body = {
+    model: provider.model,
+    messages,
+    stream: true,
+    temperature,
+  };
+  if (cleanUserId) {
+    body.user = cleanUserId;
+  }
+
+  return { headers, body };
+}
+
+/**
+ * Gọi endpoint OpenAI-compatible có bật streaming.
+ * @param {Object} provider Cấu hình `{ baseUrl, apiKey, model }`.
+ * @param {Object} options `{ messages, sessionId, userId, temperature, signal }`.
+ * @returns {Promise<Response>}
+ */
+async function requestProviderStream(provider, { messages, sessionId, userId, temperature, signal }) {
+  const { headers, body } = buildChatCompletionRequest(provider, {
+    messages,
+    sessionId,
+    userId,
+    temperature,
+  });
 
   return fetch(`${provider.baseUrl}/chat/completions`, {
     method: "POST",
     headers,
     signal,
-    body: JSON.stringify({
-      model: provider.model,
-      messages,
-      stream: true,
-      temperature,
-    }),
+    body: JSON.stringify(body),
   });
 }
 
 /**
  * Thực thi yêu cầu chat completion dạng SSE streaming kèm cơ chế dự phòng tự động.
  * Trả về `ReadableStream` phát các sự kiện: `token`, `reasoning`, `done`, `error`.
- * @param {Object} params `{ messages, sessionId, temperature, signal, env }`.
+ * @param {Object} params `{ messages, sessionId, userId, temperature, signal, env }`.
  * @returns {Promise<ReadableStream<Uint8Array>>}
  */
 export async function streamChatCompletion({
   messages,
   sessionId = "",
+  userId = "",
   temperature = 0.4,
   signal,
   env = process.env,
@@ -156,6 +217,7 @@ export async function streamChatCompletion({
       const res = await requestProviderStream(provider, {
         messages,
         sessionId,
+        userId,
         temperature,
         signal,
       });

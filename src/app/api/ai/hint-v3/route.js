@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { streamChatCompletion } from "@/lib/aiClient";
+import { buildAiUserIdentity, streamChatCompletion } from "@/lib/aiClient";
 import { buildHintV3Messages, parseHintV3Json } from "@/lib/aiPrompts";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +17,8 @@ export async function POST(request) {
       ? body.options.map((o) => String(o ?? "").trim())
       : [];
     const correctAnswer = String(body?.correctAnswer || "").trim();
+    const username = String(body?.username || "").trim();
+    const identity = buildAiUserIdentity(username);
 
     if (!question || options.length < 2 || options.some((o) => !o)) {
       return NextResponse.json(
@@ -28,7 +30,8 @@ export async function POST(request) {
     const messages = buildHintV3Messages({ subject, question, options, correctAnswer });
     const upstreamStream = await streamChatCompletion({
       messages,
-      sessionId: `quiz-hintv3-${Date.now()}`,
+      sessionId: `quiz-hintv3-${identity.userId || "anon"}-${Date.now()}`,
+      userId: identity.userId,
       temperature: 0.3,
       signal: request.signal,
     });

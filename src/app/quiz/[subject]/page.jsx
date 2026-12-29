@@ -1275,6 +1275,7 @@ const Quiz = ({ params }) => {
           question: currentQ.question_text || currentQ.question || "",
           options: currentQ.options || [],
           correctAnswer: currentQ.answer || "",
+          username: user?.username || "",
         }),
       });
       if (!res.ok || !res.body) {
@@ -2321,6 +2322,7 @@ const Quiz = ({ params }) => {
             isOpen={showAssessmentModal}
             onClose={() => setShowAssessmentModal(false)}
             username={user?.username}
+            fullName={user?.fullName || ""}
             subject={decodeURIComponent(subject || "")}
           />
           <TheoryStudyModal
@@ -3540,6 +3542,7 @@ const Quiz = ({ params }) => {
                         questions[currentQuestionIndex].hint_text || "",
                       ].join("\n")}
                       username={user?.username || "guest"}
+                      fullName={user?.fullName || ""}
                     />
                   )}
                 </div>
@@ -3680,6 +3683,7 @@ const Quiz = ({ params }) => {
                       isOpen={variantPanelOpen}
                       onClose={() => setVariantPanelOpen(false)}
                       username={user?.username || "guest"}
+                      fullName={user?.fullName || ""}
                     />
                   </div>
                 );
@@ -3805,6 +3809,7 @@ const Quiz = ({ params }) => {
               onClose={() => setIsAiTutorOpen(false)}
               subject={decodeURIComponent(subject || "")}
               username={user?.username || "anon"}
+              fullName={user?.fullName || ""}
               question={questions[currentQuestionIndex]}
               selectedOption={selectedOption}
               isAnswered={isAnswered}
@@ -3862,6 +3867,7 @@ const Quiz = ({ params }) => {
           inQuizQuickLookup={isConfigured && !showResults}
           subject={decodedSubject}
           username={user?.username || ""}
+          fullName={user?.fullName || ""}
           isAdmin={Boolean(user?.isAdmin)}
           initialCheckSelections={quickChecksMap}
           onQuickChecksChange={handleQuickChecksChange}

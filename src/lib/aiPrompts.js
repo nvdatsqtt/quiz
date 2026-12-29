@@ -9,6 +9,32 @@ const MAX_SINGLE_HISTORY_LENGTH = 2000;
 const MAX_THEORY_LENGTH = 1200;
 const MAX_REPORT_LENGTH = 12000;
 
+const ANONYMOUS_USERNAMES = new Set(["", "anon", "anonymous", "guest"]);
+
+/**
+ * Sinh đoạn ngữ cảnh định danh học viên để Muse AI phân loại & cô lập bộ nhớ lâu dài
+ * theo từng tài khoản, không trộn lẫn điểm yếu/phong cách học giữa các học viên.
+ * @param {Object} params `{ username, fullName }`.
+ * @returns {string}
+ */
+export function buildUserMemoryContextBlock({ username = "", fullName = "" } = {}) {
+  const cleanUser = String(username || "").trim();
+  const cleanFull = String(fullName || "").trim().slice(0, 80);
+  if (ANONYMOUS_USERNAMES.has(cleanUser.toLowerCase())) {
+    return "ĐỊNH DANH HỌC VIÊN: Phiên khách (chưa đăng nhập). Không lưu hay gán bộ nhớ cá nhân lâu dài.";
+  }
+  const slug = cleanUser
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 64);
+  const label = cleanFull ? `${cleanFull} (@${cleanUser})` : cleanUser;
+  return [
+    `ĐỊNH DANH HỌC VIÊN (bộ nhớ cô lập): ${label} | user_id: quiz:${slug}.`,
+    "Hãy phân loại điểm mạnh, lỗi sai lặp lại và điều chỉnh cách giải thích riêng cho học viên này; tuyệt đối KHÔNG trộn lẫn bộ nhớ với học viên khác.",
+  ].join("\n");
+}
+
 /**
  * Loại bỏ các thẻ HTML nhưng giữ nguyên nội dung chữ và công thức LaTeX ($...$, $$...$$).
  * @param {string} raw Chuỗi HTML hoặc văn bản thô.
@@ -79,6 +105,8 @@ export function summarizeTheoryForPrompt(theoryEntry) {
  */
 export function buildTutorMessages({
   subject = "",
+  username = "",
+  fullName = "",
   question = "",
   options = [],
   correctAnswer = "",
@@ -98,6 +126,7 @@ export function buildTutorMessages({
 
   const systemLines = [
     `Bạn là Gia sư AI chuyên sâu môn ${subject || "ôn thi trắc nghiệm"} dành cho học viên Việt Nam.`,
+    buildUserMemoryContextBlock({ username, fullName }),
     "Hãy trả lời ngắn gọn, dễ hiểu, đúng trọng tâm bằng tiếng Việt.",
     "Dùng cú pháp LaTeX ($...$ cho công thức nội dòng, $$...$$ cho công thức khối) khi viết công thức toán hoặc kỹ thuật.",
     "Trình bày rõ ràng bằng gạch đầu dòng ngắn gọn khi liệt kê nhiều ý.",
@@ -168,13 +197,22 @@ export function buildTutorMessages({
 export function buildAssessmentAnalysisMessages({
   subject = "",
   username = "",
+  fullName = "",
   markdownReport = "",
   shortPrompt = "",
 }) {
   const safeReport = String(markdownReport || "").slice(0, MAX_REPORT_LENGTH);
+  const cleanUser = String(username || "").trim();
+  const cleanFull = String(fullName || "").trim();
+  const studentLabel = cleanUser
+    ? cleanFull
+      ? `${cleanFull} (@${cleanUser})`
+      : cleanUser
+    : "";
 
   const systemContent = [
     `Bạn là Cố vấn học tập AI chuyên môn ${subject || "trắc nghiệm"}.`,
+    buildUserMemoryContextBlock({ username, fullName }),
     "Hãy phân tích hồ sơ kết quả ôn tập dưới đây của học viên bằng tiếng Việt thật súc tích, thực tế và mang tính hành động cao.",
     "Bắt buộc trình bày theo đúng 3 mục Markdown sau:",
     "### 1. Lỗ hổng tư duy gốc cần sửa ngay",
@@ -184,7 +222,7 @@ export function buildAssessmentAnalysisMessages({
   ].join("\n");
 
   const userContent = [
-    username ? `Học viên: ${username}` : "",
+    studentLabel ? `Học viên: ${studentLabel}` : "",
     shortPrompt ? `Yêu cầu bổ sung: ${shortPrompt}` : "",
     "Dữ liệu báo cáo đánh giá năng lực:",
     safeReport,
@@ -205,6 +243,8 @@ export function buildAssessmentAnalysisMessages({
  */
 export function buildTheoryTutorMessages({
   subject = "",
+  username = "",
+  fullName = "",
   chapter = "",
   topicData = null,
   history = [],
@@ -222,6 +262,7 @@ export function buildTheoryTutorMessages({
 
   const systemContent = [
     `Bạn là Gia sư AI chuyên sâu môn ${subject || "Mạng máy tính"} hỗ trợ học viên hiểu sâu phần Lý thuyết.`,
+    buildUserMemoryContextBlock({ username, fullName }),
     "Hãy trả lời ngắn gọn, dễ hiểu, đúng trọng tâm bằng tiếng Việt.",
     "Dùng cú pháp LaTeX ($...$ cho nội dòng, $$...$$ cho công thức khối) khi viết công thức toán/kỹ thuật.",
     "Nếu học viên hỏi mở rộng ngoài nội dung có sẵn, hãy giải thích chính xác và gợi ý cách tóm tắt bổ sung vào bài học.",
@@ -455,6 +496,8 @@ export function parseTheorySuggestionJson(rawText) {
  */
 export function buildVariantQuestionMessages({
   subject = "",
+  username = "",
+  fullName = "",
   chapter = "",
   topic = "",
   question = "",
@@ -472,6 +515,7 @@ export function buildVariantQuestionMessages({
 
   const systemContent = [
     `Bạn là Giảng viên ra đề môn ${subject || "Mạng máy tính"}.`,
+    buildUserMemoryContextBlock({ username, fullName }),
     isCalc
       ? "Nhiệm vụ: Tạo 1 câu hỏi TÍNH TOÁN biến thể — đổi số liệu đầu vào khác hoàn toàn câu gốc, giữ nguyên bản chất công thức/phương pháp giải, và tự kiểm tra lại kết quả số học chính xác trước khi trả về."
       : "Nhiệm vụ: Tạo 1 câu hỏi TRẮC NGHIỆM biến thể — đổi bối cảnh, tình huống hoặc cách diễn đạt khác câu gốc để chống học vẹt nhưng vẫn kiểm tra đúng cùng một nguyên lý cốt lõi.",
@@ -617,12 +661,15 @@ export function parseHintV3Json(rawText, expectedCount = 4) {
  */
 export function buildFeynmanEvalMessages({
   subject = "",
+  username = "",
+  fullName = "",
   title = "",
   referenceContent = "",
   userExplanation = "",
 } = {}) {
   const systemContent = [
     `Bạn là Giám khảo chấm hiểu sâu theo kỹ thuật Feynman môn ${subject || "Mạng máy tính"}.`,
+    buildUserMemoryContextBlock({ username, fullName }),
     "Nhiệm vụ: So sánh phần tự diễn đạt bằng lời của học viên với nội dung chuẩn, đánh giá độ chính xác bản chất (không chấm soi từng chữ học thuộc).",
     "Bắt buộc trả về DUY NHẤT 1 đối tượng JSON hợp lệ (không giải thích ngoài JSON):",
     `{

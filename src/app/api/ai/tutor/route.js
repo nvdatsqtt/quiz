@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { streamChatCompletion } from "@/lib/aiClient";
+import { buildAiUserIdentity, streamChatCompletion } from "@/lib/aiClient";
 import { buildTutorMessages, summarizeTheoryForPrompt } from "@/lib/aiPrompts";
 import { getCurriculumForSubject, getTopicTheory } from "@/data/mmt-curriculum";
 
@@ -25,7 +25,9 @@ export async function POST(request) {
     const history = Array.isArray(body?.history) ? body.history : [];
     const userMessage = String(body?.userMessage || "").trim();
     const username = String(body?.username || "anon").trim() || "anon";
+    const fullName = String(body?.fullName || "").trim();
     const sessionEpoch = String(body?.sessionEpoch || "0").trim().slice(0, 32) || "0";
+    const identity = buildAiUserIdentity(username, fullName);
 
     if (!question || !userMessage) {
       return NextResponse.json(
@@ -41,6 +43,8 @@ export async function POST(request) {
 
     const messages = buildTutorMessages({
       subject,
+      username: identity.username,
+      fullName: identity.fullName,
       question,
       options,
       correctAnswer: isAnswered ? correctAnswer : "",
@@ -53,10 +57,11 @@ export async function POST(request) {
     });
 
     // Gắn sessionEpoch để khi xóa lịch sử chat thì upstream AI cũng mở phiên ngữ cảnh mới sạch hoàn toàn
-    const sessionId = `quiz-tutor-${username}-${questionId || "q"}-${sessionEpoch}`;
+    const sessionId = `quiz-tutor-${identity.userId || username}-${questionId || "q"}-${sessionEpoch}`;
     const stream = await streamChatCompletion({
       messages,
       sessionId,
+      userId: identity.userId,
       temperature: 0.4,
       signal: request.signal,
     });

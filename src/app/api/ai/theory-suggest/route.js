@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { verifyAdminActor } from "@/lib/adminAuth";
-import { streamChatCompletion } from "@/lib/aiClient";
+import { buildAiUserIdentity, streamChatCompletion } from "@/lib/aiClient";
 import {
   buildTheoryEditSuggestionMessages,
   parseTheorySuggestionJson,
@@ -46,9 +46,11 @@ export async function POST(request) {
       chatContext,
     });
 
+    const identity = buildAiUserIdentity(auth.actor.username);
     const upstreamStream = await streamChatCompletion({
       messages,
-      sessionId: `quiz-theory-edit-${auth.actor.username}-${Date.now()}`,
+      sessionId: `quiz-theory-edit-${identity.userId || auth.actor.username}-${Date.now()}`,
+      userId: identity.userId,
       temperature: 0.25,
       signal: request.signal,
     });

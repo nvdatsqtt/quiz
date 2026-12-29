@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { streamChatCompletion } from "@/lib/aiClient";
+import { buildAiUserIdentity, streamChatCompletion } from "@/lib/aiClient";
 import {
   buildVariantQuestionMessages,
   parseVariantQuestionJson,
@@ -24,6 +24,8 @@ export async function POST(request) {
     const hintText = String(body?.hintText || "").trim();
     const qType = String(body?.qType || "theory").trim();
     const username = String(body?.username || "guest").trim();
+    const fullName = String(body?.fullName || "").trim();
+    const identity = buildAiUserIdentity(username, fullName);
 
     if (!question) {
       return NextResponse.json(
@@ -34,6 +36,8 @@ export async function POST(request) {
 
     const messages = buildVariantQuestionMessages({
       subject,
+      username: identity.username,
+      fullName: identity.fullName,
       chapter,
       topic,
       question,
@@ -45,7 +49,8 @@ export async function POST(request) {
 
     const upstreamStream = await streamChatCompletion({
       messages,
-      sessionId: `quiz-variant-${username}-${Date.now()}`,
+      sessionId: `quiz-variant-${identity.userId || username}-${Date.now()}`,
+      userId: identity.userId,
       temperature: 0.45,
       signal: request.signal,
     });

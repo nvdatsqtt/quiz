@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { streamChatCompletion } from "@/lib/aiClient";
+import { buildAiUserIdentity, streamChatCompletion } from "@/lib/aiClient";
 import { buildFeynmanEvalMessages, parseFeynmanEvalJson } from "@/lib/aiPrompts";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +16,8 @@ export async function POST(request) {
     const referenceContent = String(body?.referenceContent || "").trim();
     const userExplanation = String(body?.userExplanation || "").trim();
     const username = String(body?.username || "guest").trim();
+    const fullName = String(body?.fullName || "").trim();
+    const identity = buildAiUserIdentity(username, fullName);
 
     if (userExplanation.length < 10) {
       return NextResponse.json(
@@ -26,6 +28,8 @@ export async function POST(request) {
 
     const messages = buildFeynmanEvalMessages({
       subject,
+      username: identity.username,
+      fullName: identity.fullName,
       title,
       referenceContent,
       userExplanation,
@@ -33,7 +37,8 @@ export async function POST(request) {
 
     const upstreamStream = await streamChatCompletion({
       messages,
-      sessionId: `quiz-feynman-${username}-${Date.now()}`,
+      sessionId: `quiz-feynman-${identity.userId || username}-${Date.now()}`,
+      userId: identity.userId,
       temperature: 0.25,
       signal: request.signal,
     });

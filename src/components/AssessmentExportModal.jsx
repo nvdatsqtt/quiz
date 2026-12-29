@@ -52,7 +52,7 @@ function triggerDownload(content, filename, mimeType) {
 /**
  * Modal xem trước & xuất hồ sơ đánh giá học tập (.md, .json) kèm khung Prompt ngắn gọn gửi AI Tutor.
  */
-export default function AssessmentExportModal({ isOpen, onClose, username, subject }) {
+export default function AssessmentExportModal({ isOpen, onClose, username, fullName = "", subject }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [reportData, setReportData] = useState(null);
@@ -135,6 +135,7 @@ export default function AssessmentExportModal({ isOpen, onClose, username, subje
         body: JSON.stringify({
           subject,
           username,
+          fullName: fullName || "",
           markdownReport: reportData.markdown_report,
           shortPrompt: reportData.short_prompt || "",
         }),

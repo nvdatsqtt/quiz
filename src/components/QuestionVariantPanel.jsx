@@ -25,6 +25,7 @@ export default function QuestionVariantPanel({
   isOpen = false,
   onClose,
   username = "",
+  fullName = "",
 }) {
   const [loading, setLoading] = useState(false);
   const [progressChars, setProgressChars] = useState(0);
@@ -69,6 +70,7 @@ export default function QuestionVariantPanel({
           hintText: questionObj.hint_text || "",
           qType: questionObj.q_type || "theory",
           username: username || "guest",
+          fullName: fullName || "",
         }),
       });
 
@@ -118,7 +120,7 @@ export default function QuestionVariantPanel({
       }
       setLoading(false);
     }
-  }, [questionObj, subject, username, stopStream]);
+  }, [questionObj, subject, username, fullName, stopStream]);
 
   // Tự động sinh biến thể khi mở panel lần đầu cho một câu hỏi mới
   useEffect(() => {

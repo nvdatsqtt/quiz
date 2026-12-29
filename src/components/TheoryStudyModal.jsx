@@ -62,6 +62,7 @@ export default function TheoryStudyModal({
   inQuizQuickLookup = false,
   subject = "",
   username = "",
+  fullName = "",
   isAdmin = false,
   initialCheckSelections = {},
   onQuickChecksChange,
@@ -1171,6 +1172,7 @@ export default function TheoryStudyModal({
                       ...(activeTopicData.examTraps || []),
                     ].join("\n")}
                     username={username}
+                    fullName={fullName}
                   />
 
                   {/* Khối 4: Kiểm tra nhanh xác nhận nắm vững (thay thế nút bấm thụ động) */}
@@ -1459,6 +1461,7 @@ export default function TheoryStudyModal({
                 chapter={activeStage.chapter}
                 topicData={activeTopicData}
                 username={username}
+                fullName={fullName}
                 isAdmin={isAdmin}
                 onApplySuggestion={(nextData, summary) =>
                   openEditorWithData(nextData, summary || "")

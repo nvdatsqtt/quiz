@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { streamChatCompletion } from "@/lib/aiClient";
+import { buildAiUserIdentity, streamChatCompletion } from "@/lib/aiClient";
 import { buildAssessmentAnalysisMessages } from "@/lib/aiPrompts";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +13,8 @@ export async function POST(request) {
     const body = await request.json();
     const subject = String(body?.subject || "").trim();
     const username = String(body?.username || "").trim();
+    const fullName = String(body?.fullName || "").trim();
+    const identity = buildAiUserIdentity(username, fullName);
     const markdownReport = String(body?.markdownReport || "").trim();
     const shortPrompt = String(body?.shortPrompt || "").trim();
 
@@ -25,15 +27,17 @@ export async function POST(request) {
 
     const messages = buildAssessmentAnalysisMessages({
       subject,
-      username,
+      username: identity.username,
+      fullName: identity.fullName,
       markdownReport,
       shortPrompt,
     });
 
-    const sessionId = `quiz-assessment-${username || "anon"}`;
+    const sessionId = `quiz-assessment-${identity.userId || "anon"}`;
     const stream = await streamChatCompletion({
       messages,
       sessionId,
+      userId: identity.userId,
       temperature: 0.3,
       signal: request.signal,
     });

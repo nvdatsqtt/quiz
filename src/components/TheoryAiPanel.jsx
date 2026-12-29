@@ -102,6 +102,7 @@ export default function TheoryAiPanel({
   chapter,
   topicData,
   username,
+  fullName = "",
   isAdmin = false,
   onApplySuggestion,
   onSaveDirectly,
@@ -350,6 +351,7 @@ export default function TheoryAiPanel({
           history: priorHistory,
           userMessage: text,
           username: username || "anon",
+          fullName: fullName || "",
           sessionEpoch: sessionEpochByTopic[topicKey] || 0,
         }),
       });

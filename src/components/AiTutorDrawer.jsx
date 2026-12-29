@@ -112,6 +112,7 @@ export default function AiTutorDrawer({
   onClose,
   subject,
   username,
+  fullName = "",
   question,
   selectedOption,
   isAnswered,
@@ -384,6 +385,7 @@ export default function AiTutorDrawer({
           history: priorHistory,
           userMessage: text,
           username: username || "anon",
+          fullName: fullName || "",
           sessionEpoch: sessionEpochByQuestion[questionKey] || 0,
         }),
       });

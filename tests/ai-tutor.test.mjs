@@ -1,9 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { resolveAiConfig, parseSseLine } from "../src/lib/aiClient.js";
+import {
+  resolveAiConfig,
+  parseSseLine,
+  buildAiUserIdentity,
+  buildChatCompletionRequest,
+} from "../src/lib/aiClient.js";
 import {
   buildTutorMessages,
+  buildTheoryTutorMessages,
   buildAssessmentAnalysisMessages,
   summarizeTheoryForPrompt,
 } from "../src/lib/aiPrompts.js";
@@ -133,4 +139,68 @@ test("markdownToHtml chống XSS, bảo vệ KaTeX và chuyển đổi heading/b
   assert.ok(html.includes("<strong>nút cổ chai</strong>"));
   assert.ok(html.includes("<ul"));
   assert.ok(html.includes("<li>Ý thứ nhất</li>"));
+});
+
+test("buildAiUserIdentity và buildChatCompletionRequest gắn đúng user & X-User-Id cho Muse AI", () => {
+  assert.deepEqual(buildAiUserIdentity(""), {
+    userId: "",
+    username: "",
+    fullName: "",
+    displayName: "",
+  });
+  assert.deepEqual(buildAiUserIdentity("anon"), {
+    userId: "",
+    username: "",
+    fullName: "",
+    displayName: "",
+  });
+
+  const id = buildAiUserIdentity("NguyenDat", "Nguyễn Văn Đạt");
+  assert.equal(id.userId, "quiz:nguyendat");
+  assert.equal(id.displayName, "Nguyễn Văn Đạt (@NguyenDat)");
+
+  const req = buildChatCompletionRequest(
+    { baseUrl: "https://muse.sqtt.site/v1", apiKey: "m2a_key", model: "muse-spark" },
+    {
+      messages: [{ role: "user", content: "Chào" }],
+      sessionId: "quiz-tutor-1",
+      userId: id.userId,
+      temperature: 0.4,
+    }
+  );
+  assert.equal(req.headers["X-User-Id"], "quiz:nguyendat");
+  assert.equal(req.headers["X-Session-Id"], "quiz-tutor-1");
+  assert.equal(req.body.user, "quiz:nguyendat");
+
+  const guestReq = buildChatCompletionRequest(
+    { baseUrl: "https://muse.sqtt.site/v1", apiKey: "m2a_key", model: "muse-spark" },
+    { messages: [{ role: "user", content: "Chào" }] }
+  );
+  assert.equal(guestReq.headers["X-User-Id"], undefined);
+  assert.equal(guestReq.body.user, undefined);
+});
+
+test("buildTutorMessages và buildTheoryTutorMessages gắn định danh cô lập bộ nhớ theo học viên", () => {
+  const tutorMsgs = buildTutorMessages({
+    subject: "Mạng máy tính",
+    username: "User2",
+    fullName: "Trần Thị B",
+    question: "TCP là gì?",
+    options: ["Hướng kết nối", "Không kết nối"],
+    isAnswered: false,
+    userMessage: "Gợi ý giúp mình",
+  });
+  assert.ok(tutorMsgs[0].content.includes("Trần Thị B (@User2)"));
+  assert.ok(tutorMsgs[0].content.includes("user_id: quiz:user2"));
+  assert.ok(tutorMsgs[0].content.includes("KHÔNG trộn lẫn bộ nhớ"));
+
+  const theoryMsgs = buildTheoryTutorMessages({
+    subject: "Mạng máy tính",
+    username: "guest",
+    chapter: "Chương 1",
+    topicData: { topic: "Chuyển mạch gói" },
+    userMessage: "Tóm tắt giúp",
+  });
+  assert.ok(theoryMsgs[0].content.includes("Phiên khách"));
+  assert.ok(!theoryMsgs[0].content.includes("user_id: quiz:"));
 });

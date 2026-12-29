@@ -19,6 +19,7 @@ export default function FeynmanCheckBox({
   title = "",
   referenceContent = "",
   username = "",
+  fullName = "",
   compact = false,
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -68,6 +69,7 @@ export default function FeynmanCheckBox({
           referenceContent,
           userExplanation: text.trim(),
           username: username || "guest",
+          fullName: fullName || "",
         }),
       });
       if (!res.ok || !res.body) {
