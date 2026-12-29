@@ -1,22 +1,23 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import RichContent from '@/components/RichContent';
 import QuestionImageGallery from '@/components/QuestionImageGallery';
 import { parseHint } from '@/lib/hintUtils';
-import { 
-  FaCalendarAlt, 
-  FaUser, 
-  FaBookOpen, 
-  FaCheckCircle, 
-  FaTimesCircle, 
+import {
+  FaArrowLeft,
+  FaCalendarAlt,
+  FaUser,
+  FaCheckCircle,
+  FaTimesCircle,
   FaExclamationCircle,
-  FaClock, 
+  FaClock,
   FaLightbulb,
   FaChevronDown,
-  FaChevronUp
+  FaChevronUp,
 } from 'react-icons/fa';
 
 export default function QuizHistoryDetail({ params }) {
@@ -27,7 +28,9 @@ export default function QuizHistoryDetail({ params }) {
   const [history, setHistory] = useState(null);
   const [questions, setQuestions] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [expandedHints, setExpandedHints] = useState({}); // Lưu trạng thái ẩn/hiện giải thích của từng câu { [qId]: boolean }
+  const [expandedHints, setExpandedHints] = useState({});
+  const [filterMode, setFilterMode] = useState('all'); // 'all' | 'wrong' | 'skipped' | 'correct'
+  const [allHintsOpen, setAllHintsOpen] = useState(false);
 
   // Kiểm tra đăng nhập
   useEffect(() => {
@@ -38,46 +41,101 @@ export default function QuizHistoryDetail({ params }) {
 
   // Tải dữ liệu lịch sử chi tiết
   useEffect(() => {
-    if (user) {
-      fetchDetail();
-    }
-  }, [user, id]);
-
-  const fetchDetail = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/history?id=${id}`);
-      if (res.ok) {
-        const data = await res.json();
-        setHistory(data.history);
-        setQuestions(data.questions || []);
-      } else {
-        alert("Không tìm thấy dữ liệu lượt thi.");
-        router.push('/');
+    if (!user) return;
+    let cancelled = false;
+    const fetchDetail = async () => {
+      setLoading(true);
+      try {
+        const res = await fetch(`/api/history?id=${encodeURIComponent(id)}`, { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (!cancelled) {
+            setHistory(data.history);
+            setQuestions(data.questions || []);
+          }
+        } else if (!cancelled) {
+          alert('Không tìm thấy dữ liệu lượt thi.');
+          router.push('/');
+        }
+      } catch (e) {
+        console.error(e);
+        if (!cancelled) alert('Lỗi kết nối máy chủ.');
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-    } catch (e) {
-      console.error(e);
-      alert("Lỗi kết nối máy chủ.");
-    } finally {
-      setLoading(false);
-    }
+    };
+    fetchDetail();
+    return () => {
+      cancelled = true;
+    };
+  }, [user, id, router]);
+
+  // Tính toán trạng thái đúng/sai/bỏ qua cho từng câu hỏi và thống kê bộ lọc
+  const enrichedQuestions = useMemo(() => {
+    return questions.map((q, idx) => {
+      if (q.is_deleted) {
+        return { q, idx, status: 'deleted', rightChoiceIndex: -1, userChoiceIndex: -1 };
+      }
+      const userChoiceIndex = q.user_selected;
+      const rightChoiceIndex = Array.isArray(q.options) ? q.options.indexOf(q.answer) : -1;
+      const isSkipped = userChoiceIndex === -1;
+      const isCorrect = !isSkipped && userChoiceIndex === rightChoiceIndex;
+      const status = isSkipped ? 'skipped' : isCorrect ? 'correct' : 'wrong';
+      return { q, idx, status, rightChoiceIndex, userChoiceIndex };
+    });
+  }, [questions]);
+
+  const counts = useMemo(() => {
+    let wrong = 0;
+    let skipped = 0;
+    let correct = 0;
+    enrichedQuestions.forEach((item) => {
+      if (item.status === 'wrong') wrong += 1;
+      else if (item.status === 'skipped') skipped += 1;
+      else if (item.status === 'correct') correct += 1;
+    });
+    return { all: enrichedQuestions.length, wrong, skipped, correct };
+  }, [enrichedQuestions]);
+
+  const visibleItems = useMemo(() => {
+    if (filterMode === 'all') return enrichedQuestions;
+    return enrichedQuestions.filter((item) => item.status === filterMode);
+  }, [enrichedQuestions, filterMode]);
+
+  const toggleHint = (qKey) => {
+    setExpandedHints((prev) => ({ ...prev, [qKey]: !prev[qKey] }));
   };
 
-  // Helper phân tích Hint đã được chuyển về src/lib/hintUtils.js để dùng chung.
+  const handleToggleAllHints = () => {
+    const nextState = !allHintsOpen;
+    setAllHintsOpen(nextState);
+    const nextMap = {};
+    if (nextState) {
+      questions.forEach((q, idx) => {
+        nextMap[q.id || idx] = true;
+      });
+    }
+    setExpandedHints(nextMap);
+  };
 
-  const toggleHint = (qId) => {
-    setExpandedHints(prev => ({
-      ...prev,
-      [qId]: !prev[qId]
-    }));
+  const jumpToQuestion = (idx) => {
+    const targetItem = enrichedQuestions[idx];
+    if (!targetItem) return;
+    if (filterMode !== 'all' && targetItem.status !== filterMode) {
+      setFilterMode('all');
+    }
+    setTimeout(() => {
+      const el = document.getElementById(`history-q-${idx}`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 30);
   };
 
   if (authLoading || loading) {
     return (
-      <div className="p-8 text-center font-bold text-slate-400 bg-slate-900 min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-500 mb-4 mx-auto"></div>
-          <p className="animate-pulse">Đang tải chi tiết lượt ôn tập...</p>
+      <div className="p-8 text-center font-bold text-slate-500 bg-slate-50 min-h-screen flex items-center justify-center">
+        <div>
+          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600 mb-3 mx-auto" />
+          <p className="text-sm">Đang tải chi tiết lượt ôn tập...</p>
         </div>
       </div>
     );
@@ -85,212 +143,306 @@ export default function QuizHistoryDetail({ params }) {
 
   if (!user || !history) return null;
 
-  const scorePercentage = Math.round((history.correctAnswers / history.totalQuestions) * 100);
+  const scorePercentage =
+    history.totalQuestions > 0
+      ? Math.round((history.correctAnswers / history.totalQuestions) * 100)
+      : 0;
+  const subjectHref = `/quiz/${encodeURIComponent(String(history.subject || '').toLowerCase())}`;
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 p-4 md:p-8 font-sans">
+    <div className="min-h-screen bg-slate-50 text-slate-800 px-3 py-4 sm:p-6">
       <div className="max-w-4xl mx-auto">
-        
-        {/* Navigation back */}
-        <div className="mb-6 flex justify-between items-center">
-          <button 
-            onClick={() => router.push('/')}
-            className="px-4 py-2 bg-slate-800 text-slate-300 rounded-xl font-bold hover:bg-slate-700 transition text-sm border border-slate-700 shadow-sm"
-          >
-            ← Quay về
-          </button>
-          <span className="text-slate-400 text-sm font-semibold">Chi Tiết Lượt Thi #{history.id}</span>
+        {/* Thanh điều hướng quay lại đúng môn học */}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Link
+              href={subjectHref}
+              className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-100 text-slate-700 rounded-xl font-bold text-xs sm:text-sm border border-slate-200 shadow-sm transition"
+            >
+              <FaArrowLeft className="text-xs" /> Quay về môn học
+            </Link>
+            <Link
+              href="/"
+              className="inline-flex min-h-10 items-center px-3 py-2 text-slate-500 hover:text-slate-800 text-xs font-bold"
+            >
+              Trang chủ
+            </Link>
+          </div>
+          <span className="text-slate-400 text-xs font-bold tabular-nums">
+            Lượt thi #{history.id}
+          </span>
         </div>
 
-        {/* Dashboard Card tổng quan */}
-        <div className="bg-slate-800 border border-slate-700/60 rounded-3xl p-6 md:p-8 shadow-2xl mb-8 relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
-          <div className="absolute bottom-0 left-0 w-64 h-64 bg-emerald-500/5 rounded-full blur-3xl pointer-events-none"></div>
-          
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-slate-700/60 pb-6 mb-6">
-            <div className="space-y-2">
-              <span className="px-3 py-1 bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 font-black text-xs uppercase rounded-full tracking-wider">
+        {/* Thẻ tổng quan lượt thi (Light Theme đồng bộ) */}
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm mb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4 mb-4">
+            <div className="space-y-1.5">
+              <span className="inline-block px-2.5 py-0.5 bg-blue-50 border border-blue-200 text-blue-700 font-black text-[11px] uppercase rounded-full">
                 {history.subject}
               </span>
-              <h1 className="text-2xl md:text-3xl font-black text-white">Kết quả ôn tập của {history.username}</h1>
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-slate-400 text-xs font-semibold">
-                <span className="flex items-center gap-1"><FaUser className="text-[10px]" /> {history.username}</span>
-                <span className="flex items-center gap-1"><FaCalendarAlt className="text-[10px]" /> {new Date(history.date).toLocaleString("vi-VN")}</span>
+              <h1 className="text-xl sm:text-2xl font-black text-slate-900">
+                Xem lại chi tiết lượt thi
+              </h1>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-slate-500 text-xs font-semibold">
+                <span className="flex items-center gap-1">
+                  <FaUser className="text-[10px]" /> {history.username}
+                </span>
+                <span className="flex items-center gap-1">
+                  <FaCalendarAlt className="text-[10px]" /> {new Date(history.date).toLocaleString('vi-VN')}
+                </span>
               </div>
             </div>
 
-            {/* Điểm số */}
-            <div className="bg-slate-900/60 border border-slate-700/50 rounded-2xl p-4 text-center min-w-[140px] flex flex-col justify-center shadow-lg">
-              <span className="text-xs text-slate-500 font-bold uppercase tracking-wider block mb-1">Điểm số</span>
-              <span className="text-4xl font-black text-indigo-400">{history.score}</span>
-              <span className="text-[10px] text-slate-400 mt-0.5 font-bold uppercase tracking-widest">{scorePercentage}% Tỉ lệ đúng</span>
+            <div className="bg-blue-50 border border-blue-200 rounded-2xl px-5 py-3 text-center shrink-0">
+              <span className="text-[10px] text-blue-700 font-black uppercase tracking-wider block">
+                Điểm số
+              </span>
+              <span className="text-3xl font-black text-blue-700 tabular-nums">{history.score}</span>
+              <span className="text-[11px] text-slate-600 block font-bold tabular-nums">
+                {scorePercentage}% đúng
+              </span>
             </div>
           </div>
 
-          {/* Cards stats grid */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="bg-slate-900/40 p-4 rounded-2xl border border-slate-700/40 flex items-center gap-3">
-              <FaCheckCircle className="text-emerald-500 text-xl shrink-0" />
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+            <div className="bg-emerald-50/70 border border-emerald-100 p-3 rounded-xl flex items-center gap-2.5">
+              <FaCheckCircle className="text-emerald-600 text-lg shrink-0" />
               <div>
-                <span className="text-xs text-slate-500 block font-bold">Trả lời đúng</span>
-                <span className="text-lg font-black text-emerald-400">{history.correctAnswers} <span className="text-xs font-semibold text-slate-500">/ {history.totalQuestions}</span></span>
+                <span className="text-emerald-700 font-bold block">Đúng</span>
+                <span className="text-base font-black text-emerald-800 tabular-nums">
+                  {history.correctAnswers}/{history.totalQuestions}
+                </span>
               </div>
             </div>
-            <div className="bg-slate-900/40 p-4 rounded-2xl border border-slate-700/40 flex items-center gap-3">
-              <FaTimesCircle className="text-rose-500 text-xl shrink-0" />
+            <div className="bg-rose-50/70 border border-rose-100 p-3 rounded-xl flex items-center gap-2.5">
+              <FaTimesCircle className="text-rose-600 text-lg shrink-0" />
               <div>
-                <span className="text-xs text-slate-500 block font-bold">Trả lời sai</span>
-                <span className="text-lg font-black text-rose-400">{history.wrongAnswers} <span className="text-xs font-semibold text-slate-500">/ {history.totalQuestions}</span></span>
+                <span className="text-rose-700 font-bold block">Sai</span>
+                <span className="text-base font-black text-rose-800 tabular-nums">
+                  {history.wrongAnswers}/{history.totalQuestions}
+                </span>
               </div>
             </div>
-            <div className="bg-slate-900/40 p-4 rounded-2xl border border-slate-700/40 flex items-center gap-3">
-              <FaExclamationCircle className="text-slate-500 text-xl shrink-0" />
+            <div className="bg-amber-50/70 border border-amber-100 p-3 rounded-xl flex items-center gap-2.5">
+              <FaExclamationCircle className="text-amber-600 text-lg shrink-0" />
               <div>
-                <span className="text-xs text-slate-500 block font-bold">Bỏ qua câu</span>
-                <span className="text-lg font-black text-slate-300">{history.unattemptedQuestions}</span>
+                <span className="text-amber-700 font-bold block">Bỏ qua</span>
+                <span className="text-base font-black text-amber-800 tabular-nums">
+                  {history.unattemptedQuestions}
+                </span>
               </div>
             </div>
-            <div className="bg-slate-900/40 p-4 rounded-2xl border border-slate-700/40 flex items-center gap-3">
-              <FaClock className="text-indigo-400 text-xl shrink-0" />
+            <div className="bg-slate-50 border border-slate-200 p-3 rounded-xl flex items-center gap-2.5">
+              <FaClock className="text-indigo-600 text-lg shrink-0" />
               <div>
-                <span className="text-xs text-slate-500 block font-bold">Thời gian làm</span>
-                <span className="text-lg font-black text-indigo-400">{history.timeSpent}s <span className="text-xs font-semibold text-slate-500">({history.averageTime}s/c)</span></span>
+                <span className="text-slate-600 font-bold block">Thời gian</span>
+                <span className="text-sm font-black text-slate-800 tabular-nums">
+                  {history.timeSpent}s ({history.averageTime}s/c)
+                </span>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Danh sách báo cáo dọc câu hỏi */}
-        <h2 className="text-xl font-black text-indigo-400 uppercase tracking-wide mb-4">Chi tiết bài làm</h2>
-        
-        <div className="space-y-6">
-          {questions.map((q, idx) => {
-            // Lượt thi này câu đó bị xoá
-            if (q.is_deleted) {
-              return (
-                <div key={q.id || idx} className="bg-slate-800/60 border border-slate-700/40 rounded-2xl p-5 shadow-lg flex items-center gap-3">
-                  <FaExclamationCircle className="text-rose-500 text-xl" />
-                  <div>
-                    <span className="text-xs text-rose-500 block font-bold">Câu hỏi {idx + 1}</span>
-                    <p className="text-slate-400 text-sm font-medium">Nội dung câu hỏi này đã bị quản trị viên xóa vĩnh viễn khỏi hệ thống.</p>
-                  </div>
-                </div>
-              );
-            }
-
-            const parsed = parseHint(q.hint_text, q);
-            const userChoiceIndex = q.user_selected; // -1 hoặc 0-3
-            const rightChoiceIndex = q.options.indexOf(q.answer);
-
-            const isCorrect = userChoiceIndex === rightChoiceIndex;
-            const isSkipped = userChoiceIndex === -1;
-
-            const hasAnyExplanation = parsed.options.some(o => o.hint && o.hint.trim());
-
-            return (
-              <div 
-                key={q.id} 
-                className={`bg-slate-800 border rounded-3xl p-5 md:p-6 shadow-xl relative transition hover:border-slate-600 ${isSkipped ? 'border-slate-700/60' : (isCorrect ? 'border-emerald-500/20' : 'border-rose-500/20')}`}
+        {/* Thanh Lọc & Mini Question Jump Map dính trên đỉnh chống Scroll Hell */}
+        {enrichedQuestions.length > 0 && (
+          <div className="sticky top-2 z-30 bg-white/95 backdrop-blur border border-slate-200 rounded-2xl p-3 shadow-sm mb-5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { key: 'all', label: `Tất cả (${counts.all})`, active: 'bg-slate-900 text-white' },
+                  { key: 'wrong', label: `Câu sai (${counts.wrong})`, active: 'bg-rose-600 text-white' },
+                  { key: 'skipped', label: `Bỏ qua (${counts.skipped})`, active: 'bg-amber-500 text-white' },
+                  { key: 'correct', label: `Câu đúng (${counts.correct})`, active: 'bg-emerald-600 text-white' },
+                ].map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setFilterMode(tab.key)}
+                    className={`px-2.5 py-1 rounded-full text-xs font-bold transition tabular-nums ${
+                      filterMode === tab.key
+                        ? tab.active
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={handleToggleAllHints}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-700"
               >
-                {/* Câu hỏi header */}
-                <div className="flex justify-between items-center gap-4 mb-4 border-b border-slate-750 pb-3">
-                  <span className="text-sm font-black text-indigo-400 uppercase">Câu hỏi {idx + 1}</span>
-                  
-                  {/* Badge đúng/sai/bỏ qua */}
-                  {isSkipped ? (
-                    <span className="px-2.5 py-1 rounded-full bg-slate-700 text-slate-400 text-xs font-bold border border-slate-600">Bỏ qua</span>
-                  ) : isCorrect ? (
-                    <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-bold flex items-center gap-1">
-                      <FaCheckCircle className="text-[10px]" /> Trả lời đúng
-                    </span>
-                  ) : (
-                    <span className="px-2.5 py-1 rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-bold flex items-center gap-1">
-                      <FaTimesCircle className="text-[10px]" /> Trả lời sai
-                    </span>
-                  )}
-                </div>
+                <FaLightbulb className="text-amber-500" />
+                {allHintsOpen ? 'Ẩn tất cả giải thích' : 'Mở tất cả giải thích'}
+              </button>
+            </div>
 
-                {/* Nội dung câu hỏi (hiển thị bôi đen highlight v3 + KaTeX + Code) */}
-                <RichContent
-                  as="div"
-                  content={parsed.question_highlight}
-                  className="font-bold text-slate-200 mb-5 leading-relaxed"
-                />
-                <QuestionImageGallery images={q.images} placement="question" dark={true} />
-                <QuestionImageGallery images={q.images} placement="hint" dark={true} />
+            <div className="flex gap-1 overflow-x-auto pb-0.5">
+              {enrichedQuestions.map((item) => {
+                const cls =
+                  item.status === 'correct'
+                    ? 'bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-200'
+                    : item.status === 'wrong'
+                    ? 'bg-rose-100 text-rose-800 border-rose-200 hover:bg-rose-200'
+                    : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200';
+                return (
+                  <button
+                    key={item.idx}
+                    type="button"
+                    onClick={() => jumpToQuestion(item.idx)}
+                    className={`h-7 min-w-7 px-1.5 rounded-md border text-[11px] font-black tabular-nums shrink-0 transition ${cls}`}
+                    title={`Nhảy tới câu ${item.idx + 1}`}
+                  >
+                    {item.idx + 1}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
-                {/* Danh sách Đáp án */}
-                <div className="space-y-3 mb-5">
-                  {parsed.options.map((opt, oIdx) => {
-                    const isUserChoice = userChoiceIndex === oIdx;
-                    const isRightChoice = rightChoiceIndex === oIdx;
+        {/* Danh sách câu hỏi chi tiết */}
+        <div className="space-y-4">
+          {visibleItems.length === 0 ? (
+            <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm font-bold text-slate-500">
+              Không có câu hỏi nào thuộc nhóm lọc này.
+            </div>
+          ) : (
+            visibleItems.map(({ q, idx, status, rightChoiceIndex, userChoiceIndex }) => {
+              if (status === 'deleted') {
+                return (
+                  <div
+                    id={`history-q-${idx}`}
+                    key={q.id || idx}
+                    className="scroll-mt-28 bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex items-center gap-3"
+                  >
+                    <FaExclamationCircle className="text-rose-500 text-lg shrink-0" />
+                    <div>
+                      <span className="text-xs text-rose-600 block font-black">Câu hỏi {idx + 1}</span>
+                      <p className="text-slate-600 text-sm">Nội dung câu hỏi này đã bị xóa khỏi ngân hàng đề.</p>
+                    </div>
+                  </div>
+                );
+              }
 
-                    let optBg = "bg-slate-900/40 border-slate-750";
-                    let optBorder = "border-slate-700/50";
-                    let checkIcon = null;
+              const parsed = parseHint(q.hint_text, q);
+              const isCorrect = status === 'correct';
+              const isSkipped = status === 'skipped';
+              const hasAnyExplanation = parsed.options.some((o) => o.hint && o.hint.trim());
+              const qKey = q.id || idx;
+              const isExpanded = Boolean(expandedHints[qKey]);
 
-                    if (isRightChoice) {
-                      // Đáp án chính xác -> Luôn bôi xanh lá
-                      optBg = "bg-emerald-500/10 text-emerald-300";
-                      optBorder = "border-emerald-500/30";
-                      checkIcon = <FaCheckCircle className="text-emerald-400 shrink-0 text-sm" />;
-                    } else if (isUserChoice && !isCorrect) {
-                      // Trả lời sai -> Bôi đỏ đáp án đã chọn của user
-                      optBg = "bg-rose-500/10 text-rose-300";
-                      optBorder = "border-rose-500/30";
-                      checkIcon = <FaTimesCircle className="text-rose-400 shrink-0 text-sm" />;
-                    }
-
-                    return (
-                      <div 
-                        key={oIdx} 
-                        className={`flex items-start gap-3 p-3.5 rounded-xl border ${optBg} ${optBorder} text-sm transition`}
-                      >
-                        <span className={`h-6 w-6 rounded-lg font-black font-mono text-xs flex items-center justify-center shrink-0 ${isRightChoice ? 'bg-emerald-500/20 text-emerald-300' : (isUserChoice ? 'bg-rose-500/20 text-rose-300' : 'bg-slate-800 text-slate-500')}`}>
-                          {String.fromCharCode(65 + oIdx)}
-                        </span>
-                        
-                        <RichContent as="div" content={opt.text} className="flex-grow font-semibold" />
-
-                        {checkIcon}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Collapsible toggle cho Hints/Giải thích chi tiết */}
-                {hasAnyExplanation && (
-                  <div className="pt-2 border-t border-slate-750">
-                    <button 
-                      onClick={() => toggleHint(q.id)}
-                      className="flex items-center gap-2 text-indigo-400 hover:text-indigo-300 text-xs font-bold transition focus:outline-none py-1.5"
-                    >
-                      <FaLightbulb />
-                      <span>{expandedHints[q.id] ? "Ẩn giải thích chi tiết" : "💡 Xem giải thích chi tiết"}</span>
-                      {expandedHints[q.id] ? <FaChevronUp /> : <FaChevronDown />}
-                    </button>
-
-                    {expandedHints[q.id] && (
-                      <div className="mt-3 bg-slate-900/60 border border-slate-750/70 p-4 rounded-2xl text-sm leading-relaxed space-y-3 animate-fadeIn">
-                        {parsed.options.map((opt, oIdx) => {
-                          if (!opt.hint) return null;
-                          return (
-                            <div key={oIdx} className="border-l-2 border-indigo-500/50 pl-3">
-                              <span className="text-xs text-indigo-400 font-bold font-mono">Giải thích đáp án {String.fromCharCode(65 + oIdx)}:</span>
-                              <RichContent as="div" content={opt.hint} className="text-slate-300 mt-1 text-sm font-medium whitespace-pre-line" />
-                            </div>
-                          );
-                        })}
-                      </div>
+              return (
+                <article
+                  id={`history-q-${idx}`}
+                  key={qKey}
+                  className={`scroll-mt-28 bg-white border rounded-2xl p-4 sm:p-5 shadow-sm transition ${
+                    isSkipped
+                      ? 'border-amber-200'
+                      : isCorrect
+                      ? 'border-emerald-200'
+                      : 'border-rose-200'
+                  }`}
+                >
+                  <div className="flex justify-between items-center gap-3 mb-3 border-b border-slate-100 pb-2.5">
+                    <span className="text-sm font-black text-blue-700 uppercase">Câu hỏi {idx + 1}</span>
+                    {isSkipped ? (
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
+                        Bỏ qua
+                      </span>
+                    ) : isCorrect ? (
+                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold inline-flex items-center gap-1">
+                        <FaCheckCircle className="text-[11px]" /> Trả lời đúng
+                      </span>
+                    ) : (
+                      <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-bold inline-flex items-center gap-1">
+                        <FaTimesCircle className="text-[11px]" /> Trả lời sai
+                      </span>
                     )}
                   </div>
-                )}
 
-              </div>
-            );
-          })}
+                  <RichContent
+                    as="div"
+                    content={parsed.question_highlight}
+                    className="font-bold text-slate-900 mb-4 leading-relaxed text-[15px] sm:text-base"
+                  />
+                  <QuestionImageGallery images={q.images} placement="question" dark={false} />
+                  <QuestionImageGallery images={q.images} placement="hint" dark={false} />
+
+                  <div className="space-y-2 mb-3">
+                    {parsed.options.map((opt, oIdx) => {
+                      const isUserChoice = userChoiceIndex === oIdx;
+                      const isRightChoice = rightChoiceIndex === oIdx;
+
+                      let optCls = 'bg-slate-50 border-slate-200 text-slate-700';
+                      let badgeCls = 'bg-white border border-slate-300 text-slate-600';
+                      let checkIcon = null;
+
+                      if (isRightChoice) {
+                        optCls = 'bg-emerald-50 border-emerald-400 text-emerald-950';
+                        badgeCls = 'bg-emerald-600 text-white';
+                        checkIcon = <FaCheckCircle className="text-emerald-600 shrink-0 text-sm" />;
+                      } else if (isUserChoice && !isCorrect) {
+                        optCls = 'bg-rose-50 border-rose-400 text-rose-950';
+                        badgeCls = 'bg-rose-600 text-white';
+                        checkIcon = <FaTimesCircle className="text-rose-600 shrink-0 text-sm" />;
+                      }
+
+                      return (
+                        <div
+                          key={oIdx}
+                          className={`flex items-start gap-2.5 p-3 rounded-xl border text-sm ${optCls}`}
+                        >
+                          <span className={`h-6 w-6 rounded-md font-black font-mono text-xs flex items-center justify-center shrink-0 ${badgeCls}`}>
+                            {String.fromCharCode(65 + oIdx)}
+                          </span>
+                          <RichContent as="div" content={opt.text} className="flex-1 font-semibold" />
+                          {checkIcon}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {hasAnyExplanation && (
+                    <div className="pt-2 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => toggleHint(qKey)}
+                        className="inline-flex items-center gap-1.5 text-blue-700 hover:text-blue-800 text-xs font-bold py-1 transition"
+                      >
+                        <FaLightbulb className="text-amber-500" />
+                        <span>{isExpanded ? 'Ẩn giải thích chi tiết' : 'Xem giải thích chi tiết'}</span>
+                        {isExpanded ? <FaChevronUp className="text-[10px]" /> : <FaChevronDown className="text-[10px]" />}
+                      </button>
+
+                      {isExpanded && (
+                        <div className="mt-2 bg-slate-50 border border-slate-200 p-3.5 rounded-xl text-sm leading-relaxed space-y-2.5">
+                          {parsed.options.map((opt, oIdx) => {
+                            if (!opt.hint) return null;
+                            return (
+                              <div key={oIdx} className="border-l-2 border-blue-500 pl-3">
+                                <span className="text-xs text-blue-700 font-bold font-mono">
+                                  Phương án {String.fromCharCode(65 + oIdx)}:
+                                </span>
+                                <RichContent
+                                  as="div"
+                                  content={opt.hint}
+                                  className="text-slate-700 mt-0.5 text-xs sm:text-sm whitespace-pre-line"
+                                />
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </article>
+              );
+            })
+          )}
         </div>
-
       </div>
     </div>
   );

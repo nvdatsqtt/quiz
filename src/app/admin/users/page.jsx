@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import AdminNavTabs from '@/components/AdminNavTabs';
 import {
   FaArrowLeft,
   FaCheck,
@@ -332,6 +333,7 @@ export default function AdminUsersManagement() {
 
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-6 py-6 space-y-6">
+      <AdminNavTabs theme="light" />
       {/* Đầu trang & Điều hướng */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
         <div>

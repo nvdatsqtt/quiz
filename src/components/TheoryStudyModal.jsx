@@ -12,16 +12,20 @@ import {
   FaArrowLeft,
   FaArrowRight,
   FaBars,
+  FaBookmark,
   FaBookOpen,
   FaCalculator,
   FaCheckCircle,
+  FaCompress,
   FaExclamationTriangle,
+  FaExpandAlt,
   FaLightbulb,
   FaLink,
   FaPen,
   FaPlay,
   FaProjectDiagram,
   FaRedo,
+  FaRegBookmark,
   FaRobot,
   FaSearch,
   FaTimes,
@@ -36,6 +40,12 @@ import FeynmanCheckBox from "@/components/FeynmanCheckBox";
 import { makeTopicReadKey } from "@/lib/learningPath";
 
 const OPTION_LETTERS = ["A", "B", "C", "D"];
+// Danh sách chuyên đề có tích hợp Mini-Lab tương tác để hiển thị đúng nút nhảy mục
+const MINI_LAB_TOPICS = new Set([
+  "Hiệu năng, độ trễ và thông lượng",
+  "CIDR, chia mạng con & VLSM",
+  "Địa chỉ IPv4 & phân lớp",
+]);
 
 export default function TheoryStudyModal({
   isOpen,
@@ -47,6 +57,7 @@ export default function TheoryStudyModal({
   readTopicsMap = {},
   onToggleReadTopic,
   onPracticeTopic,
+  onStartPracticeTopic,
   inQuizQuickLookup = false,
   subject = "",
   username = "",
@@ -62,6 +73,11 @@ export default function TheoryStudyModal({
   const [showChapterMasterSheet, setShowChapterMasterSheet] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
+  // Điều khiển chế độ Drawer gọn bên phải khi tra cứu nhanh trong Quiz và cột ghim công thức
+  const [forceFullModal, setForceFullModal] = useState(false);
+  const [pinnedFormulaOpen, setPinnedFormulaOpen] = useState(false);
+  const [readScrollPct, setReadScrollPct] = useState(0);
+  const [activeSectionId, setActiveSectionId] = useState("theory-sec-principles");
   // State chỉnh sửa lâu dài dành cho Admin
   const [isEditingTheory, setIsEditingTheory] = useState(false);
   const [editDraft, setEditDraft] = useState({
@@ -86,11 +102,19 @@ export default function TheoryStudyModal({
     }
   }, [initialCheckSelections]);
 
-  // Tự động đóng sidebar trên màn hình nhỏ (< 768px) để dành 100% chiều rộng cho vùng đọc
+  // Tự động cấu hình bố cục khi mở Modal: Quick-Lookup thu gọn sidebar, màn hình lớn bật sẵn cột ghim công thức
   useEffect(() => {
     if (!isOpen || typeof window === "undefined") return;
-    setSidebarOpen(window.innerWidth >= 1024);
-  }, [isOpen]);
+    setForceFullModal(false);
+    setAiPanelOpen(false);
+    if (inQuizQuickLookup) {
+      setSidebarOpen(false);
+      setPinnedFormulaOpen(false);
+    } else {
+      setSidebarOpen(window.innerWidth >= 1024);
+      setPinnedFormulaOpen(window.innerWidth >= 1280);
+    }
+  }, [isOpen, inQuizQuickLookup]);
 
   // Đồng bộ chặng & chuyên đề đang chọn mỗi khi mở Modal theo ngữ cảnh hiện tại
   useEffect(() => {
@@ -113,15 +137,54 @@ export default function TheoryStudyModal({
     setActiveTopicName(defaultStage.topics[0]?.topic || "");
   }, [isOpen, curriculum, initialChapter, initialTopic]);
 
-  // Cuộn vùng đọc lên đầu mỗi khi chuyển chuyên đề hoặc mở bảng công thức chương
+  // Cuộn vùng đọc lên đầu và reset tiến độ đọc mỗi khi chuyển chuyên đề hoặc mở bảng công thức chương
   useEffect(() => {
     setIsEditingTheory(false);
     setSaveNotice("");
     setSaveError("");
+    setReadScrollPct(0);
+    setActiveSectionId("theory-sec-principles");
     if (mainScrollRef.current) {
       mainScrollRef.current.scrollTo({ top: 0, behavior: "smooth" });
     }
   }, [activeStageNum, activeTopicName, showChapterMasterSheet]);
+
+  const handleMainScroll = () => {
+    const el = mainScrollRef.current;
+    if (!el) return;
+    const maxScroll = Math.max(1, el.scrollHeight - el.clientHeight);
+    const pct = Math.min(100, Math.max(0, Math.round((el.scrollTop / maxScroll) * 100)));
+    setReadScrollPct(el.scrollHeight <= el.clientHeight + 8 ? 100 : pct);
+
+    const anchorIds = [
+      "theory-sec-principles",
+      "theory-sec-diagram",
+      "theory-sec-formulas",
+      "theory-sec-lab",
+      "theory-sec-traps",
+      "theory-sec-check",
+    ];
+    const topEdge = el.getBoundingClientRect().top + 96;
+    let current = "theory-sec-principles";
+    for (const id of anchorIds) {
+      const node = el.querySelector(`#${id}`);
+      if (!node) continue;
+      if (node.getBoundingClientRect().top <= topEdge) {
+        current = id;
+      }
+    }
+    setActiveSectionId(current);
+  };
+
+  const scrollToSection = (sectionId) => {
+    const el = mainScrollRef.current;
+    if (!el) return;
+    const target = el.querySelector(`#${sectionId}`);
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+      setActiveSectionId(sectionId);
+    }
+  };
 
   const activeStage = useMemo(() => {
     return curriculum.find((c) => c.stage === activeStageNum) || curriculum[0] || null;
@@ -177,7 +240,56 @@ export default function TheoryStudyModal({
       ? flatSequence[currentFlatIndex + 1]
       : null;
 
+  // Phím tắt điều hướng trong Lý thuyết: Alt+←/→ chuyển bài, Esc đóng modal (khi không mở Lightbox hay đang gõ chữ)
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e) => {
+      const activeEl = document.activeElement;
+      const isTyping =
+        activeEl &&
+        (activeEl.tagName === "INPUT" ||
+          activeEl.tagName === "TEXTAREA" ||
+          activeEl.tagName === "SELECT" ||
+          activeEl.isContentEditable);
+
+      if (e.key === "Escape") {
+        if (document.querySelector('[data-image-lightbox="true"]')) return;
+        e.stopPropagation();
+        onClose();
+        return;
+      }
+      if (isTyping || !e.altKey) return;
+      if (e.key === "ArrowLeft" && prevStep) {
+        e.preventDefault();
+        setActiveStageNum(prevStep.stage);
+        setActiveTopicName(prevStep.topic);
+        setShowChapterMasterSheet(false);
+      } else if (e.key === "ArrowRight" && nextStep) {
+        e.preventDefault();
+        setActiveStageNum(nextStep.stage);
+        setActiveTopicName(nextStep.topic);
+        setShowChapterMasterSheet(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose, prevStep, nextStep]);
+
   if (!isOpen || !activeStage) return null;
+
+  const isDrawerMode = Boolean(inQuizQuickLookup && !forceFullModal);
+  const showPinnedFormulaCol =
+    !isDrawerMode &&
+    pinnedFormulaOpen &&
+    !aiPanelOpen &&
+    !showChapterMasterSheet &&
+    !isEditingTheory &&
+    Boolean(activeTopicData);
+  const hasDiagramOrImages = Boolean(
+    activeTopicData?.diagramKey ||
+      (Array.isArray(activeTopicData?.images) && activeTopicData.images.length > 0)
+  );
+  const hasMiniLab = Boolean(activeTopicData && MINI_LAB_TOPICS.has(activeTopicData.topic));
 
   const activeStageProgress = stageProgressMap.get(activeStage.stage);
   const currentReadKey = activeTopicData
@@ -302,15 +414,33 @@ export default function TheoryStudyModal({
     }
   };
 
+  const handleStartTopicNow = () => {
+    if (!activeTopicData) return;
+    if (onStartPracticeTopic) {
+      onStartPracticeTopic(activeStage.chapter, activeTopicData.topic);
+    } else if (onPracticeTopic) {
+      onPracticeTopic(activeStage.chapter, activeTopicData.topic);
+    }
+    onClose();
+  };
+
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-[2px] flex items-center justify-center p-0 sm:p-2"
+      className={`fixed inset-0 z-50 ${
+        isDrawerMode
+          ? "bg-slate-900/35 backdrop-blur-[1px] flex justify-end"
+          : "bg-slate-950/75 backdrop-blur-[2px] flex items-center justify-center p-0 sm:p-2"
+      }`}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
-        className="bg-white w-screen h-[100dvh] sm:w-[98vw] sm:h-[96vh] max-w-[1600px] sm:rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
+        className={
+          isDrawerMode
+            ? "bg-white w-full max-w-2xl xl:max-w-3xl h-[100dvh] shadow-2xl border-l border-slate-200 flex flex-col overflow-hidden"
+            : "bg-white w-screen h-[100dvh] sm:w-[98vw] sm:h-[96vh] max-w-[1600px] sm:rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
+        }
         onClick={(e) => e.stopPropagation()}
       >
         {/* THANH ĐIỀU HƯỚNG DUY NHẤT SIÊU GỌN (46px) — Giải phóng tối đa chiều cao vùng đọc */}
@@ -437,8 +567,11 @@ export default function TheoryStudyModal({
               onClick={() => {
                 setAiPanelOpen((prev) => {
                   const next = !prev;
-                  if (next && typeof window !== "undefined" && window.innerWidth < 1280) {
-                    setSidebarOpen(false);
+                  if (next) {
+                    setPinnedFormulaOpen(false);
+                    if (typeof window !== "undefined" && window.innerWidth < 1280) {
+                      setSidebarOpen(false);
+                    }
                   }
                   return next;
                 });
@@ -452,6 +585,32 @@ export default function TheoryStudyModal({
             >
               <FaRobot className={`text-[11px] ${aiPanelOpen ? "text-yellow-300" : ""}`} />
               <span className="hidden sm:inline">Hỏi AI</span>
+            </button>
+          )}
+
+          {/* Nút chuyển đổi giữa Quick-Lookup Drawer và Toàn màn hình khi mở từ trong Quiz */}
+          {inQuizQuickLookup && (
+            <button
+              type="button"
+              onClick={() => {
+                setForceFullModal((prev) => {
+                  const next = !prev;
+                  if (next && typeof window !== "undefined") {
+                    setSidebarOpen(window.innerWidth >= 1024);
+                    setPinnedFormulaOpen(window.innerWidth >= 1280);
+                  } else {
+                    setSidebarOpen(false);
+                    setPinnedFormulaOpen(false);
+                  }
+                  return next;
+                });
+              }}
+              className="h-8 px-2.5 rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700 text-xs font-bold flex items-center gap-1.5 transition shrink-0"
+              title={forceFullModal ? "Thu gọn thành ngăn kéo bên phải" : "Mở rộng toàn màn hình"}
+              aria-label={forceFullModal ? "Thu gọn thành ngăn kéo bên phải" : "Mở rộng toàn màn hình"}
+            >
+              {forceFullModal ? <FaCompress className="text-[11px]" /> : <FaExpandAlt className="text-[11px]" />}
+              <span className="hidden md:inline">{forceFullModal ? "Thu gọn" : "Mở rộng"}</span>
             </button>
           )}
 
@@ -544,12 +703,84 @@ export default function TheoryStudyModal({
             </aside>
           )}
 
-          {/* VÙNG ĐỌC CHÍNH — Mở rộng tối đa, tối ưu mật độ đọc và khả năng tra cứu */}
+          {/* VÙNG ĐỌC CHÍNH — Hỗ trợ Sticky Section Bar, chuẩn độ dài dòng 72ch và Quick-Lookup Drawer */}
           <main
             ref={mainScrollRef}
-            className="flex-1 overflow-y-auto px-4 py-3.5 sm:px-7 sm:py-5 text-left bg-white"
+            onScroll={handleMainScroll}
+            className="flex-1 min-w-0 overflow-y-auto px-4 pb-6 pt-0 sm:px-7 text-left bg-white"
           >
-            <div className="max-w-4xl mx-auto space-y-4">
+            {/* Thanh neo mục lục dính trên đỉnh + thanh mảnh báo tiến độ đọc */}
+            {!showChapterMasterSheet && activeTopicData && !isEditingTheory && !isDrawerMode && (
+              <div className="sticky top-0 z-20 -mx-4 sm:-mx-7 px-4 sm:px-7 pt-2 pb-2 mb-4 bg-white/95 backdrop-blur border-b border-slate-200">
+                <div className="flex items-center justify-between gap-2 overflow-x-auto">
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {[
+                      { id: "theory-sec-principles", label: "Nguyên lý" },
+                      ...(hasDiagramOrImages ? [{ id: "theory-sec-diagram", label: "Sơ đồ" }] : []),
+                      { id: "theory-sec-formulas", label: "Công thức 15s" },
+                      ...(hasMiniLab ? [{ id: "theory-sec-lab", label: "Mini-Lab" }] : []),
+                      { id: "theory-sec-traps", label: "Bẫy thi" },
+                      ...(quickChecks.length > 0
+                        ? [
+                            {
+                              id: "theory-sec-check",
+                              label: `Kiểm tra nhanh (${correctCheckCount}/${quickChecks.length})`,
+                            },
+                          ]
+                        : []),
+                    ].map((item) => {
+                      const isActive = activeSectionId === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => scrollToSection(item.id)}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition whitespace-nowrap ${
+                            isActive
+                              ? "bg-blue-600 text-white shadow-sm"
+                              : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
+                          }`}
+                        >
+                          {item.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="hidden sm:inline text-[11px] font-bold text-slate-400 tabular-nums">
+                      {readScrollPct}%
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPinnedFormulaOpen((prev) => {
+                          const next = !prev;
+                          if (next) setAiPanelOpen(false);
+                          return next;
+                        });
+                      }}
+                      className={`hidden lg:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border transition whitespace-nowrap ${
+                        showPinnedFormulaCol
+                          ? "bg-amber-100 border-amber-300 text-amber-900"
+                          : "bg-white border-slate-300 text-slate-600 hover:border-amber-300 hover:text-amber-800"
+                      }`}
+                      title="Ghim Bảng công thức & Bẫy thi cố định bên phải để vừa làm Mini-Lab/Quick Check vừa đối chiếu"
+                    >
+                      {showPinnedFormulaCol ? <FaBookmark className="text-[10px]" /> : <FaRegBookmark className="text-[10px]" />}
+                      <span>Ghim Công thức</span>
+                    </button>
+                  </div>
+                </div>
+                <div className="mt-1.5 h-0.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-blue-600 transition-all duration-150"
+                    style={{ width: `${readScrollPct}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className={`mx-auto space-y-5 ${isDrawerMode ? "pt-3.5 max-w-full" : showChapterMasterSheet || isEditingTheory ? "pt-4 max-w-4xl" : "max-w-[78ch]"}`}>
               {showChapterMasterSheet ? (
                 <div className="space-y-4">
                   <div className="pb-3 border-b border-slate-200">
@@ -737,26 +968,91 @@ export default function TheoryStudyModal({
                     </section>
                   )}
 
+                  {/* Chế độ Quick-Lookup Drawer trong lúc làm Quiz: ưu tiên Công thức 15s & Bẫy thi lên đầu (0px cuộn) */}
+                  {isDrawerMode && !isEditingTheory ? (
+                    <div className="space-y-4">
+                      <section className="p-3.5 sm:p-4 rounded-xl bg-amber-50/65 border border-amber-200 space-y-2">
+                        <h5 className="text-xs sm:text-sm font-black uppercase text-amber-950 tracking-wide flex items-center gap-2">
+                          <FaCalculator className="text-amber-600" /> Bảng Công thức &amp; Quy tắc Giải nhanh 15 giây
+                        </h5>
+                        <RichContent
+                          as="div"
+                          content={activeTopicData.quickFormulas}
+                          className="text-sm text-slate-800 leading-relaxed"
+                        />
+                      </section>
+
+                      <section className="p-3.5 sm:p-4 rounded-xl bg-rose-50/55 border border-rose-200 space-y-1.5">
+                        <h5 className="text-xs sm:text-sm font-black uppercase text-rose-900 tracking-wide flex items-center gap-2">
+                          <FaExclamationTriangle className="text-rose-600" /> Bẫy Trắc nghiệm Thường gặp
+                        </h5>
+                        <ul className="space-y-1.5 text-sm text-rose-950 leading-relaxed list-disc pl-5">
+                          {(activeTopicData.examTraps || []).map((trap, idx) => (
+                            <li key={idx}>
+                              <RichContent content={trap} />
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+
+                      {hasMiniLab && <TheoryMiniLab topic={activeTopicData.topic} />}
+
+                      {hasDiagramOrImages && (
+                        <section className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-2.5">
+                          <h5 className="text-xs font-black uppercase text-slate-700 tracking-wide flex items-center gap-2">
+                            <FaProjectDiagram className="text-blue-600" /> Sơ đồ &amp; Hình minh họa
+                          </h5>
+                          {activeTopicData.diagramKey && (
+                            <TheoryDiagram diagramKey={activeTopicData.diagramKey} />
+                          )}
+                          {Array.isArray(activeTopicData.images) && activeTopicData.images.length > 0 && (
+                            <QuestionImageGallery images={activeTopicData.images} placement="question" />
+                          )}
+                        </section>
+                      )}
+
+                      <details className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
+                        <summary className="cursor-pointer text-xs sm:text-sm font-black text-slate-700 select-none">
+                          Xem thêm: Mở đầu &amp; Nguyên lý cốt lõi chi tiết
+                        </summary>
+                        <div className="mt-3 space-y-3 text-sm leading-7 text-slate-800">
+                          {activeTopicData.contextIntro && (
+                            <div className="border-l-4 border-blue-600 pl-3 py-1 bg-white rounded-r-lg">
+                              <RichContent as="div" content={activeTopicData.contextIntro} />
+                            </div>
+                          )}
+                          <ul className="space-y-2 list-disc pl-5">
+                            {(activeTopicData.corePrinciples || []).map((item, idx) => (
+                              <li key={idx}>
+                                <RichContent content={item} />
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      </details>
+                    </div>
+                  ) : (
+                    <>
                   {/* Khối 0: Mở đầu & Đặt vấn đề giúp nhận định bối cảnh bài học */}
                   {activeTopicData.contextIntro && (
-                    <section className="p-3.5 sm:p-4 rounded-xl bg-sky-50/70 border border-sky-200 space-y-1.5">
-                      <h5 className="text-xs sm:text-sm font-black uppercase text-sky-900 tracking-wide flex items-center gap-2">
-                        <FaLightbulb className="text-sky-600" /> Mở đầu &amp; Đặt vấn đề (Bối cảnh bài học)
+                    <section className="border-l-4 border-blue-600 bg-slate-50/75 pl-4 pr-4 py-3 rounded-r-xl space-y-1">
+                      <h5 className="text-xs font-black uppercase text-blue-800 tracking-wide flex items-center gap-1.5">
+                        <FaLightbulb className="text-blue-600" /> Mở đầu &amp; Đặt vấn đề
                       </h5>
                       <RichContent
                         as="div"
                         content={activeTopicData.contextIntro}
-                        className="text-sm sm:text-[15px] text-slate-800 leading-relaxed"
+                        className="text-[15px] sm:text-base text-slate-800 leading-7 max-w-[72ch]"
                       />
                     </section>
                   )}
 
-                  {/* Khối 1: Nguyên lý cốt lõi */}
-                  <section className="p-3.5 sm:p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                    <h5 className="text-xs sm:text-sm font-black uppercase text-blue-800 tracking-wide flex items-center gap-2">
+                  {/* Khối 1: Nguyên lý cốt lõi (nền trắng sạch tối ưu đọc dài) */}
+                  <section id="theory-sec-principles" className="scroll-mt-20 space-y-2.5 pt-1">
+                    <h5 className="text-xs sm:text-sm font-black uppercase text-slate-900 tracking-wide flex items-center gap-2 border-b border-slate-100 pb-2">
                       <FaBookOpen className="text-blue-600" /> Nguyên lý Cốt lõi (Cầu nối Bài giảng → Chi tiết thi)
                     </h5>
-                    <ul className="space-y-2 text-sm sm:text-[15px] text-slate-800 leading-relaxed list-disc pl-5">
+                    <ul className="space-y-2.5 text-[15px] sm:text-base text-slate-800 leading-7 list-disc pl-5 max-w-[72ch]">
                       {(activeTopicData.corePrinciples || []).map((item, idx) => (
                         <li key={idx}>
                           <RichContent content={item} />
@@ -766,14 +1062,13 @@ export default function TheoryStudyModal({
                   </section>
 
                   {/* Khối 1.5: Sơ đồ & Minh họa Trực quan (Vector SVG + Hình thực tế có phóng to Lightbox) */}
-                  {(activeTopicData.diagramKey ||
-                    (Array.isArray(activeTopicData.images) && activeTopicData.images.length > 0)) && (
-                    <section className="p-3.5 sm:p-4 rounded-xl bg-indigo-50/40 border border-indigo-200 space-y-3">
+                  {hasDiagramOrImages && (
+                    <section id="theory-sec-diagram" className="scroll-mt-20 p-3.5 sm:p-4 rounded-xl bg-white border border-slate-200 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h5 className="text-xs sm:text-sm font-black uppercase text-indigo-900 tracking-wide flex items-center gap-2">
-                          <FaProjectDiagram className="text-indigo-600" /> Sơ đồ &amp; Hình minh họa Trực quan
+                        <h5 className="text-xs sm:text-sm font-black uppercase text-slate-800 tracking-wide flex items-center gap-2">
+                          <FaProjectDiagram className="text-blue-600" /> Sơ đồ &amp; Hình minh họa Trực quan
                         </h5>
-                        <span className="text-[11px] font-semibold text-indigo-700">
+                        <span className="text-[11px] font-semibold text-slate-500">
                           Bấm vào sơ đồ hoặc hình để phóng to
                         </span>
                       </div>
@@ -787,7 +1082,7 @@ export default function TheoryStudyModal({
                   )}
 
                   {/* Khối 2: Bảng công thức & Quy tắc giải nhanh */}
-                  <section className="p-3.5 sm:p-4 rounded-xl bg-amber-50/55 border border-amber-200 space-y-2">
+                  <section id="theory-sec-formulas" className="scroll-mt-20 p-3.5 sm:p-4 rounded-xl bg-amber-50/55 border border-amber-200 space-y-2">
                     <h5 className="text-xs sm:text-sm font-black uppercase text-amber-950 tracking-wide flex items-center gap-2">
                       <FaCalculator className="text-amber-600" /> Bảng Công thức &amp; Quy tắc Giải nhanh 15 giây
                     </h5>
@@ -799,14 +1094,18 @@ export default function TheoryStudyModal({
                   </section>
 
                   {/* Khối 2.5: Interactive Mini-Lab trực quan (tự ẩn với các chuyên đề không áp dụng) */}
-                  <TheoryMiniLab topic={activeTopicData.topic} />
+                  {hasMiniLab && (
+                    <div id="theory-sec-lab" className="scroll-mt-20">
+                      <TheoryMiniLab topic={activeTopicData.topic} />
+                    </div>
+                  )}
 
                   {/* Khối 3: Bẫy trắc nghiệm thường gặp */}
-                  <section className="p-3.5 sm:p-4 rounded-xl bg-rose-50/60 border border-rose-200 space-y-1.5">
+                  <section id="theory-sec-traps" className="scroll-mt-20 p-3.5 sm:p-4 rounded-xl bg-rose-50/50 border border-rose-200 space-y-1.5">
                     <h5 className="text-xs sm:text-sm font-black uppercase text-rose-900 tracking-wide flex items-center gap-2">
                       <FaExclamationTriangle className="text-rose-600" /> Bẫy Trắc nghiệm Thường gặp
                     </h5>
-                    <ul className="space-y-1.5 text-sm text-rose-950 leading-relaxed list-disc pl-5">
+                    <ul className="space-y-1.5 text-sm sm:text-[15px] text-rose-950 leading-relaxed list-disc pl-5 max-w-[72ch]">
                       {(activeTopicData.examTraps || []).map((trap, idx) => (
                         <li key={idx}>
                           <RichContent content={trap} />
@@ -830,7 +1129,7 @@ export default function TheoryStudyModal({
 
                   {/* Khối 4: Kiểm tra nhanh xác nhận nắm vững (thay thế nút bấm thụ động) */}
                   {quickChecks.length > 0 && (
-                    <section className="p-3.5 sm:p-4 rounded-xl bg-blue-50/50 border border-blue-200 space-y-3.5">
+                    <section id="theory-sec-check" className="scroll-mt-20 p-3.5 sm:p-4 rounded-xl bg-blue-50/50 border border-blue-200 space-y-3.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <h5 className="text-xs sm:text-sm font-black uppercase text-blue-900 tracking-wide flex items-center gap-2">
@@ -946,18 +1245,29 @@ export default function TheoryStudyModal({
                       </div>
 
                       {allChecksPassed && (
-                        <div className="px-3.5 py-2.5 rounded-lg bg-emerald-600 text-white text-xs sm:text-sm font-bold flex items-center gap-2">
-                          <FaCheckCircle className="shrink-0" />
-                          <span>
-                            Đã vượt qua kiểm tra nhanh ({quickChecks.length}/{quickChecks.length}) — chuyên đề này đã được tự động ghi nhận nắm vững!
+                        <div className="px-3.5 py-2.5 rounded-lg bg-emerald-600 text-white text-xs sm:text-sm font-bold flex flex-wrap items-center justify-between gap-2">
+                          <span className="flex items-center gap-2">
+                            <FaCheckCircle className="shrink-0" />
+                            <span>
+                              Đã vượt qua kiểm tra nhanh ({quickChecks.length}/{quickChecks.length}) — đã tự động ghi nhận nắm vững!
+                            </span>
                           </span>
+                          {!inQuizQuickLookup && (onStartPracticeTopic || onPracticeTopic) && (
+                            <button
+                              type="button"
+                              onClick={handleStartTopicNow}
+                              className="px-3 py-1.5 rounded-lg bg-white text-emerald-800 hover:bg-emerald-50 text-xs font-black inline-flex items-center gap-1.5 transition shrink-0"
+                            >
+                              <FaPlay className="text-[10px]" /> Luyện ngay chuyên đề này
+                            </button>
+                          )}
                         </div>
                       )}
                     </section>
                   )}
 
                   {/* Thanh điều hướng hành động cuối chuyên đề */}
-                  <div className="pt-1 pb-2 flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="pt-2 pb-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
                     <div className="flex items-center gap-2">
                       {prevStep && (
                         <button
@@ -979,23 +1289,101 @@ export default function TheoryStudyModal({
                       )}
                     </div>
 
-                    {!inQuizQuickLookup && onPracticeTopic && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onPracticeTopic(activeStage.chapter, activeTopicData.topic);
-                          onClose();
-                        }}
-                        className="min-h-10 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs sm:text-sm shadow-sm flex items-center gap-2 transition"
-                      >
-                        <FaPlay className="text-xs" /> Bước 2: Luyện trắc nghiệm chuyên đề này (Dễ → Khó)
-                      </button>
+                    {!inQuizQuickLookup && (onStartPracticeTopic || onPracticeTopic) && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {onPracticeTopic && onStartPracticeTopic && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onPracticeTopic(activeStage.chapter, activeTopicData.topic);
+                              onClose();
+                            }}
+                            className="min-h-10 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs sm:text-sm transition"
+                          >
+                            Chọn vào bộ lọc
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={handleStartTopicNow}
+                          className="min-h-10 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs sm:text-sm shadow-sm flex items-center gap-2 transition"
+                        >
+                          <FaPlay className="text-xs" /> Bước 2: Luyện ngay chuyên đề này
+                        </button>
+                      </div>
                     )}
                   </div>
+                    </>
+                  )}
                 </>
               ) : null}
             </div>
           </main>
+
+          {/* Cột Ghim Công thức & Bẫy thi bên phải (chống Yo-Yo Scrolling khi làm Lab/Feynman/Quick Check) */}
+          {showPinnedFormulaCol && (
+            <aside className="hidden lg:flex lg:w-[340px] xl:w-[390px] shrink-0 flex-col border-l border-slate-200 bg-amber-50/20 overflow-y-auto p-4 space-y-4 text-left">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-amber-200/80">
+                <span className="text-xs font-black uppercase text-amber-950 flex items-center gap-1.5">
+                  <FaBookmark className="text-amber-600 text-[11px]" /> Ghim tra cứu nhanh
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPinnedFormulaOpen(false)}
+                  aria-label="Đóng cột ghim công thức"
+                  className="w-7 h-7 rounded-lg hover:bg-amber-100 text-slate-500 hover:text-slate-800 flex items-center justify-center transition"
+                >
+                  <FaTimes size={12} />
+                </button>
+              </div>
+
+              <div className="rounded-xl border border-amber-200 bg-white p-3 space-y-1.5 shadow-sm">
+                <h6 className="text-[11px] font-black uppercase text-amber-900 flex items-center gap-1.5">
+                  <FaCalculator className="text-amber-600" /> Công thức 15 giây
+                </h6>
+                <RichContent
+                  as="div"
+                  content={activeTopicData.quickFormulas}
+                  className="text-xs text-slate-800 leading-relaxed overflow-x-auto"
+                />
+              </div>
+
+              {Array.isArray(activeTopicData.examTraps) && activeTopicData.examTraps.length > 0 && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-3 space-y-1.5">
+                  <h6 className="text-[11px] font-black uppercase text-rose-900 flex items-center gap-1.5">
+                    <FaExclamationTriangle className="text-rose-600" /> Bẫy thi cần tránh
+                  </h6>
+                  <ul className="list-disc pl-4 space-y-1 text-xs text-rose-950 leading-relaxed">
+                    {activeTopicData.examTraps.map((trap, idx) => (
+                      <li key={idx}>
+                        <RichContent content={trap} />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowChapterMasterSheet(true)}
+                  className="flex-1 min-h-9 px-2.5 py-1.5 rounded-lg bg-white hover:bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-black transition"
+                >
+                  Công thức cả chương
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPinnedFormulaOpen(false);
+                    setAiPanelOpen(true);
+                  }}
+                  className="flex-1 min-h-9 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-black transition"
+                >
+                  Hỏi AI bài này
+                </button>
+              </div>
+            </aside>
+          )}
 
           {/* Cột Hỏi AI bên phải (không che nội dung bài học) */}
           {aiPanelOpen && activeTopicData && (

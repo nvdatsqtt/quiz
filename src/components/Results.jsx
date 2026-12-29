@@ -12,28 +12,29 @@
  * Dành riêng cho mục đích ôn luyện nội bộ.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { 
   FaTrophy, 
   FaCheckCircle, 
   FaTimesCircle, 
   FaQuestionCircle, 
-  FaPercentage, 
   FaClock, 
   FaStopwatch, 
   FaRedo, 
-  FaHistory, 
-  FaCalendarAlt, 
   FaUser, 
   FaBookOpen,
-  FaAward,
-  FaChartBar
+  FaChartBar,
+  FaChevronDown,
+  FaChevronUp,
+  FaPlay
 } from "react-icons/fa";
 import Confetti from 'react-confetti';
 import { useWindowSize } from 'react-use';
 
 import HistorySection from "@/components/HistorySection";
 import AssessmentExportModal from "@/components/AssessmentExportModal";
+import RichContent from "@/components/RichContent";
+import { parseHint } from "@/lib/hintUtils";
 import { useAuth } from "@/context/AuthContext";
 import Image from "next/image";
 
@@ -49,15 +50,39 @@ const Results = ({
   username,
   subject,
   chapterBreakdown = [],
+  questions = [],
+  quizProgress = {},
   onPracticeChapter,
   onOpenChapterTheory,
+  onRetryWrongQuestions,
   onRestart,
 }) => {
   // Trạng thái pháo hoa chúc mừng
   const [showConfetti, setShowConfetti] = useState(true);
   const [showAssessmentModal, setShowAssessmentModal] = useState(false);
+  const [showMissedReview, setShowMissedReview] = useState(false);
   const { width, height } = useWindowSize();
   const { user } = useAuth();
+
+  // Danh sách các câu trả lời sai hoặc bỏ qua trong lượt vừa kết thúc để sửa sai tức thì
+  const missedItems = useMemo(() => {
+    if (!Array.isArray(questions) || questions.length === 0) return [];
+    const list = [];
+    questions.forEach((q, idx) => {
+      const p = quizProgress?.[idx];
+      const isAnswered = Boolean(p && p.isAnswered && p.selectedOption);
+      const isCorrect = isAnswered && p.selectedOption === q.answer;
+      if (!isCorrect) {
+        list.push({
+          idx,
+          question: q,
+          selectedOption: isAnswered ? p.selectedOption : null,
+          isSkipped: !isAnswered,
+        });
+      }
+    });
+    return list;
+  }, [questions, quizProgress]);
   
   // Tắt hiệu ứng pháo hoa sau 7 giây để tiết kiệm tài nguyên hệ thống
   useEffect(() => {
@@ -84,136 +109,178 @@ const Results = ({
         <Confetti width={width} height={height} numberOfPieces={350} recycle={false} />
       )}
 
-      {/* Panel thông tin người thi & môn thi */}
-      <div className="w-full bg-gradient-to-r from-blue-600 to-indigo-700 text-white rounded-2xl p-5 sm:p-8 shadow-lg text-center mb-5 sm:mb-8 relative overflow-hidden">
-        <div className="absolute -right-10 -bottom-10 opacity-20 w-48 h-32 rotate-12">
-          <Image
-            src="/images/vietnam-flag.svg"
-            alt="Vietnam Flag"
-            fill
-            className="object-cover"
-          />
-        </div>
-        <h2 className="text-2xl sm:text-3xl font-black uppercase tracking-wider mb-2">
-          Kết quả ôn luyện trắc nghiệm
-        </h2>
-        <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-8 mt-4 text-sm sm:text-base font-semibold bg-white/10 backdrop-blur-sm py-2.5 px-6 rounded-2xl w-fit mx-auto border border-white/10">
-          <span className="flex items-center gap-2">
-            <FaUser className="text-yellow-300" />
-            Học viên: <strong className="text-yellow-200">{username}</strong>
-          </span>
-          <span className="hidden sm:inline text-white/30">|</span>
-          <span className="flex items-center gap-2">
-            <FaBookOpen className="text-yellow-300" />
-            Chủ đề: <strong className="text-yellow-200">{subject}</strong>
-          </span>
-        </div>
-      </div>
-
-      {/* Grid các chỉ số kết quả chi tiết */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 w-full mb-5 sm:mb-8">
-        
-        {/* Điểm số tích lũy */}
-        <div className="p-4 bg-white border border-slate-100 shadow-sm rounded-2xl flex items-center justify-between hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5">
-          <div>
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Điểm tích lũy</p>
-            <p className="text-xl sm:text-2xl font-black text-blue-600">+{correctAnswers * 4} <span className="text-xs text-slate-500 font-semibold">điểm</span></p>
+      {/* Compact Score Hero Card — gom 8 thẻ KPI rời rạc thành 1 khối tổng kết cô đọng */}
+      <div className="w-full bg-white border border-slate-200 shadow-md rounded-2xl overflow-hidden mb-5 sm:mb-7">
+        <div className="bg-gradient-to-r from-blue-600 to-indigo-700 text-white px-5 py-4 sm:px-7 sm:py-5 relative overflow-hidden">
+          <div className="absolute -right-8 -bottom-8 opacity-15 w-40 h-28 rotate-12 pointer-events-none">
+            <Image src="/images/vietnam-flag.svg" alt="Vietnam Flag" fill className="object-cover" />
           </div>
-          <div className="hidden p-3 sm:block bg-blue-50 rounded-xl text-blue-500">
-            <FaTrophy className="text-2xl text-yellow-500" />
+          <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight">
+                Kết quả ôn luyện trắc nghiệm
+              </h2>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-xs sm:text-sm font-semibold text-blue-100">
+                <span className="inline-flex items-center gap-1.5">
+                  <FaUser className="text-yellow-300" /> {username}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <FaBookOpen className="text-yellow-300" /> {subject}
+                </span>
+              </div>
+            </div>
+            <div className="inline-flex items-center gap-2 rounded-xl bg-white/15 backdrop-blur-sm border border-white/20 px-3.5 py-2 w-fit shrink-0">
+              <FaTrophy className="text-yellow-300 text-lg" />
+              <span className="text-sm sm:text-base font-black tabular-nums">+{correctAnswers * 4} điểm</span>
+            </div>
           </div>
         </div>
 
-        {/* Số câu trả lời đúng */}
-        <div className="p-4 bg-white border border-slate-100 shadow-sm rounded-2xl flex items-center justify-between hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5">
-          <div>
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Trả lời đúng</p>
-            <p className="text-xl sm:text-2xl font-black text-green-600">{correctAnswers} / {totalQuestions} <span className="text-xs text-slate-500 font-semibold">câu</span></p>
-          </div>
-          <div className="hidden p-3 sm:block bg-green-50 rounded-xl text-green-500">
-            <FaCheckCircle className="text-2xl" />
-          </div>
-        </div>
-
-        {/* Số câu trả lời sai */}
-        <div className="p-4 bg-white border border-slate-100 shadow-sm rounded-2xl flex items-center justify-between hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5">
-          <div>
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Trả lời sai</p>
-            <p className="text-xl sm:text-2xl font-black text-red-600">{wrongAnswers} / {totalQuestions} <span className="text-xs text-slate-500 font-semibold">câu</span></p>
-          </div>
-          <div className="hidden p-3 sm:block bg-red-50 rounded-xl text-red-500">
-            <FaTimesCircle className="text-2xl" />
-          </div>
-        </div>
-
-        {/* Chưa trả lời / Hết giờ */}
-        <div className="p-4 bg-white border border-slate-100 shadow-sm rounded-2xl flex items-center justify-between hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5">
-          <div>
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Bỏ qua / Hết giờ</p>
-            <p className="text-xl sm:text-2xl font-black text-amber-500">{unattemptedQuestions} / {totalQuestions} <span className="text-xs text-slate-500 font-semibold">câu</span></p>
-          </div>
-          <div className="hidden p-3 sm:block bg-amber-50 rounded-xl text-amber-500">
-            <FaQuestionCircle className="text-2xl" />
-          </div>
-        </div>
-
-        {/* Tỷ lệ chính xác */}
-        <div className="p-4 bg-white border border-slate-100 shadow-sm rounded-2xl flex items-center justify-between hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5">
-          <div>
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Tỷ lệ chính xác</p>
-            <p className="text-xl sm:text-2xl font-black text-indigo-600">{percentage}%</p>
-          </div>
-          <div className="hidden p-3 sm:block bg-indigo-50 rounded-xl text-indigo-500">
-            <FaPercentage className="text-2xl" />
-          </div>
-        </div>
-
-        {/* Tổng thời gian hoàn thành */}
-        <div className="p-4 bg-white border border-slate-100 shadow-sm rounded-2xl flex items-center justify-between hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5">
-          <div>
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Tổng thời gian</p>
-            <p className="text-xl sm:text-2xl font-black text-purple-600">{Math.round(timeSpent)} <span className="text-xs text-slate-500 font-semibold">giây</span></p>
-          </div>
-          <div className="hidden p-3 sm:block bg-purple-50 rounded-xl text-purple-500">
-            <FaClock className="text-2xl" />
-          </div>
-        </div>
-
-        {/* Thời gian trung bình mỗi câu */}
-        <div className="p-4 bg-white border border-slate-100 shadow-sm rounded-2xl flex items-center justify-between hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5">
-          <div>
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">T.gian TB / Câu</p>
-            <p className="text-xl sm:text-2xl font-black text-cyan-600">{averageTimePerQuestion} <span className="text-xs text-slate-500 font-semibold">giây</span></p>
-          </div>
-          <div className="hidden p-3 sm:block bg-cyan-50 rounded-xl text-cyan-500">
-            <FaStopwatch className="text-2xl" />
-          </div>
-        </div>
-
-        {/* Xếp loại/Đánh giá ôn luyện */}
-        <div className="p-4 bg-white border border-slate-100 shadow-sm rounded-2xl flex items-center justify-between hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5">
-          <div>
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Xếp loại ôn tập</p>
-            <p className={`text-xl font-black ${
-              percentage >= 90 ? "text-green-600" : percentage >= 70 ? "text-blue-600" : percentage >= 50 ? "text-indigo-600" : "text-amber-500"
+        <div className="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+          {/* Cột trái: Tỷ lệ chính xác & Xếp loại */}
+          <div className="md:col-span-5 flex items-center gap-4 text-left">
+            <div className={`w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-2xl flex flex-col items-center justify-center border-2 ${
+              percentage >= 90
+                ? "bg-emerald-50 border-emerald-300 text-emerald-700"
+                : percentage >= 70
+                ? "bg-blue-50 border-blue-300 text-blue-700"
+                : percentage >= 50
+                ? "bg-indigo-50 border-indigo-300 text-indigo-700"
+                : "bg-amber-50 border-amber-300 text-amber-700"
             }`}>
-              {percentage >= 90 ? "XUẤT SẮC" : percentage >= 70 ? "KHÁ - GIỎI" : percentage >= 50 ? "TRUNG BÌNH" : "CẦN CỐ GẮNG"}
-            </p>
+              <span className="text-2xl sm:text-3xl font-black tabular-nums">{percentage}%</span>
+              <span className="text-[10px] font-bold uppercase tracking-wider opacity-80">Chính xác</span>
+            </div>
+            <div className="min-w-0 space-y-1">
+              <span className={`inline-block text-xs font-black uppercase px-2.5 py-0.5 rounded-full ${
+                percentage >= 90
+                  ? "bg-emerald-100 text-emerald-800"
+                  : percentage >= 70
+                  ? "bg-blue-100 text-blue-800"
+                  : percentage >= 50
+                  ? "bg-indigo-100 text-indigo-800"
+                  : "bg-amber-100 text-amber-800"
+              }`}>
+                {percentage >= 90 ? "XUẤT SẮC" : percentage >= 70 ? "KHÁ - GIỎI" : percentage >= 50 ? "TRUNG BÌNH" : "CẦN CỐ GẮNG"}
+              </span>
+              <p className={`text-sm font-bold leading-snug ${feedback.color}`}>
+                {feedback.text}
+              </p>
+            </div>
           </div>
-          <div className="hidden p-3 sm:block bg-slate-50 rounded-xl text-yellow-500">
-            <FaTrophy className="text-2xl" />
+
+          {/* Cột phải: 4 ô chỉ số gọn */}
+          <div className="md:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-left">
+            <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-100">
+              <p className="text-[10px] font-black uppercase text-emerald-700 flex items-center gap-1">
+                <FaCheckCircle /> Đúng
+              </p>
+              <p className="mt-1 text-lg font-black text-emerald-800 tabular-nums">
+                {correctAnswers}<span className="text-xs font-semibold text-slate-500">/{totalQuestions}</span>
+              </p>
+            </div>
+            <div className="p-3 rounded-xl bg-rose-50/70 border border-rose-100">
+              <p className="text-[10px] font-black uppercase text-rose-700 flex items-center gap-1">
+                <FaTimesCircle /> Sai
+              </p>
+              <p className="mt-1 text-lg font-black text-rose-800 tabular-nums">
+                {wrongAnswers}<span className="text-xs font-semibold text-slate-500">/{totalQuestions}</span>
+              </p>
+            </div>
+            <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-100">
+              <p className="text-[10px] font-black uppercase text-amber-700 flex items-center gap-1">
+                <FaQuestionCircle /> Bỏ qua
+              </p>
+              <p className="mt-1 text-lg font-black text-amber-800 tabular-nums">
+                {unattemptedQuestions}<span className="text-xs font-semibold text-slate-500">/{totalQuestions}</span>
+              </p>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <p className="text-[10px] font-black uppercase text-slate-600 flex items-center gap-1">
+                <FaClock /> Thời gian
+              </p>
+              <p className="mt-1 text-base font-black text-slate-800 tabular-nums leading-tight">
+                {Math.round(timeSpent)}s
+              </p>
+              <p className="text-[10px] font-semibold text-slate-500 tabular-nums flex items-center gap-1">
+                <FaStopwatch /> {averageTimePerQuestion}s/câu
+              </p>
+            </div>
           </div>
         </div>
-
       </div>
 
-      {/* Khung nhận xét đánh giá tổng quan */}
-      <div className="w-full bg-white border border-slate-100 shadow-md rounded-2xl p-5 text-center mb-5 sm:mb-8 hover:shadow-lg transition-all duration-300">
-        <p className="text-slate-500 text-sm font-bold uppercase tracking-wider mb-1">Nhận xét ôn tập</p>
-        <h3 className={`text-lg sm:text-xl font-black ${feedback.color} leading-relaxed`}>
-          &quot;{feedback.text}&quot;
-        </h3>
-      </div>
+      {/* Khối Rà soát & Sửa sai tức thì (chỉ hiện khi có câu sai hoặc bỏ qua) */}
+      {missedItems.length > 0 && (
+        <div className="w-full bg-rose-50/60 border border-rose-200 shadow-sm rounded-2xl p-4 sm:p-5 mb-5 sm:mb-7 text-left space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm sm:text-base font-black text-rose-900">
+                Bạn có {missedItems.length} câu chưa đúng / bỏ qua trong lượt này
+              </h3>
+              <p className="text-xs text-rose-800/80 font-medium">
+                Sửa ngay lúc còn nhớ đề giúp khắc sâu kiến thức gấp đôi so với để sang hôm sau.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowMissedReview((prev) => !prev)}
+                className="min-h-10 px-3.5 py-2 rounded-xl border border-rose-300 bg-white hover:bg-rose-50 text-rose-800 text-xs font-black inline-flex items-center gap-1.5 transition"
+              >
+                {showMissedReview ? "Ẩn danh sách" : `Xem nhanh ${missedItems.length} câu`}
+                {showMissedReview ? <FaChevronUp className="text-[10px]" /> : <FaChevronDown className="text-[10px]" />}
+              </button>
+              {onRetryWrongQuestions && (
+                <button
+                  type="button"
+                  onClick={() => onRetryWrongQuestions(missedItems.map((m) => m.question))}
+                  className="min-h-10 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-sm inline-flex items-center gap-1.5 transition"
+                >
+                  <FaPlay className="text-[10px]" /> Ôn lại ngay {missedItems.length} câu này
+                </button>
+              )}
+            </div>
+          </div>
+
+          {showMissedReview && (
+            <div className="space-y-3 pt-2 border-t border-rose-200 max-h-[55vh] overflow-y-auto pr-1">
+              {missedItems.map((item) => {
+                const parsed = parseHint(item.question?.hint_text, item.question);
+                const rightIdx = (item.question?.options || []).indexOf(item.question?.answer);
+                const rightHint = rightIdx >= 0 ? parsed.options[rightIdx]?.hint : "";
+                return (
+                  <div key={item.question?.id || item.idx} className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2 text-xs sm:text-sm">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-black text-slate-900">
+                        Câu {item.idx + 1}: <RichContent content={parsed.question_highlight} />
+                      </span>
+                      <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-black ${
+                        item.isSkipped ? "bg-amber-100 text-amber-800" : "bg-rose-100 text-rose-700"
+                      }`}>
+                        {item.isSkipped ? "Bỏ qua" : "Sai"}
+                      </span>
+                    </div>
+                    {!item.isSkipped && item.selectedOption && (
+                      <p className="text-rose-700 font-semibold">
+                        Bạn đã chọn: <RichContent content={item.selectedOption} />
+                      </p>
+                    )}
+                    <p className="text-emerald-800 font-bold">
+                      Đáp án đúng: <RichContent content={item.question?.answer || ""} />
+                    </p>
+                    {rightHint && (
+                      <div className="rounded-lg bg-emerald-50 border border-emerald-100 p-2.5 text-slate-700 text-xs leading-relaxed">
+                        <RichContent as="div" content={rightHint} />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Phân tích độ chính xác theo từng Chương (Topic Mastery) */}
       {Array.isArray(chapterBreakdown) && chapterBreakdown.length > 0 && (

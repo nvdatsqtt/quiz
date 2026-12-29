@@ -7,6 +7,9 @@
 
 import { NextResponse } from "next/server";
 import client, { initDb } from "@/lib/turso";
+import { resolveHistoryChoiceIndex } from "@/lib/historyUtils";
+
+export const dynamic = "force-dynamic";
 
 // Biến trạng thái để kiểm soát việc chạy hàm khởi tạo database duy nhất 1 lần khi server khởi động
 let isDbInitialized = false;
@@ -36,6 +39,13 @@ export async function GET(request) {
     const username = searchParams.get("username");
     const subject = searchParams.get("subject");
     const id = searchParams.get("id");
+    const viewer = (searchParams.get("viewer") || "").trim();
+    const role = (searchParams.get("role") || "").trim();
+    const paginated = searchParams.get("paginated") === "1";
+    const pageRaw = Number(searchParams.get("page") || 1);
+    const limitRaw = Number(searchParams.get("limit") || 8);
+    const page = Number.isFinite(pageRaw) && pageRaw >= 1 ? Math.floor(pageRaw) : 1;
+    const limit = Number.isFinite(limitRaw) && limitRaw >= 1 ? Math.min(Math.floor(limitRaw), 100) : 8;
 
     // Nếu truyền id: Lấy chi tiết 1 lượt thi kèm toàn bộ đề thi thực tế
     if (id) {
@@ -84,13 +94,14 @@ export async function GET(request) {
             };
           });
 
-          // Lắp ghép chi tiết và thứ tự câu hỏi đúng như lúc thi
+          // Lắp ghép chi tiết và ánh xạ ngược phương án đã chọn theo đúng mảng options gốc từ DB
           detailedQuestions = listQuestions.map(item => {
             const qDetail = questionsMap[item.id];
             if (qDetail) {
               return {
                 ...qDetail,
-                user_selected: item.selected // -1 hoặc index đáp án (0-3)
+                user_selected: resolveHistoryChoiceIndex(qDetail.options, item),
+                user_selected_text: item.selectedText ?? null,
               };
             } else {
               // Xử lý Hard Delete: Câu hỏi đã bị xoá khỏi CSDL
@@ -99,7 +110,8 @@ export async function GET(request) {
                 question: "Câu hỏi này đã bị xoá khỏi ngân hàng đề.",
                 options: [],
                 answer: "",
-                user_selected: item.selected,
+                user_selected: -1,
+                user_selected_text: item.selectedText ?? null,
                 is_deleted: true
               };
             }
@@ -113,27 +125,81 @@ export async function GET(request) {
       });
     }
 
-    let query = "SELECT * FROM quiz_history";
+    const conditions = [];
     const params = [];
 
-    // Xử lý các điều kiện lọc động
-    if (username && subject) {
-      query += " WHERE username = ? AND subject = ?";
-      params.push(username, subject);
-    } else if (username) {
-      query += " WHERE username = ?";
+    // Phân quyền xem tại Server: nếu có viewer và không phải Admin thì chỉ được xem lịch sử của chính mình
+    const isAdminViewer = role === "Admin";
+    if (viewer && !isAdminViewer) {
+      conditions.push("username = ?");
+      params.push(viewer);
+    } else if (username && username !== "all") {
+      conditions.push("username = ?");
       params.push(username);
-    } else if (subject) {
-      query += " WHERE subject = ?";
+    }
+
+    if (subject) {
+      conditions.push("LOWER(subject) = LOWER(?)");
       params.push(subject);
     }
 
-    // Sắp xếp lịch sử ôn tập: Mới nhất hiển thị lên đầu tiên
-    query += " ORDER BY date DESC";
+    const whereClause = conditions.length > 0 ? ` WHERE ${conditions.join(" AND ")}` : "";
+    const selectFields = `
+      id, username, subject, date, score, totalQuestions,
+      correctAnswers, wrongAnswers, unattemptedQuestions, timeSpent, averageTime,
+      CASE WHEN list_questions IS NOT NULL AND LENGTH(list_questions) > 2 THEN 1 ELSE 0 END AS has_details
+    `;
 
-    const result = await client.execute({ sql: query, args: params });
-    
-    return NextResponse.json(result.rows);
+    const mapRow = (row) => ({
+      ...row,
+      has_details: Boolean(Number(row.has_details)),
+      // Giữ tương thích ngược cho các nơi kiểm tra truthy `record.list_questions` mà không truyền toàn bộ JSON nặng
+      list_questions: Number(row.has_details) ? "1" : null,
+    });
+
+    if (paginated) {
+      const countRes = await client.execute({
+        sql: `SELECT COUNT(*) AS cnt FROM quiz_history${whereClause}`,
+        args: params,
+      });
+      const total = Number(countRes.rows[0]?.cnt || 0);
+      const totalPages = Math.max(1, Math.ceil(total / limit));
+      const safePage = Math.min(page, totalPages);
+      const offset = (safePage - 1) * limit;
+
+      const result = await client.execute({
+        sql: `SELECT ${selectFields} FROM quiz_history${whereClause} ORDER BY date DESC LIMIT ? OFFSET ?`,
+        args: [...params, limit, offset],
+      });
+
+      let users = [];
+      if (isAdminViewer) {
+        const usersQuery = subject
+          ? {
+              sql: "SELECT DISTINCT username FROM quiz_history WHERE LOWER(subject) = LOWER(?) ORDER BY username ASC",
+              args: [subject],
+            }
+          : { sql: "SELECT DISTINCT username FROM quiz_history ORDER BY username ASC", args: [] };
+        const usersRes = await client.execute(usersQuery);
+        users = usersRes.rows.map((r) => r.username).filter(Boolean);
+      }
+
+      return NextResponse.json({
+        items: result.rows.map(mapRow),
+        total,
+        page: safePage,
+        limit,
+        totalPages,
+        users,
+      });
+    }
+
+    const result = await client.execute({
+      sql: `SELECT ${selectFields} FROM quiz_history${whereClause} ORDER BY date DESC`,
+      args: params,
+    });
+
+    return NextResponse.json(result.rows.map(mapRow));
   } catch (error) {
     console.error("[API GET History Error]:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -209,6 +275,34 @@ export async function DELETE(request) {
     await ensureDb();
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
+    let actor = (searchParams.get("actor") || "").trim();
+    let role = (searchParams.get("role") || "").trim();
+
+    if (!actor || !role) {
+      const body = await request.json().catch(() => ({}));
+      if (!actor) actor = String(body?.actor || "").trim();
+      if (!role) role = String(body?.role || "").trim();
+    }
+
+    // Xác minh quyền Admin trực tiếp từ bảng users để chặn xóa trái phép qua API
+    if (role !== "Admin" || !actor) {
+      return NextResponse.json(
+        { error: "Chỉ Quản trị viên (Admin) đang hoạt động mới có quyền xóa lịch sử thi." },
+        { status: 403 }
+      );
+    }
+
+    const actorRes = await client.execute({
+      sql: "SELECT role, is_active FROM users WHERE username = ?",
+      args: [actor],
+    });
+    const actorRow = actorRes.rows[0];
+    if (!actorRow || actorRow.role !== "Admin" || Number(actorRow.is_active) === 0) {
+      return NextResponse.json(
+        { error: "Tài khoản không có quyền Admin hợp lệ để thực hiện thao tác xóa." },
+        { status: 403 }
+      );
+    }
 
     if (id) {
       // Xóa 1 bản ghi cụ thể

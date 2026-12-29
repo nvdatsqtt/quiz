@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
+import { FaImage, FaLightbulb, FaPen } from 'react-icons/fa';
+import AdminNavTabs from '@/components/AdminNavTabs';
 
 export default function AdminQuestionsManagement() {
   const { user, loading: authLoading } = useAuth();
@@ -296,8 +298,9 @@ export default function AdminQuestionsManagement() {
   const totalPages = Math.ceil(total / limit) || 1;
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 p-6 md:p-10 font-sans">
+    <div className="min-h-screen bg-slate-900 text-slate-100 p-4 sm:p-6 md:p-8 font-sans">
       <div className="max-w-7xl mx-auto">
+        <AdminNavTabs theme="dark" />
         
         {/* Header Section */}
         <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-8">
@@ -423,12 +426,12 @@ export default function AdminQuestionsManagement() {
                           </span>
                           {q.hint_text && (
                             <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-bold bg-emerald-500/5 px-2 py-0.5 rounded border border-emerald-500/10">
-                              💡 Có gợi ý
+                              <FaLightbulb className="text-[9px]" aria-hidden="true" /> Có gợi ý
                             </span>
                           )}
                           {Array.isArray(q.images) && q.images.length > 0 && (
                             <span className="inline-flex items-center gap-1 text-[10px] text-sky-400 font-bold bg-sky-500/10 px-2 py-0.5 rounded border border-sky-500/20">
-                              🖼️ {q.images.length} ảnh
+                              <FaImage className="text-[9px]" aria-hidden="true" /> {q.images.length} ảnh
                             </span>
                           )}
                         </div>
@@ -535,8 +538,9 @@ export default function AdminQuestionsManagement() {
         <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-slate-800 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden transition-all duration-300">
             <div className="bg-slate-900 px-6 py-4 flex justify-between items-center border-b border-slate-700">
-              <h2 className="text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-400 uppercase tracking-tight">
-                {modalMode === 'add' ? '✨ Thêm câu hỏi mới' : '⚙️ Chỉnh sửa câu hỏi'}
+              <h2 className="text-xl font-black text-indigo-300 uppercase tracking-tight flex items-center gap-2">
+                <FaPen className="text-base" aria-hidden="true" />
+                {modalMode === 'add' ? 'Thêm câu hỏi mới' : 'Chỉnh sửa câu hỏi'}
               </h2>
               <button 
                 onClick={() => setIsModalOpen(false)}

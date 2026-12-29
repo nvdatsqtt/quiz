@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
 import RichContent from '@/components/RichContent';
+import AdminNavTabs from '@/components/AdminNavTabs';
+import { FaCheckCircle } from 'react-icons/fa';
 import { parseHint as sharedParseHint } from '@/lib/hintUtils';
 
 // Hàm helper chuẩn hóa options chuỗi JSON từ API admin trước khi gọi parseHint dùng chung
@@ -266,8 +268,9 @@ export default function AdminHintsReview() {
   if (!user?.isAdmin) return null;
 
   return (
-    <div className="max-w-5xl mx-auto p-6 min-h-screen bg-gray-50 pb-20">
-      <div className="flex justify-between items-center mb-8 border-b pb-4">
+    <div className="max-w-5xl mx-auto p-4 sm:p-6 min-h-screen bg-gray-50 pb-20">
+      <AdminNavTabs theme="light" />
+      <div className="flex justify-between items-center mb-6 border-b pb-4">
         <div>
           <h1 className="text-3xl font-black text-blue-900 uppercase tracking-tighter">Duyệt Gợi Ý Cộng Tác</h1>
           <p className="text-gray-500 font-medium">Phê duyệt hoặc chỉnh sửa các đóng góp gợi ý từ học viên.</p>
@@ -279,8 +282,8 @@ export default function AdminHintsReview() {
       
       {hints.length === 0 ? (
         <div className="bg-white p-12 rounded-2xl border-2 border-dashed border-gray-200 text-center">
-          <div className="text-5xl mb-4">🎉</div>
-          <p className="text-gray-500 font-bold text-xl">Tuyệt vời! Hiện không có gợi ý nào cần phê duyệt.</p>
+          <FaCheckCircle className="text-5xl text-emerald-500 mx-auto mb-4" aria-hidden="true" />
+          <p className="text-gray-700 font-bold text-xl">Hiện không có gợi ý nào cần phê duyệt.</p>
           <p className="text-gray-400 text-sm mt-1">Hãy quay lại sau khi có học viên đóng góp mới.</p>
         </div>
       ) : (
