@@ -181,3 +181,239 @@ export function mergeQuizSessionEntries(localEntries = [], remoteEntries = []) {
 
   return [...byKey.values()].sort((a, b) => getEntryTimestamp(b) - getEntryTimestamp(a));
 }
+
+/**
+ * Áp dụng bản đề xuất Patch (hoặc Full fallback) từ AI lên chuyên đề lý thuyết hiện tại,
+ * bảo toàn 100% các mục không chỉnh sửa và sinh danh sách `diffs` trực quan.
+ * @param {Object} currentTopicData Nội dung chuyên đề hiện tại.
+ * @param {Object} suggestion Kết quả đã parse từ `parseTheorySuggestionJson`.
+ * @returns {{mode: string, changeSummary: string, nextData: Object, diffs: Array}}
+ */
+export function applyTheoryPatch(currentTopicData = {}, suggestion = null) {
+  const baseInherits = String(currentTopicData?.inheritsFrom || "");
+  const basePrinciples = Array.isArray(currentTopicData?.corePrinciples)
+    ? [...currentTopicData.corePrinciples]
+    : [];
+  const baseFormulas = String(currentTopicData?.quickFormulas || "");
+  const baseTraps = Array.isArray(currentTopicData?.examTraps)
+    ? [...currentTopicData.examTraps]
+    : [];
+
+  if (!suggestion || typeof suggestion !== "object") {
+    return {
+      mode: "patch",
+      changeSummary: "",
+      nextData: {
+        inheritsFrom: baseInherits,
+        corePrinciples: basePrinciples,
+        quickFormulas: baseFormulas,
+        examTraps: baseTraps,
+      },
+      diffs: [],
+    };
+  }
+
+  const diffs = [];
+
+  if (suggestion.mode === "full") {
+    const nextInherits =
+      typeof suggestion.inheritsFrom === "string" && suggestion.inheritsFrom
+        ? suggestion.inheritsFrom
+        : baseInherits;
+    const nextPrinciples =
+      Array.isArray(suggestion.corePrinciples) && suggestion.corePrinciples.length > 0
+        ? suggestion.corePrinciples
+        : basePrinciples;
+    const nextFormulas =
+      typeof suggestion.quickFormulas === "string" && suggestion.quickFormulas
+        ? suggestion.quickFormulas
+        : baseFormulas;
+    const nextTraps =
+      Array.isArray(suggestion.examTraps) && suggestion.examTraps.length > 0
+        ? suggestion.examTraps
+        : baseTraps;
+
+    if (nextInherits !== baseInherits) {
+      diffs.push({
+        field: "inheritsFrom",
+        fieldLabel: "Kế thừa / Dẫn nhập",
+        type: "modified",
+        before: baseInherits,
+        after: nextInherits,
+      });
+    }
+    const maxP = Math.max(basePrinciples.length, nextPrinciples.length);
+    for (let i = 0; i < maxP; i += 1) {
+      if (i >= basePrinciples.length) {
+        diffs.push({ field: "corePrinciples", fieldLabel: `Nguyên lý #${i + 1}`, type: "added", before: "", after: nextPrinciples[i] });
+      } else if (i >= nextPrinciples.length) {
+        diffs.push({ field: "corePrinciples", fieldLabel: `Nguyên lý #${i + 1}`, type: "removed", before: basePrinciples[i], after: "" });
+      } else if (basePrinciples[i] !== nextPrinciples[i]) {
+        diffs.push({ field: "corePrinciples", fieldLabel: `Nguyên lý #${i + 1}`, type: "modified", before: basePrinciples[i], after: nextPrinciples[i] });
+      }
+    }
+    if (nextFormulas !== baseFormulas) {
+      diffs.push({
+        field: "quickFormulas",
+        fieldLabel: "Bảng công thức",
+        type: "modified",
+        before: baseFormulas.slice(0, 180),
+        after: nextFormulas.slice(0, 180),
+      });
+    }
+    const maxT = Math.max(baseTraps.length, nextTraps.length);
+    for (let i = 0; i < maxT; i += 1) {
+      if (i >= baseTraps.length) {
+        diffs.push({ field: "examTraps", fieldLabel: `Bẫy thi #${i + 1}`, type: "added", before: "", after: nextTraps[i] });
+      } else if (i >= nextTraps.length) {
+        diffs.push({ field: "examTraps", fieldLabel: `Bẫy thi #${i + 1}`, type: "removed", before: baseTraps[i], after: "" });
+      } else if (baseTraps[i] !== nextTraps[i]) {
+        diffs.push({ field: "examTraps", fieldLabel: `Bẫy thi #${i + 1}`, type: "modified", before: baseTraps[i], after: nextTraps[i] });
+      }
+    }
+
+    return {
+      mode: "full",
+      changeSummary: suggestion.changeSummary || "Đã đề xuất cập nhật nội dung lý thuyết.",
+      nextData: {
+        inheritsFrom: nextInherits,
+        corePrinciples: nextPrinciples,
+        quickFormulas: nextFormulas,
+        examTraps: nextTraps,
+      },
+      diffs,
+    };
+  }
+
+  // Áp dụng chế độ Patch (mặc định, giữ nguyên 100% các mục không được nhắc tới)
+  let nextInherits = baseInherits;
+  if (typeof suggestion.inheritsFrom === "string" && suggestion.inheritsFrom !== baseInherits) {
+    nextInherits = suggestion.inheritsFrom;
+    diffs.push({
+      field: "inheritsFrom",
+      fieldLabel: "Kế thừa / Dẫn nhập",
+      type: baseInherits ? "modified" : "added",
+      before: baseInherits,
+      after: nextInherits,
+    });
+  }
+
+  const nextPrinciples = [...basePrinciples];
+  for (const rep of suggestion.replacePrinciples || []) {
+    if (rep.index >= 0 && rep.index < nextPrinciples.length && nextPrinciples[rep.index] !== rep.text) {
+      diffs.push({
+        field: "corePrinciples",
+        fieldLabel: `Nguyên lý #${rep.index + 1}`,
+        type: "modified",
+        before: nextPrinciples[rep.index],
+        after: rep.text,
+      });
+      nextPrinciples[rep.index] = rep.text;
+    }
+  }
+
+  const removeSet = new Set(suggestion.removePrincipleIndexes || []);
+  if (removeSet.size > 0) {
+    const kept = [];
+    for (let i = 0; i < nextPrinciples.length; i += 1) {
+      if (removeSet.has(i)) {
+        diffs.push({
+          field: "corePrinciples",
+          fieldLabel: `Nguyên lý #${i + 1}`,
+          type: "removed",
+          before: nextPrinciples[i],
+          after: "",
+        });
+      } else {
+        kept.push(nextPrinciples[i]);
+      }
+    }
+    nextPrinciples.splice(0, nextPrinciples.length, ...kept);
+  }
+
+  const startAdds = (suggestion.addPrinciples || []).filter((x) => x.position === "start");
+  const endAdds = (suggestion.addPrinciples || []).filter((x) => x.position !== "start");
+  if (startAdds.length > 0) {
+    startAdds.forEach((item) => {
+      diffs.push({
+        field: "corePrinciples",
+        fieldLabel: "Nguyên lý (chèn đầu)",
+        type: "added",
+        before: "",
+        after: item.text,
+      });
+    });
+    nextPrinciples.unshift(...startAdds.map((x) => x.text));
+  }
+  if (endAdds.length > 0) {
+    endAdds.forEach((item) => {
+      diffs.push({
+        field: "corePrinciples",
+        fieldLabel: "Nguyên lý (thêm mới)",
+        type: "added",
+        before: "",
+        after: item.text,
+      });
+    });
+    nextPrinciples.push(...endAdds.map((x) => x.text));
+  }
+
+  let nextFormulas = baseFormulas;
+  if (typeof suggestion.replaceQuickFormulas === "string" && suggestion.replaceQuickFormulas !== baseFormulas) {
+    nextFormulas = suggestion.replaceQuickFormulas;
+    diffs.push({
+      field: "quickFormulas",
+      fieldLabel: "Bảng công thức",
+      type: "modified",
+      before: baseFormulas.slice(0, 180),
+      after: nextFormulas.slice(0, 180),
+    });
+  } else if (suggestion.appendQuickFormulas) {
+    nextFormulas = baseFormulas
+      ? `${baseFormulas}\n${suggestion.appendQuickFormulas}`
+      : suggestion.appendQuickFormulas;
+    diffs.push({
+      field: "quickFormulas",
+      fieldLabel: "Bảng công thức (bổ sung)",
+      type: "added",
+      before: "",
+      after: suggestion.appendQuickFormulas,
+    });
+  }
+
+  const nextTraps = [...baseTraps];
+  for (const rep of suggestion.replaceExamTraps || []) {
+    if (rep.index >= 0 && rep.index < nextTraps.length && nextTraps[rep.index] !== rep.text) {
+      diffs.push({
+        field: "examTraps",
+        fieldLabel: `Bẫy thi #${rep.index + 1}`,
+        type: "modified",
+        before: nextTraps[rep.index],
+        after: rep.text,
+      });
+      nextTraps[rep.index] = rep.text;
+    }
+  }
+  for (const trap of suggestion.addExamTraps || []) {
+    diffs.push({
+      field: "examTraps",
+      fieldLabel: "Bẫy thi (thêm mới)",
+      type: "added",
+      before: "",
+      after: trap,
+    });
+    nextTraps.push(trap);
+  }
+
+  return {
+    mode: "patch",
+    changeSummary: suggestion.changeSummary || "Đã đề xuất bản vá nội dung lý thuyết.",
+    nextData: {
+      inheritsFrom: nextInherits,
+      corePrinciples: nextPrinciples,
+      quickFormulas: nextFormulas,
+      examTraps: nextTraps,
+    },
+    diffs,
+  };
+}

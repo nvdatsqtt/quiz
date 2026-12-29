@@ -5,6 +5,7 @@ import {
   buildTheoryEditSuggestionMessages,
   parseTheorySuggestionJson,
 } from "@/lib/aiPrompts";
+import { applyTheoryPatch } from "@/lib/theorySync";
 
 export const dynamic = "force-dynamic";
 
@@ -99,8 +100,8 @@ export async function POST(request) {
             }
           }
 
-          const suggestion = parseTheorySuggestionJson(fullText);
-          if (!suggestion) {
+          const parsed = parseTheorySuggestionJson(fullText);
+          if (!parsed) {
             sendEvent({
               type: "error",
               message: "AI không trả về định dạng JSON hợp lệ. Bạn hãy thử yêu cầu cụ thể hơn.",
@@ -108,7 +109,16 @@ export async function POST(request) {
             return;
           }
 
-          sendEvent({ type: "suggestion", data: suggestion });
+          const patched = applyTheoryPatch(topicData, parsed);
+          if (!patched.diffs || patched.diffs.length === 0) {
+            sendEvent({
+              type: "error",
+              message: "AI không đề xuất thay đổi nào khác với nội dung hiện tại. Bạn hãy nêu yêu cầu cụ thể hơn.",
+            });
+            return;
+          }
+
+          sendEvent({ type: "suggestion", data: patched });
           sendEvent({ type: "done" });
         } catch (err) {
           if (!request.signal?.aborted) {

@@ -956,8 +956,28 @@ export default function TheoryStudyModal({
                 topicData={activeTopicData}
                 username={username}
                 isAdmin={isAdmin}
-                onApplySuggestion={(suggestion) =>
-                  openEditorWithData(suggestion, suggestion.changeSummary || "")
+                onApplySuggestion={(nextData, summary) =>
+                  openEditorWithData(nextData, summary || "")
+                }
+                onSaveDirectly={
+                  isAdmin && onSaveTheoryOverride
+                    ? async (nextData) => {
+                        await onSaveTheoryOverride({
+                          chapter: activeStage.chapter,
+                          topic: activeTopicData.topic,
+                          inheritsFrom: String(nextData?.inheritsFrom ?? "").trim(),
+                          corePrinciples: Array.isArray(nextData?.corePrinciples)
+                            ? nextData.corePrinciples
+                            : [],
+                          quickFormulas: String(nextData?.quickFormulas ?? "").trim(),
+                          examTraps: Array.isArray(nextData?.examTraps)
+                            ? nextData.examTraps
+                            : [],
+                        });
+                        setSaveNotice("Đã áp dụng bản vá AI và lưu lâu dài lên cơ sở dữ liệu.");
+                        setSaveError("");
+                      }
+                    : null
                 }
               />
             </aside>

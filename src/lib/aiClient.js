@@ -14,6 +14,22 @@ function trimTrailingSlash(url) {
 }
 
 /**
+ * Kiểm tra chuỗi URL có phải giao thức http/https hợp lệ hay không.
+ * @param {string} url Chuỗi URL cần kiểm tra.
+ * @returns {boolean}
+ */
+export function isValidHttpUrl(url) {
+  const value = String(url || "").trim();
+  if (!/^https?:\/\//i.test(value)) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Đọc và chuẩn hóa cấu hình AI chính & dự phòng từ biến môi trường.
  * @param {Object} env Biến môi trường (mặc định `process.env`).
  * @returns {{primary: {baseUrl: string, apiKey: string, model: string}|null, fallback: {baseUrl: string, apiKey: string, model: string}|null}}
@@ -122,6 +138,15 @@ export async function streamChatCompletion({
   }
 
   const providers = [primary, fallback].filter(Boolean);
+  for (const provider of providers) {
+    if (!isValidHttpUrl(provider.baseUrl)) {
+      const err = new Error(
+        "Cấu hình AI_BASE_URL không hợp lệ (phải bắt đầu bằng https:// hoặc http://). Hãy kiểm tra lại biến môi trường trên Vercel/.env.local."
+      );
+      err.statusCode = 500;
+      throw err;
+    }
+  }
   let upstreamResponse = null;
   let lastError = null;
 

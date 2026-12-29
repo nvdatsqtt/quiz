@@ -70,6 +70,7 @@ export default function TheoryAiPanel({
   username,
   isAdmin = false,
   onApplySuggestion,
+  onSaveDirectly,
 }) {
   const topicKey = `${chapter || ""}|||${topicData?.topic || ""}`;
   const [threadsByTopic, setThreadsByTopic] = useState({});
@@ -83,6 +84,7 @@ export default function TheoryAiPanel({
   const [suggestProgressChars, setSuggestProgressChars] = useState(0);
   const [suggestError, setSuggestError] = useState("");
   const [pendingSuggestion, setPendingSuggestion] = useState(null);
+  const [isApplyingDirect, setIsApplyingDirect] = useState(false);
 
   const chatAbortRef = useRef(null);
   const suggestAbortRef = useRef(null);
@@ -341,18 +343,97 @@ export default function TheoryAiPanel({
             <p className="text-[11px] font-bold text-rose-700">{suggestError}</p>
           )}
           {pendingSuggestion && (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2 space-y-1.5 text-xs text-emerald-950">
-              <p className="font-bold">{pendingSuggestion.changeSummary}</p>
-              <button
-                type="button"
-                onClick={() => {
-                  if (onApplySuggestion) onApplySuggestion(pendingSuggestion);
-                  setPendingSuggestion(null);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1 text-[11px] font-black text-white transition"
-              >
-                <FaCheck /> Nạp vào trình chỉnh sửa để xem trước
-              </button>
+            <div className="rounded-lg border border-emerald-200 bg-white p-2.5 space-y-2 text-xs text-slate-800">
+              <div className="flex items-start justify-between gap-2">
+                <p className="font-bold text-emerald-950 leading-snug">
+                  {pendingSuggestion.changeSummary}
+                </p>
+                <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-black text-emerald-800">
+                  {pendingSuggestion.diffs?.length || 0} thay đổi
+                </span>
+              </div>
+
+              {Array.isArray(pendingSuggestion.diffs) && pendingSuggestion.diffs.length > 0 && (
+                <div className="max-h-52 overflow-y-auto space-y-1.5 pr-1">
+                  {pendingSuggestion.diffs.map((d, idx) => {
+                    const cls =
+                      d.type === "added"
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-950"
+                        : d.type === "removed"
+                        ? "border-rose-200 bg-rose-50 text-rose-900"
+                        : "border-amber-200 bg-amber-50 text-amber-950";
+                    const tag =
+                      d.type === "added"
+                        ? "+ Thêm"
+                        : d.type === "removed"
+                        ? "- Gỡ"
+                        : "~ Sửa";
+                    return (
+                      <div key={idx} className={`rounded-md border p-2 text-[11px] space-y-1 ${cls}`}>
+                        <p className="font-black">
+                          {tag} · {d.fieldLabel}
+                        </p>
+                        {d.before && (
+                          <p className="line-through opacity-75 break-words">{d.before}</p>
+                        )}
+                        {d.after && (
+                          <p className="font-semibold break-words">{d.after}</p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {onSaveDirectly && (
+                  <button
+                    type="button"
+                    disabled={isApplyingDirect}
+                    onClick={async () => {
+                      setIsApplyingDirect(true);
+                      setSuggestError("");
+                      try {
+                        await onSaveDirectly(
+                          pendingSuggestion.nextData || pendingSuggestion
+                        );
+                        setPendingSuggestion(null);
+                      } catch (err) {
+                        setSuggestError(err?.message || "Không thể lưu bản vá lên DB.");
+                      } finally {
+                        setIsApplyingDirect(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 px-2.5 py-1.5 text-[11px] font-black text-white transition"
+                  >
+                    <FaCheck /> {isApplyingDirect ? "Đang lưu..." : "Lưu ngay lên DB"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={isApplyingDirect}
+                  onClick={() => {
+                    if (onApplySuggestion) {
+                      onApplySuggestion(
+                        pendingSuggestion.nextData || pendingSuggestion,
+                        pendingSuggestion.changeSummary || ""
+                      );
+                    }
+                    setPendingSuggestion(null);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 px-2.5 py-1.5 text-[11px] font-bold text-slate-800 transition"
+                >
+                  Mở trình sửa
+                </button>
+                <button
+                  type="button"
+                  disabled={isApplyingDirect}
+                  onClick={() => setPendingSuggestion(null)}
+                  className="ml-auto rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-500 hover:text-slate-800"
+                >
+                  Bỏ qua
+                </button>
+              </div>
             </div>
           )}
         </div>

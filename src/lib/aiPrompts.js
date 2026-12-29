@@ -254,7 +254,8 @@ export function buildTheoryTutorMessages({
 }
 
 /**
- * Xây dựng prompt yêu cầu AI đề xuất bản chỉnh sửa/bổ sung Lý thuyết dạng JSON có cấu trúc.
+ * Xây dựng prompt yêu cầu AI chỉ trả về JSON Patch gọn nhẹ cho phần cần sửa/bổ sung,
+ * giúp giữ nguyên 100% nội dung gốc không liên quan và tăng tốc độ phản hồi.
  * @param {Object} params `{ subject, chapter, topicData, instruction, chatContext }`.
  * @returns {Array<{role: string, content: string}>}
  */
@@ -265,39 +266,45 @@ export function buildTheoryEditSuggestionMessages({
   instruction = "",
   chatContext = "",
 }) {
-  const currentJson = JSON.stringify(
-    {
-      inheritsFrom: topicData?.inheritsFrom || "",
-      corePrinciples: Array.isArray(topicData?.corePrinciples) ? topicData.corePrinciples : [],
-      quickFormulas: topicData?.quickFormulas || "",
-      examTraps: Array.isArray(topicData?.examTraps) ? topicData.examTraps : [],
-    },
-    null,
-    2
-  );
+  const principles = Array.isArray(topicData?.corePrinciples) ? topicData.corePrinciples : [];
+  const traps = Array.isArray(topicData?.examTraps) ? topicData.examTraps : [];
+
+  const numberedPrinciples = principles
+    .map((item, idx) => `[${idx}] ${item}`)
+    .join("\n");
+  const numberedTraps = traps
+    .map((item, idx) => `[${idx}] ${item}`)
+    .join("\n");
 
   const systemContent = [
     `Bạn là Biên tập viên học thuật môn ${subject || "Mạng máy tính"}.`,
-    "Nhiệm vụ: dựa trên nội dung lý thuyết hiện tại, yêu cầu của Admin (và ngữ cảnh trao đổi nếu có), hãy đề xuất bản cập nhật lý thuyết chính xác, dễ học bằng tiếng Việt.",
-    "QUAN TRỌNG: Chỉ trả về DUY NHẤT một đối tượng JSON hợp lệ (không giải thích ngoài JSON) theo đúng cấu trúc:",
+    "Nhiệm vụ: CHỈ đề xuất phần cần thêm/sửa/xóa (JSON Patch), TUYỆT ĐỐI KHÔNG chép lại toàn bộ bài học.",
+    "Chỉ trả về DUY NHẤT một đối tượng JSON hợp lệ (không giải thích ngoài JSON) theo đúng cấu trúc:",
     `{
-  "inheritsFrom": "chuỗi dẫn nhập / kế thừa",
-  "corePrinciples": ["ý 1", "ý 2", "..."],
-  "quickFormulas": "chuỗi HTML/KaTeX (giữ nguyên bảng nếu có, dùng $...$ hoặc $$...$$)",
-  "examTraps": ["bẫy 1", "bẫy 2", "..."],
-  "changeSummary": "tóm tắt ngắn gọn 1-2 câu về những điểm đã bổ sung/sửa"
+  "changeSummary": "tóm tắt ngắn gọn 1-2 câu về phần thay đổi",
+  "inheritsFrom": null,
+  "addPrinciples": [{ "position": "start", "text": "nội dung ý mới (dùng start để chèn đầu, end để chèn cuối)" }],
+  "replacePrinciples": [{ "index": 0, "text": "nội dung mới thay thế đúng ý [0]" }],
+  "removePrincipleIndexes": [],
+  "appendQuickFormulas": "",
+  "replaceQuickFormulas": null,
+  "addExamTraps": ["bẫy thi mới nếu cần"],
+  "replaceExamTraps": [{ "index": 0, "text": "bẫy thi thay thế đúng ý [0]" }]
 }`,
-    "Giữ lại đầy đủ kiến thức đúng đã có, chỉ chỉnh sửa hoặc bổ sung phần cần làm rõ hơn.",
+    "Mục nào KHÔNG cần sửa thì để null, [] hoặc \"\". Hỗ trợ HTML cơ bản và LaTeX ($...$, $$...$$).",
   ].join("\n");
 
   const userParts = [
     `Chương: ${chapter || ""}`,
     `Chuyên đề: ${topicData?.topic || ""}`,
-    `Nội dung hiện tại (JSON):\n${currentJson}`,
+    `Kế thừa hiện tại: ${topicData?.inheritsFrom || "(trống)"}`,
+    `Nguyên lý cốt lõi hiện tại (kèm chỉ mục):\n${numberedPrinciples || "(trống)"}`,
+    `Bảng công thức hiện tại (rút gọn nếu dài):\n${String(topicData?.quickFormulas || "(trống)").slice(0, 1500)}`,
+    `Bẫy thi hiện tại (kèm chỉ mục):\n${numberedTraps || "(trống)"}`,
     chatContext ? `Tóm tắt thảo luận gần nhất:\n${String(chatContext).slice(0, 2000)}` : "",
     instruction
       ? `Yêu cầu chỉnh sửa của Admin:\n${String(instruction).trim()}`
-      : "Yêu cầu: Rà soát, làm rõ hơn các ý khó hiểu và bổ sung mẹo nhớ/ví dụ ngắn nếu cần.",
+      : "Yêu cầu: Đề xuất bổ sung ngắn gọn giúp người học dễ hiểu và nhớ lâu hơn (ví dụ 1 ý dẫn nhập hoặc 1 mẹo nhớ).",
   ].filter(Boolean);
 
   return [
@@ -307,10 +314,10 @@ export function buildTheoryEditSuggestionMessages({
 }
 
 /**
- * Trích xuất và chuẩn hóa đối tượng JSON đề xuất sửa lý thuyết từ phản hồi AI.
- * Hỗ trợ cả JSON thuần lẫn JSON được bọc trong khối markdown ```json ... ```.
+ * Trích xuất và chuẩn hóa đối tượng đề xuất sửa lý thuyết từ phản hồi AI.
+ * Hỗ trợ cả định dạng Patch mới (`mode: "patch"`) lẫn định dạng Full cũ (`mode: "full"`).
  * @param {string} rawText Chuỗi văn bản AI trả về.
- * @returns {{inheritsFrom: string, corePrinciples: string[], quickFormulas: string, examTraps: string[], changeSummary: string}|null}
+ * @returns {Object|null}
  */
 export function parseTheorySuggestionJson(rawText) {
   if (!rawText) return null;
@@ -333,16 +340,91 @@ export function parseTheorySuggestionJson(rawText) {
 
     const toStringList = (val) =>
       Array.isArray(val) ? val.map((x) => String(x ?? "").trim()).filter(Boolean) : [];
+    const toIndexedList = (val) =>
+      Array.isArray(val)
+        ? val
+            .filter(
+              (item) =>
+                item &&
+                typeof item === "object" &&
+                Number.isInteger(Number(item.index)) &&
+                Number(item.index) >= 0 &&
+                String(item.text ?? "").trim().length > 0
+            )
+            .map((item) => ({
+              index: Number(item.index),
+              text: String(item.text).trim(),
+            }))
+        : [];
+    const toAddPrinciples = (val) =>
+      Array.isArray(val)
+        ? val
+            .map((item) => {
+              if (typeof item === "string") {
+                return { position: "end", text: item.trim() };
+              }
+              if (item && typeof item === "object") {
+                return {
+                  position: item.position === "start" ? "start" : "end",
+                  text: String(item.text ?? "").trim(),
+                };
+              }
+              return null;
+            })
+            .filter((item) => item && item.text.length > 0)
+        : [];
+
+    const hasPatchKeys =
+      "addPrinciples" in parsed ||
+      "replacePrinciples" in parsed ||
+      "removePrincipleIndexes" in parsed ||
+      "appendQuickFormulas" in parsed ||
+      "replaceQuickFormulas" in parsed ||
+      "addExamTraps" in parsed ||
+      "replaceExamTraps" in parsed;
+
+    const changeSummary =
+      typeof parsed.changeSummary === "string" && parsed.changeSummary.trim()
+        ? parsed.changeSummary.trim()
+        : "Đã đề xuất cập nhật nội dung lý thuyết.";
+
+    if (hasPatchKeys) {
+      return {
+        mode: "patch",
+        changeSummary,
+        inheritsFrom:
+          typeof parsed.inheritsFrom === "string" && parsed.inheritsFrom.trim()
+            ? parsed.inheritsFrom.trim()
+            : null,
+        addPrinciples: toAddPrinciples(parsed.addPrinciples),
+        replacePrinciples: toIndexedList(parsed.replacePrinciples),
+        removePrincipleIndexes: Array.isArray(parsed.removePrincipleIndexes)
+          ? [
+              ...new Set(
+                parsed.removePrincipleIndexes
+                  .map((n) => Number(n))
+                  .filter((n) => Number.isInteger(n) && n >= 0)
+              ),
+            ]
+          : [],
+        appendQuickFormulas:
+          typeof parsed.appendQuickFormulas === "string" ? parsed.appendQuickFormulas.trim() : "",
+        replaceQuickFormulas:
+          typeof parsed.replaceQuickFormulas === "string" && parsed.replaceQuickFormulas.trim()
+            ? parsed.replaceQuickFormulas.trim()
+            : null,
+        addExamTraps: toStringList(parsed.addExamTraps),
+        replaceExamTraps: toIndexedList(parsed.replaceExamTraps),
+      };
+    }
 
     return {
+      mode: "full",
       inheritsFrom: typeof parsed.inheritsFrom === "string" ? parsed.inheritsFrom.trim() : "",
       corePrinciples: toStringList(parsed.corePrinciples),
       quickFormulas: typeof parsed.quickFormulas === "string" ? parsed.quickFormulas.trim() : "",
       examTraps: toStringList(parsed.examTraps),
-      changeSummary:
-        typeof parsed.changeSummary === "string"
-          ? parsed.changeSummary.trim()
-          : "Đã đề xuất cập nhật nội dung lý thuyết.",
+      changeSummary,
     };
   } catch {
     return null;

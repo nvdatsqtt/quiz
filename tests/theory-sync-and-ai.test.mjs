@@ -4,10 +4,12 @@ import assert from "node:assert/strict";
 import {
   makeTheoryOverrideId,
   applyTheoryOverrides,
+  applyTheoryPatch,
   mergeReadTopicsMaps,
   mergeQuickChecksMaps,
   mergeQuizSessionEntries,
 } from "../src/lib/theorySync.js";
+import { isValidHttpUrl } from "../src/lib/aiClient.js";
 import {
   buildTheoryTutorMessages,
   buildTheoryEditSuggestionMessages,
@@ -130,4 +132,55 @@ test("parseTheorySuggestionJson đọc được JSON thuần, markdown fence và
   assert.equal(parsed.changeSummary, "Thêm ví dụ");
 
   assert.equal(parseTheorySuggestionJson("không phải json"), null);
+});
+
+test("isValidHttpUrl chặn giá trị AI_BASE_URL sai định dạng", () => {
+  assert.equal(isValidHttpUrl("https://muse.sqtt.site/v1"), true);
+  assert.equal(isValidHttpUrl("http://127.0.0.1:18610/v1"), true);
+  assert.equal(isValidHttpUrl("cd /mnt/Data-SSD/personal/quiz"), false);
+  assert.equal(isValidHttpUrl(""), false);
+});
+
+test("parseTheorySuggestionJson và applyTheoryPatch giữ nguyên phần không sửa và sinh diffs đúng", () => {
+  const current = {
+    inheritsFrom: "Đóng khung, CRC",
+    corePrinciples: ["Ý 0 gốc", "Ý 1 gốc"],
+    quickFormulas: "<table>A</table>",
+    examTraps: ["Bẫy 0 gốc"],
+  };
+
+  const patchText = JSON.stringify({
+    changeSummary: "Chèn câu dẫn nhập đầu bài và thêm 1 bẫy thi",
+    inheritsFrom: null,
+    addPrinciples: [{ position: "start", text: "Mục tiêu: hiểu rõ Ethernet II." }],
+    replacePrinciples: [{ index: 1, text: "Ý 1 đã làm rõ" }],
+    removePrincipleIndexes: [],
+    appendQuickFormulas: "<p>Mẹo nhớ 48-bit.</p>",
+    replaceQuickFormulas: null,
+    addExamTraps: ["Nhầm MAC Unicast và Multicast"],
+    replaceExamTraps: [],
+  });
+
+  const parsed = parseTheorySuggestionJson(patchText);
+  assert.equal(parsed.mode, "patch");
+
+  const result = applyTheoryPatch(current, parsed);
+  assert.equal(result.mode, "patch");
+  assert.equal(result.nextData.inheritsFrom, "Đóng khung, CRC");
+  assert.deepEqual(result.nextData.corePrinciples, [
+    "Mục tiêu: hiểu rõ Ethernet II.",
+    "Ý 0 gốc",
+    "Ý 1 đã làm rõ",
+  ]);
+  assert.ok(result.nextData.quickFormulas.includes("<table>A</table>"));
+  assert.ok(result.nextData.quickFormulas.includes("Mẹo nhớ 48-bit."));
+  assert.deepEqual(result.nextData.examTraps, [
+    "Bẫy 0 gốc",
+    "Nhầm MAC Unicast và Multicast",
+  ]);
+  assert.equal(result.diffs.length, 4);
+  assert.ok(result.diffs.some((d) => d.type === "added" && d.field === "corePrinciples"));
+  assert.ok(result.diffs.some((d) => d.type === "modified" && d.before === "Ý 1 gốc"));
+  // Không biến đổi mảng gốc
+  assert.equal(current.corePrinciples.length, 2);
 });
