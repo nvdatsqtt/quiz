@@ -109,7 +109,7 @@ export default function FeynmanCheckBox({
       }
     } catch (err) {
       if (err?.name !== "AbortError") {
-        setError(err?.message || "Mất kết nối khi chấm hiểu sâu Feynman.");
+        setError(err?.message || "Mất kết nối khi chấm bài tự giải thích.");
       }
     } finally {
       if (abortRef.current === controller) abortRef.current = null;
@@ -135,7 +135,7 @@ export default function FeynmanCheckBox({
         <div className="flex items-center gap-2 min-w-0">
           <FaRobot className="text-teal-700 shrink-0" />
           <span className="text-xs sm:text-sm font-black text-teal-950 truncate">
-            Kiểm tra hiểu sâu Feynman (tự diễn đạt bằng lời của bạn)
+            Tự giải thích bằng lời của bạn
           </span>
         </div>
         <button

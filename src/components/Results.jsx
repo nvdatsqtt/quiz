@@ -687,7 +687,7 @@ const Results = ({
           className="inline-flex items-center gap-2.5 min-h-12 justify-center px-6 py-3.5 sm:px-7 sm:py-5 bg-slate-800 hover:bg-slate-900 text-white rounded-2xl font-black text-base sm:text-lg shadow-xl hover:shadow-2xl transition-all duration-300"
         >
           <FaChartBar className="text-yellow-300" />
-          XUẤT ĐÁNH GIÁ (.MD / .JSON)
+          XUẤT BÁO CÁO HỌC TẬP
         </button>
       </div>
 

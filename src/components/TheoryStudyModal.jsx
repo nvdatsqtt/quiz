@@ -25,6 +25,7 @@ import {
   FaPen,
   FaPlay,
   FaProjectDiagram,
+  FaQuestionCircle,
   FaRedo,
   FaRegBookmark,
   FaRobot,
@@ -155,17 +156,16 @@ export default function TheoryStudyModal({
     window.addEventListener("pointerup", onPointerUp);
   };
 
-  // Tự động cấu hình bố cục khi mở Modal: Quick-Lookup thu gọn sidebar, màn hình lớn bật sẵn cột ghim công thức
+  // Tự động cấu hình bố cục khi mở Modal: Quick-Lookup thu gọn sidebar, luôn tắt ghim công thức mặc định
   useEffect(() => {
     if (!isOpen || typeof window === "undefined") return;
     setForceFullModal(false);
     setAiPanelOpen(false);
+    setPinnedFormulaOpen(false);
     if (inQuizQuickLookup) {
       setSidebarOpen(false);
-      setPinnedFormulaOpen(false);
     } else {
       setSidebarOpen(window.innerWidth >= 1024);
-      setPinnedFormulaOpen(window.innerWidth >= 1280);
     }
   }, [isOpen, inQuizQuickLookup]);
 
@@ -263,6 +263,34 @@ export default function TheoryStudyModal({
     (roadmapProgress?.stages || []).forEach((s) => map.set(s.stage, s));
     return map;
   }, [roadmapProgress]);
+
+  // Tính trực tiếp tiến độ lý thuyết toàn môn & chương hiện tại từ giáo trình + readTopicsMap
+  // để hiển thị chính xác X/Y chuyên đề kèm tooltip giải thích cho người dùng
+  const theoryStats = useMemo(() => {
+    let totalTopics = 0;
+    let completedTopics = 0;
+    let activeStageTotal = 0;
+    let activeStageCompleted = 0;
+    for (const st of curriculum || []) {
+      const topics = st.topics || [];
+      for (const t of topics) {
+        totalTopics += 1;
+        const done = Boolean(readTopicsMap[makeTopicReadKey(st.chapter, t.topic)]);
+        if (done) completedTopics += 1;
+        if (activeStage && st.stage === activeStage.stage) {
+          activeStageTotal += 1;
+          if (done) activeStageCompleted += 1;
+        }
+      }
+    }
+    return {
+      totalTopics,
+      completedTopics,
+      pct: totalTopics > 0 ? Math.round((completedTopics / totalTopics) * 100) : 0,
+      activeStageCompleted,
+      activeStageTotal,
+    };
+  }, [curriculum, readTopicsMap, activeStage]);
 
   const filteredTopics = useMemo(() => {
     if (!activeStage) return [];
@@ -483,7 +511,7 @@ export default function TheoryStudyModal({
       };
       await onSaveTheoryOverride(payload);
       setIsEditingTheory(false);
-      setSaveNotice("Đã lưu nội dung lý thuyết lâu dài lên cơ sở dữ liệu.");
+      setSaveNotice("Đã lưu thay đổi nội dung lý thuyết.");
     } catch (err) {
       setSaveError(err?.message || "Không thể lưu nội dung lý thuyết.");
     } finally {
@@ -661,7 +689,7 @@ export default function TheoryStudyModal({
                   ? "bg-emerald-600 text-white"
                   : "bg-slate-800 text-emerald-300 hover:bg-slate-700 border border-slate-700"
               }`}
-              title="Chỉnh sửa nội dung lý thuyết lâu dài (lưu DB chung)"
+              title="Chỉnh sửa nội dung lý thuyết"
             >
               <FaPen className="text-[11px]" />
               <span className="hidden md:inline">
@@ -708,11 +736,10 @@ export default function TheoryStudyModal({
                   const next = !prev;
                   if (next && typeof window !== "undefined") {
                     setSidebarOpen(window.innerWidth >= 1024);
-                    setPinnedFormulaOpen(window.innerWidth >= 1280);
                   } else {
                     setSidebarOpen(false);
-                    setPinnedFormulaOpen(false);
                   }
+                  setPinnedFormulaOpen(false);
                   return next;
                 });
               }}
@@ -725,11 +752,34 @@ export default function TheoryStudyModal({
             </button>
           )}
 
-          {/* Tiến độ gọn & Nút đóng */}
+          {/* Tiến độ lý thuyết toàn môn kèm tooltip giải thích khi hover/focus */}
           {!inQuizQuickLookup && (
-            <span className="hidden xl:inline-flex items-center px-2 py-1 rounded-md bg-slate-800 text-[11px] font-bold text-emerald-300 tabular-nums shrink-0">
-              Đã nắm {roadmapProgress?.overallTheoryPct ?? 0}%
-            </span>
+            <div
+              tabIndex={0}
+              className="relative group hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-emerald-300 tabular-nums shrink-0 cursor-help focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+              title={`Đã hoàn thành Kiểm tra nhanh ${theoryStats.completedTopics}/${theoryStats.totalTopics} chuyên đề toàn môn (${theoryStats.pct}%).`}
+            >
+              <span>
+                Lý thuyết {theoryStats.pct}% ({theoryStats.completedTopics}/{theoryStats.totalTopics})
+              </span>
+              <FaQuestionCircle className="text-[10px] text-slate-400 group-hover:text-emerald-200 transition" aria-hidden="true" />
+              <div
+                role="tooltip"
+                className="pointer-events-none opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150 absolute right-0 top-full mt-2 w-72 z-50 rounded-xl border border-slate-700 bg-slate-900 p-3 text-left text-xs font-normal text-slate-200 shadow-2xl whitespace-normal leading-relaxed"
+              >
+                <p className="font-black text-white mb-1">
+                  Tiến độ lý thuyết toàn môn ({theoryStats.completedTopics}/{theoryStats.totalTopics} chuyên đề)
+                </p>
+                <p className="text-slate-300">
+                  Tỉ lệ chuyên đề bạn đã hoàn thành bài Kiểm tra nhanh (đúng 100%). Con số này chỉ tăng khi bạn hoàn thành thêm một chuyên đề mới.
+                </p>
+                {activeStage && (
+                  <p className="mt-2 pt-2 border-t border-slate-700/80 font-bold text-emerald-300">
+                    Chương hiện tại: {theoryStats.activeStageCompleted}/{theoryStats.activeStageTotal} chuyên đề
+                  </p>
+                )}
+              </div>
+            </div>
           )}
           <button
             type="button"
@@ -849,8 +899,8 @@ export default function TheoryStudyModal({
                     {[
                       { id: "theory-sec-principles", label: "Nguyên lý" },
                       ...(hasDiagramOrImages ? [{ id: "theory-sec-diagram", label: "Sơ đồ" }] : []),
-                      { id: "theory-sec-formulas", label: "Công thức 15s" },
-                      ...(hasMiniLab ? [{ id: "theory-sec-lab", label: "Mini-Lab" }] : []),
+                      { id: "theory-sec-formulas", label: "Công thức" },
+                      ...(hasMiniLab ? [{ id: "theory-sec-lab", label: "Mô phỏng" }] : []),
                       { id: "theory-sec-traps", label: "Bẫy thi" },
                       ...(quickChecks.length > 0
                         ? [
@@ -896,7 +946,7 @@ export default function TheoryStudyModal({
                           ? "bg-amber-100 border-amber-300 text-amber-900"
                           : "bg-white border-slate-300 text-slate-600 hover:border-amber-300 hover:text-amber-800"
                       }`}
-                      title="Ghim Bảng công thức & Bẫy thi cố định bên phải để vừa làm Mini-Lab/Quick Check vừa đối chiếu"
+                      title="Ghim bảng công thức & bẫy thi sang bên phải để tiện đối chiếu khi học"
                     >
                       {showPinnedFormulaCol ? <FaBookmark className="text-[10px]" /> : <FaRegBookmark className="text-[10px]" />}
                       <span>Ghim Công thức</span>
@@ -967,7 +1017,7 @@ export default function TheoryStudyModal({
 
                   <div className="p-4 sm:p-5 rounded-xl bg-amber-50/50 border border-amber-200">
                     <h5 className="font-black text-sm text-amber-950 uppercase mb-3 flex items-center gap-2">
-                      <FaCalculator className="text-amber-600" /> Bảng Công thức &amp; Đối chiếu Giải nhanh cả Chương
+                      <FaCalculator className="text-amber-600" /> Bảng công thức tổng hợp chương
                     </h5>
                     <RichContent
                       as="div"
@@ -985,7 +1035,7 @@ export default function TheoryStudyModal({
                         <h4 className="text-xl sm:text-2xl font-black text-slate-900 leading-tight">
                           {activeTopicData.order}. {activeTopicData.topic}
                         </h4>
-                        {activeTopicData._isCustomized && (
+                        {isAdmin && activeTopicData._isCustomized && (
                           <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[11px] font-bold">
                             Đã tùy chỉnh{activeTopicData._updatedBy ? ` · ${activeTopicData._updatedBy}` : ""}
                           </span>
@@ -1010,7 +1060,7 @@ export default function TheoryStudyModal({
                     <p className="mt-1.5 text-xs sm:text-sm text-slate-600 flex items-start gap-1.5">
                       <FaLink className="mt-1 shrink-0 text-blue-600 text-[11px]" />
                       <span>
-                        <strong className="text-slate-700">Kế thừa:</strong>{" "}
+                        <strong className="text-slate-700">Liên kết kiến thức:</strong>{" "}
                         <RichContent content={activeTopicData.inheritsFrom} />
                       </span>
                     </p>
@@ -1021,7 +1071,7 @@ export default function TheoryStudyModal({
                     <section className="rounded-2xl border-2 border-emerald-300 bg-emerald-50/50 p-4 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <h5 className="text-sm font-black text-emerald-950 flex items-center gap-2">
-                          <FaPen className="text-emerald-700" /> Trình chỉnh sửa Lý thuyết lâu dài (Lưu Turso DB chung)
+                          <FaPen className="text-emerald-700" /> Chỉnh sửa nội dung lý thuyết
                         </h5>
                         {activeTopicData._isCustomized && (
                           <button
@@ -1071,7 +1121,7 @@ export default function TheoryStudyModal({
 
                       <div>
                         <label className="block text-xs font-black text-slate-700 mb-1">
-                          Nguyên lý cốt lõi (mỗi dòng 1 ý, hỗ trợ HTML &amp; KaTeX $...$)
+                          Nguyên lý cốt lõi (mỗi dòng 1 ý)
                         </label>
                         <textarea
                           rows={5}
@@ -1085,7 +1135,7 @@ export default function TheoryStudyModal({
 
                       <div>
                         <label className="block text-xs font-black text-slate-700 mb-1">
-                          Bảng công thức &amp; Quy tắc giải nhanh (HTML / KaTeX)
+                          Bảng công thức &amp; Quy tắc giải nhanh (hỗ trợ công thức toán)
                         </label>
                         <textarea
                           rows={5}
@@ -1133,7 +1183,7 @@ export default function TheoryStudyModal({
                           onClick={handleSaveTheory}
                           className="rounded-lg bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-black text-white shadow-sm disabled:opacity-50"
                         >
-                          {savingTheory ? "Đang lưu..." : "Lưu lâu dài lên DB"}
+                          {savingTheory ? "Đang lưu..." : "Lưu thay đổi"}
                         </button>
                       </div>
                     </section>
@@ -1152,8 +1202,7 @@ export default function TheoryStudyModal({
                       >
                         <h5 className="text-xs sm:text-sm font-black uppercase text-amber-950 tracking-wide flex items-center gap-2">
                           <FaCalculator className="text-amber-600" />
-                          <span>Bảng Công thức &amp; Quy tắc Giải nhanh 15 giây</span>
-                          <span className="ml-auto rounded bg-amber-200/80 px-1.5 py-0.5 text-[10px] font-black text-amber-900">F</span>
+                          <span>Bảng công thức &amp; Quy tắc giải nhanh</span>
                         </h5>
                         <RichContent
                           as="div"
@@ -1179,7 +1228,7 @@ export default function TheoryStudyModal({
                                 }`}
                               >
                                 <span className="mt-0.5 shrink-0 rounded bg-rose-200/80 px-1.5 py-0.5 text-[10px] font-black text-rose-900">
-                                  T{idx + 1}
+                                  {idx + 1}
                                 </span>
                                 <span className="min-w-0 flex-1">
                                   <RichContent content={trap} />
@@ -1232,7 +1281,7 @@ export default function TheoryStudyModal({
                                   }`}
                                 >
                                   <span className="mt-1 shrink-0 rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-black text-blue-800">
-                                    P{idx + 1}
+                                    {idx + 1}
                                   </span>
                                   <span className="min-w-0 flex-1">
                                     <RichContent content={item} />
@@ -1263,7 +1312,7 @@ export default function TheoryStudyModal({
                   {/* Khối 1: Nguyên lý cốt lõi (nền trắng sạch tối ưu đọc dài) */}
                   <section id="theory-sec-principles" className="scroll-mt-20 space-y-2.5 pt-1">
                     <h5 className="text-xs sm:text-sm font-black uppercase text-slate-900 tracking-wide flex items-center gap-2 border-b border-slate-100 pb-2">
-                      <FaBookOpen className="text-blue-600" /> Nguyên lý Cốt lõi (Cầu nối Bài giảng → Chi tiết thi)
+                      <FaBookOpen className="text-blue-600" /> Nguyên lý cốt lõi
                     </h5>
                     <ul className="space-y-2.5 text-[15px] sm:text-base text-slate-800 leading-7 list-none pl-0 max-w-[72ch]">
                       {(activeTopicData.corePrinciples || []).map((item, idx) => {
@@ -1278,7 +1327,7 @@ export default function TheoryStudyModal({
                             }`}
                           >
                             <span className="mt-1.5 shrink-0 rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-black text-blue-800">
-                              P{idx + 1}
+                              {idx + 1}
                             </span>
                             <span className="min-w-0 flex-1">
                               <RichContent content={item} />
@@ -1323,8 +1372,7 @@ export default function TheoryStudyModal({
                       className="text-xs sm:text-sm font-black uppercase text-amber-950 tracking-wide flex items-center gap-2 scroll-mt-24"
                     >
                       <FaCalculator className="text-amber-600" />
-                      <span>Bảng Công thức &amp; Quy tắc Giải nhanh 15 giây</span>
-                      <span className="ml-auto rounded bg-amber-200/80 px-1.5 py-0.5 text-[10px] font-black text-amber-900">F</span>
+                      <span>Bảng công thức &amp; Quy tắc giải nhanh</span>
                     </h5>
                     <RichContent
                       as="div"
@@ -1358,7 +1406,7 @@ export default function TheoryStudyModal({
                             }`}
                           >
                             <span className="mt-1 shrink-0 rounded bg-rose-200/80 px-1.5 py-0.5 text-[10px] font-black text-rose-900">
-                              T{idx + 1}
+                              {idx + 1}
                             </span>
                             <span className="min-w-0 flex-1">
                               <RichContent content={trap} />
@@ -1611,7 +1659,7 @@ export default function TheoryStudyModal({
 
               <div className="rounded-xl border border-amber-200 bg-white p-3 space-y-1.5 shadow-sm">
                 <h6 className="text-[11px] font-black uppercase text-amber-900 flex items-center gap-1.5">
-                  <FaCalculator className="text-amber-600" /> Công thức 15 giây
+                  <FaCalculator className="text-amber-600" /> Công thức cần nhớ
                 </h6>
                 <RichContent
                   as="div"

@@ -45,7 +45,7 @@ function PipelineMiniLab() {
     <section className="rounded-xl border-2 border-cyan-200 bg-cyan-50/50 p-3.5 sm:p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h5 className="text-xs sm:text-sm font-black uppercase text-cyan-950 flex items-center gap-2">
-          <FaSlidersH className="text-cyan-600" /> Mini-Lab: Nút cổ chai vs Store-and-Forward Pipeline
+          <FaSlidersH className="text-cyan-600" /> Mô phỏng: Nút cổ chai &amp; Truyền gói tin
         </h5>
         <span className="rounded-full bg-cyan-600 px-2.5 py-0.5 text-[11px] font-black text-white">
           Nút cổ chai: Chặng {sim.bottleneckLink} ({sim.bottleneckMbps} Mbps)
@@ -159,7 +159,7 @@ function SubnetMiniLab() {
     <section className="rounded-xl border-2 border-violet-200 bg-violet-50/50 p-3.5 sm:p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h5 className="text-xs sm:text-sm font-black uppercase text-violet-950 flex items-center gap-2">
-          <FaNetworkWired className="text-violet-600" /> Mini-Lab: Máy tính Subnet / CIDR từng bước
+          <FaNetworkWired className="text-violet-600" /> Mô phỏng: Tính toán Subnet / CIDR từng bước
         </h5>
       </div>
 

@@ -3491,7 +3491,7 @@ const Quiz = ({ params }) => {
               onClick={() => setShowAssessmentModal(true)}
               className="inline-flex min-h-10 w-full sm:w-auto items-center justify-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-black shadow-sm transition"
             >
-              <FaChartBar className="text-yellow-300" /> Xuất đánh giá (.md / .json)
+              <FaChartBar className="text-yellow-300" /> Xuất báo cáo học tập
             </button>
           </div>
           )}
@@ -3588,21 +3588,21 @@ const Quiz = ({ params }) => {
                       )}
                       <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200">
                         {sourceFilter === "tier1"
-                          ? "Lớp 1"
+                          ? "Cốt lõi"
                           : sourceFilter === "tier1_2"
-                          ? "Lớp 1+2"
+                          ? "Giáo trình"
                           : sourceFilter === "core"
-                          ? "Trọng tâm (Lớp 1–3)"
+                          ? "Đề cương thi"
                           : sourceFilter === "tier4"
-                          ? "Riêng Lớp 4"
-                          : "Tất cả 4 lớp"}
+                          ? "Mở rộng"
+                          : "Tất cả"}
                       </span>
                       <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200">
                         {orderMode === "progressive" ? "Tuần tự Dễ → Khó" : "Trộn ngẫu nhiên"}
                       </span>
                       {subjectCurriculum && cumulativeReview && (
                         <span className="px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-indigo-800">
-                          Ôn kế thừa 20%
+                          Ôn lại 20% chương trước
                         </span>
                       )}
                     </div>
@@ -3708,18 +3708,18 @@ const Quiz = ({ params }) => {
                     </div>
                   )}
 
-                  {/* Chọn Giai đoạn ôn luyện: Câu đại diện (Giai đoạn 1) vs Câu biến thể (Giai đoạn 2) */}
+                  {/* Chọn loại câu hỏi luyện tập: Tự động / Câu gốc / Câu mở rộng */}
                   {roleCounts.variant > 0 && (
                     <div className="pt-1">
                       <label className="block text-xs font-bold text-slate-500 mb-1.5">
-                        Giai đoạn ôn luyện (Câu đại diện ↔ Biến thể):
+                        Loại câu hỏi luyện tập:
                       </label>
                       <div className="flex flex-wrap gap-2">
                         {[
                           { key: "auto", label: "Tự động (Khuyên dùng)" },
-                          { key: "representative", label: `Chỉ câu đại diện (${roleCounts.rep})` },
-                          { key: "variant", label: `Chỉ câu biến thể (${roleCounts.variant})` },
-                          { key: "all", label: `Gộp tất cả (${roleCounts.all})` },
+                          { key: "representative", label: `Câu gốc (${roleCounts.rep})` },
+                          { key: "variant", label: `Câu mở rộng (${roleCounts.variant})` },
+                          { key: "all", label: `Tất cả (${roleCounts.all})` },
                         ].map((opt) => (
                           <button
                             key={opt.key}
@@ -3742,17 +3742,17 @@ const Quiz = ({ params }) => {
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                       {showSourceFilter && (
                         <div>
-                          <label className="block text-xs font-bold text-slate-500 mb-1.5">Phạm vi lớp học liệu:</label>
+                          <label className="block text-xs font-bold text-slate-500 mb-1.5">Phạm vi kiến thức:</label>
                           <select
                             value={sourceFilter}
                             onChange={(e) => setSourceFilter(e.target.value)}
                             className="min-h-11 w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold focus:ring-2 focus:ring-blue-400 outline-none"
                           >
-                            <option value="tier1">Lớp 1: Cốt lõi Nguyên lý &amp; Đề cương chính thức</option>
-                            <option value="tier1_2">Lớp 1 + 2: Bám sát Slide &amp; Giáo trình Học viện</option>
-                            <option value="core">Đề cương Chính thức GV (5 Chương · Ẩn phần ngoài phạm vi)</option>
-                            <option value="all">Tất cả 4 Lớp: Full 100% Ngân hàng + Mở rộng</option>
-                            <option value="tier4">Ngoài đề cương thi (Chủ đề 6, 7 &amp; câu đã lược bỏ)</option>
+                            <option value="tier1">Trọng tâm cốt lõi</option>
+                            <option value="tier1_2">Bám sát giáo trình</option>
+                            <option value="core">Đề cương ôn thi (5 Chương)</option>
+                            <option value="all">Tất cả kiến thức</option>
+                            <option value="tier4">Mở rộng ngoài đề cương</option>
                           </select>
                         </div>
                       )}
@@ -3826,7 +3826,7 @@ const Quiz = ({ params }) => {
                           onChange={(e) => setCumulativeReview(e.target.checked)}
                           className="w-4 h-4 accent-blue-600 rounded"
                         />
-                        <span>Pha 20% câu ôn kế thừa từ chặng trước (khi học từ Chặng 2)</span>
+                        <span>Trộn thêm 20% câu ôn lại từ các chương trước</span>
                       </label>
                     )}
                   </div>
@@ -3856,7 +3856,7 @@ const Quiz = ({ params }) => {
                       <span>Luyện tập nhanh</span>
                     </div>
                     <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                      Chọn xong tô đỏ/xanh ngay, bấm để mở giải thích Hint v3.
+                      Chấm đúng/sai ngay và xem giải thích chi tiết từng đáp án.
                     </p>
                   </button>
                   <button
@@ -3907,7 +3907,7 @@ const Quiz = ({ params }) => {
                       <span>Thẻ ghi nhớ</span>
                     </div>
                     <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                      Lật xem đáp án &amp; tự đánh giá SM-2 (không lưu điểm).
+                      Lật thẻ xem đáp án và tự đánh giá mức độ nhớ.
                     </p>
                   </button>
                 </div>
@@ -3923,7 +3923,7 @@ const Quiz = ({ params }) => {
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-purple-800/90">
-                    Hệ thống tự lấy đều từ 5 chương cốt lõi (8 câu/chương), mỗi nhóm kiến thức bốc ngẫu nhiên câu đại diện hoặc 1 biến thể (không trùng nhóm) và bỏ qua phần ngoài đề cương (`tier4`).
+                    Đề thi dàn đều 5 chương theo đúng đề cương ôn thi (8 câu/chương), không trùng lặp câu hỏi.
                   </p>
                 </div>
               ) : (
@@ -3942,7 +3942,7 @@ const Quiz = ({ params }) => {
                           disabled: false,
                           activeCls: "border-blue-600 bg-blue-600 text-white shadow-sm",
                           badgeCls: "bg-white/20 text-white",
-                          desc: "Mỗi nhóm kiến thức bốc ngẫu nhiên câu đại diện hoặc 1 biến thể, ưu tiên nhóm ít gặp để luyện hiểu thực chất.",
+                          desc: "Ưu tiên các câu hỏi ít gặp và đa dạng cách hỏi để ôn tập hiệu quả.",
                         },
                         {
                           key: "unseen",
@@ -3954,7 +3954,7 @@ const Quiz = ({ params }) => {
                           desc:
                             unseenQuestionsList.length === 0
                               ? "Bạn đã gặp hết câu hỏi trong bộ lọc này."
-                              : "Chỉ lấy các câu hỏi đại diện mới chưa làm lần nào trong bộ lọc.",
+                              : "Chỉ lấy các câu hỏi mới bạn chưa từng làm.",
                         },
                         {
                           key: "wrong",
@@ -4030,7 +4030,7 @@ const Quiz = ({ params }) => {
                       {practiceMode === "unseen"
                         ? unseenQuestionsList.length === 0
                           ? "Bạn đã gặp hết câu hỏi trong bộ lọc này."
-                          : "Chỉ lấy các câu hỏi đại diện mới chưa làm lần nào trong bộ lọc."
+                          : "Chỉ lấy các câu hỏi mới bạn chưa từng làm."
                         : practiceMode === "wrong"
                           ? wrongQuestionsList.length === 0
                             ? "Bạn chưa có câu hỏi nào trả lời sai trong bộ lọc."
@@ -4043,7 +4043,7 @@ const Quiz = ({ params }) => {
                               ? deepDiveQuestionsList.length === 0
                                 ? "Chưa có câu nào được gắn nhãn trong bộ lọc này."
                                 : "Ôn lại các câu bạn đã đánh dấu để nghiên cứu sâu."
-                              : "Mỗi nhóm kiến thức bốc ngẫu nhiên câu đại diện hoặc 1 biến thể, ưu tiên nhóm ít gặp để luyện hiểu thực chất."}
+                              : "Ưu tiên các câu hỏi ít gặp và đa dạng cách hỏi để ôn tập hiệu quả."}
                     </p>
                   </div>
 
@@ -4619,7 +4619,15 @@ const Quiz = ({ params }) => {
                 </span>
               )}
               {currQ?.q_type && (
-                <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold leading-snug text-blue-800">{currQ.q_type}</span>
+                <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold leading-snug text-blue-800">
+                  {currQ.q_type === "calculation"
+                    ? "Tính toán"
+                    : currQ.q_type === "packet_analysis"
+                    ? "Phân tích gói tin"
+                    : currQ.q_type === "scenario_cli"
+                    ? "Tình huống thực hành"
+                    : "Lý thuyết"}
+                </span>
               )}
               {currQ?.difficulty && (
                 <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold leading-snug text-emerald-800">
@@ -4629,17 +4637,17 @@ const Quiz = ({ params }) => {
               {currQ?.source_tier && (
                 <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold leading-snug text-amber-900">
                   {currQ.source_tier === "tier1"
-                    ? "Lớp 1: Cốt lõi"
+                    ? "Trọng tâm"
                     : currQ.source_tier === "tier2"
-                    ? "Lớp 2: Giáo trình/Lab"
+                    ? "Giáo trình"
                     : currQ.source_tier === "tier3"
-                    ? "Lớp 3: Vận dụng sâu"
-                    : "Lớp 4: Mở rộng hiện đại"}
+                    ? "Vận dụng"
+                    : "Mở rộng"}
                 </span>
               )}
               {currQ?._isCumulativeReview && (
                 <span className="rounded-full bg-purple-100 px-2.5 py-0.5 text-[11px] font-black leading-snug text-purple-800">
-                  Ôn kế thừa chặng trước
+                  Ôn lại chương trước
                 </span>
               )}
             </div>
@@ -4858,7 +4866,7 @@ const Quiz = ({ params }) => {
                   onTouchStart={(e) => e.preventDefault()}
                   onClick={handleGenerateAiHintV3}
                   className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-black text-xs transition flex items-center gap-1.5 disabled:opacity-60"
-                  title="AI tự viết gợi ý giải thích chuẩn Hint v3 cho đủ 4 phương án"
+                  title="AI tự tạo giải thích cho cả 4 phương án"
                 >
                   <FaRobot className="text-[11px]" />
                   {aiGeneratingHint ? "AI đang viết..." : "AI tạo gợi ý 4 phương án"}
@@ -4984,7 +4992,7 @@ const Quiz = ({ params }) => {
                     className="min-h-12 w-full py-3 px-4 rounded-xl bg-teal-700 hover:bg-teal-700 text-white font-black text-sm sm:text-base shadow flex items-center justify-center gap-2 transition"
                   >
                     {flashcardRevealed ? <FaEyeSlash /> : <FaEye />}
-                    {flashcardRevealed ? "Ẩn đáp án & giải thích" : "Lật xem đáp án đúng & Giải thích Hint v3"}
+                    {flashcardRevealed ? "Ẩn đáp án & giải thích" : "Lật xem đáp án và giải thích"}
                   </button>
                   {flashcardRevealed && questions[currentQuestionIndex] && (() => {
                     const currFcQ = questions[currentQuestionIndex];
