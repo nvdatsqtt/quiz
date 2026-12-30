@@ -3,6 +3,8 @@
  * trên dữ liệu `users.question_stats` sẵn có (không làm thay đổi schema bảng `users`).
  */
 
+import { getEffectiveTimingMultipliers } from "./sm2AdaptiveTiming.js";
+
 export const DEFAULT_EASE_FACTOR = 2.5;
 export const MIN_EASE_FACTOR = 1.3;
 export const MAX_EASE_FACTOR = 3.0;
@@ -67,12 +69,14 @@ function countPlainWords(raw) {
 }
 
 /**
- * Tính ngưỡng thời gian suy nghĩ động (giây) theo dạng câu hỏi, độ dài đề + đáp án và độ khó.
+ * Tính ngưỡng thời gian suy nghĩ động (giây) theo dạng câu hỏi, độ dài đề + đáp án, độ khó
+ * và hệ số thời gian tương đối của người dùng (gồm cả hệ số thích nghi nếu bật).
  * Tránh chấm điểm thấp oan cho bài tập tính toán hoặc câu hỏi phân tích gói tin dài.
  * @param {Object|null} question Đối tượng câu hỏi hiện tại.
- * @returns {{fastMax: number, mediumMax: number, wordCount: number}}
+ * @param {Object|null} timingConfig Cấu hình hệ số thời gian SM-2 của người dùng.
+ * @returns {{fastMax: number, mediumMax: number, wordCount: number, easyMultiplier: number, mediumMultiplier: number}}
  */
-export function computeDynamicTimeThresholds(question = null) {
+export function computeDynamicTimeThresholds(question = null, timingConfig = null) {
   const qType = String(question?.q_type || "theory").trim().toLowerCase();
   const difficulty = String(question?.difficulty || "medium").trim().toLowerCase();
 
@@ -92,11 +96,22 @@ export function computeDynamicTimeThresholds(question = null) {
   const readingBonus = wordCount > 30 ? Math.min(25, Math.round((wordCount - 30) / 18)) : 0;
 
   const diffFactor = difficulty === "easy" ? 0.85 : difficulty === "hard" ? 1.25 : 1.0;
+  const { easyMultiplier, mediumMultiplier } = getEffectiveTimingMultipliers(timingConfig);
 
-  const fastMax = Math.max(6, Math.round((baseFast + readingBonus) * diffFactor));
-  const mediumMax = Math.max(16, Math.round((baseMedium + readingBonus * 1.5) * diffFactor));
+  let fastMax;
+  let mediumMax;
+  if (easyMultiplier === 1 && mediumMultiplier === 1) {
+    fastMax = Math.max(6, Math.round((baseFast + readingBonus) * diffFactor));
+    mediumMax = Math.max(16, Math.round((baseMedium + readingBonus * 1.5) * diffFactor));
+  } else {
+    fastMax = Math.max(5, Math.round((baseFast + readingBonus) * diffFactor * easyMultiplier));
+    mediumMax = Math.max(
+      fastMax + 6,
+      Math.round((baseMedium + readingBonus * 1.5) * diffFactor * mediumMultiplier)
+    );
+  }
 
-  return { fastMax, mediumMax, wordCount };
+  return { fastMax, mediumMax, wordCount, easyMultiplier, mediumMultiplier };
 }
 
 /**
@@ -120,11 +135,12 @@ export function evaluateAutoSm2Quality(signals = {}) {
     markedDeepDive = false,
     wasRegressed = false,
     isSkipped = false,
+    timingConfig = null,
   } = signals || {};
 
   const safeSeconds = Math.max(0, Math.round(Number(thinkingSeconds) || 0));
   const safeChanges = Math.max(0, Math.floor(Number(answerChangeCount) || 0));
-  const thresholds = computeDynamicTimeThresholds(question);
+  const thresholds = computeDynamicTimeThresholds(question, timingConfig);
 
   // Trường hợp trả lời sai hoặc bỏ qua
   if (isSkipped || !isCorrect) {

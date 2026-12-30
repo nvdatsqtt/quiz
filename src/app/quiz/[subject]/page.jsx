@@ -32,12 +32,22 @@ import {
 } from "@/lib/questionGroupUtils";
 import CheatSheetScratchpadDrawer from "@/components/CheatSheetScratchpadDrawer";
 import FeynmanCheckBox from "@/components/FeynmanCheckBox";
+import Sm2TimingSettingsModal from "@/components/Sm2TimingSettingsModal";
 import {
   computeSm2Update,
   evaluateAutoSm2Quality,
   rankDueQuestions,
   SM2_RATING_META,
 } from "@/lib/spacedRepetition";
+import {
+  applyAdaptiveSm2Feedback,
+  DEFAULT_SM2_TIMING_CONFIG,
+  getEffectiveTimingMultipliers,
+  loadSm2TimingConfig,
+  normalizeSm2TimingConfig,
+  resetAdaptiveCalibration,
+  saveSm2TimingConfig,
+} from "@/lib/sm2AdaptiveTiming";
 import { parseHint, stripHTMLTags } from "@/lib/hintUtils";
 import { serializeAttemptQuestions } from "@/lib/historyUtils";
 import { clampChatPanelWidth } from "@/lib/aiChatStorage";
@@ -231,12 +241,56 @@ const Quiz = ({ params }) => {
   const [totalTimeSpent, setTotalTimeSpent] = useState(0);
   const [timePerQuestion, setTimePerQuestion] = useState(0);
   const [isTimerPaused, setIsTimerPaused] = useState(false);
-  const [questionSm2Map, setQuestionSm2Map] = useState({}); // { [qIdx]: { quality, label, shortLabel, tone, reason, isManualOverride, syncedQuality } }
+  const [questionSm2Map, setQuestionSm2Map] = useState({}); // { [qIdx]: { quality, label, shortLabel, tone, reason, isManualOverride, syncedQuality, autoQuality, thresholds, adaptiveNote } }
+  const [sm2TimingConfig, setSm2TimingConfig] = useState(DEFAULT_SM2_TIMING_CONFIG);
+  const [showSm2TimingModal, setShowSm2TimingModal] = useState(false);
+  const sm2TimingConfigRef = useRef(DEFAULT_SM2_TIMING_CONFIG);
+  sm2TimingConfigRef.current = sm2TimingConfig;
+  const calibratedQuestionsRef = useRef(new Set());
   const [unlockedNextTopicInSession, setUnlockedNextTopicInSession] = useState(false);
   const [autoNextCountdown, setAutoNextCountdown] = useState(null);
   const questionSignalsRef = useRef({});
   const questionSm2MapRef = useRef({});
   questionSm2MapRef.current = questionSm2Map;
+
+  // Nạp cấu hình thời gian đánh giá SM-2 theo tài khoản người dùng
+  useEffect(() => {
+    const loaded = loadSm2TimingConfig(user?.username || "");
+    sm2TimingConfigRef.current = loaded;
+    setSm2TimingConfig(loaded);
+  }, [user?.username]);
+
+  const updateSm2TimingConfig = useCallback(
+    (nextRaw) => {
+      const prev = sm2TimingConfigRef.current;
+      const candidate = typeof nextRaw === "function" ? nextRaw(prev) : nextRaw;
+      const normalized = saveSm2TimingConfig(user?.username || "", candidate);
+      sm2TimingConfigRef.current = normalized;
+      setSm2TimingConfig(normalized);
+      return normalized;
+    },
+    [user?.username]
+  );
+
+  const handleResetAdaptiveTiming = useCallback(() => {
+    updateSm2TimingConfig((prev) => resetAdaptiveCalibration(prev));
+  }, [updateSm2TimingConfig]);
+
+  const handleResetAllTiming = useCallback(() => {
+    updateSm2TimingConfig(normalizeSm2TimingConfig(DEFAULT_SM2_TIMING_CONFIG));
+  }, [updateSm2TimingConfig]);
+
+  const handleSm2ConfigChange = useCallback(
+    (nextConfig) => {
+      updateSm2TimingConfig(nextConfig);
+    },
+    [updateSm2TimingConfig]
+  );
+
+  const effectiveSm2Multipliers = useMemo(
+    () => getEffectiveTimingMultipliers(sm2TimingConfig),
+    [sm2TimingConfig]
+  );
 
   // Lưu trữ trạng thái từng câu hỏi để hỗ trợ Quay lại (Back)
   const [quizProgress, setQuizProgress] = useState({});
@@ -904,10 +958,12 @@ const Quiz = ({ params }) => {
         flagged: Boolean(flaggedQuestions[idx]),
         markedDeepDive: Boolean(sig.markedDeepDive || deepDiveMap[currQ.id]),
         wasRegressed,
+        timingConfig: sm2TimingConfig,
       });
 
       const entry = {
         ...evalResult,
+        autoQuality: evalResult.quality,
         isManualOverride: false,
         syncedQuality: existing?.syncedQuality ?? null,
       };
@@ -926,8 +982,19 @@ const Quiz = ({ params }) => {
       autoNextEnabled,
       flaggedQuestions,
       deepDiveMap,
+      sm2TimingConfig,
     ]
   );
+
+  // Cập nhật ngay mức Auto-SM-2 của câu đang mở khi người dùng điều chỉnh hệ số thời gian
+  useEffect(() => {
+    if (!showSm2TimingModal || !isConfigured || showResults || studyMode !== "practice" || !isAnswered) {
+      return;
+    }
+    const existing = questionSm2MapRef.current[currentQuestionIndex];
+    if (existing?.isManualOverride) return;
+    recomputeAutoSm2ForIndex(currentQuestionIndex);
+  }, [sm2TimingConfig, showSm2TimingModal, isConfigured, showResults, studyMode, isAnswered, currentQuestionIndex, recomputeAutoSm2ForIndex]);
 
   // Pha 2 đồng bộ SM-2: chỉ cập nhật lại chất lượng SM-2 cuối cùng (finalizeOnly=true), không cộng trùng lượt làm
   const finalizeQuestionSm2 = useCallback(
@@ -1003,12 +1070,47 @@ const Quiz = ({ params }) => {
       const historyRef = sessionHistoryIdRef.current
         ? `history:${sessionHistoryIdRef.current}`
         : "";
+      const prevEntry = questionSm2MapRef.current[idx] || null;
+      const autoQuality = prevEntry?.autoQuality ?? prevEntry?.quality ?? null;
+      const autoThresholds = prevEntry?.thresholds ?? null;
+      const thinkingSecs = Number(sig.thinkingSeconds || prog.timeSpent || timePerQuestion || 0);
+
+      // Tự động co/giãn ngưỡng thời gian SM-2 khi người dùng đổi mức khác với gợi ý hệ thống (1 lần/câu/phiên)
+      let adaptiveNote = prevEntry?.adaptiveNote || "";
+      if (
+        !calibratedQuestionsRef.current.has(idx) &&
+        autoQuality !== null &&
+        autoQuality !== quality
+      ) {
+        calibratedQuestionsRef.current.add(idx);
+        const hasNonTimeSignal = Boolean(
+          sig.openedTheory ||
+            sig.openedAiTutor ||
+            flaggedQuestions[idx] ||
+            sig.markedDeepDive ||
+            deepDiveMap[currQ.id]
+        );
+        const adaptRes = applyAdaptiveSm2Feedback(sm2TimingConfigRef.current, {
+          autoQuality,
+          manualQuality: quality,
+          thinkingSeconds: thinkingSecs,
+          thresholds: autoThresholds,
+          hasNonTimeSignal,
+        });
+        if (adaptRes.adjusted) {
+          updateSm2TimingConfig(adaptRes.config);
+          adaptiveNote = adaptRes.summary;
+        }
+      }
 
       setQuestionSm2Map((prev) => ({
         ...prev,
         [idx]: {
           ...meta,
           reason: "Bạn tự đánh giá",
+          autoQuality,
+          thresholds: autoThresholds,
+          adaptiveNote,
           isManualOverride: true,
           syncedQuality: quality,
         },
@@ -1031,7 +1133,7 @@ const Quiz = ({ params }) => {
                 isAnswered: true,
                 isEncountered: true,
                 quality,
-                thinkingSeconds: Number(sig.thinkingSeconds || prog.timeSpent || timePerQuestion || 0),
+                thinkingSeconds: thinkingSecs,
                 finalizeOnly: true,
               },
             ],
@@ -1070,6 +1172,9 @@ const Quiz = ({ params }) => {
       decodedSubject,
       studyMode,
       timePerQuestion,
+      flaggedQuestions,
+      deepDiveMap,
+      updateSm2TimingConfig,
     ]
   );
 
@@ -1420,6 +1525,7 @@ const Quiz = ({ params }) => {
             flagged: Boolean(flaggedQuestions[idx]),
             markedDeepDive: Boolean(sig.markedDeepDive || deepDiveMap[q.id]),
             wasRegressed,
+            timingConfig: sm2TimingConfig,
           });
           quality = evalRes.quality;
         }
@@ -1461,7 +1567,7 @@ const Quiz = ({ params }) => {
     } catch (err) {
       console.error("[Turso Database Error]: Lỗi mạng khi cố gắng lưu thống kê câu hỏi:", err);
     }
-  }, [user, subject, questions, quizProgress, studyMode, questionStatsMap, autoNextEnabled, flaggedQuestions, deepDiveMap]);
+  }, [user, subject, questions, quizProgress, studyMode, questionStatsMap, autoNextEnabled, flaggedQuestions, deepDiveMap, sm2TimingConfig]);
 
   // Tính toán nhất quán số câu Đúng / Sai / Bỏ qua và Điểm trực tiếp từ quizProgress
   const computeSessionStats = useCallback(
@@ -1524,6 +1630,7 @@ const Quiz = ({ params }) => {
             flagged: Boolean(flaggedQuestions[idx]),
             markedDeepDive: Boolean(sig.markedDeepDive || deepDiveMap[q.id]),
             wasRegressed: !p.isCorrect && recent[recent.length - 1] === "C",
+            timingConfig: sm2TimingConfig,
           }),
           isManualOverride: false,
         };
@@ -1568,7 +1675,7 @@ const Quiz = ({ params }) => {
       isSubmittingQuizRef.current = false;
       setIsSubmittingQuiz(false);
     }
-  }, [cancelAutoNext, computeSessionStats, quizProgress, questions, questionStatsMap, flaggedQuestions, deepDiveMap, examTotalDuration, examTimeLeft, setPoints, withLoading, saveResultToHistory, saveQuestionStats, fetchQuestionStats, clearActiveSavedSession, activeSessionMeta.selectedChapters, activeSessionMeta.selectedTopics, markTopicPracticeCompleted]);
+  }, [cancelAutoNext, computeSessionStats, quizProgress, questions, questionStatsMap, flaggedQuestions, deepDiveMap, sm2TimingConfig, examTotalDuration, examTimeLeft, setPoints, withLoading, saveResultToHistory, saveQuestionStats, fetchQuestionStats, clearActiveSavedSession, activeSessionMeta.selectedChapters, activeSessionMeta.selectedTopics, markTopicPracticeCompleted]);
 
   // Bộ đếm ngược thời gian khi ở chế độ Thi thử bấm giờ (tự tạm dừng khi mất focus / ẩn tab / bấm Pause)
   useEffect(() => {
@@ -1795,11 +1902,13 @@ const Quiz = ({ params }) => {
       flagged: Boolean(flaggedQuestions[currentQuestionIndex]),
       markedDeepDive: Boolean(sig.markedDeepDive || deepDiveMap[currQ?.id]),
       wasRegressed: !isCorrect && recentForEval[recentForEval.length - 1] === "C",
+      timingConfig: sm2TimingConfig,
     });
     setQuestionSm2Map((prev) => ({
       ...prev,
       [currentQuestionIndex]: {
         ...autoSm2,
+        autoQuality: autoSm2.quality,
         isManualOverride: false,
         syncedQuality: autoSm2.quality,
       },
@@ -1906,7 +2015,7 @@ const Quiz = ({ params }) => {
         setAutoNextCountdown(prev => (prev > 0 ? prev - 1 : 0));
       }, 1000);
     }
-  }, [studyMode, autoNextEnabled, isAnswered, selectedOption, totalTimeSpent, timePerQuestion, questions, currentQuestionIndex, quizProgress, computeSessionStats, setPoints, user?.username, decodedSubject, getQuestionSignals, questionStatsMap, flaggedQuestions, deepDiveMap]);
+  }, [studyMode, autoNextEnabled, isAnswered, selectedOption, totalTimeSpent, timePerQuestion, questions, currentQuestionIndex, quizProgress, computeSessionStats, setPoints, user?.username, decodedSubject, getQuestionSignals, questionStatsMap, flaggedQuestions, deepDiveMap, sm2TimingConfig]);
 
   const handlePrevious = useCallback(() => {
     if (currentQuestionIndex > 0) {
@@ -2137,6 +2246,7 @@ const Quiz = ({ params }) => {
             flagged: Boolean(flaggedQuestions[idx]),
             markedDeepDive: Boolean(sig.markedDeepDive || deepDiveMap[q.id]),
             wasRegressed: !p.isCorrect && recent[recent.length - 1] === "C",
+            timingConfig: sm2TimingConfig,
           }),
           isManualOverride: false,
         };
@@ -2168,7 +2278,7 @@ const Quiz = ({ params }) => {
       if (
         activeSessionMeta.selectedChapters.length === 1 &&
         activeSessionMeta.selectedTopics.length === 1 &&
-        (finalCorrect + finalWrong) > 0
+        (stats.correct + stats.wrong) > 0
       ) {
         const justUnlocked = markTopicPracticeCompleted(
           activeSessionMeta.selectedChapters[0],
@@ -2203,6 +2313,7 @@ const Quiz = ({ params }) => {
     setFocusedOptionIndex(null);
     setIsAnswered(false);
     setTimePerQuestion(0);
+    calibratedQuestionsRef.current = new Set();
     cancelAutoNext();
   };
 
@@ -2233,7 +2344,7 @@ const Quiz = ({ params }) => {
       // Đóng thẻ biến thể AI mỗi khi chuyển sang câu hỏi khác
       setVariantPanelOpen(false);
       // Khóa phím tắt hoàn toàn khi đang nộp bài, form sửa gợi ý đang hiển thị, chưa cấu hình, đang ở trang kết quả, mở Lightbox ảnh hoặc mở biến thể AI
-      if (isSubmittingQuiz || showResults || !isConfigured || showHintForm || selectedOptionForEdit !== null || isEditingHint || theoryModalState.open || variantPanelOpen || cheatSheetOpen || document.querySelector('[data-image-lightbox="true"]')) return;
+      if (isSubmittingQuiz || showResults || !isConfigured || showHintForm || selectedOptionForEdit !== null || isEditingHint || theoryModalState.open || variantPanelOpen || cheatSheetOpen || showSm2TimingModal || document.querySelector('[data-image-lightbox="true"]')) return;
 
       // Khóa phím tắt khi đang nhập liệu trong bất kỳ input, textarea, math-field, cửa sổ nổi hoặc phần tử contenteditable nào khác
       const activeEl = document.activeElement;
@@ -2343,7 +2454,7 @@ const Quiz = ({ params }) => {
     variantPanelOpen, cheatSheetOpen,
     handleAnswer, handleNext, handlePrevious, cancelAutoNext, handleManualSm2Override,
     getQuestionSignals, recomputeAutoSm2ForIndex,
-    showHintForm, selectedOptionForEdit, isEditingHint, theoryModalState.open
+    showHintForm, selectedOptionForEdit, isEditingHint, theoryModalState.open, showSm2TimingModal
   ]);
 
   const handleContainerClick = (e) => {
@@ -2693,6 +2804,7 @@ const Quiz = ({ params }) => {
         isGuidedSession: Boolean(meta.isGuidedSession),
       });
       questionSignalsRef.current = {};
+      calibratedQuestionsRef.current = new Set();
       setQuestionSm2Map({});
       setFlashcardRatedQuality(null);
       setUnlockedNextTopicInSession(false);
@@ -2914,18 +3026,49 @@ const Quiz = ({ params }) => {
 
       cancelAutoNext();
       setFlashcardRatedQuality(quality);
+      const alreadySynced = syncedAnswersRef.current.has(idx);
+      const thinkingSecs = Math.max(0, Number(timePerQuestion || 0));
+
+      // Học thích nghi ở Flashcard khi người dùng chọn mức khác với mức gợi ý (1 lần/thẻ/phiên)
+      let adaptiveNote = "";
+      if (!calibratedQuestionsRef.current.has(idx) && quality >= 3) {
+        const fcSig = questionSignalsRef.current[idx] || {};
+        const suggestedFc = evaluateAutoSm2Quality({
+          isCorrect: true,
+          thinkingSeconds: thinkingSecs,
+          question: currQ,
+          studyMode: "flashcard",
+          openedTheory: Boolean(fcSig.openedTheory),
+          openedAiTutor: Boolean(fcSig.openedAiTutor),
+          markedDeepDive: Boolean(deepDiveMap[currQ.id]),
+          timingConfig: sm2TimingConfigRef.current,
+        });
+        if (suggestedFc.quality >= 3 && suggestedFc.quality !== quality) {
+          calibratedQuestionsRef.current.add(idx);
+          const adaptRes = applyAdaptiveSm2Feedback(sm2TimingConfigRef.current, {
+            autoQuality: suggestedFc.quality,
+            manualQuality: quality,
+            thinkingSeconds: thinkingSecs,
+            thresholds: suggestedFc.thresholds,
+            hasNonTimeSignal: Boolean(fcSig.openedTheory || fcSig.openedAiTutor || deepDiveMap[currQ.id]),
+          });
+          if (adaptRes.adjusted) {
+            updateSm2TimingConfig(adaptRes.config);
+            adaptiveNote = adaptRes.summary;
+          }
+        }
+      }
+
       setQuestionSm2Map((prev) => ({
         ...prev,
         [idx]: {
           ...meta,
           reason: "Bạn tự đánh giá",
+          adaptiveNote,
           isManualOverride: true,
           syncedQuality: quality,
         },
       }));
-
-      const alreadySynced = syncedAnswersRef.current.has(idx);
-      const thinkingSecs = Math.max(0, Number(timePerQuestion || 0));
 
       if (user?.username) {
         if (!alreadySynced) {
@@ -2984,7 +3127,7 @@ const Quiz = ({ params }) => {
         handleNextRef.current?.({ fromAutoNext: true });
       }, 1200);
     },
-    [questions, currentQuestionIndex, user?.username, decodedSubject, handleNext, timePerQuestion, cancelAutoNext]
+    [questions, currentQuestionIndex, user?.username, decodedSubject, handleNext, timePerQuestion, cancelAutoNext, deepDiveMap, updateSm2TimingConfig]
   );
 
   // Luôn giữ tham chiếu tới phiên bản handleFlashcardRate mới nhất cho listener phím tắt 1–4
@@ -3164,13 +3307,24 @@ const Quiz = ({ params }) => {
                       Hoàn thành {guidedPath.completedTopicsCount}/{guidedPath.totalTopicsCount} chuyên đề ({guidedPath.overallPct}%)
                     </h2>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowAssessmentModal(true)}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 px-3 py-1.5 text-xs font-bold text-white transition"
-                  >
-                    <FaChartBar className="text-yellow-300" /> Xuất đánh giá
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowSm2TimingModal(true)}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-indigo-200 bg-white hover:bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-800 transition tabular-nums"
+                      title="Cài đặt hệ số thời gian đánh giá SM-2 và tự động thích nghi"
+                    >
+                      <FaSlidersH className="text-indigo-600" aria-hidden="true" />
+                      Thời gian SM-2 ({effectiveSm2Multipliers.easyMultiplier.toFixed(2)}×)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowAssessmentModal(true)}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 px-3 py-1.5 text-xs font-bold text-white transition"
+                    >
+                      <FaChartBar className="text-yellow-300" /> Xuất đánh giá
+                    </button>
+                  </div>
                 </div>
 
                 <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
@@ -3537,6 +3691,15 @@ const Quiz = ({ params }) => {
             )}
             <button
               type="button"
+              onClick={() => setShowSm2TimingModal(true)}
+              className="inline-flex min-h-10 w-full sm:w-auto items-center justify-center gap-2 px-3.5 py-2 rounded-xl border border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-800 text-xs sm:text-sm font-black shadow-sm transition tabular-nums"
+              title="Cài đặt hệ số thời gian đánh giá SM-2 và tự động thích nghi"
+            >
+              <FaSlidersH className="text-indigo-600" aria-hidden="true" />
+              <span>Thời gian SM-2 ({effectiveSm2Multipliers.easyMultiplier.toFixed(2)}×)</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setShowAssessmentModal(true)}
               className="inline-flex min-h-10 w-full sm:w-auto items-center justify-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-black shadow-sm transition"
             >
@@ -3545,6 +3708,14 @@ const Quiz = ({ params }) => {
           </div>
           )}
 
+          <Sm2TimingSettingsModal
+            isOpen={showSm2TimingModal}
+            onClose={() => setShowSm2TimingModal(false)}
+            config={sm2TimingConfig}
+            onChangeConfig={handleSm2ConfigChange}
+            onResetAdaptive={handleResetAdaptiveTiming}
+            onResetAll={handleResetAllTiming}
+          />
           <AssessmentExportModal
             isOpen={showAssessmentModal}
             onClose={() => setShowAssessmentModal(false)}
@@ -4488,11 +4659,28 @@ const Quiz = ({ params }) => {
                   isEditingHint ||
                   editingQuestion ||
                   showHintForm ||
-                  showAssessmentModal
+                  showAssessmentModal ||
+                  showSm2TimingModal
                 )}
                 allowManualPause={true}
                 onPauseStateChange={handleTimerPauseChange}
               />
+
+              {!isEditingHint && (
+                <button
+                  type="button"
+                  aria-label="Cài đặt thời gian đánh giá SM-2"
+                  title={`Cài đặt thời gian SM-2 (hệ số hiện tại: ${effectiveSm2Multipliers.easyMultiplier.toFixed(2)}×)`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    cancelAutoNext();
+                    setShowSm2TimingModal(true);
+                  }}
+                  className="hidden sm:flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-indigo-200 bg-white text-indigo-700 text-xs transition hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1"
+                >
+                  <FaSlidersH aria-hidden="true" />
+                </button>
+              )}
 
               {!isEditingHint && user?.isAdmin && currQ && (
                 <div className="hidden sm:flex items-center gap-1">
@@ -4609,6 +4797,19 @@ const Quiz = ({ params }) => {
                 >
                   {focusMode ? <FaExpandAlt className="text-[11px]" aria-hidden="true" /> : <FaCompress className="text-[11px]" aria-hidden="true" />}
                   <span>{focusMode ? "Hiện Header/Footer" : "Chế độ tập trung"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setMobileToolsOpen(false);
+                    cancelAutoNext();
+                    setShowSm2TimingModal(true);
+                  }}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-2.5 font-bold text-indigo-700 tabular-nums"
+                >
+                  <FaSlidersH className="text-[11px]" aria-hidden="true" />
+                  <span>Thời gian SM-2 ({effectiveSm2Multipliers.easyMultiplier.toFixed(2)}×)</span>
                 </button>
                 <button
                   type="button"
@@ -5054,6 +5255,7 @@ const Quiz = ({ params }) => {
                       openedTheory: Boolean(fcSig.openedTheory),
                       openedAiTutor: Boolean(fcSig.openedAiTutor),
                       markedDeepDive: Boolean(deepDiveMap[currFcQ.id]),
+                      timingConfig: sm2TimingConfig,
                     });
                     const fcOptions = [
                       { keyNum: "1", quality: 1, label: "Quên", sub: "1 ngày", cls: "border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800", activeCls: "bg-rose-600 border-rose-700 text-white shadow-md ring-2 ring-rose-400 ring-offset-1" },
@@ -5317,6 +5519,11 @@ const Quiz = ({ params }) => {
                         {sm2Info.isManualOverride && autoNextCountdown !== null && (
                           <span className="inline-flex items-center rounded-full bg-white/90 border border-slate-300 px-2 py-0.5 text-[10px] font-bold text-slate-700">
                             Chuyển câu sau 1s...
+                          </span>
+                        )}
+                        {sm2Info.adaptiveNote && (
+                          <span className="inline-flex items-center rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10px] font-bold text-indigo-800">
+                            {sm2Info.adaptiveNote}
                           </span>
                         )}
                       </div>
@@ -5902,6 +6109,14 @@ const Quiz = ({ params }) => {
           initialChapter={questions[currentQuestionIndex]?.chapter || ""}
         />
       )}
+      <Sm2TimingSettingsModal
+        isOpen={showSm2TimingModal}
+        onClose={() => setShowSm2TimingModal(false)}
+        config={sm2TimingConfig}
+        onChangeConfig={handleSm2ConfigChange}
+        onResetAdaptive={handleResetAdaptiveTiming}
+        onResetAll={handleResetAllTiming}
+      />
     </div>
   );
 };
