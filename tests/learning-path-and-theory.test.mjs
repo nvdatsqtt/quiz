@@ -16,10 +16,12 @@ import {
   buildHierarchicalBreakdown,
   buildStudySessionQuestions,
   computeRoadmapProgress,
+  computeTopicRepCoverage,
   filterQuestionsByCriteria,
   makeTopicReadKey,
   resolveQuickStartCumulativeReview,
   resolveSessionScopeAndNextStep,
+  resolveTopicPracticeTargetCount,
   sortQuestionsProgressively,
 } from "../src/lib/learningPath.js";
 import { getQuestionGroupRootId, isVariantQuestion } from "../src/lib/questionGroupUtils.js";
@@ -621,4 +623,110 @@ test("resolveQuickStartCumulativeReview tắt pha câu Chương 1 khi luyện t�
   });
   assert.equal(session.length, 5);
   assert.ok(session.every((q) => q.chapter === ch2 && q.topic === "DNS"));
+});
+
+test("computeTopicRepCoverage, resolveTopicPracticeTargetCount và preferUnseenGroups hoạt động chuẩn Phương án A", () => {
+  const ch2 = MMT_CURRICULUM[1].chapter;
+  // Tạo 28 nhóm (mỗi nhóm 1 câu đại diện + 1 biến thể cho 2 nhóm đầu)
+  const reps = Array.from({ length: 28 }, (_, i) => ({
+    id: `dns-rep-${i}`,
+    chapter: ch2,
+    topic: "DNS",
+    question_role: "representative",
+    parent_question_id: null,
+    source_tier: "tier1",
+    difficulty: "easy",
+    q_type: "theory",
+  }));
+  const vars = [
+    {
+      id: "dns-var-0",
+      chapter: ch2,
+      topic: "DNS",
+      question_role: "variant",
+      parent_question_id: "dns-rep-0",
+      source_tier: "tier1",
+      difficulty: "easy",
+      q_type: "theory",
+    },
+  ];
+  const all = [...reps, ...vars];
+
+  // Ban đầu chưa gặp nhóm nào
+  const cov0 = computeTopicRepCoverage(all, ch2, "DNS", {});
+  assert.deepEqual(cov0, { totalReps: 28, seenReps: 0, unseenReps: 28, totalAll: 29 });
+
+  // Chế độ smart với 28 đại diện (> 25) -> lượt 1 lấy 20
+  assert.equal(
+    resolveTopicPracticeTargetCount({ totalReps: 28, unseenReps: 28, poolLength: 29, sizePref: "smart" }),
+    20
+  );
+  // Chuyên đề <= 25 đại diện -> nạp 100%
+  assert.equal(
+    resolveTopicPracticeTargetCount({ totalReps: 23, unseenReps: 23, poolLength: 40, sizePref: "smart" }),
+    23
+  );
+  // Tùy chọn "all" -> nạp trọn 28 đại diện
+  assert.equal(
+    resolveTopicPracticeTargetCount({ totalReps: 28, unseenReps: 28, poolLength: 29, sizePref: "all" }),
+    28
+  );
+  // Tùy chọn số cụ thể
+  assert.equal(
+    resolveTopicPracticeTargetCount({ totalReps: 28, unseenReps: 28, poolLength: 29, sizePref: 15 }),
+    15
+  );
+
+  // Lượt 1 bốc 20 nhóm không trùng nhau
+  const round1 = buildStudySessionQuestions({
+    filteredPool: all,
+    allQuestions: all,
+    selectedChapters: [ch2],
+    selectedTopics: ["DNS"],
+    practiceMode: "normal",
+    orderMode: "progressive",
+    cumulativeReview: false,
+    selectedQuestionCount: 20,
+    questionStatsMap: {},
+    curriculum: MMT_CURRICULUM,
+    groupRandomVariant: true,
+    preferUnseenGroups: true,
+    rng: () => 0,
+  });
+  assert.equal(round1.length, 20);
+
+  // Giả lập đã làm xong lượt 1
+  const statsAfterRound1 = {};
+  for (const q of round1) {
+    statsAfterRound1[q.id] = { countMeet: 1, countCorrect: 1 };
+  }
+  const cov1 = computeTopicRepCoverage(all, ch2, "DNS", statsAfterRound1);
+  assert.equal(cov1.totalReps, 28);
+  assert.equal(cov1.seenReps, 20);
+  assert.equal(cov1.unseenReps, 8);
+
+  // Chế độ smart lượt 2 tự đề xuất làm nốt đúng 8 câu đại diện chưa gặp còn lại
+  assert.equal(
+    resolveTopicPracticeTargetCount({ totalReps: cov1.totalReps, unseenReps: cov1.unseenReps, poolLength: 29, sizePref: "smart" }),
+    8
+  );
+
+  const round2 = buildStudySessionQuestions({
+    filteredPool: all,
+    allQuestions: all,
+    selectedChapters: [ch2],
+    selectedTopics: ["DNS"],
+    practiceMode: "normal",
+    orderMode: "progressive",
+    cumulativeReview: false,
+    selectedQuestionCount: 8,
+    questionStatsMap: statsAfterRound1,
+    curriculum: MMT_CURRICULUM,
+    groupRandomVariant: true,
+    preferUnseenGroups: true,
+    rng: () => 0,
+  });
+  assert.equal(round2.length, 8);
+  const round1Ids = new Set(round1.map((q) => q.id));
+  assert.ok(round2.every((q) => !round1Ids.has(q.id)));
 });

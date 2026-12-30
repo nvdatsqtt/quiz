@@ -67,6 +67,8 @@ const Results = ({
   onRestart,
   sm2Summary = null,
   unlockedNextTopic = false,
+  topicCoverage = null,
+  onPracticeRemainingUnseenTopic = null,
 }) => {
   // Trạng thái pháo hoa chúc mừng
   const [showConfetti, setShowConfetti] = useState(true);
@@ -395,6 +397,36 @@ const Results = ({
             <div className="pt-2.5 border-t border-amber-200/80 flex flex-wrap items-center gap-2">
               {sessionScope.type === "topic" && (
                 <>
+                  {topicCoverage && topicCoverage.totalReps > 0 && (
+                    <span className={`min-h-9 px-3 py-1.5 rounded-lg border text-xs font-black inline-flex items-center gap-1.5 tabular-nums ${
+                      topicCoverage.unseenReps === 0
+                        ? "bg-emerald-50 border-emerald-300 text-emerald-800"
+                        : "bg-slate-50 border-slate-200 text-slate-700"
+                    }`}>
+                      <FaCheckCircle className={topicCoverage.unseenReps === 0 ? "text-emerald-600" : "text-slate-400"} />
+                      Đã phủ {topicCoverage.seenReps}/{topicCoverage.totalReps} câu đại diện
+                    </span>
+                  )}
+                  {topicCoverage && topicCoverage.unseenReps > 0 && onPracticeRemainingUnseenTopic && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const batch = Math.min(
+                          topicCoverage.unseenReps <= 25 ? topicCoverage.unseenReps : 20,
+                          topicCoverage.unseenReps
+                        );
+                        onPracticeRemainingUnseenTopic(sessionScope.chapter, sessionScope.topic, batch);
+                      }}
+                      className="min-h-9 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black inline-flex items-center gap-1.5 shadow-sm transition"
+                    >
+                      <FaPlay className="text-[10px]" /> Làm tiếp{" "}
+                      {Math.min(
+                        topicCoverage.unseenReps <= 25 ? topicCoverage.unseenReps : 20,
+                        topicCoverage.unseenReps
+                      )}{" "}
+                      câu đại diện chưa gặp còn lại
+                    </button>
+                  )}
                   {onPracticeTopic && (
                     <button
                       type="button"

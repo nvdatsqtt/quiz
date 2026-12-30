@@ -74,6 +74,9 @@ export default function TheoryStudyModal({
   guidedMode = false,
   unlockedTopicKeys = null,
   guidedTopicStatusMap = null,
+  topicPracticeSizePref = "smart",
+  onChangeTopicPracticeSizePref = null,
+  topicRepCoverageMap = null,
 }) {
   const [activeStageNum, setActiveStageNum] = useState(1);
   const [activeTopicName, setActiveTopicName] = useState("");
@@ -1614,7 +1617,46 @@ export default function TheoryStudyModal({
                     </div>
 
                     {!inQuizQuickLookup && (onStartPracticeTopic || onPracticeTopic) && (
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-col items-end gap-2">
+                        {onChangeTopicPracticeSizePref && (
+                          <div className="flex flex-wrap items-center justify-end gap-1.5 text-[11px]">
+                            {(() => {
+                              const cov = topicRepCoverageMap?.[makeTopicReadKey(activeStage.chapter, activeTopicData.topic)];
+                              if (!cov || cov.totalReps <= 0) return null;
+                              return (
+                                <span className="rounded-md bg-slate-100 px-2 py-0.5 font-bold text-slate-600 tabular-nums">
+                                  Đã phủ {cov.seenReps}/{cov.totalReps} đại diện
+                                </span>
+                              );
+                            })()}
+                            <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+                              {[
+                                { value: "smart", label: "Thông minh" },
+                                { value: 15, label: "15" },
+                                { value: 20, label: "20" },
+                                { value: 30, label: "30" },
+                                { value: "all", label: "Tất cả" },
+                              ].map((opt) => {
+                                const active = topicPracticeSizePref === opt.value;
+                                return (
+                                  <button
+                                    key={String(opt.value)}
+                                    type="button"
+                                    onClick={() => onChangeTopicPracticeSizePref(opt.value)}
+                                    className={`px-2 py-1 rounded-md font-bold transition ${
+                                      active
+                                        ? "bg-blue-600 text-white shadow-sm"
+                                        : "text-slate-600 hover:bg-white hover:text-slate-900"
+                                    }`}
+                                  >
+                                    {opt.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                        <div className="flex flex-wrap items-center gap-2">
                         {!isGuidedLocked && onPracticeTopic && onStartPracticeTopic && (
                           <button
                             type="button"
@@ -1647,6 +1689,7 @@ export default function TheoryStudyModal({
                               : "Bước 2: Luyện ngay chuyên đề này"}
                           </button>
                         )}
+                        </div>
                       </div>
                     )}
                   </div>

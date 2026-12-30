@@ -58,11 +58,13 @@ import {
   buildStudySessionQuestions,
   computeGuidedLearningPath,
   computeRoadmapProgress,
+  computeTopicRepCoverage,
   filterQuestionsByCriteria,
   makeTopicPracticedKey,
   makeTopicReadKey,
   resolveQuickStartCumulativeReview,
   resolveSessionScopeAndNextStep,
+  resolveTopicPracticeTargetCount,
 } from "@/lib/learningPath";
 import {
   applyTheoryOverrides,
@@ -124,6 +126,9 @@ const Quiz = ({ params }) => {
   const [studyMode, setStudyMode] = useState("practice"); // "practice" | "exam" | "flashcard"
   const [autoNextEnabled, setAutoNextEnabled] = useState(DEFAULT_QUIZ_UI_PREFS.autoNextEnabled); // Bật/tắt tự chuyển câu sau 3s (mặc định tắt, lưu theo tài khoản)
   const [shortcutHintVisible, setShortcutHintVisible] = useState(DEFAULT_QUIZ_UI_PREFS.shortcutHintVisible); // Hiện/ẩn dải hướng dẫn phím tắt ở chân trang Quiz (lưu theo tài khoản)
+  const [topicPracticeSizePref, setTopicPracticeSizePref] = useState(
+    DEFAULT_QUIZ_UI_PREFS.topicPracticeSizePref
+  ); // Số câu mặc định khi luyện chuyên đề: smart | 15 | 20 | 30 | all
   const [selectedChapters, setSelectedChapters] = useState([]); // Rỗng = tất cả chương
   const [selectedTopics, setSelectedTopics] = useState([]); // Rỗng = tất cả chuyên đề con
   // Ghi nhận ngữ cảnh Chương/Chuyên đề của phiên đang chạy hoặc vừa kết thúc để hiển thị rõ ở Results
@@ -309,11 +314,12 @@ const Quiz = ({ params }) => {
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false); // Menu công cụ phụ trên Mobile
   const shortcutHelpRef = useRef(null);
 
-  // Nạp cài đặt giao diện làm bài (tự chuyển câu, hiện dải phím tắt) riêng cho từng tài khoản
+  // Nạp cài đặt giao diện làm bài (tự chuyển câu, hiện dải phím tắt, số câu luyện chuyên đề) riêng cho từng tài khoản
   useEffect(() => {
     const prefs = loadQuizUiPrefs(user?.username || "");
     setAutoNextEnabled(prefs.autoNextEnabled);
     setShortcutHintVisible(prefs.shortcutHintVisible);
+    setTopicPracticeSizePref(prefs.topicPracticeSizePref || "smart");
   }, [user?.username]);
 
   const handleToggleAutoNext = useCallback(() => {
@@ -322,10 +328,11 @@ const Quiz = ({ params }) => {
       saveQuizUiPrefs(user?.username || "", {
         autoNextEnabled: next,
         shortcutHintVisible,
+        topicPracticeSizePref,
       });
       return next;
     });
-  }, [user?.username, shortcutHintVisible]);
+  }, [user?.username, shortcutHintVisible, topicPracticeSizePref]);
 
   const handleSetShortcutHintVisible = useCallback(
     (nextVisible) => {
@@ -335,9 +342,22 @@ const Quiz = ({ params }) => {
       saveQuizUiPrefs(user?.username || "", {
         autoNextEnabled,
         shortcutHintVisible: safeVisible,
+        topicPracticeSizePref,
       });
     },
-    [user?.username, autoNextEnabled]
+    [user?.username, autoNextEnabled, topicPracticeSizePref]
+  );
+
+  const handleChangeTopicPracticeSizePref = useCallback(
+    (nextPref) => {
+      setTopicPracticeSizePref(nextPref);
+      saveQuizUiPrefs(user?.username || "", {
+        autoNextEnabled,
+        shortcutHintVisible,
+        topicPracticeSizePref: nextPref,
+      });
+    },
+    [user?.username, autoNextEnabled, shortcutHintVisible]
   );
   const sessionHydratedRef = useRef(false);
   const activeSessionKeyRef = useRef("");
@@ -2636,6 +2656,33 @@ const Quiz = ({ params }) => {
     });
   }, [subjectCurriculum, rawQuestions, questionStatsMap, readTopicsMap]);
 
+  const topicRepCoverageMap = useMemo(() => {
+    const map = {};
+    if (!subjectCurriculum || rawQuestions.length === 0) return map;
+    const pool = filterQuestionsByCriteria(rawQuestions, {
+      sourceFilter: sourceFilter === "tier4" ? "tier1_2" : sourceFilter,
+      qTypeFilter: "all",
+      difficultyFilter: "all",
+    });
+    for (const stage of subjectCurriculum) {
+      for (const tp of stage.topics || []) {
+        map[makeTopicReadKey(stage.chapter, tp.topic)] = computeTopicRepCoverage(
+          pool,
+          stage.chapter,
+          tp.topic,
+          questionStatsMap
+        );
+      }
+    }
+    return map;
+  }, [subjectCurriculum, rawQuestions, sourceFilter, questionStatsMap]);
+
+  const activeResultTopicCoverage = useMemo(() => {
+    if (sessionScopeInfo?.scope?.type !== "topic") return null;
+    const key = makeTopicReadKey(sessionScopeInfo.scope.chapter, sessionScopeInfo.scope.topic);
+    return topicRepCoverageMap[key] || null;
+  }, [sessionScopeInfo, topicRepCoverageMap]);
+
   const guidedPath = useMemo(() => {
     if (!subjectCurriculum) return null;
     return computeGuidedLearningPath({
@@ -3010,10 +3057,28 @@ const Quiz = ({ params }) => {
         setSourceFilter("all");
       }
 
-      const targetCount = Math.min(
-        overrides.questionCount || 20,
-        pool.length
-      );
+      // Tính số câu mục tiêu thông minh theo Phương án A khi luyện tập trung chuyên đề
+      let targetCount;
+      let preferUnseenGroups = Boolean(overrides.preferUnseenGroups);
+      if (typeof overrides.questionCount === "number" && overrides.questionCount > 0) {
+        targetCount = Math.min(overrides.questionCount, pool.length);
+      } else if (nextTopics.length > 0) {
+        const cov = computeTopicRepCoverage(
+          pool,
+          nextChapters.length === 1 ? nextChapters[0] : "",
+          nextTopics.length === 1 ? nextTopics[0] : "",
+          questionStatsMap
+        );
+        targetCount = resolveTopicPracticeTargetCount({
+          totalReps: cov.totalReps,
+          unseenReps: cov.unseenReps,
+          poolLength: pool.length,
+          sizePref: overrides.topicSizePref ?? topicPracticeSizePref,
+        });
+        preferUnseenGroups = true;
+      } else {
+        targetCount = Math.min(20, pool.length);
+      }
       setSelectedQuestionCount(targetCount);
 
       const selectedQuestions = buildStudySessionQuestions({
@@ -3036,6 +3101,7 @@ const Quiz = ({ params }) => {
         curriculum: subjectCurriculum,
         groupRandomVariant: practiceStage === "auto" && nextPracticeMode === "normal",
         unseenRepresentativeOnly: practiceStage !== "variant",
+        preferUnseenGroups,
       });
 
       startConfiguredSession(selectedQuestions, {
@@ -3055,6 +3121,7 @@ const Quiz = ({ params }) => {
       rawQuestions,
       cumulativeReview,
       questionStatsMap,
+      topicPracticeSizePref,
       deepDiveMap,
       subjectCurriculum,
       practiceStage,
@@ -3437,6 +3504,39 @@ const Quiz = ({ params }) => {
                             >
                               Xem lại lý thuyết
                             </button>
+                            <div className="flex flex-col items-end gap-1.5">
+                              {(() => {
+                                const cov = topicRepCoverageMap[makeTopicReadKey(guidedPath.currentStep.chapter, guidedPath.currentStep.topic)];
+                                if (!cov || cov.totalReps <= 0) return null;
+                                return (
+                                  <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 tabular-nums">
+                                    Đã phủ {cov.seenReps}/{cov.totalReps} câu đại diện
+                                  </span>
+                                );
+                              })()}
+                              <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px]">
+                                {[
+                                  { value: "smart", label: "Thông minh" },
+                                  { value: 15, label: "15" },
+                                  { value: 20, label: "20" },
+                                  { value: 30, label: "30" },
+                                  { value: "all", label: "Tất cả" },
+                                ].map((opt) => (
+                                  <button
+                                    key={String(opt.value)}
+                                    type="button"
+                                    onClick={() => handleChangeTopicPracticeSizePref(opt.value)}
+                                    className={`px-2 py-1 rounded-md font-bold transition ${
+                                      topicPracticeSizePref === opt.value
+                                        ? "bg-blue-600 text-white shadow-sm"
+                                        : "text-slate-600 hover:bg-white hover:text-slate-900"
+                                    }`}
+                                  >
+                                    {opt.label}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
                             <button
                               type="button"
                               onClick={() =>
@@ -3803,6 +3903,9 @@ const Quiz = ({ params }) => {
             guidedMode={Boolean(theoryModalState.guidedMode)}
             unlockedTopicKeys={unlockedTopicKeysSet}
             guidedTopicStatusMap={guidedTopicStatusMap}
+            topicPracticeSizePref={topicPracticeSizePref}
+            onChangeTopicPracticeSizePref={handleChangeTopicPracticeSizePref}
+            topicRepCoverageMap={topicRepCoverageMap}
             subject={decodedSubject}
             username={user?.username || ""}
             isAdmin={Boolean(user?.isAdmin)}
@@ -6191,6 +6294,19 @@ const Quiz = ({ params }) => {
           onRestart={handleRestartSetup}
           sm2Summary={sm2SessionSummary}
           unlockedNextTopic={unlockedNextTopicInSession}
+          topicCoverage={activeResultTopicCoverage}
+          onPracticeRemainingUnseenTopic={(ch, tp, batchCount) =>
+            handleQuickStartQuiz({
+              chapters: ch ? [ch] : [],
+              topics: tp ? [tp] : [],
+              practiceMode: "normal",
+              studyMode: "practice",
+              orderMode: "progressive",
+              isGuidedSession: activeSessionMeta.isGuidedSession,
+              questionCount: batchCount,
+              preferUnseenGroups: true,
+            })
+          }
         />
       )}
       {subjectCurriculum && (
@@ -6218,6 +6334,9 @@ const Quiz = ({ params }) => {
           guidedMode={Boolean(theoryModalState.guidedMode)}
           unlockedTopicKeys={unlockedTopicKeysSet}
           guidedTopicStatusMap={guidedTopicStatusMap}
+          topicPracticeSizePref={topicPracticeSizePref}
+          onChangeTopicPracticeSizePref={handleChangeTopicPracticeSizePref}
+          topicRepCoverageMap={topicRepCoverageMap}
           initialAnchor={theoryModalState.anchor}
           subject={decodedSubject}
           username={user?.username || ""}

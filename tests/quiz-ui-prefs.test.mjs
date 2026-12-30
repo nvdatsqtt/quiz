@@ -8,10 +8,11 @@ import {
   saveQuizUiPrefs,
 } from "../src/lib/quizUiPrefs.js";
 
-test("mặc định tắt tự chuyển câu và hiện hướng dẫn phím tắt ở chân trang", () => {
+test("mặc định tắt tự chuyển câu, hiện hướng dẫn phím tắt và chọn số câu thông minh", () => {
   assert.deepEqual(DEFAULT_QUIZ_UI_PREFS, {
     autoNextEnabled: false,
     shortcutHintVisible: true,
+    topicPracticeSizePref: "smart",
   });
 });
 
@@ -19,12 +20,16 @@ test("normalizeQuizUiPrefs chuẩn hóa an toàn dữ liệu thiếu hoặc sai 
   assert.deepEqual(normalizeQuizUiPrefs(null), DEFAULT_QUIZ_UI_PREFS);
   assert.deepEqual(normalizeQuizUiPrefs({}), DEFAULT_QUIZ_UI_PREFS);
   assert.deepEqual(
-    normalizeQuizUiPrefs({ autoNextEnabled: "yes", shortcutHintVisible: 0 }),
+    normalizeQuizUiPrefs({ autoNextEnabled: "yes", shortcutHintVisible: 0, topicPracticeSizePref: 999 }),
     DEFAULT_QUIZ_UI_PREFS
   );
   assert.deepEqual(
-    normalizeQuizUiPrefs({ autoNextEnabled: true, shortcutHintVisible: false }),
-    { autoNextEnabled: true, shortcutHintVisible: false }
+    normalizeQuizUiPrefs({ autoNextEnabled: true, shortcutHintVisible: false, topicPracticeSizePref: "all" }),
+    { autoNextEnabled: true, shortcutHintVisible: false, topicPracticeSizePref: "all" }
+  );
+  assert.deepEqual(
+    normalizeQuizUiPrefs({ topicPracticeSizePref: "30" }),
+    { autoNextEnabled: false, shortcutHintVisible: true, topicPracticeSizePref: 30 }
   );
 });
 
@@ -49,16 +54,18 @@ test("loadQuizUiPrefs và saveQuizUiPrefs lưu độc lập giữa các tài kho
   };
 
   try {
-    saveQuizUiPrefs("Admin", { autoNextEnabled: true, shortcutHintVisible: false });
-    saveQuizUiPrefs("User2", { autoNextEnabled: false, shortcutHintVisible: true });
+    saveQuizUiPrefs("Admin", { autoNextEnabled: true, shortcutHintVisible: false, topicPracticeSizePref: "all" });
+    saveQuizUiPrefs("User2", { autoNextEnabled: false, shortcutHintVisible: true, topicPracticeSizePref: 15 });
 
     assert.deepEqual(loadQuizUiPrefs("admin"), {
       autoNextEnabled: true,
       shortcutHintVisible: false,
+      topicPracticeSizePref: "all",
     });
     assert.deepEqual(loadQuizUiPrefs("USER2"), {
       autoNextEnabled: false,
       shortcutHintVisible: true,
+      topicPracticeSizePref: 15,
     });
     assert.deepEqual(loadQuizUiPrefs("NewUser"), DEFAULT_QUIZ_UI_PREFS);
   } finally {

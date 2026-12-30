@@ -264,6 +264,7 @@ export function buildStudySessionQuestions({
   curriculum = null,
   groupRandomVariant = false,
   unseenRepresentativeOnly = true,
+  preferUnseenGroups = false,
   rng = Math.random,
 }) {
   if (!Array.isArray(filteredPool) || filteredPool.length === 0 || selectedQuestionCount <= 0) {
@@ -403,9 +404,15 @@ export function buildStudySessionQuestions({
     }
   } else if (useGroupRandom) {
     if (orderMode === "progressive") {
-      chosenPrimary = sortGroupItemsProgressively(primaryGroupItems, curriculum)
-        .slice(0, primaryLimit)
-        .map((item) => item.picked);
+      const sortedGroups = sortGroupItemsProgressively(primaryGroupItems, curriculum);
+      // Khi ưu tiên phủ câu đại diện chưa gặp, đưa toàn bộ nhóm groupMeet === 0 lên trước
+      const orderedGroups = preferUnseenGroups
+        ? [
+            ...sortedGroups.filter((item) => item.groupMeet === 0),
+            ...sortedGroups.filter((item) => item.groupMeet > 0),
+          ]
+        : sortedGroups;
+      chosenPrimary = orderedGroups.slice(0, primaryLimit).map((item) => item.picked);
     } else {
       chosenPrimary = primaryGroupItems
         .map((item) => ({ item, r: rng() }))
@@ -456,6 +463,98 @@ export function resolveQuickStartCumulativeReview({
   if (Boolean(isGuidedSession)) return false;
   if (Array.isArray(selectedTopics) && selectedTopics.length > 0) return false;
   return Boolean(cumulativeReview);
+}
+
+/**
+ * Thống kê độ phủ câu đại diện (nhóm kiến thức) của một chuyên đề cụ thể.
+ * Một nhóm được xem là "đã phủ" khi có ít nhất 1 câu (đại diện hoặc biến thể) đạt `countMeet > 0`.
+ *
+ * @param {Array} questions Danh sách câu hỏi đã lọc theo lớp học liệu.
+ * @param {string} chapter Tên chương (rỗng nếu chỉ lọc theo topic).
+ * @param {string} topic Tên chuyên đề.
+ * @param {Object} questionStatsMap Bản đồ thống kê câu hỏi của người học.
+ * @returns {{ totalReps: number, seenReps: number, unseenReps: number, totalAll: number }}
+ */
+export function computeTopicRepCoverage(
+  questions = [],
+  chapter = "",
+  topic = "",
+  questionStatsMap = {}
+) {
+  if (!Array.isArray(questions) || questions.length === 0 || !topic) {
+    return { totalReps: 0, seenReps: 0, unseenReps: 0, totalAll: 0 };
+  }
+  const chNorm = String(chapter || "").trim();
+  const tpNorm = String(topic || "").trim();
+  const scoped = questions.filter((q) => {
+    if (!q) return false;
+    if (String(q.topic || "").trim() !== tpNorm) return false;
+    if (chNorm && String(q.chapter || "").trim() !== chNorm) return false;
+    return true;
+  });
+  if (scoped.length === 0) {
+    return { totalReps: 0, seenReps: 0, unseenReps: 0, totalAll: 0 };
+  }
+
+  const { groupsByRootId } = indexQuestionGroups(scoped);
+  let totalReps = 0;
+  let seenReps = 0;
+  for (const group of groupsByRootId.values()) {
+    if (!group.all.length) continue;
+    totalReps += 1;
+    const isSeen = group.all.some((item) => getQuestionStat(item, questionStatsMap).countMeet > 0);
+    if (isSeen) seenReps += 1;
+  }
+
+  return {
+    totalReps,
+    seenReps,
+    unseenReps: Math.max(0, totalReps - seenReps),
+    totalAll: scoped.length,
+  };
+}
+
+/**
+ * Tính số câu mục tiêu thông minh cho phiên luyện tập chuyên đề theo Phương án A:
+ * - `"all"`: lấy toàn bộ số câu đại diện.
+ * - `15 | 20 | 30`: lấy đúng mức người dùng chọn (chặn trên bởi `baseTotal` và `poolLength`).
+ * - `"smart"` (mặc định):
+ *   - Chuyên đề `<= 25` câu đại diện: nạp trọn 100% trong 1 lượt.
+ *   - Chuyên đề `> 25`: nếu số câu đại diện chưa gặp còn lại nằm trong `[1..25]` thì làm nốt
+ *     đúng số còn lại trong 1 lượt; ngược lại chia phiên vừa sức `20` câu/lượt.
+ *
+ * @param {Object} params
+ * @returns {number}
+ */
+export function resolveTopicPracticeTargetCount({
+  totalReps = 0,
+  unseenReps = 0,
+  poolLength = 0,
+  sizePref = "smart",
+  smartThreshold = 25,
+  smartBatchSize = 20,
+} = {}) {
+  const safePool = Math.max(0, Number(poolLength) || 0);
+  if (safePool === 0) return 0;
+
+  const baseTotal = Number(totalReps) > 0 ? Number(totalReps) : safePool;
+  if (sizePref === "all") {
+    return Math.min(baseTotal, safePool);
+  }
+  const numericPref = Number(sizePref);
+  if (Number.isFinite(numericPref) && numericPref > 0 && sizePref !== "smart") {
+    return Math.min(numericPref, baseTotal, safePool);
+  }
+
+  // Chế độ "smart" mặc định
+  if (baseTotal <= smartThreshold) {
+    return Math.min(baseTotal, safePool);
+  }
+  const safeUnseen = Math.max(0, Number(unseenReps) || 0);
+  if (safeUnseen > 0 && safeUnseen <= smartThreshold) {
+    return Math.min(safeUnseen, safePool);
+  }
+  return Math.min(smartBatchSize, baseTotal, safePool);
 }
 
 /**

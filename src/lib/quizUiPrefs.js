@@ -7,7 +7,22 @@
 export const DEFAULT_QUIZ_UI_PREFS = {
   autoNextEnabled: false,
   shortcutHintVisible: true,
+  topicPracticeSizePref: "smart",
 };
+
+const ALLOWED_TOPIC_SIZE_PREFS = new Set(["smart", "all", 15, 20, 30]);
+
+/**
+ * Chuẩn hóa tùy chọn số câu khi luyện chuyên đề (`"smart" | 15 | 20 | 30 | "all"`).
+ * @param {string|number|null|undefined} raw Giá trị đầu vào.
+ * @returns {"smart"|"all"|15|20|30}
+ */
+export function normalizeTopicPracticeSizePref(raw) {
+  if (raw === "smart" || raw === "all") return raw;
+  const num = Number(raw);
+  if (ALLOWED_TOPIC_SIZE_PREFS.has(num)) return num;
+  return "smart";
+}
 
 /**
  * Tạo khóa `localStorage` phân tách theo tên đăng nhập (không phân biệt hoa/thường).
@@ -37,6 +52,7 @@ export function normalizeQuizUiPrefs(raw = null) {
       typeof raw.shortcutHintVisible === "boolean"
         ? raw.shortcutHintVisible
         : DEFAULT_QUIZ_UI_PREFS.shortcutHintVisible,
+    topicPracticeSizePref: normalizeTopicPracticeSizePref(raw.topicPracticeSizePref),
   };
 }
 
