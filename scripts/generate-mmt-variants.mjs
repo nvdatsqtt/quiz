@@ -44,13 +44,29 @@ function ensureDir(d) {
 }
 
 function parseArgs(argv) {
-  const opts = { stage: false, apply: false, resume: false, concurrency: 4, limit: 0 };
+  const opts = {
+    stage: false,
+    apply: false,
+    resume: false,
+    concurrency: 4,
+    limit: 0,
+    chapters: [],
+  };
   for (const a of argv) {
     if (a === "--stage") opts.stage = true;
     else if (a === "--apply") opts.apply = true;
     else if (a === "--resume") opts.resume = true;
-    else if (a.startsWith("--concurrency=")) opts.concurrency = Math.max(1, Number(a.split("=")[1]) || 4);
-    else if (a.startsWith("--limit=")) opts.limit = Math.max(0, Number(a.split("=")[1]) || 0);
+    else if (a.startsWith("--concurrency=")) {
+      opts.concurrency = Math.max(1, Number(a.split("=")[1]) || 4);
+    } else if (a.startsWith("--limit=")) {
+      opts.limit = Math.max(0, Number(a.split("=")[1]) || 0);
+    } else if (a.startsWith("--chapters=")) {
+      opts.chapters = a
+        .split("=")[1]
+        .split(",")
+        .map((n) => Number(n.trim()))
+        .filter((n) => Number.isInteger(n) && n >= 1 && n <= 7);
+    }
   }
   return opts;
 }
@@ -68,7 +84,12 @@ function jaccardSim(aStr, bStr) {
   return inter / (tokA.size + tokB.size - inter);
 }
 
-function readStagingMap() {
+/**
+ * Đọc bản đồ staging từ file JSONL.
+ * Chỉ giữ các bản ghi `ok === true` có ít nhất 1 biến thể hợp lệ làm trạng thái đã hoàn thành,
+ * để khi chạy `--resume` sẽ tự động thử lại toàn bộ các câu từng lỗi.
+ */
+function readStagingMap({ onlyOk = false } = {}) {
   const map = new Map();
   if (!fs.existsSync(STAGING_FILE)) return map;
   for (const line of fs.readFileSync(STAGING_FILE, "utf8").split(/\r?\n/)) {
@@ -76,7 +97,15 @@ function readStagingMap() {
     if (!t) continue;
     try {
       const obj = JSON.parse(t);
-      if (obj?.parent_id) map.set(String(obj.parent_id), obj);
+      if (!obj?.parent_id) continue;
+      const pid = String(obj.parent_id);
+      const isValidOk = obj.ok === true && Array.isArray(obj.variants) && obj.variants.length > 0;
+      if (onlyOk && !isValidOk) continue;
+      const prev = map.get(pid);
+      const prevValid = prev?.ok === true && Array.isArray(prev.variants) && prev.variants.length > 0;
+      if (isValidOk || !prevValid) {
+        map.set(pid, obj);
+      }
     } catch {
       // Bỏ qua dòng hỏng nếu bị ngắt đột ngột
     }
@@ -113,7 +142,7 @@ function getSlideContext(slidesData, chapter, topic) {
   return scored.map((x) => `[Slide ${x.s.slide}] ${x.s.text.slice(0, 450)}`).join("\n");
 }
 
-async function callMuseStream(messages, { temperature = 0.45, timeoutMs = 120000 } = {}) {
+async function callMuseStream(messages, { temperature = 0.45, timeoutMs = 150000 } = {}) {
   const { primary, fallback } = resolveAiConfig(process.env);
   const provider = primary || fallback;
   if (!provider) throw new Error("Thiếu AI_BASE_URL / AI_API_KEY.");
@@ -186,12 +215,18 @@ function validateVariantCandidate(cand, repQuestion, existingAccepted) {
   if (new Set(normOpts).size !== 4) return null;
   if (!Number.isInteger(answerIndex) || answerIndex < 0 || answerIndex > 3) return null;
   if (!checkKatexBalance(question).ok) return null;
+  if (!checkKatexBalance(explanation).ok) return null;
   if (options.some((o) => !checkKatexBalance(o).ok)) return null;
+  if (optionHints.some((h) => h && !checkKatexBalance(h).ok)) return null;
 
-  // Chống trùng đề bài với câu gốc và biến thể anh em
-  if (jaccardSim(question, repQuestion) >= 0.78) return null;
+  // Chống trùng đề bài với câu gốc và biến thể anh em (ngưỡng 0.85 để không loại nhầm câu đổi số/cờ ngắn)
+  const normPlain = (s) => stripHtmlPlain(s).toLowerCase().replace(/\s+/g, " ").trim();
+  const candNorm = normPlain(question);
+  if (candNorm === normPlain(repQuestion)) return null;
+  if (jaccardSim(question, repQuestion) >= 0.85) return null;
   for (const prev of existingAccepted) {
-    if (jaccardSim(question, prev.question) >= 0.78) return null;
+    if (candNorm === normPlain(prev.question)) return null;
+    if (jaccardSim(question, prev.question) >= 0.85) return null;
   }
 
   return { question, options, answerIndex, explanation, optionHints };
@@ -209,35 +244,53 @@ async function runWithConcurrency(items, concurrency, fn) {
 }
 
 /**
- * Chọn danh sách câu đại diện mục tiêu (~500 câu) & số biến thể cần sinh (2 cho P0/calc/hard, 1 cho câu cốt lõi khác).
- * Tổng mục tiêu ~750 biến thể trải đều cả 5 chương.
+ * Chọn TOÀN BỘ 100% câu đại diện cốt lõi trong các chương mục tiêu (không cắt lát bỏ sót câu nào).
+ * Mỗi chương xếp ưu tiên: calculation / hard -> khớp từ khóa P0 -> phần còn lại;
+ * tối đa 50 câu ưu tiên đầu sinh 2 biến thể, toàn bộ câu đại diện còn lại sinh 1 biến thể.
+ * Cuối cùng trộn xen kẽ xoay vòng (round-robin) giữa các chương để tiến độ phủ đều cả 4 chương.
  */
-function selectVariantTargets(repQuestions) {
-  const isPriority = (q) =>
-    q.q_type === "calculation" ||
-    q.difficulty === "hard" ||
-    P0_PRIORITY_REGEX.test(`${q.topic} ${stripHtmlPlain(q.question)}`);
+function selectVariantTargets(repQuestions, chaptersFilter = []) {
+  const matchesChapter = (chapter) => {
+    if (!chaptersFilter.length) return true;
+    return chaptersFilter.some((n) => String(chapter || "").startsWith(`Chủ đề ${n}:`));
+  };
 
-  // Nhóm theo chương để bảo đảm phân bổ cân bằng cả 5 chương
+  const priorityScore = (q) => {
+    let sc = 0;
+    if (q.q_type === "calculation") sc += 4;
+    if (q.difficulty === "hard") sc += 3;
+    if (P0_PRIORITY_REGEX.test(`${q.topic} ${stripHtmlPlain(q.question)}`)) sc += 2;
+    return sc;
+  };
+
   const byCh = new Map();
   for (const q of repQuestions) {
+    if (!matchesChapter(q.chapter)) continue;
     if (!byCh.has(q.chapter)) byCh.set(q.chapter, []);
     byCh.get(q.chapter).push(q);
   }
 
+  const perChapterQueues = [];
+  for (const [, list] of [...byCh.entries()].sort((a, b) => a[0].localeCompare(b[0], "vi"))) {
+    const sorted = [...list].sort(
+      (a, b) =>
+        priorityScore(b) - priorityScore(a) ||
+        String(a.external_key || a.id).localeCompare(String(b.external_key || b.id))
+    );
+    const queue = sorted.map((q, idx) => ({
+      q,
+      count: idx < 50 && priorityScore(q) > 0 ? 2 : 1,
+    }));
+    perChapterQueues.push(queue);
+  }
+
+  // Trộn round-robin giữa các chương để mọi chương đều có biến thể ngay từ đầu
   const targets = [];
-  for (const [, list] of byCh.entries()) {
-    const p0 = list.filter(isPriority);
-    const others = list.filter((q) => !isPriority(q));
-    // Mỗi chương lấy tối đa ~52 câu P0 (sinh 2 biến thể) và ~48 câu còn lại (sinh 1 biến thể)
-    for (const q of p0.slice(0, 52)) {
-      targets.push({ q, count: 2 });
-    }
-    for (const q of p0.slice(52, 72)) {
-      targets.push({ q, count: 1 });
-    }
-    for (const q of others.slice(0, 42)) {
-      targets.push({ q, count: 1 });
+  let maxLen = 0;
+  for (const qList of perChapterQueues) if (qList.length > maxLen) maxLen = qList.length;
+  for (let i = 0; i < maxLen; i++) {
+    for (const qList of perChapterQueues) {
+      if (i < qList.length) targets.push(qList[i]);
     }
   }
   return targets;
@@ -245,7 +298,7 @@ function selectVariantTargets(repQuestions) {
 
 async function runStage(client, subjectId, opts) {
   ensureDir(WORK_DIR);
-  const doneMap = opts.resume ? readStagingMap() : new Map();
+  const doneMap = opts.resume ? readStagingMap({ onlyOk: true }) : new Map();
   if (!opts.resume && fs.existsSync(STAGING_FILE)) fs.unlinkSync(STAGING_FILE);
 
   const slidesData = fs.existsSync(SLIDES_CACHE)
@@ -270,13 +323,19 @@ async function runStage(client, subjectId, opts) {
   });
   const hasVarInDb = new Set(existingVarRes.rows.map((r) => String(r.parent_question_id)));
 
-  const targets = selectVariantTargets(qRes.rows)
-    .filter((t) => !hasVarInDb.has(String(t.q.id)) && !doneMap.has(String(t.q.id)));
+  const allTargets = selectVariantTargets(qRes.rows, opts.chapters);
+  const targets = allTargets.filter(
+    (t) => !hasVarInDb.has(String(t.q.id)) && !doneMap.has(String(t.q.id))
+  );
   const sliced = opts.limit > 0 ? targets.slice(0, opts.limit) : targets;
   const plannedTotal = sliced.reduce((a, t) => a + t.count, 0);
-  console.log(`[Stage] Cần chạy ${sliced.length} câu đại diện (mục tiêu ~${plannedTotal} biến thể mới, đã có ${doneMap.size} trong cache).`);
+  console.log(
+    `[Stage] Chương=${opts.chapters.length ? opts.chapters.join(",") : "tất cả"} | Tổng mục tiêu=${allTargets.length} | Cần chạy=${sliced.length} câu đại diện (mục tiêu ~${plannedTotal} biến thể mới, cache ok=${doneMap.size}, đã có trong DB=${hasVarInDb.size}).`
+  );
 
   let finishedReps = 0;
+  let okReps = 0;
+  let failReps = 0;
   let savedVariantsCount = 0;
 
   await runWithConcurrency(sliced, opts.concurrency, async ({ q, count }) => {
@@ -294,7 +353,7 @@ async function runStage(client, subjectId, opts) {
       " Mỗi câu phải có ĐÚNG 4 phương án khác nhau hoàn toàn, độ dài cân bằng, kèm 4 giải thích ngắn option_hints. " +
       "CHỈ trả về DUY NHẤT 1 JSON object hợp lệ.";
 
-    const user = [
+    const baseUser = [
       `Chương: ${q.chapter} | Chuyên đề: ${q.topic} | Dạng: ${q.q_type}`,
       `Câu hỏi gốc:\n${stripHtmlPlain(q.question)}`,
       `Phương án gốc:\n${optsArr.map((o, i) => `${String.fromCharCode(65 + i)}. ${stripHtmlPlain(o)}`).join("\n")}`,
@@ -306,12 +365,20 @@ async function runStage(client, subjectId, opts) {
       .filter(Boolean)
       .join("\n\n");
 
+    const temperatures = [0.4, 0.55, 0.65];
     let accepted = [];
-    for (let attempt = 0; attempt < 2 && accepted.length === 0; attempt++) {
+    for (let attempt = 0; attempt < 3 && accepted.length === 0; attempt++) {
+      const retryNote =
+        attempt === 0
+          ? ""
+          : "\n\nLƯU Ý THỬ LẠI: Hãy trả về JSON thuần hợp lệ, không viết chữ ngoài JSON, diễn đạt câu hỏi khác hẳn câu gốc, đủ 4 phương án khác nhau hoàn toàn và cân bằng mọi dấu $ KaTeX.";
       try {
         const raw = await callMuseStream(
-          [{ role: "system", content: system }, { role: "user", content: user }],
-          { temperature: 0.4 }
+          [
+            { role: "system", content: system },
+            { role: "user", content: baseUser + retryNote },
+          ],
+          { temperature: temperatures[attempt] || 0.6, timeoutMs: 150000 }
         );
         const parsed = safeExtractJson(raw);
         const list = Array.isArray(parsed?.variants)
@@ -325,10 +392,11 @@ async function runStage(client, subjectId, opts) {
           if (accepted.length >= count) break;
         }
       } catch {
-        await sleep(700 * (attempt + 1));
+        await sleep(1500 * (attempt + 1));
       }
     }
 
+    const ok = accepted.length > 0;
     appendStaging([
       {
         parent_id: String(q.id),
@@ -342,22 +410,28 @@ async function runStage(client, subjectId, opts) {
         theory_refs: String(q.theory_refs || "[]"),
         target_count: count,
         variants: accepted,
-        ok: accepted.length > 0,
+        ok,
       },
     ]);
     finishedReps++;
+    if (ok) okReps++;
+    else failReps++;
     savedVariantsCount += accepted.length;
     if (finishedReps % 15 === 0 || finishedReps === sliced.length) {
-      console.log(`  [Stage | ${finishedReps}/${sliced.length}] Đã sinh hợp lệ: ${savedVariantsCount} biến thể`);
+      console.log(
+        `  [Stage | ${finishedReps}/${sliced.length}] ok=${okReps} fail=${failReps} | Biến thể hợp lệ: ${savedVariantsCount}`
+      );
     }
     await sleep(250);
   });
 
-  console.log(`[Stage] Hoàn tất! Tổng biến thể hợp lệ trong staging: ${savedVariantsCount}`);
+  console.log(
+    `[Stage] Hoàn tất! ok=${okReps}/${sliced.length}, fail=${failReps}, tổng biến thể hợp lệ mới: ${savedVariantsCount}`
+  );
 }
 
 async function runApply(client, subjectId) {
-  const staging = [...readStagingMap().values()].filter((r) => r.ok && Array.isArray(r.variants) && r.variants.length > 0);
+  const staging = [...readStagingMap({ onlyOk: true }).values()];
   if (!staging.length) {
     console.log("[Apply] Không có biến thể hợp lệ nào trong staging.");
     return;
