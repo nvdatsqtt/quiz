@@ -1,6 +1,6 @@
 /**
- * Nội dung Nền tảng Lý thuyết & Công thức Giải nhanh — Chương 3 (6 chuyên đề).
- * Chủ đề 4: Tầng Giao vận (UDP, TCP & Kiểm soát nghẽn — chuẩn đề cương ôn thi, đã bỏ Kiểm soát tắc nghẽn).
+ * Nội dung Nền tảng Lý thuyết & Công thức Giải nhanh — Chương 3 (7 chuyên đề).
+ * Chủ đề 4: Tầng Giao vận (UDP, TCP, Kiểm soát tắc nghẽn, SCTP & SSL/TLS).
  */
 
 export const CH4_TOPICS = [
@@ -15,7 +15,7 @@ export const CH4_TOPICS = [
       }
     ],
     "order": 1,
-    "inheritsFrom": "Chặng 1 & 3: Địa chỉ IP (host-to-host) và đóng gói Segment/Datagram.",
+    "inheritsFrom": "Chương 1 & 4: Địa chỉ IP (host-to-host) và đóng gói Segment/Datagram.",
     "contextIntro": "Địa chỉ IP mới chỉ đưa gói tin đến đúng chiếc máy tính, nhưng trên máy tính đó có cả trình duyệt, Zalo, game và Zoom cùng chạy song song. <strong>Tầng Giao vận</strong> dùng <strong>số cổng (Port) và Socket</strong> để giao dữ liệu chính xác tới từng tiến trình ứng dụng (<em>process-to-process</em>). Học xong bài này, bạn sẽ phân biệt rõ cơ chế tách kênh bộ 2 của UDP và bộ 4 của TCP.",
     "corePrinciples": [
       "Tầng Mạng cung cấp truyền thông logic giữa các máy chủ (host-to-host), còn Tầng Giao vận cung cấp truyền thông logic giữa các <strong>tiến trình ứng dụng (process-to-process)</strong> chạy trên các máy chủ khác nhau.",
@@ -79,7 +79,7 @@ export const CH4_TOPICS = [
       }
     ],
     "order": 2,
-    "inheritsFrom": "Số cổng 16-bit và Internet Checksum bù 1 (Chặng 2).",
+    "inheritsFrom": "Số cổng 16-bit và Internet Checksum bù 1 (Chương 5).",
     "contextIntro": "Với cuộc gọi thoại VoIP, livestream hay truy vấn DNS ngắn ngủi, việc chờ bắt tay và truyền lại gói cũ chỉ làm tăng độ trễ vô ích. <strong>UDP</strong> chọn cách tối giản tối đa: không kết nối, Header cố định chỉ <strong>8 byte</strong> và giao gói ngay lập tức. Nắm vững bài học giúp bạn đọc nhanh Header UDP dạng Hex, tính đúng kích thước Payload và chọn đúng khi nào nên dùng UDP thay vì TCP.",
     "corePrinciples": [
       "UDP (User Datagram Protocol) là giao thức không kết nối (không bắt tay), không đảm bảo tin cậy, không kiểm soát luồng/nghẽn → độ trễ thấp, tiêu đề cực gọn cố định <strong>8 byte</strong>.",
@@ -89,7 +89,9 @@ export const CH4_TOPICS = [
       "<strong>Quy trình Internet Checksum:</strong> Chia dữ liệu cần tính thành các <strong>từ 16 bit</strong> rồi cộng theo phép cộng bù một. Mỗi khi phép cộng sinh <strong>bit nhớ tràn</strong> vượt quá bit 15, phải <strong>gập bit nhớ đó trở lại và cộng vào bit thấp nhất</strong>, lặp lại đến khi không còn tràn. Cuối cùng, <strong>đảo toàn bộ 16 bit</strong> của tổng để thu được trường <code>Checksum</code>.",
       "<strong>Khi UDP Checksum sai:</strong> Bên nhận <strong>loại bỏ/hủy datagram hỏng</strong>, không chuyển dữ liệu đó cho ứng dụng. UDP <strong>không gửi NACK</strong> và <strong>không tự yêu cầu truyền lại</strong>; tùy hệ điều hành, lỗi có thể được báo/ghi nhận cho ứng dụng, còn việc khôi phục dữ liệu nếu cần phải do ứng dụng tự thực hiện.",
       "<strong>Hàng đợi nhận của socket UDP:</strong> Mỗi socket UDP có <strong>hàng đợi nhận riêng</strong> để chứa các datagram đã đến đang chờ ứng dụng đọc. Mỗi lần nhận lấy <strong>trọn một datagram</strong>, nên UDP <strong>giữ ranh giới bản tin</strong>, không gộp hoặc tách dữ liệu như dòng byte. UDP không bảo đảm datagram đến đúng thứ tự đã gửi và không tự sắp xếp lại.",
-      "<strong>Phân kênh UDP:</strong> Một socket UDP chưa kết nối được xác định bởi cặp <strong>(IP đích, cổng đích)</strong>; các datagram từ nhiều IP/cổng nguồn khác nhau nhưng gửi tới cùng cặp đích này có thể vào cùng một socket. Điều này khác TCP, nơi một kết nối được phân biệt bằng <strong>bộ bốn (IP nguồn, cổng nguồn, IP đích, cổng đích)</strong>."
+      "<strong>Phân kênh UDP:</strong> Một socket UDP chưa kết nối được xác định bởi cặp <strong>(IP đích, cổng đích)</strong>; các datagram từ nhiều IP/cổng nguồn khác nhau nhưng gửi tới cùng cặp đích này có thể vào cùng một socket. Điều này khác TCP, nơi một kết nối được phân biệt bằng <strong>bộ bốn (IP nguồn, cổng nguồn, IP đích, cổng đích)</strong>.",
+      "<strong>Quy tắc đặc biệt khi tính UDP Checksum ra <code>0x0000</code> (RFC 768):</strong> Trên IPv4, trường Checksum bằng <code>0x0000</code> mang nghĩa <em>không sử dụng checksum</em>. Do đó, nếu phép tính tổng bù 1 và đảo bit tạo ra kết quả <code>0x0000</code>, bên gửi bắt buộc phải ghi giá trị <strong><code>0xFFFF</code></strong> vào trường Checksum.",
+      "<strong>Kỹ thuật đọc Header UDP dạng Hex (8 byte = 16 ký tự Hex):</strong> Ví dụ <code>06 32 00 0D 00 1C E2 17</code> $\\Rightarrow$ Src Port = <code>0x0632</code> = $1586$, Dst Port = <code>0x000D</code> = $13$ (Daytime), Total Length = <code>0x001C</code> = $28\\text{ B}$ $\\Rightarrow$ Payload = $28 - 8 = 20\\text{ B}$, Checksum = <code>0xE217</code>."
     ],
     "quickFormulas": "<table><thead><tr><th>Trường Header UDP (8 byte cố định)</th><th>Byte</th><th>Bit</th><th>Độ dài</th></tr></thead><tbody><tr><td><code>Source Port</code></td><td>Byte 1–2</td><td>Bit 0–15</td><td>16 bit</td></tr><tr><td><code>Destination Port</code></td><td>Byte 3–4</td><td>Bit 16–31</td><td>16 bit</td></tr><tr><td><code>Length</code> (Header + Payload)</td><td>Byte 5–6</td><td>Bit 32–47</td><td>16 bit</td></tr><tr><td><code>Checksum</code></td><td>Byte 7–8</td><td>Bit 48–63</td><td>16 bit</td></tr></tbody></table><p>Payload bắt đầu từ <strong>byte thứ 9</strong>; $\\text{UDP Payload} = \\text{UDP Length} - 8\\text{ byte}$.</p><p>$\\text{Checksum}=\\overline{\\text{fold}_{16}\\left(\\sum_i w_i\\right)}$; bên nhận kiểm tra $\\text{fold}_{16}\\left(\\sum_i w_i+\\text{Checksum}\\right)=\\text{0xFFFF}$ nếu datagram không bị lỗi.</p>",
     "examTraps": [
@@ -122,6 +124,17 @@ export const CH4_TOPICS = [
         ],
         "answerIndex": 2,
         "explanation": "Mục 1: UDP không bắt tay, trễ thấp nên phù hợp DNS, DHCP, VoIP, Video Streaming."
+      },
+      {
+        "question": "Một tiêu đề UDP có nội dung dạng thập lục phân là <code>CB 84 00 35 00 20 1A 2B</code>. Gói tin này đang gửi tới dịch vụ chuẩn nào và mang bao nhiêu byte dữ liệu (Payload)?",
+        "options": [
+          "Dịch vụ HTTP (cổng 80), Payload $32\\text{ B}$",
+          "Dịch vụ DNS (cổng 53), Payload $24\\text{ B}$",
+          "Dịch vụ DNS (cổng 53), Payload $32\\text{ B}$",
+          "Dịch vụ DHCP (cổng 67), Payload $20\\text{ B}$"
+        ],
+        "answerIndex": 1,
+        "explanation": "Byte 3–4 là Dst Port = <code>0x0035</code> = $3 \\times 16 + 5 = 53$ (DNS); Byte 5–6 là Length = <code>0x0020</code> = $32\\text{ B}$ $\\Rightarrow$ Payload = $32 - 8 = 24\\text{ B}$."
       }
     ]
   },
@@ -138,9 +151,10 @@ export const CH4_TOPICS = [
       "6 cờ điều khiển chính: <code>SYN</code> (đồng bộ thiết lập), <code>ACK</code> (trường Ack hợp lệ), <code>FIN</code> (kết thúc gửi), <code>RST</code> (hủy kết nối tức thì), <code>PSH</code> (đẩy dữ liệu ngay lên ứng dụng không chờ đầy đệm), <code>URG</code> (chứa dữ liệu khẩn chỉ bởi Urgent Pointer).",
       "<strong>Delayed ACK:</strong> Bên nhận có thể trì hoãn ACK trong thời gian ngắn để <strong>gộp ACK tích lũy</strong> cho segment tiếp theo hoặc <strong>cõng ACK</strong> (piggyback) vào dữ liệu chiều ngược lại, qua đó giảm số segment ACK thuần. Độ trễ không được vượt quá <strong>500 ms</strong>; nếu segment dữ liệu thứ hai đến trước khi hết thời gian chờ, bên nhận gửi ACK ngay thay vì tiếp tục trì hoãn.",
       "<strong>Đóng kết nối TCP:</strong> Mỗi chiều truyền được đóng độc lập bằng <code>FIN</code>, và FIN tiêu tốn <strong>1 số thứ tự</strong>. Bên chủ động đóng gửi FIN rồi vào <code>FIN_WAIT_1</code>, nhận ACK của FIN thì chuyển sang <code>FIN_WAIT_2</code>, sau khi nhận FIN từ đối phương và gửi ACK cuối thì vào <code>TIME_WAIT</code>. Bên bị động nhận FIN thì vào <code>CLOSE_WAIT</code>, gửi FIN của mình rồi vào <code>LAST_ACK</code>, nhận ACK cuối thì chuyển sang <code>CLOSED</code>. Nếu ACK và FIN chiều ngược lại được gộp trong cùng một segment, quá trình đóng có thể chỉ gồm 3 segment thay vì 4.",
-      "<strong>TIME_WAIT = $2 \\times MSL$:</strong> Trạng thái này nằm ở bên gửi ACK cuối, thường là bên chủ động đóng trước. Nếu ACK cuối bị mất, đối phương sẽ phát lại FIN và bên đang ở TIME_WAIT vẫn còn trạng thái để gửi lại ACK. Thời gian chờ này cũng giúp các segment trễ hoặc trùng lặp của kết nối cũ hết hạn trong mạng, tránh bị hiểu nhầm là dữ liệu của kết nối mới sử dụng lại cùng bộ bốn <code>(IP nguồn, cổng nguồn, IP đích, cổng đích)</code>."
+      "<strong>TIME_WAIT = $2 \\times MSL$:</strong> Trạng thái này nằm ở bên gửi ACK cuối, thường là bên chủ động đóng trước. Nếu ACK cuối bị mất, đối phương sẽ phát lại FIN và bên đang ở TIME_WAIT vẫn còn trạng thái để gửi lại ACK. Thời gian chờ này cũng giúp các segment trễ hoặc trùng lặp của kết nối cũ hết hạn trong mạng, tránh bị hiểu nhầm là dữ liệu của kết nối mới sử dụng lại cùng bộ bốn <code>(IP nguồn, cổng nguồn, IP đích, cổng đích)</code>.",
+      "<strong>Quy tắc tiêu thụ số thứ tự (MMT.pdf Câu 10, tr. 301):</strong> Phân đoạn <code>SYN</code> thuần tiêu thụ <strong>1</strong> số; <code>FIN</code> thuần tiêu thụ <strong>1</strong> số; <code>SYN+ACK</code> tiêu thụ <strong>1</strong> số; <code>ACK</code> thuần ($0$ byte dữ liệu) tiêu thụ <strong>0</strong> số; phân đoạn mang $k$ byte dữ liệu tiêu thụ đúng <strong>$k$</strong> số."
     ],
-    "quickFormulas": "<table><thead><tr><th>Trường Header TCP (20 B cố định)</th><th>Byte</th><th>Bit</th><th>Ghi chú</th></tr></thead><tbody><tr><td><code>Source Port</code> / <code>Dest Port</code></td><td>B1–2 / B3–4</td><td>0–15 / 16–31</td><td>16 bit mỗi trường</td></tr><tr><td><code>Sequence Number</code></td><td>Byte 5–8</td><td>Bit 32–63</td><td>32 bit, chỉ số byte đầu tiên</td></tr><tr><td><code>Acknowledgment Number</code></td><td>Byte 9–12</td><td>Bit 64–95</td><td>32 bit, byte tiếp theo mong đợi</td></tr><tr><td><code>Data Offset</code> (4 bit) + Reserved</td><td>Byte 13</td><td>Bit 96–99</td><td>Hợp lệ $5..15$ ($\\times 4 = 20..60\\text{ B}$)</td></tr><tr><td>Cờ điều khiển (<code>URG, ACK, PSH, RST, SYN, FIN</code>)</td><td>Byte 14</td><td>Bit 106–111</td><td>6 cờ chuẩn trong byte thứ 14</td></tr><tr><td><code>Receive Window (rwnd)</code></td><td>Byte 15–16</td><td>Bit 112–127</td><td>16 bit kiểm soát luồng</td></tr><tr><td><code>Checksum</code> / <code>Urgent Pointer</code></td><td>B17–18 / B19–20</td><td>128–143 / 144–159</td><td>16 bit mỗi trường</td></tr></tbody></table><p><strong>Ví dụ tính ACK chuẩn:</strong> Nhận đủ 500 byte đầu (byte $1..500$) $\\Rightarrow$ gửi <code>ACK = 501</code> (SYN/FIN tốn 1 số thứ tự ảo).</p><p><strong>Delayed ACK:</strong> $T_{delay} \\le 500\\ ms$ &nbsp;|&nbsp; <strong>TIME_WAIT:</strong> $T_{wait}=2\\times MSL$</p>",
+    "quickFormulas": "<table><thead><tr><th>Trường Header TCP (20 B cố định)</th><th>Byte</th><th>Bit</th><th>Ghi chú</th></tr></thead><tbody><tr><td><code>Source Port</code> / <code>Dest Port</code></td><td>B1–2 / B3–4</td><td>0–15 / 16–31</td><td>16 bit mỗi trường</td></tr><tr><td><code>Sequence Number</code></td><td>Byte 5–8</td><td>Bit 32–63</td><td>32 bit, chỉ số byte đầu tiên</td></tr><tr><td><code>Acknowledgment Number</code></td><td>Byte 9–12</td><td>Bit 64–95</td><td>32 bit, byte tiếp theo mong đợi</td></tr><tr><td><code>Data Offset</code> (4 bit)</td><td>Byte 13 (4b cao)</td><td>Bit 96–99</td><td>Hợp lệ $5..15$ ($\\times 4 = 20..60\\text{ B}$)</td></tr><tr><td><code>Reserved</code> (6 bit)</td><td>Byte 13–14</td><td>Bit 100–105</td><td>6 bit dự trữ (= 0 theo RFC 793)</td></tr><tr><td>Cờ điều khiển (<code>URG, ACK, PSH, RST, SYN, FIN</code>)</td><td>Byte 14 (6b thấp)</td><td>Bit 106–111</td><td>6 cờ chuẩn trong byte thứ 14</td></tr><tr><td><code>Receive Window (rwnd)</code></td><td>Byte 15–16</td><td>Bit 112–127</td><td>16 bit kiểm soát luồng</td></tr><tr><td><code>Checksum</code> / <code>Urgent Pointer</code></td><td>B17–18 / B19–20</td><td>128–143 / 144–159</td><td>16 bit mỗi trường</td></tr></tbody></table><p><strong>Ví dụ tính ACK chuẩn:</strong> Nhận đủ 500 byte đầu (byte $1..500$) $\\Rightarrow$ gửi <code>ACK = 501</code> (SYN/FIN tốn 1 số thứ tự ảo).</p><p><strong>Delayed ACK:</strong> $T_{delay} \\le 500\\ ms$ &nbsp;|&nbsp; <strong>TIME_WAIT:</strong> $T_{wait}=2\\times MSL$</p>",
     "examTraps": [
       "Nhầm TCP đánh số thứ tự theo từng gói tin (segment) — TCP đánh số theo từng <strong>byte</strong> trong luồng dữ liệu.",
       "Đổi nhầm nhị phân 16 bit cổng đích (ví dụ <code>0000 0000 0001 1001</code> $= 16 + 8 + 1 = 25$ → SMTP).",
@@ -239,7 +253,7 @@ export const CH4_TOPICS = [
       }
     ],
     "order": 5,
-    "inheritsFrom": "Cơ chế ARQ (Chặng 2) và RTT (Chặng 1).",
+    "inheritsFrom": "Cơ chế ARQ (Chương 5) và RTT (Chương 1).",
     "contextIntro": "Độ trễ trên Internet thay đổi từng giây: nếu đặt thời gian chờ truyền lại (<code>RTO</code>) quá ngắn sẽ gây gửi lại thừa, còn quá dài sẽ khiến mạng chậm chạp khi mất gói. Chuyên đề này trình bày cách TCP tự đo <strong>RTT</strong> theo trung bình động (RFC 6298) để chọn <code>RTO</code> thích nghi và dùng <strong>Fast Retransmit</strong> (3 DupACKs) để cứu gói mất sớm mà không cần chờ hết giờ.",
     "corePrinciples": [
       "TCP kế thừa các nguyên lý <strong>ARQ</strong> (Stop-and-Wait gửi từng khung chờ ACK, Go-Back-N và Selective Repeat): dùng <strong>ACK tích lũy</strong> nhưng bên nhận thường đệm lại các segment đến sớm sai thứ tự; khi segment hỏng checksum thì âm thầm hủy bỏ.",
@@ -249,7 +263,8 @@ export const CH4_TOPICS = [
       "<strong>Selective Repeat (SR) so với Go-Back-N (GBN):</strong> SR đệm các gói đến sớm trong cửa sổ nhận và chỉ truyền lại gói bị mất hoặc hết hạn. GBN dùng ACK tích lũy, hủy gói đến sai thứ tự theo mô hình cổ điển; khi một gói bị mất, bên gửi phải truyền lại gói đó cùng mọi gói chưa được ACK phía sau trong cửa sổ.",
       "<strong>Cửa sổ trượt và pipelining:</strong> Bên gửi được phép có nhiều gói/segment chưa nhận ACK cùng đang truyền trên đường, thay vì gửi một gói rồi chờ ACK như Stop-and-Wait. Nhờ đường truyền tiếp tục bận trong thời gian chờ ACK quay về, pipelining khắc phục hiệu năng thấp của Stop-and-Wait, đặc biệt khi RTT lớn so với thời gian truyền một gói.",
       "<strong>Nguyên tắc Karn/Partridge:</strong> Không lấy <code>SampleRTT</code> từ segment đã truyền lại, vì ACK nhận được gây nhập nhằng: không biết nó đáp lại lần gửi đầu hay lần gửi lại. Đo từ lần gửi đầu có thể làm RTT bị ước lượng quá cao, còn đo từ lần gửi lại có thể làm RTT bị ước lượng quá thấp; chỉ dùng mẫu từ segment được truyền đúng một lần, trừ khi có cơ chế như TCP timestamp để phân biệt.",
-      "<strong>Ý nghĩa của <code>DevRTT</code>:</strong> <code>DevRTT</code> đo độ dao động của RTT quanh giá trị ước lượng, không đo RTT trung bình. Số hạng $4\\cdot\\text{DevRTT}$ tạo biên an toàn phía trên <code>EstimatedRTT</code>, giúp RTO không hết hạn giả khi RTT tạm thời cao hơn mức trung bình; RTT càng biến động thì biên này càng lớn, đổi lại việc phát hiện mất gói bằng timeout có thể chậm hơn."
+      "<strong>Ý nghĩa của <code>DevRTT</code>:</strong> <code>DevRTT</code> đo độ dao động của RTT quanh giá trị ước lượng, không đo RTT trung bình. Số hạng $4\\cdot\\text{DevRTT}$ tạo biên an toàn phía trên <code>EstimatedRTT</code>, giúp RTO không hết hạn giả khi RTT tạm thời cao hơn mức trung bình; RTT càng biến động thì biên này càng lớn, đổi lại việc phát hiện mất gói bằng timeout có thể chậm hơn.",
+      "<strong>Kịch bản chuẩn xử lý mất gói / đến sai thứ tự:</strong> Giả sử A gửi 4 segment (mỗi segment $200$ byte): Seg 1 (<code>Seq=101</code>), Seg 2 (<code>Seq=301</code>, bị mất), Seg 3 (<code>Seq=501</code>), Seg 4 (<code>Seq=701</code>). B nhận Seg 1 (byte $101..300$) trả <code>ACK = 301</code>; khi nhận Seg 3 ($501..700$) và Seg 4 ($701..900$) trong lúc vẫn thiếu byte $301$, B <strong>lưu đệm cả Seg 3 và Seg 4</strong> và mỗi lần đều gửi lại <strong>Duplicate ACK = 301</strong>. Ngay khi Seg 2 được truyền lại và tới đích, B ghép liền mạch byte $101..900$ và trả thẳng <strong>ACK tích lũy = 901</strong>."
     ],
     "quickFormulas": "<p><strong>Công thức RFC 6298 (theo đúng thứ tự tính):</strong></p><ol><li>$\\text{DevRTT}_{\\text{mới}} = (1 - \\beta)\\cdot\\text{DevRTT}_{\\text{cũ}} + \\beta\\cdot|\\text{SampleRTT} - \\text{EstimatedRTT}_{\\text{cũ}}|$</li><li>$\\text{EstimatedRTT}_{\\text{mới}} = (1 - \\alpha)\\cdot\\text{EstimatedRTT}_{\\text{cũ}} + \\alpha\\cdot\\text{SampleRTT}$</li><li>$\\text{RTO} = \\text{EstimatedRTT}_{\\text{mới}} + 4 \\cdot \\text{DevRTT}_{\\text{mới}}$</li></ol><p><strong>Hiệu năng Stop-and-Wait:</strong> $U_{SW}=\\dfrac{L/R}{RTT+L/R}$, trong đó $L$ là kích thước gói và $R$ là tốc độ truyền. Pipelining khai thác tốt đường truyền khi cửa sổ đủ lớn để không bị rỗi trong lúc chờ ACK, xấp xỉ $W_{\\text{bit}}\\gtrsim R\\cdot RTT$.</p>",
     "examTraps": [
@@ -281,6 +296,28 @@ export const CH4_TOPICS = [
         ],
         "answerIndex": 1,
         "explanation": "Mục 1: Nhận 3 ACK trùng lặp kích hoạt Fast Retransmit truyền lại ngay segment bị mất mà không cần chờ hết RTO."
+      },
+      {
+        "question": "Bên A gửi 4 segment TCP (mỗi segment dài $200\\text{ byte}$): Seg 1 (<code>Seq=101</code>), Seg 2 (<code>Seq=301</code>), Seg 3 (<code>Seq=501</code>), Seg 4 (<code>Seq=701</code>). Nếu chỉ riêng Seg 2 bị mất, bên B sẽ gửi giá trị ACK nào sau khi nhận Seg 3, Seg 4 và sau khi nhận Seg 2 truyền lại?",
+        "options": [
+          "ACK 701, ACK 901, ACK 501",
+          "ACK 301, ACK 301, ACK 901",
+          "ACK 301, ACK 301, ACK 501",
+          "Hủy Seg 3 và Seg 4, chỉ gửi ACK 501"
+        ],
+        "answerIndex": 1,
+        "explanation": "Seg 3 và Seg 4 đến sớm được đệm lại nhưng vẫn báo thiếu byte 301 (DupACK 301). Khi Seg 2 ($301..500$) tới, B đã có liền mạch tới byte $900$ nên trả ACK tích lũy 901."
+      },
+      {
+        "question": "Cho $\\text{EstimatedRTT}_{\\text{cũ}} = 100\\text{ ms}$, $\\text{DevRTT}_{\\text{cũ}} = 10\\text{ ms}$ ($\\alpha = 0{,}125$, $\\beta = 0{,}25$). Sau khi đo được $\\text{SampleRTT} = 140\\text{ ms}$, giá trị <code>RTO</code> mới theo RFC 6298 bằng bao nhiêu?",
+        "options": [
+          "$155\\text{ ms}$",
+          "$170\\text{ ms}$",
+          "$175\\text{ ms}$",
+          "$180\\text{ ms}$"
+        ],
+        "answerIndex": 2,
+        "explanation": "$\\text{DevRTT}_{\\text{mới}} = 0{,}75(10) + 0{,}25|140-100| = 17{,}5\\text{ ms}$; $\\text{EstimatedRTT}_{\\text{mới}} = 0{,}875(100) + 0{,}125(140) = 105\\text{ ms}$ $\\Rightarrow$ $\\text{RTO} = 105 + 4(17{,}5) = 175\\text{ ms}$."
       }
     ]
   },
@@ -294,7 +331,7 @@ export const CH4_TOPICS = [
       }
     ],
     "order": 6,
-    "inheritsFrom": "Điều khiển luồng và bộ đệm nhận (Chặng 2).",
+    "inheritsFrom": "Điều khiển luồng và bộ đệm nhận (Chương 5).",
     "contextIntro": "Ngay cả khi đường truyền Internet hoàn toàn thông thoáng, một máy chủ tốc độ cao vẫn có thể làm tràn bộ nhớ của chiếc điện thoại nhận dữ liệu chậm hơn. Cơ chế <strong>kiểm soát luồng qua cửa sổ <code>rwnd</code></strong> giúp bên nhận liên tục báo lại dung lượng đệm còn trống. Sau bài học, bạn sẽ tính ngay được số byte tối đa được gửi thêm và hiểu cách TCP tránh bế tắc khi <code>rwnd = 0</code>.",
     "corePrinciples": [
       "Kiểm soát luồng (Flow Control) bảo vệ <strong>bộ đệm bên nhận</strong> khỏi bị tràn (khác với Kiểm soát tắc nghẽn bảo vệ mạng trung gian).",
@@ -335,6 +372,48 @@ export const CH4_TOPICS = [
         ],
         "answerIndex": 1,
         "explanation": "Mục 1 nêu rõ: Bên gửi dùng Persist Timer gửi gói thăm dò 1 byte định kỳ để hỏi lại kích thước <code>rwnd</code> mới."
+      }
+    ]
+  },
+  {
+    "topic": "Kiểm soát tắc nghẽn TCP, SCTP & SSL/TLS",
+    "order": 7,
+    "inheritsFrom": "Chương 3: Truyền tin cậy TCP, cửa sổ nhận rwnd và ghép/tách kênh.",
+    "contextIntro": "Ngoài việc bảo vệ bộ đệm máy nhận (<code>rwnd</code>), TCP còn phải bảo vệ toàn bộ mạng trung gian khỏi sụp đổ khi quá tải bằng <strong>Kiểm soát tắc nghẽn (Congestion Control)</strong>. Chuyên đề này tổng hợp trọn bộ 3 mục lớn của Chương 6 giáo trình <code>MMT.pdf</code>: <strong>Kiểm soát tắc nghẽn TCP (Slow Start, AIMD, Tahoe/Reno)</strong>, <strong>giao thức SCTP</strong> (Mục 6.4) và <strong>bảo mật tầng giao vận SSL/TLS</strong> (Mục 6.6).",
+    "corePrinciples": [
+      "<strong>Kiểm soát tắc nghẽn TCP (MMT.pdf Mục 6.5, tr. 286):</strong> Bảo vệ mạng trung gian khỏi quá tải bằng biến cửa sổ tắc nghẽn <code>cwnd</code>. Cửa sổ gửi hiệu dụng của bên gửi luôn thỏa mãn $W_{eff} = \\min(\\text{cwnd}, \\text{rwnd})$.",
+      "<strong>3 pha kiểm soát tắc nghẽn TCP:</strong> (1) <strong>Slow Start</strong>: khởi tạo $\\text{cwnd} = 1\\text{ MSS}$, mỗi ACK tăng thêm $1\\text{ MSS}$ $\\Rightarrow$ <strong>tăng gấp đôi theo hàm mũ sau mỗi RTT</strong> cho đến ngưỡng <code>ssthresh</code>; (2) <strong>Congestion Avoidance (AIMD)</strong>: khi $\\text{cwnd} \\ge \\text{ssthresh}$, tăng tuyến tính chỉ <strong>$+1\\text{ MSS}$ mỗi RTT</strong>; (3) <strong>Phát hiện mất gói &amp; Phục hồi nhanh</strong>: khi <strong>Timeout</strong>, cả Tahoe và Reno đặt $\\text{ssthresh} = \\text{cwnd}/2$ và kéo $\\text{cwnd} = 1\\text{ MSS}$; khi nhận <strong>3 Duplicate ACKs</strong>, <strong>TCP Tahoe</strong> vẫn kéo $\\text{cwnd} = 1\\text{ MSS}$, còn <strong>TCP Reno</strong> đặt $\\text{ssthresh} = \\text{cwnd}/2$ và $\\text{cwnd} = \\text{ssthresh}$ (vào Fast Recovery).",
+      "<strong>Giao thức SCTP (MMT.pdf Mục 6.4, tr. 277–281):</strong> Kết hợp độ tin cậy của TCP với bảo toàn ranh giới thông điệp (<em>message-oriented</em>) của UDP; hỗ trợ <strong>đa luồng (multi-streaming)</strong> tránh nghẽn đầu hàng đợi giữa các luồng và <strong>đa địa chỉ (multi-homing)</strong> dự phòng đường truyền. Gói SCTP gồm <strong>General Header 12 byte</strong> (dùng <strong>CRC-32</strong>) + các <code>Control Chunks</code> và <code>Data Chunks</code>. Thiết lập bằng <strong>bắt tay 4 bước</strong> (<code>INIT</code> $\\rightarrow$ <code>INIT-ACK</code> kèm <code>COOKIE</code> chống SYN Flood $\\rightarrow$ <code>COOKIE-ECHO</code> $\\rightarrow$ <code>COOKIE-ACK</code>); dùng <strong>TSN</strong> (xác nhận bởi <code>SACK</code>) để đánh số khối dữ liệu và <strong>SSN</strong> cho thứ tự trong từng luồng.",
+      "<strong>Bảo mật tầng giao vận SSL/TLS (MMT.pdf Mục 6.6, tr. 299):</strong> Hoạt động giữa tầng Ứng dụng và TCP (điển hình là HTTPS = HTTP trên SSL/TLS), cung cấp xác thực, mã hóa bí mật và toàn vẹn đầu–cuối qua 2 giao thức chính: <strong>Handshake Protocol</strong> (xác thực chứng chỉ số, thương lượng bộ mật mã và khóa phiên) và <strong>Record Protocol</strong> (phân mảnh, nén, gắn MAC và mã hóa dữ liệu)."
+    ],
+    "quickFormulas": "<table><thead><tr><th>Sự kiện tắc nghẽn TCP</th><th><code>ssthresh</code> mới</th><th><code>cwnd</code> mới (TCP Tahoe)</th><th><code>cwnd</code> mới (TCP Reno)</th></tr></thead><tbody><tr><td><strong>Hết giờ (Timeout)</strong></td><td>$\\text{cwnd}/2$</td><td>$1\\text{ MSS}$ (Slow Start)</td><td>$1\\text{ MSS}$ (Slow Start)</td></tr><tr><td><strong>3 Duplicate ACKs</strong></td><td>$\\text{cwnd}/2$</td><td>$1\\text{ MSS}$ (Slow Start)</td><td><code>ssthresh</code> (Fast Recovery)</td></tr></tbody></table><p><strong>Cửa sổ gửi hiệu dụng:</strong> $W_{eff} = \\min(\\text{cwnd}, \\text{rwnd})$ &nbsp;|&nbsp; <strong>SCTP:</strong> Header $12\\text{ B}$ (CRC-32), bắt tay 4 bước dùng <code>COOKIE</code>.</p>",
+    "examTraps": [
+      "Nhầm Slow Start tăng tuyến tính — thực tế Slow Start tăng <strong>hàm mũ</strong> (gấp đôi mỗi RTT), chỉ Congestion Avoidance mới tăng tuyến tính ($+1\\text{ MSS}$/RTT).",
+      "Nhầm SCTP bắt tay 3 bước như TCP — SCTP dùng <strong>bắt tay 4 bước</strong> kèm <code>COOKIE</code> để chống tấn công SYN Flood.",
+      "Nhầm SSL/TLS bảo vệ ở tầng Mạng như IPsec — SSL/TLS hoạt động phía trên TCP ở tầng Giao vận (end-to-end cho từng kết nối ứng dụng)."
+    ],
+    "quickChecks": [
+      {
+        "question": "Một kết nối <strong>TCP Reno</strong> có $\\text{MSS} = 1\\text{ KB}$, đang ở Congestion Avoidance với $\\text{cwnd} = 16\\text{ KB}$ ($\\text{rwnd} = 64\\text{ KB}$). Khi nhận được <strong>3 Duplicate ACKs</strong>, giá trị <code>ssthresh</code> và <code>cwnd</code> mới lần lượt là bao nhiêu?",
+        "options": [
+          "$\\text{ssthresh} = 8\\text{ KB},\\; \\text{cwnd} = 1\\text{ KB}$",
+          "$\\text{ssthresh} = 8\\text{ KB},\\; \\text{cwnd} = 8\\text{ KB}$",
+          "$\\text{ssthresh} = 16\\text{ KB},\\; \\text{cwnd} = 8\\text{ KB}$",
+          "$\\text{ssthresh} = 8\\text{ KB},\\; \\text{cwnd} = 16\\text{ KB}$"
+        ],
+        "answerIndex": 1,
+        "explanation": "Gặp 3 DupACKs, TCP Reno đặt $\\text{ssthresh} = \\text{cwnd}/2 = 8\\text{ KB}$ và giảm một nửa $\\text{cwnd} = \\text{ssthresh} = 8\\text{ KB}$ (chỉ TCP Tahoe hoặc Timeout mới kéo $\\text{cwnd} = 1\\text{ KB}$)."
+      },
+      {
+        "question": "Đặc điểm nào sau đây thuộc về giao thức SCTP (Mục 6.4 Giáo trình MMT.pdf)?",
+        "options": [
+          "Hướng dòng byte không ranh giới, bắt tay 3 bước",
+          "Bảo toàn ranh giới thông điệp, hỗ trợ multi-streaming, multi-homing và bắt tay 4 bước dùng COOKIE",
+          "Không kết nối, không đảm bảo tin cậy như UDP",
+          "Chỉ chạy ở tầng Liên kết dữ liệu"
+        ],
+        "answerIndex": 1,
+        "explanation": "SCTP kết hợp truyền tin cậy và bảo toàn ranh giới thông điệp, hỗ trợ đa luồng/đa giao diện và dùng bắt tay 4 bước với <code>INIT-ACK</code> mang <code>COOKIE</code>."
       }
     ]
   }

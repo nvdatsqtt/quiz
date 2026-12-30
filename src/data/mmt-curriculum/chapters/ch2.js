@@ -7,7 +7,7 @@ export const CH2_TOPICS = [
   {
     "topic": "Tổng quan tầng liên kết",
     "order": 1,
-    "inheritsFrom": "Chặng 1: Đóng gói Frame và truyền thông giữa các nút kề nhau.",
+    "inheritsFrom": "Chương 1: Đóng gói Frame và truyền thông giữa các nút kề nhau.",
     "contextIntro": "Để một gói tin đi xuyên qua Internet, nó phải vượt qua từng chặng kết nối vật lý liền kề như PC → Switch → Router. <strong>Tầng Liên kết Dữ liệu</strong> đảm nhiệm đúng phạm vi <em>hop-to-hop</em> đó bằng cách đóng gói bit thành khung (Frame) và kiểm soát truy cập đường truyền chung. Học xong bài này, bạn sẽ nắm vai trò hai lớp con LLC và MAC theo chuẩn IEEE 802.",
     "corePrinciples": [
       "Phạm vi của Tầng Liên kết Dữ liệu là truyền khung (Frame) giữa hai nút kề nhau (node-to-node / hop-to-hop) trên cùng một liên kết vật lý hoặc mạng LAN.",
@@ -64,9 +64,11 @@ export const CH2_TOPICS = [
       "Chia dữ liệu mạng thành nhiều khung nhỏ thay vì một khung lớn để khi có lỗi chỉ phải truyền lại khung nhỏ bị lỗi (giảm dữ liệu truyền lại và thời gian chiếm dụng đường truyền).",
       "Đóng khung hướng ký tự (Byte-oriented) dùng byte đặc biệt FLAG và ESC: mỗi khi trong dữ liệu xuất hiện byte trùng FLAG hoặc ESC, bên gửi chèn thêm 1 byte ESC ngay trước nó (Byte stuffing). Cách này gắn với bảng mã/byte cố định nên kém linh hoạt với dữ liệu nhị phân tự do ngày nay.",
       "Đóng khung hướng bit (Bit-oriented, điển hình là HDLC) dùng chuỗi cờ 8-bit <code>01111110</code> (bit đầu và cuối bằng 0, ở giữa là 6 bit 1 liên tiếp) đánh dấu đầu và cuối khung.",
-      "Quy tắc nhồi bit HDLC: Trong phần dữ liệu (chưa gắn cờ), cứ thấy <strong>5 bit 1 liên tiếp</strong> thì bên gửi tự động chèn thêm <strong>1 bit 0</strong> để dữ liệu không bao giờ tạo ra mẫu 6 bit 1 trùng cờ. Bên nhận thấy 5 bit 1 liên tiếp theo sau bởi bit 0 thì loại bỏ bit 0 chèn đó để khôi phục dữ liệu gốc."
+      "Quy tắc nhồi bit HDLC: Trong phần dữ liệu (chưa gắn cờ), cứ thấy <strong>5 bit 1 liên tiếp</strong> thì bên gửi tự động chèn thêm <strong>1 bit 0</strong> để dữ liệu không bao giờ tạo ra mẫu 6 bit 1 trùng cờ. Bên nhận thấy 5 bit 1 liên tiếp theo sau bởi bit 0 thì loại bỏ bit 0 chèn đó để khôi phục dữ liệu gốc.",
+      "<strong>3 loại khung HDLC (MMT.pdf Hình 4.8):</strong> Phân biệt qua các bit đầu trường Control (8 bit chuẩn): <strong>I-frame</strong> (bit đầu <code>0</code> — mang dữ liệu người dùng, chứa 3 bit <code>N(S)</code>, bit <code>P/F</code> và 3 bit <code>N(R)</code>); <strong>S-frame</strong> (2 bit đầu <code>10</code> — điều khiển luồng/lỗi <code>RR/RNR/REJ/SREJ</code>, không mang dữ liệu); <strong>U-frame</strong> (2 bit đầu <code>11</code> — quản lý và thiết lập/ngắt liên kết, không đánh số).",
+      "<strong>Giao thức PPP (Point-to-Point Protocol):</strong> Đóng khung hướng byte (dùng cờ <code>01111110</code> và byte stuffing), gồm <strong>LCP</strong> (Link Control Protocol — thiết lập/cấu hình liên kết), xác thực (<strong>PAP</strong> gửi mật khẩu rõ 2 bước; <strong>CHAP</strong> xác thực thách thức 3 bước an toàn hơn) và <strong>NCP</strong> (Network Control Protocol như IPCP cấu hình IP tầng 3)."
     ],
-    "quickFormulas": "<p><strong>Mẹo nhồi / giải nhồi bit nhanh (cờ <code>01111110</code>):</strong></p><ul><li><strong>Nhồi bit (Gửi):</strong> Quét từ trái sang phải, đếm đủ <code>11111</code> → chèn ngay <code>0</code> phía sau, rồi đếm lại từ 0.</li><li><strong>Giải nhồi (Nhận):</strong> Gặp <code>111110</code> → bỏ đúng bit <code>0</code> ngay sau 5 bit 1 đó.</li><li><strong>Nhồi byte (Byte stuffing):</strong> Gặp byte <code>FLAG</code> hoặc <code>ESC</code> trong dữ liệu → chèn thêm 1 byte <code>ESC</code> phía trước.</li></ul>",
+    "quickFormulas": "<p><strong>Mẹo nhồi / giải nhồi bit nhanh (cờ <code>01111110</code>):</strong></p><ul><li><strong>Nhồi bit (Gửi):</strong> Quét từ trái sang phải, đếm đủ <code>11111</code> → chèn ngay <code>0</code> phía sau, rồi đếm lại từ 0.</li><li><strong>Giải nhồi (Nhận):</strong> Gặp <code>111110</code> → bỏ đúng bit <code>0</code> ngay sau 5 bit 1 đó.</li><li><strong>Nhồi byte (Byte stuffing):</strong> Gặp byte <code>FLAG</code> hoặc <code>ESC</code> trong dữ liệu → chèn thêm 1 byte <code>ESC</code> phía trước.</li></ul><table><thead><tr><th>Khung HDLC</th><th>Bit đầu Control</th><th>Chức năng chính</th></tr></thead><tbody><tr><td><strong>I-frame</strong></td><td><code>0</code></td><td>Truyền dữ liệu + <code>N(S), P/F, N(R)</code></td></tr><tr><td><strong>S-frame</strong></td><td><code>10</code></td><td>Điều khiển luồng/lỗi (<code>RR/RNR/REJ/SREJ</code>) + <code>N(R)</code></td></tr><tr><td><strong>U-frame</strong></td><td><code>11</code></td><td>Quản trị phiên/liên kết (không đánh số)</td></tr></tbody></table>",
     "examTraps": [
       "Quên chèn bit 0 ngay cả khi sau 5 bit 1 vốn đã là bit 0 (quy tắc HDLC luôn chèn 0 sau MỌI cụm 5 bit 1 liên tiếp, ví dụ <code>111110</code> phải biến thành <code>1111100</code>!).",
       "Nhồi nhầm vào cả phần cờ đầu/cuối <code>01111110</code> — chỉ nhồi phần dữ liệu, gắn cờ sau cùng."
@@ -153,14 +155,16 @@ export const CH2_TOPICS = [
       "So sánh đa thức sinh bậc 3 (Slide 38 ch02.pptx): cả <code>1011</code> ($x^3+x+1$) và <code>1001</code> ($x^3+1$) đều tạo 3 bit CRC; tuy nhiên <code>1001</code> phân tích được thành $(x+1)(x^2+x+1)$ nên bỏ lọt một số mẫu lỗi chia hết cho nhân tử đơn giản, còn <strong><code>1011</code> (bất khả quy) phát hiện lỗi tốt hơn</strong>.",
       "Internet Checksum dùng phép cộng bù 1 (1's complement): bên gửi cộng tất cả các từ (có nhớ vòng — wrap-around carry) rồi lấy đảo bit (bù 1). Bên nhận cộng tất cả các từ kèm Checksum: nếu kết quả toàn bit <code>1</code> (đảo lại bằng <code>0</code>) thì hợp lệ.",
       "<strong>Phát hiện lỗi lẻ bit:</strong> Nếu đa thức sinh $G(x)$ chứa nhân tử $(x+1)$, tương đương $G(1)=0$ hay $G(x)$ có <strong>số chẵn hệ số bằng 1</strong>, thì CRC phát hiện <strong>mọi lỗi có số lẻ bit sai</strong>. Thật vậy, đa thức lỗi $E(x)$ có trọng số lẻ thỏa mãn $E(1)=1$ trong modulo-2 nên không chia hết cho $(x+1)$, do đó cũng không chia hết cho $G(x)$.",
-      "<strong>Phát hiện lỗi cụm (burst error):</strong> CRC với đa thức sinh bậc $r$ <strong>đảm bảo phát hiện mọi lỗi cụm có độ dài tối đa $r$ bit</strong>, trong đó độ dài cụm tính từ bit sai đầu tiên đến bit sai cuối cùng, kể cả hai đầu. Với lỗi cụm dài hơn $r$ bit, một số mẫu lỗi có thể chia hết cho $G(x)$ nên bị bỏ lọt; nếu các mẫu lỗi được xem là ngẫu nhiên, xác suất bỏ lọt xấp xỉ $2^{-r}$ đối với cụm đủ dài."
+      "<strong>Phát hiện lỗi cụm (burst error):</strong> CRC với đa thức sinh bậc $r$ (hệ số $x^r$ và $1$ bằng 1) <strong>đảm bảo phát hiện 100% mọi lỗi cụm có độ dài $L \\le r$</strong> (độ dài tính từ bit sai đầu tiên đến bit sai cuối cùng). Với lỗi cụm có độ dài đúng <strong>$L = r + 1$</strong>, xác suất bỏ lọt là <strong>$2^{-(r-1)}$</strong> (do bit đầu và cuối cụm luôn bằng 1 nên chỉ có $r-1$ bit giữa biến thiên); còn với <strong>$L > r + 1$</strong>, xác suất bỏ lọt là <strong>$2^{-r}$</strong>.",
+      "<strong>4 điều kiện phát hiện lỗi của $G(x)$ bậc $r$:</strong> (1) Mọi lỗi đơn bit $E(x)=x^i$ luôn phát hiện được; (2) Mọi lỗi 2 bit cô lập phát hiện được nếu $G(x)$ không chia hết $x^t+1$ ($t<n$); (3) Mọi lỗi số lẻ bit phát hiện 100% nếu $G(x)$ chứa $(x+1)$ (số chẵn hệ số bằng 1); (4) Lỗi cụm độ dài $L$: $L \\le r$ phát hiện 100%, $L=r+1$ bỏ lọt $2^{-(r-1)}$, $L>r+1$ bỏ lọt $2^{-r}$.",
+      "<strong>Ví dụ mẫu chia XOR tìm FCS từng bước:</strong> Dữ liệu $D = \\texttt{100100}$, đa thức sinh $G(x) = x^3 + x^2 + 1$ (<code>1101</code>, bậc $r=3$). Bước 1: gắn $3$ bit 0 $\\rightarrow$ <code>100100000</code>. Bước 2: chia XOR liên tiếp với <code>1101</code>: <code>1001 ⊕ 1101 = 0100</code> (hạ 0 $\\rightarrow$ <code>1000</code>) $\\rightarrow$ <code>1000 ⊕ 1101 = 0101</code> (hạ 0 $\\rightarrow$ <code>1010</code>) $\\rightarrow$ <code>1010 ⊕ 1101 = 0111</code> (hạ 0 $\\rightarrow$ <code>1110</code>) $\\rightarrow$ <code>1110 ⊕ 1101 = 0011</code> (hạ 00 $\\rightarrow$ <code>1100</code>) $\\rightarrow$ <code>1100 ⊕ 1101 = 0001</code>. Bước 3: phần dư 3 bit cuối là $\\text{FCS} = \\texttt{001}$ $\\Rightarrow$ từ mã gửi đi: <code>100100001</code>."
     ],
-    "quickFormulas": "<p><strong>3 bước tính CRC nhanh (bậc $r$, bộ chia $r+1$ bit):</strong></p><ol><li>Gắn đúng $r$ số <code>0</code> vào cuối chuỗi dữ liệu $D$.</li><li>Chia XOR: nếu bit đầu đoạn đang xét là <code>1</code> thì XOR với bộ chia, nếu là <code>0</code> thì dịch sang phải.</li><li>Phần dư cuối cùng dài đúng $r$ bit chính là <strong>FCS</strong>. Từ mã gửi đi $= D \\parallel \\text{FCS}$.</li></ol><p><strong>Bù 1 của số âm $-x$ trên $m$ bit:</strong> Lấy biểu diễn nhị phân $m$ bit của $x$ rồi đảo tất cả các bit ($0 \\leftrightarrow 1$).</p><p><strong>Khả năng phát hiện lỗi cụm của CRC bậc $r$:</strong> độ dài cụm $L \\le r$ → phát hiện chắc chắn; $L>r$ → có thể bỏ lọt, xác suất bỏ lọt xấp xỉ $2^{-r}$ khi $L$ đủ lớn.</p>",
+    "quickFormulas": "<p><strong>3 bước tính CRC nhanh (bậc $r$, bộ chia $r+1$ bit):</strong></p><ol><li>Gắn đúng $r$ số <code>0</code> vào cuối chuỗi dữ liệu $D$.</li><li>Chia XOR: nếu bit đầu đoạn đang xét là <code>1</code> thì XOR với bộ chia, nếu là <code>0</code> thì dịch sang phải.</li><li>Phần dư cuối cùng dài đúng $r$ bit chính là <strong>FCS</strong>. Từ mã gửi đi $= D \\parallel \\text{FCS}$.</li></ol><p><strong>Bù 1 của số âm $-x$ trên $m$ bit:</strong> Lấy biểu diễn nhị phân $m$ bit của $x$ rồi đảo tất cả các bit ($0 \\leftrightarrow 1$).</p><p><strong>Xác suất bỏ lọt lỗi cụm CRC bậc $r$:</strong> $L \\le r \\Rightarrow 0$ · $L = r + 1 \\Rightarrow 2^{-(r-1)}$ · $L > r + 1 \\Rightarrow 2^{-r}$.</p>",
     "examTraps": [
       "Gắn nhầm $r+1$ số 0 thay vì $r$ số 0 (bộ chia 4 bit <code>1011</code> có bậc $r = 3$, chỉ gắn 3 số 0 và FCS dài 3 bit).",
       "Quên cộng dồn bit nhớ tràn (wrap-around carry) về bit thấp nhất khi tính Internet Checksum bù 1.",
       "Nhầm điều kiện phát hiện lỗi lẻ bit: cần $G(x)$ có số chẵn hệ số 1, tức chứa nhân tử $(x+1)$, không phải mọi đa thức sinh CRC đều tự động có tính chất này.",
-      "Nhầm ngưỡng lỗi cụm: CRC bậc $r$ bảo đảm phát hiện cụm dài tối đa $r$ bit, không phải bảo đảm phát hiện mọi cụm dài $r+1$ bit; xác suất bỏ lọt cụm dài hơn chỉ xấp xỉ $2^{-r}$, không bằng 0."
+      "Nhầm mốc xác suất bỏ lọt lỗi cụm: với $L = r + 1$, xác suất bỏ lọt là <strong>$2^{-(r-1)}$</strong> (không phải $2^{-r}$); chỉ khi $L > r + 1$ mới là $2^{-r}$."
     ],
     "quickChecks": [
       {
@@ -175,15 +179,26 @@ export const CH2_TOPICS = [
         "explanation": "Đa thức bậc $r = 3$ (dài $r+1 = 4$ bit) nên chỉ gắn đúng $r = 3$ bit <code>0</code> và phần dư FCS dài $3$ bit."
       },
       {
-        "question": "Tại bên nhận CRC, nếu chia từ mã nhận được cho $G(x)$ ra phần dư (syndrome) bằng <code>0</code> thì kết luận thế nào?",
+        "question": "Cho dữ liệu $D = \\texttt{100100}$ và đa thức sinh $G(x) = x^3 + x^2 + 1$ (<code>1101</code>). Giá trị FCS ($3$ bit) và từ mã CRC gửi đi lần lượt là gì?",
         "options": [
-          "Chắc chắn khung bị lỗi và phải hủy bỏ",
-          "Chấp nhận khung (không phát hiện thấy lỗi)",
-          "Đảo toàn bộ bit dữ liệu rồi mới giao lên tầng trên",
-          "Yêu cầu gửi lại toàn bộ cửa sổ ngay lập tức"
+          "FCS = <code>001</code>, từ mã <code>100100001</code>",
+          "FCS = <code>101</code>, từ mã <code>100100101</code>",
+          "FCS = <code>011</code>, từ mã <code>100100011</code>",
+          "FCS = <code>000</code>, từ mã <code>100100000</code>"
+        ],
+        "answerIndex": 0,
+        "explanation": "Gắn $3$ bit 0 thành <code>100100000</code>, chia modulo-2 (XOR) cho <code>1101</code> thu được phần dư $3$ bit cuối là <code>001</code> $\\Rightarrow$ từ mã <code>100100001</code>."
+      },
+      {
+        "question": "Một hệ thống dùng mã CRC có đa thức sinh $G(x)$ bậc $r = 16$. Xác suất bỏ lọt lỗi đối với một lỗi cụm có độ dài đúng $L = 17$ bit là bao nhiêu?",
+        "options": [
+          "$0$ (phát hiện 100%)",
+          "$2^{-15}$",
+          "$2^{-16}$",
+          "$2^{-17}$"
         ],
         "answerIndex": 1,
-        "explanation": "Mục 1 nêu rõ: syndrome bằng 0 thì chấp nhận khung; syndrome khác 0 thì chắc chắn có lỗi và hủy khung."
+        "explanation": "Với lỗi cụm có độ dài đúng $L = r + 1 = 17$, xác suất bỏ lọt bằng $2^{-(r-1)} = 2^{-15}$ (chỉ khi $L > r + 1$ mới bằng $2^{-16}$)."
       }
     ]
   },
@@ -191,8 +206,8 @@ export const CH2_TOPICS = [
     "topic": "Điều khiển luồng và ARQ",
     "diagramKey": "arq_sliding_window",
     "order": 5,
-    "inheritsFrom": "Chặng 1 ($d_{trans}, d_{prop}$) và phát hiện lỗi khung.",
-    "contextIntro": "Phát hiện ra khung bị lỗi thôi chưa đủ: bên gửi còn phải biết gửi lại thế nào cho đúng và không bắn quá nhanh làm tràn bộ đệm bên nhận. Họ giao thức <strong>ARQ cửa sổ trượt</strong> (Stop-and-Wait, Go-Back-N, Selective Repeat) cân bằng giữa độ tin cậy và hiệu suất đường truyền. Đây là nền tảng trực tiếp để bạn hiểu cơ chế truyền tin cậy của TCP ở Chặng 4.",
+    "inheritsFrom": "Chương 1 ($d_{trans}, d_{prop}$) và phát hiện lỗi khung.",
+    "contextIntro": "Phát hiện ra khung bị lỗi thôi chưa đủ: bên gửi còn phải biết gửi lại thế nào cho đúng và không bắn quá nhanh làm tràn bộ đệm bên nhận. Họ giao thức <strong>ARQ cửa sổ trượt</strong> (Stop-and-Wait, Go-Back-N, Selective Repeat) cân bằng giữa độ tin cậy và hiệu suất đường truyền. Đây là nền tảng trực tiếp để bạn hiểu cơ chế truyền tin cậy của TCP ở Chương 3.",
     "corePrinciples": [
       "Điều khiển luồng (Flow Control) điều tiết tốc độ bên gửi để không làm tràn bộ đệm của bên nhận. Piggybacking là kỹ thuật gắn kèm ACK vào khung dữ liệu chiều ngược lại để tiết kiệm băng thông.",
       "Stop-and-Wait ARQ chỉ gửi 1 khung rồi chờ ACK nên cần không gian số thứ tự tối thiểu 2 giá trị (1 bit: 0 và 1) để phân biệt khung mới với khung gửi lại khi mất ACK. Hiệu suất rất thấp trên đường truyền có BDP lớn.",
@@ -252,9 +267,11 @@ export const CH2_TOPICS = [
       "<strong>Polling, Select và NAK:</strong> <strong>Select</strong> là trạm chính báo sắp gửi dữ liệu xuống một trạm phụ, còn <strong>Poll</strong> là trạm chính mời trạm phụ gửi dữ liệu lên. Nếu được Poll mà không có dữ liệu, trạm phụ phản hồi bằng khung <strong>NAK</strong> để trạm chính chuyển sang trạm kế tiếp.",
       "<strong>Tải chào trong ALOHA:</strong> $G=\\lambda T_{fr}$, trong đó $\\lambda$ là số khung trung bình được đưa lên kênh mỗi giây, kể cả khung phát lại, còn $T_{fr}$ là thời gian truyền một khung. Vì vậy, $G$ không có thứ nguyên và biểu thị số khung trung bình được chào trong một thời gian khung.",
       "<strong>Các loại IFS trong 802.11:</strong> <strong>SIFS</strong> ngắn nhất, dùng cho phản hồi tức thời như ACK/CTS; <strong>PIFS</strong> có độ dài trung gian, dùng cho truy cập ưu tiên/PCF; <strong>DIFS</strong> dài hơn, dùng cho dữ liệu DCF thông thường; <strong>EIFS</strong> được dùng sau khi nhận khung lỗi. IFS càng ngắn thì trạm càng sớm được xét truy cập kênh, nên mức ưu tiên càng cao.",
-      "<strong>Giải mã CDMA:</strong> Bit 1 được mã hóa thành $+1$, bit 0 thành $-1$, rồi nhân với mã chip trực giao của trạm. Bên nhận tính tích vô hướng giữa tín hiệu tổng hợp $\\mathbf{s}$ và mã $\\mathbf{c}_i$ của trạm cần tách, sau đó chia cho độ dài mã $N$: $\\hat{b}_i=(\\mathbf{s}\\cdot\\mathbf{c}_i)/N$. Kết quả $+1$ ứng với bit 1 và $-1$ ứng với bit 0; đóng góp của các trạm khác triệt tiêu nhờ tính trực giao của các mã."
+      "<strong>Giải mã CDMA:</strong> Bit 1 được mã hóa thành $+1$, bit 0 thành $-1$, rồi nhân với mã chip trực giao của trạm. Bên nhận tính tích vô hướng giữa tín hiệu tổng hợp $\\mathbf{s}$ và mã $\\mathbf{c}_i$ của trạm cần tách, sau đó chia cho độ dài mã $N$: $\\hat{b}_i=(\\mathbf{s}\\cdot\\mathbf{c}_i)/N$. Kết quả $+1$ ứng với bit 1 và $-1$ ứng với bit 0; đóng góp của các trạm khác triệt tiêu nhờ tính trực giao của các mã.",
+      "<strong>Thời gian dễ bị tổn thương (Vulnerable Time) của CSMA (MMT.pdf Hình 4.15, tr. 143):</strong> Đúng bằng <strong>thời gian lan truyền tối đa $T_p$</strong> (khoảng thời gian từ lúc trạm A bắt đầu phát đến khi bit đầu tiên lan tới trạm xa nhất D — nếu D nghe kênh trước thời điểm đó sẽ tưởng kênh rảnh và phát gây va chạm).",
+      "<strong>Bộ định thời ảo NAV (Network Allocation Vector) trong CSMA/CA:</strong> Các trạm nghe thấy khung RTS/CTS sẽ đọc trường Duration và đặt đồng hồ NAV để im lặng suốt thời gian truyền dữ liệu + ACK (cảm nhận sóng mang ảo). Phân biệt <strong>Trạm ẩn (Hidden Terminal)</strong> (2 trạm không nghe thấy nhau cùng phát tới AP gây va chạm) với <strong>Trạm lộ (Exposed Terminal)</strong> (trạm nghe thấy hàng xóm phát sang đích khác nên phải chờ dù thực tế không gây nhiễu tại đích của mình)."
     ],
-    "quickFormulas": "<table><thead><tr><th>Giao thức</th><th>Công thức tính nhanh</th></tr></thead><tbody><tr><td>Pure ALOHA</td><td>$T_{fr} = L/R$; <strong>Thời gian dễ va chạm $T_v = 2T_{fr}$</strong>; $S = G e^{-2G}$ (max $18{,}4\\%$)</td></tr><tr><td>Slotted ALOHA</td><td><strong>Thời gian dễ va chạm $T_v = T_{fr}$</strong>; $S = G e^{-G}$ (max $36{,}8\\%$)</td></tr><tr><td>Khung tối thiểu CSMA/CD</td><td>$L_{min} = 2 \\cdot R \\cdot T_p$ (đảm bảo phát hiện xung đột trước khi gửi xong)</td></tr><tr><td>Backoff lần xung đột thứ $K$</td><td>Bốc ngẫu nhiên $R \\in \\{0, 1, \\dots, 2^K - 1\\}$, chờ $T_B = R \\times T_{slot}$</td></tr></tbody></table><p><strong>Ví dụ mẫu (Câu 38 — 54 câu Layer 2):</strong> Khung $1000\\text{ bit}$, kênh $1\\text{ Mbps} \\Rightarrow T_{fr} = 1\\text{ ms}$; vùng dễ xung đột Pure ALOHA $= 2\\text{ ms}$, Slotted ALOHA $= 1\\text{ ms}$. Nếu hệ thống sinh $2000\\text{ khung/giây} \\Rightarrow G = 2000 \\times 0{,}001 = 2$, thông lượng Pure ALOHA $S = 2e^{-4} \\approx 3{,}7\\%$.</p><p><strong>Tải chào:</strong> $G=\\lambda T_{fr}=\\lambda L/R$. <strong>Thứ tự IFS:</strong> $\\text{SIFS}&lt;\\text{PIFS}&lt;\\text{DIFS}&lt;\\text{EIFS}$. <strong>Giải mã CDMA:</strong> $\\hat{b}_i=(\\mathbf{s}\\cdot\\mathbf{c}_i)/N\\in\\{+1,-1\\}$.</p>",
+    "quickFormulas": "<table><thead><tr><th>Giao thức</th><th>Thời gian dễ va chạm ($T_v$)</th><th>Thông lượng / Công thức tính nhanh</th></tr></thead><tbody><tr><td><strong>Pure ALOHA</strong></td><td>$2T_{fr}$</td><td>$T_{fr} = L/R$; $S = G e^{-2G}$ (max $18{,}4\\%$ tại $G=0{,}5$)</td></tr><tr><td><strong>Slotted ALOHA</strong></td><td>$T_{fr}$</td><td>$S = G e^{-G}$ (max $36{,}8\\%$ tại $G=1$)</td></tr><tr><td><strong>CSMA</strong></td><td>$T_p$ (thời gian lan truyền)</td><td>Phụ thuộc tỉ số $T_p / T_{fr}$</td></tr><tr><td>Khung tối thiểu CSMA/CD</td><td>$2T_p$ (khứ hồi)</td><td>$L_{min} = 2 \\cdot R \\cdot T_p$ (đảm bảo phát hiện xung đột trước khi gửi xong)</td></tr><tr><td>Backoff lần xung đột thứ $K$</td><td>—</td><td>Bốc ngẫu nhiên $R \\in \\{0, 1, \\dots, 2^K - 1\\}$, chờ $T_B = R \\times T_{slot}$</td></tr></tbody></table><p><strong>Ví dụ mẫu:</strong> Khung $1000\\text{ bit}$, kênh $1\\text{ Mbps} \\Rightarrow T_{fr} = 1\\text{ ms}$; vùng dễ xung đột Pure ALOHA $= 2\\text{ ms}$, Slotted ALOHA $= 1\\text{ ms}$. Nếu hệ thống sinh $2000\\text{ khung/giây} \\Rightarrow G = 2000 \\times 0{,}001 = 2$, thông lượng Pure ALOHA $S = 2e^{-4} \\approx 3{,}7\\%$.</p><p><strong>Tải chào:</strong> $G=\\lambda T_{fr}=\\lambda L/R$. <strong>Thứ tự IFS:</strong> $\\text{SIFS}&lt;\\text{PIFS}&lt;\\text{DIFS}&lt;\\text{EIFS}$. <strong>Giải mã CDMA:</strong> $\\hat{b}_i=(\\mathbf{s}\\cdot\\mathbf{c}_i)/N\\in\\{+1,-1\\}$.</p>",
     "examTraps": [
       "Nhân nhầm $G$ hai lần khi tính số khung thành công/giây của ALOHA: $S$ là số khung thành công trong 1 $T_{fr}$, nên số khung/giây là $S / T_{fr}$ (với $T_{fr} = L/R$).",
       "Quên rằng trong CSMA/CA, khi kênh trở nên bận giữa chừng thì bộ đếm Backoff được <strong>đóng băng (tạm dừng)</strong> chứ không reset lại từ đầu.",
@@ -286,6 +303,17 @@ export const CH2_TOPICS = [
         ],
         "answerIndex": 0,
         "explanation": "Bẫy Mục 3: CSMA/CA tạm dừng (freeze) bộ đếm Backoff khi kênh bận để công bằng, không reset lại từ đầu."
+      },
+      {
+        "question": "Một mạng Pure ALOHA truyền các khung dài $L = 2000\\text{ bit}$ trên kênh $R = 2\\text{ Mbps}$, tổng tốc độ sinh khung (kể cả truyền lại) là $\\lambda = 500\\text{ khung/giây}$. Thời gian dễ bị va chạm ($T_v$) và số khung truyền thành công trung bình mỗi giây xấp xỉ bằng bao nhiêu?",
+        "options": [
+          "$T_v = 1\\text{ ms}$; $303\\text{ khung/giây}$",
+          "$T_v = 2\\text{ ms}$; $184\\text{ khung/giây}$",
+          "$T_v = 2\\text{ ms}$; $368\\text{ khung/giây}$",
+          "$T_v = 1\\text{ ms}$; $184\\text{ khung/giây}$"
+        ],
+        "answerIndex": 1,
+        "explanation": "$T_{fr} = \\frac{2000}{2 \\times 10^6} = 1\\text{ ms}$ $\\Rightarrow$ Pure ALOHA có $T_v = 2T_{fr} = 2\\text{ ms}$ và $G = \\lambda T_{fr} = 500 \\times 0{,}001 = 0{,}5$. Thông lượng $S = 0{,}5e^{-1} \\approx 0{,}184$ $\\Rightarrow$ số khung thành công/giây $= S / T_{fr} = 184\\text{ khung/giây}$."
       }
     ]
   },
@@ -307,9 +335,11 @@ export const CH2_TOPICS = [
       "<strong>TTL và traceroute:</strong> Mỗi router giảm TTL của gói IP ít nhất 1; nếu TTL về 0, router loại bỏ gói và gửi <strong>ICMP Time Exceeded (Type 11)</strong> về nguồn. Traceroute gửi các gói thăm dò với TTL lần lượt bằng $1,2,3,\\dots$ để buộc từng router trên đường đi trả ICMP Time Exceeded, từ đó suy ra địa chỉ các chặng.",
       "<strong>Miền quảng bá:</strong> Switch phát tràn khung broadcast tới mọi cổng trong cùng miền quảng bá/VLAN, trừ cổng nhận khung. Router là ranh giới của miền quảng bá và <strong>không chuyển tiếp broadcast tầng 2</strong> sang mạng khác.",
       "<strong>1000BASE-T:</strong> Truyền song công đồng thời trên <strong>cả bốn cặp dây xoắn</strong>, mỗi cặp đảm nhiệm khoảng $250\\text{ Mbps}$, tổng cộng $1000\\text{ Mbps}$; không phải chỉ dùng một cặp để gửi và một cặp để nhận như 100BASE-TX.",
-      "<strong>Half-duplex và full-duplex:</strong> Ethernet full-duplex điểm-điểm, thường giữa máy và switch, cho phép gửi và nhận đồng thời nên <strong>không dùng CSMA/CD và không xảy ra xung đột</strong>. Jam signal chỉ được gửi khi phát hiện xung đột trong half-duplex để bảo đảm mọi máy đều nhận biết xung đột trước khi backoff."
+      "<strong>Half-duplex và full-duplex:</strong> Ethernet full-duplex điểm-điểm, thường giữa máy và switch, cho phép gửi và nhận đồng thời nên <strong>không dùng CSMA/CD và không xảy ra xung đột</strong>. Jam signal chỉ được gửi khi phát hiện xung đột trong half-duplex để bảo đảm mọi máy đều nhận biết xung đột trước khi backoff.",
+      "<strong>Chi tiết hoạt động ARP (EtherType <code>0x0806</code>):</strong> (1) Máy gửi kiểm tra <strong>ARP Cache</strong> cục bộ (mỗi mục có thời hạn TTL tự xóa); (2) Nếu chưa có, phát gói <strong>ARP Request</strong> dạng <strong>Broadcast</strong> (Dst MAC = <code>FF:FF:FF:FF:FF:FF</code>); (3) Chỉ máy trùng IP đích mới cập nhật cache và trả <strong>ARP Reply</strong> dạng <strong>Unicast</strong> kèm MAC; (4) Nếu IP đích ở mạng khác, máy gửi dùng ARP hỏi MAC của <strong>Default Gateway</strong>.",
+      "<strong>Quy tắc tính byte đệm (Padding) khung Ethernet II:</strong> Khung tối thiểu $64\\text{ B}$ gồm $14\\text{ B}$ Header + Payload + $4\\text{ B}$ FCS $\\Rightarrow$ Payload tối thiểu $46\\text{ B}$. Nếu gói IP có kích thước $L_{IP} < 46\\text{ B}$, tầng Liên kết chèn thêm $\\text{Padding} = 46 - L_{IP}\\text{ byte}$."
     ],
-    "quickFormulas": "<p><strong>Mẹo nhận diện MAC trong 3 giây (nhìn ký tự Hex thứ 2 của byte đầu):</strong></p><ul><li><code>4<strong>A</strong>:30:...</code> → <code>A</code> (10, chẵn) ⇒ <strong>Unicast</strong></li><li><code>4<strong>7</strong>:20:...</code> → <code>7</code> (lẻ) ⇒ <strong>Multicast</strong></li><li><code>FF:FF:FF:FF:FF:FF</code> ⇒ <strong>Broadcast</strong></li></ul><p><strong>Kích thước khung Ethernet:</strong> Tối thiểu $64\\text{ B}$ (Payload $46\\text{ B}$), tối đa $1518\\text{ B}$ (Payload $1500\\text{ B}$, chưa tính tag VLAN 4 B).</p><p><strong>Một số chuẩn Ethernet vật lý:</strong></p><table><tr><th>Chuẩn</th><th>Môi trường truyền</th><th>Khoảng cách tối đa</th><th>Mã hóa đường truyền</th></tr><tr><td><code>10BASE-T</code></td><td>UTP Cat 3 trở lên</td><td>$100\\text{ m}$</td><td>Manchester</td></tr><tr><td><code>10BASE-2</code></td><td>Cáp đồng trục mỏng RG-58</td><td>$185\\text{ m}$</td><td>Manchester</td></tr><tr><td><code>100BASE-TX</code></td><td>UTP Cat 5</td><td>$100\\text{ m}$</td><td>4B5B + MLT-3</td></tr><tr><td><code>100BASE-FX</code></td><td>Sợi quang đa mode</td><td>$412\\text{ m}$ half-duplex; $2\\text{ km}$ full-duplex</td><td>4B5B + NRZI</td></tr></table><p><strong>Backoff:</strong> $K\\in\\{0,\\dots,2^{\\min(m,10)}-1\\}$ khe thời gian sau lần xung đột thứ $m$.</p>",
+    "quickFormulas": "<p><strong>Mẹo nhận diện MAC trong 3 giây (nhìn ký tự Hex thứ 2 của byte đầu):</strong></p><ul><li><code>4<strong>A</strong>:30:...</code> → <code>A</code> (10, chẵn) ⇒ <strong>Unicast</strong></li><li><code>4<strong>7</strong>:20:...</code> → <code>7</code> (lẻ) ⇒ <strong>Multicast</strong></li><li><code>FF:FF:FF:FF:FF:FF</code> ⇒ <strong>Broadcast</strong></li></ul><p><strong>Kích thước khung Ethernet:</strong> Tối thiểu $64\\text{ B}$ (Payload $46\\text{ B}$), tối đa $1518\\text{ B}$ (Payload $1500\\text{ B}$, chưa tính tag VLAN 4 B) · <strong>Padding:</strong> $\\max(0,\\; 46 - L_{IP})\\text{ byte}$.</p><p><strong>Một số chuẩn Ethernet vật lý:</strong></p><table><tr><th>Chuẩn</th><th>Môi trường truyền</th><th>Khoảng cách tối đa</th><th>Mã hóa đường truyền</th></tr><tr><td><code>10BASE-T</code></td><td>UTP Cat 3 trở lên</td><td>$100\\text{ m}$</td><td>Manchester</td></tr><tr><td><code>10BASE-2</code></td><td>Cáp đồng trục mỏng RG-58</td><td>$185\\text{ m}$</td><td>Manchester</td></tr><tr><td><code>100BASE-TX</code></td><td>UTP Cat 5</td><td>$100\\text{ m}$</td><td>4B5B + MLT-3</td></tr><tr><td><code>100BASE-FX</code></td><td>Sợi quang đa mode</td><td>$412\\text{ m}$ half-duplex; $2\\text{ km}$ full-duplex</td><td>4B5B + NRZI</td></tr></table><p><strong>Backoff:</strong> $K\\in\\{0,\\dots,2^{\\min(m,10)}-1\\}$ khe thời gian sau lần xung đột thứ $m$.</p>",
     "examTraps": [
       "Nhầm bit đầu tiên (MSB) với bit thấp nhất (LSB) của byte đầu khi xét Unicast/Multicast — phải nhìn chữ số Hex <strong>thứ hai</strong> của byte đầu.",
       "Nhầm cáp thẳng vs cáp chéo (trên thiết bị cũ không có Auto-MDIX: cùng loại dùng cáp chéo, khác loại dùng cáp thẳng).",
@@ -340,6 +370,17 @@ export const CH2_TOPICS = [
         ],
         "answerIndex": 1,
         "explanation": "Mục 1 nêu rõ: <code>0x0800</code> = IPv4, <code>0x0806</code> = ARP, <code>0x86DD</code> = IPv6."
+      },
+      {
+        "question": "Một gói IPv4 có tổng kích thước $28\\text{ byte}$ được đóng gói vào khung Ethernet II chuẩn (không gắn thẻ VLAN). Cần chèn thêm bao nhiêu byte đệm (Padding) để khung hợp lệ?",
+        "options": [
+          "$0\\text{ byte}$",
+          "$18\\text{ byte}$",
+          "$36\\text{ byte}$",
+          "$46\\text{ byte}$"
+        ],
+        "answerIndex": 1,
+        "explanation": "Payload tối thiểu của Ethernet II là $46\\text{ B}$ (để $14 + 46 + 4 = 64\\text{ B}$) $\\Rightarrow$ $\\text{Padding} = 46 - 28 = 18\\text{ B}$."
       }
     ]
   },
@@ -399,12 +440,15 @@ export const CH2_TOPICS = [
     "corePrinciples": [
       "VLAN (Virtual LAN — cấu hình bằng phần mềm, IEEE 802.1Q) chia một hoặc nhiều Switch vật lý thành các mạng LAN logic tách biệt, không phụ thuộc vị trí vật lý của thiết bị: cô lập miền quảng bá, tăng bảo mật và linh hoạt gom nhóm phòng ban (ví dụ phòng Kế toán trải dài 2 tầng, 2 Switch mà không cần đi lại dây).",
       "Mạng không dây Wi-Fi (WLAN — IEEE 802.11) gồm chế độ Hạ tầng (Infrastructure — kết nối mạng có dây/không dây khác qua <strong>Access Point / AP</strong>) và chế độ Ad-hoc (IBSS — các thiết bị giao tiếp trực tiếp không cần AP).",
-      "Môi trường vô tuyến gặp suy hao theo khoảng cách, nhiễu đồng kênh và <strong>truyền đa đường (Multipath propagation)</strong> — hiện tượng máy thu nhận nhiều bản sao tín hiệu ở các pha khác nhau từ cùng một nguồn phát do sóng phản xạ. Chỉ số SNR (Signal-to-Noise Ratio) đo tỉ lệ công suất tín hiệu hữu ích trên công suất nhiễu nền: SNR càng cao, kênh càng sạch và tin cậy hơn."
+      "Môi trường vô tuyến gặp suy hao theo khoảng cách, nhiễu đồng kênh và <strong>truyền đa đường (Multipath propagation)</strong> — hiện tượng máy thu nhận nhiều bản sao tín hiệu ở các pha khác nhau từ cùng một nguồn phát do sóng phản xạ. Chỉ số SNR (Signal-to-Noise Ratio) đo tỉ lệ công suất tín hiệu hữu ích trên công suất nhiễu nền: SNR càng cao, kênh càng sạch và tin cậy hơn.",
+      "<strong>Kiến trúc IEEE 802.11 (MMT.pdf Mục 4.6):</strong> <strong>BSS</strong> (Basic Service Set) là khối cơ bản gồm các trạm kết nối qua 1 AP (Infrastructure BSS) hoặc nối trực tiếp (IBSS/Ad-hoc); <strong>ESS</strong> (Extended Service Set) nối nhiều BSS qua hệ thống phân phối (Distribution System) để phủ sóng rộng và hỗ trợ chuyển vùng (roaming). Khung dữ liệu 802.11 có tối đa <strong>4 trường địa chỉ MAC</strong> (tùy 2 bit cờ <code>To DS</code> / <code>From DS</code>).",
+      "<strong>Cổng VLAN Access vs Trunk (IEEE 802.1Q):</strong> <strong>Access Port</strong> chỉ mang lưu lượng không gắn thẻ (untagged) của 1 VLAN nối tới thiết bị đầu cuối; <strong>Trunk Port</strong> nối giữa hai Switch hoặc Switch–Router, chèn thêm thẻ <strong>802.1Q dài 4 byte</strong> (chứa <strong>12-bit VLAN ID</strong> hỗ trợ tối đa $4094$ VLAN khả dụng) để truyền đồng thời nhiều VLAN trên 1 cáp (khung Ethernet tối đa tăng từ $1518\\text{ B}$ lên $1522\\text{ B}$)."
     ],
-    "quickFormulas": "<p><strong>Quy tắc VLAN:</strong> Mỗi VLAN tương ứng với <strong>1 miền quảng bá riêng</strong> và thường gắn với <strong>1 mạng con IP riêng</strong>; giao tiếp giữa hai VLAN khác nhau bắt buộc đi qua thiết bị Tầng 3 (Router / Switch L3).</p>",
+    "quickFormulas": "<p><strong>Quy tắc VLAN:</strong> Mỗi VLAN tương ứng với <strong>1 miền quảng bá riêng</strong> và thường gắn với <strong>1 mạng con IP riêng</strong>; giao tiếp giữa hai VLAN khác nhau bắt buộc đi qua thiết bị Tầng 3 (Router / Switch L3).</p><p><strong>Thẻ VLAN 802.1Q:</strong> Chèn thêm $4\\text{ byte}$ (12-bit VID, tối đa $4094$ VLAN khả dụng) $\\Rightarrow$ khung Ethernet tối đa $1522\\text{ B}$.</p>",
     "examTraps": [
       "Nghĩ rằng hai máy khác VLAN cắm trên cùng một Switch tầng 2 có thể ping thẳng nhau mà không cần Router/Switch L3.",
-      "Nhầm chỉ số SNR thấp là tín hiệu sạch — SNR càng <strong>cao</strong> thì tín hiệu càng nổi trội so với nhiễu nền và liên kết càng tin cậy."
+      "Nhầm chỉ số SNR thấp là tín hiệu sạch — SNR càng <strong>cao</strong> thì tín hiệu càng nổi trội so với nhiễu nền và liên kết càng tin cậy.",
+      "Nhầm khung Wi-Fi 802.11 chỉ có 2 trường địa chỉ MAC như Ethernet 802.3 — thực tế khung 802.11 có tối đa <strong>4 trường địa chỉ MAC</strong>."
     ],
     "quickChecks": [
       {

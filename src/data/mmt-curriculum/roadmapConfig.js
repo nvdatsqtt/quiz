@@ -1,5 +1,5 @@
 /**
- * Cấu hình Lộ trình Học Cuốn Chiếu theo Đề cương Ôn thi Chính thức (5 Chương · 37 Chuyên đề)
+ * Cấu hình Lộ trình Học Cuốn Chiếu theo Đề cương Ôn thi Chính thức (5 Chương · 38 Chuyên đề)
  * cho học phần Mạng Máy tính (Học viện Kỹ thuật Quân sự — Giáo trình 2022, trình tự Top-Down).
  * Giữ nguyên chuỗi khóa `chapter` để tương thích tuyệt đối với dữ liệu bảng `questions` trên Turso DB.
  */
@@ -68,7 +68,7 @@ export const MMT_ROADMAP_STAGES = [
     inheritsFromStages: [1, 2],
     inheritanceSummary: "Kế thừa Chương 1–2 về tiến trình ứng dụng, Port mặc định và nhu cầu tin cậy/độ trễ.",
     chapterSummary:
-      "Đọc sâu vị trí bit/byte của Header UDP (8 B cố định) và TCP (20–60 B, Data Offset, 6 cờ điều khiển), ARQ & Stop-and-Wait, RTT/RTO/MSL (TIME_WAIT = 2MSL), tình huống tính Seq/ACK (nhận 500 B trả ACK 501, đến sai thứ tự N+1 khi chờ N) và kiểm soát luồng rwnd.",
+      "Đọc sâu vị trí bit/byte của Header UDP (8 B cố định) và TCP (20–60 B, Data Offset, 6 cờ điều khiển), ARQ & Stop-and-Wait, RTT/RTO/MSL (TIME_WAIT = 2MSL), tình huống tính Seq/ACK (nhận 500 B trả ACK 501, đến sai thứ tự N+1 khi chờ N), kiểm soát luồng rwnd, kiểm soát tắc nghẽn TCP (Tahoe/Reno), SCTP và SSL/TLS.",
     masterFormulaSheet:
       "<table><thead><tr><th>Cơ chế Giao vận</th><th>Quy tắc / Bố cục Byte chuẩn</th><th>Ghi chú hay hỏi thi</th></tr></thead><tbody>" +
       "<tr><td>UDP Header (8 byte cố định)</td><td>B1–2 SrcPort · B3–4 DstPort · B5–6 Length · B7–8 Checksum</td><td>Payload bắt đầu từ <strong>byte 9</strong>; không khôi phục lỗi</td></tr>" +
@@ -84,6 +84,7 @@ export const MMT_ROADMAP_STAGES = [
       "TCP: thiết lập và đóng kết nối",
       "TCP: truyền tin cậy và ước lượng RTT",
       "TCP: kiểm soát luồng",
+      "Kiểm soát tắc nghẽn TCP, SCTP & SSL/TLS",
     ],
   },
   {
