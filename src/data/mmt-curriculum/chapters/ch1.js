@@ -61,7 +61,7 @@ export const CH1_TOPICS = [
     "corePrinciples": [
       "Phân loại theo phạm vi địa lý: PAN (Personal Area Network — mạng cá nhân vài mét như Bluetooth/đồng hồ thông minh), LAN (cục bộ tòa nhà/cơ quan), MAN (đô thị thành phố), WAN (diện rộng liên tỉnh/quốc gia).",
       "Hệ thống phân tán (Distributed System) là tập hợp nhiều máy tính độc lập phối hợp qua mạng nhưng hiển thị trước người dùng như một hệ thống thống nhất, giúp chia sẻ tài nguyên và tăng độ chịu lỗi. Mạng doanh nghiệp (Enterprise Network) kết nối nội bộ các phòng ban/chi nhánh (Intranet/Extranet) và thường dùng VPN (Virtual Private Network) để tạo đường hầm riêng an toàn qua hạ tầng Internet công cộng.",
-      "5 topology vật lý cốt lõi: Bus (1 cáp trục chung, rẻ nhưng đứt cáp trục là sập toàn mạng), Ring (vòng khép kín, truyền tuần tự qua từng nút), Star (mọi máy nối vào hub/switch trung tâm — dễ quản trị và cô lập lỗi từng nhánh nhưng thiết bị trung tâm là điểm lỗi đơn), Mesh (nối đa đường — độ dự phòng cao nhất, chi phí cáp rất lớn), và Hybrid (cấu trúc lai ghép hai hay nhiều topo cơ bản, rất linh hoạt cho doanh nghiệp nhiều phòng ban nhưng chi phí và quản trị phức tạp).",
+      "Các topology vật lý cơ bản (cùng với <strong>Tree</strong> ở mục 5 tạo thành 6 topology trọng tâm): Bus (1 cáp trục chung, rẻ nhưng đứt cáp trục là sập toàn mạng), Ring (vòng khép kín, truyền tuần tự qua từng nút), Star (mọi máy nối vào hub/switch trung tâm — dễ quản trị và cô lập lỗi từng nhánh nhưng thiết bị trung tâm là điểm lỗi đơn), Mesh (nối đa đường — độ dự phòng cao nhất, chi phí cáp rất lớn), và Hybrid (cấu trúc lai ghép hai hay nhiều topo cơ bản, rất linh hoạt cho doanh nghiệp nhiều phòng ban nhưng chi phí và quản trị phức tạp).",
       "Trong mạng LAN, Segment là một phân đoạn mạng dùng chung môi trường/miền cục bộ, còn Backbone (mạng trục) là liên kết tốc độ cao nối nhiều segment/switch lại với nhau.",
       "<strong>Topology Tree (cây):</strong> Cấu trúc phân cấp <strong>gốc–nhánh</strong>, trong đó nút gốc (thường là switch/hub cấp cao hoặc backbone) nối tới các nút cấp dưới, rồi các nút này tiếp tục phân nhánh tới máy đầu cuối; có thể xem là dạng mở rộng phân cấp của Star. Ưu điểm là <strong>dễ mở rộng theo từng nhánh/phòng ban</strong> và <strong>khoanh vùng lỗi tốt</strong>: hỏng một nhánh chỉ ảnh hưởng cây con dưới nhánh đó. Nhược điểm là <strong>nút gốc và các nút cấp cao là điểm lỗi đơn</strong> đối với toàn bộ cây con phụ thuộc, đồng thời lưu lượng giữa các nhánh phải đi qua nút cấp cao nên dễ tạo tắc nghẽn tại đó.",
       "<strong>Phân loại liên kết &amp; WAN (MMT.pdf tr. 14–15):</strong> <strong>Kết nối điểm–điểm (Point-to-Point)</strong> dành riêng toàn bộ dung lượng đường truyền cho 2 thiết bị; <strong>Kết nối đa điểm (Multipoint)</strong> chia sẻ chung một liên kết cho từ 3 thiết bị trở lên (như topo Bus). <strong>WAN điểm–điểm</strong> nối trực tiếp 2 mạng qua 1 kênh riêng, còn <strong>WAN chuyển mạch</strong> nối nhiều hơn 2 mạng qua các bộ chuyển mạch làm mạng xương sống. Trong mạng doanh nghiệp, <strong>Intranet</strong> chỉ dành cho nội bộ tổ chức còn <strong>Extranet</strong> mở rộng truy cập có kiểm soát cho đối tác bên ngoài.",
@@ -151,6 +151,17 @@ export const CH1_TOPICS = [
         ],
         "answerIndex": 0,
         "explanation": "Mục 1 nêu rõ: DTE là thiết bị đầu cuối sinh/nhận dữ liệu, còn DCE là thiết bị giao tiếp/điều chế đường truyền."
+      },
+      {
+        "question": "Một doanh nghiệp cần kết nối mạng nội bộ dùng bộ giao thức riêng với mạng Internet sử dụng bộ giao thức TCP/IP, đòi hỏi thiết bị phải có khả năng biên dịch giao thức lên đến tầng Ứng dụng. Thiết bị nào phù hợp nhất theo Giáo trình MMT.pdf?",
+        "options": [
+          "Repeater",
+          "Switch tầng 2",
+          "Bridge",
+          "Gateway"
+        ],
+        "answerIndex": 3,
+        "explanation": "Theo MMT.pdf Mục 1.4.6 (tr. 25), Gateway là thiết bị dùng để kết nối các mạng sử dụng giao thức khác nhau và có thể xử lý biên dịch giao thức lên tới tầng Ứng dụng."
       }
     ]
   },
@@ -323,7 +334,7 @@ export const CH1_TOPICS = [
       "<strong>Phân biệt Băng thông (Bandwidth) vs Thông lượng (Throughput):</strong> Băng thông là dung lượng truyền tối đa về mặt lý thuyết của đường truyền (bps), còn Thông lượng là tốc độ dữ liệu thực tế truyền thành công qua mạng (luôn $\\le$ băng thông).",
       "<strong>Hiệu suất truyền tin (Transmission Efficiency):</strong> Trên liên kết gửi 1 gói rồi chờ phản hồi (Stop-and-Wait), hiệu suất bằng $\\eta = \\frac{d_{trans}}{d_{trans}+2d_{prop}} = \\frac{1}{1+2a}$ với $a = \\frac{d_{prop}}{d_{trans}}$; còn hiệu suất sử dụng khung/gói bằng $\\eta_{frame} = \\frac{L_{payload}}{L_{payload}+L_{header}}$."
     ],
-    "quickFormulas": "<table><thead><tr><th>Bài toán</th><th>Công thức giải nhanh</th></tr></thead><tbody><tr><td>Đổi đơn vị chuẩn mạng</td><td>$1\\text{ Byte} = 8\\text{ bit}$; $1\\text{ Mbps} = 10^6\\text{ bps}$; $1\\text{ ms} = 10^{-3}\\text{ s}$</td></tr><tr><td>Tỉ số trễ</td><td>$d_{trans} = L/R$, $d_{prop} = d/s$, tỉ số $d_{prop}/d_{trans}$</td></tr><tr><td>Truyền 1 tệp qua nút cổ chai (pipeline lý tưởng)</td><td>$T \\approx \\frac{\\text{Kích thước tệp (bit)}}{\\min(R_1, R_2, \\dots)}$</td></tr><tr><td>1 gói qua $M$ chặng đồng nhất</td><td>$T_1 = M(d_{trans} + d_{prop})$</td></tr><tr><td>$N$ gói pipeline qua $M$ chặng đồng nhất</td><td>$T_N = M(d_{trans} + d_{prop}) + (N - 1)d_{trans}$</td></tr><tr><td>Hiệu suất truyền (gửi–chờ)</td><td>$\\eta = \\frac{d_{trans}}{d_{trans}+2d_{prop}} = \\frac{1}{1+2a}$ với $a = d_{prop}/d_{trans}$</td></tr><tr><td>Hiệu suất khung/gói</td><td>$\\eta_{frame} = \\frac{L_{payload}}{L_{total}}$</td></tr></tbody></table><table><thead><tr><th>Bài toán</th><th>Công thức giải nhanh</th></tr></thead><tbody><tr><td>Thông lượng khi dùng chung</td><td>$R_{eff}\\approx\\min_i R_{i,\\text{khả dụng}}$; chia đều $N$ luồng trên cổ chai: $R_{eff}\\approx R_c/N$</td></tr><tr><td>BDP một chiều</td><td>$\\text{BDP}=R\\,d_{prop}$ (bit)</td></tr><tr><td>Cường độ lưu lượng</td><td>$\\rho=\\dfrac{La}{R}$; $\\rho\\to1^{-}$ thì $d_{queue}$ trung bình tăng phi tuyến</td></tr></tbody></table>",
+    "quickFormulas": "<table><thead><tr><th>Bài toán</th><th>Công thức giải nhanh</th></tr></thead><tbody><tr><td>Đổi đơn vị chuẩn mạng</td><td>$1\\text{ Byte} = 8\\text{ bit}$; $1\\text{ Mbps} = 10^6\\text{ bps}$; $1\\text{ ms} = 10^{-3}\\text{ s}$</td></tr><tr><td>Tỉ số trễ</td><td>$d_{trans} = L/R$, $d_{prop} = d/s$, tỉ số $d_{prop}/d_{trans}$</td></tr><tr><td>Truyền 1 tệp qua nút cổ chai (pipeline lý tưởng)</td><td>$T \\approx \\frac{\\text{Kích thước tệp (bit)}}{\\min(R_1, R_2, \\dots)}$</td></tr><tr><td>1 gói qua $M$ chặng đồng nhất</td><td>$T_1 = M(d_{trans} + d_{prop})$</td></tr><tr><td>$N$ gói pipeline qua $M$ chặng đồng nhất</td><td>$T_N = M(d_{trans} + d_{prop}) + (N - 1)d_{trans}$</td></tr><tr><td>Hiệu suất truyền (gửi–chờ)</td><td>$\\eta = \\frac{d_{trans}}{d_{trans}+2d_{prop}} = \\frac{1}{1+2a}$ với $a = d_{prop}/d_{trans}$</td></tr><tr><td>Hiệu suất khung/gói</td><td>$\\eta_{frame} = \\frac{L_{payload}}{L_{total}}$</td></tr><tr><td>Thông lượng khi dùng chung</td><td>$R_{eff}\\approx\\min_i R_{i,\\text{khả dụng}}$; chia đều $N$ luồng trên cổ chai: $R_{eff}\\approx R_c/N$</td></tr><tr><td>BDP một chiều</td><td>$\\text{BDP}=R\\,d_{prop}$ (bit)</td></tr><tr><td>Cường độ lưu lượng</td><td>$\\rho=\\dfrac{La}{R}$; $\\rho\\to1^{-}$ thì $d_{queue}$ trung bình tăng phi tuyến</td></tr></tbody></table>",
     "examTraps": [
       "Quên nhân 8 khi đề cho kích thước gói/tệp bằng Byte hoặc MB trong khi băng thông cho bằng bps/Mbps.",
       "Nhầm công thức Pipeline $N$ gói qua $M$ chặng thành $N \\times M(d_{trans} + d_{prop})$ (đó là gửi tuần tự không pipeline, phải là $M(d_{trans}+d_{prop}) + (N-1)d_{trans}$).",
@@ -364,6 +375,17 @@ export const CH1_TOPICS = [
         ],
         "answerIndex": 1,
         "explanation": "$d_{trans} = \\frac{1000 \\times 8}{8 \\times 10^6} = 1\\text{ ms}$; $d_{prop} = \\frac{2 \\times 10^5}{2 \\times 10^8} = 1\\text{ ms}$. Áp dụng pipeline: $T_5 = 3(1 + 1) + (5 - 1) \\times 1 = 6 + 4 = 10\\text{ ms}$."
+      },
+      {
+        "question": "Trên một liên kết gửi–chờ (Stop-and-Wait), mỗi khung có thời gian truyền dẫn $d_{trans} = 1\\text{ ms}$ và thời gian lan truyền một chiều $d_{prop} = 2\\text{ ms}$. Hiệu suất truyền tin $\\eta$ của liên kết bằng bao nhiêu?",
+        "options": [
+          "$20\\%$",
+          "$33{,}3\\%$",
+          "$50\\%$",
+          "$80\\%$"
+        ],
+        "answerIndex": 0,
+        "explanation": "Ta có $a = \\frac{d_{prop}}{d_{trans}} = \\frac{2}{1} = 2 \\Rightarrow \\eta = \\frac{1}{1 + 2a} = \\frac{1}{1 + 4} = 0{,}2 = 20\\%$."
       }
     ]
   },
@@ -379,7 +401,7 @@ export const CH1_TOPICS = [
       "Kiến trúc SDN (Software-Defined Networking): Tách biệt Mặt phẳng điều khiển (Control Plane — logic định tuyến/quản trị tập trung trên SDN Controller có thể lập trình) khỏi Mặt phẳng dữ liệu (Data Plane — các switch/router chỉ thực hiện chuyển tiếp gói tin nhanh theo bảng luật Flow Table do Controller nạp xuống).",
       "4 mô hình dịch vụ đám mây và mạng: IaaS (Infrastructure as a Service — thuê máy ảo, lưu trữ, mạng cơ bản; người dùng tự quản lý OS và ứng dụng), PaaS (Platform as a Service — thuê nền tảng/môi trường phát triển & chạy ứng dụng), SaaS (Software as a Service — sử dụng phần mềm hoàn chỉnh qua trình duyệt như email/văn phòng), và NaaS (Network as a Service — thuê hạ tầng và chức năng mạng ảo như VPN, định tuyến, tường lửa, băng thông theo nhu cầu).",
       "<strong>Mô hình Hybrid P2P (lai ngang hàng):</strong> Máy chủ trung tâm chỉ đóng vai trò thư mục hoặc <code>tracker</code> để đăng ký, quản lý thông tin và hỗ trợ tra cứu các peer đang giữ tài nguyên; dữ liệu thực tế được truyền trực tiếp giữa các peer với nhau. Mô hình này tìm kiếm nhanh và dễ quản lý hơn P2P thuần túy, đồng thời máy chủ không trở thành nút cổ chai khi truyền dữ liệu, nhưng vẫn có thể là điểm lỗi đơn lẻ ở khâu tra cứu.",
-      "<strong>Lập trình phía máy khách và phía máy chủ:</strong> Lập trình phía máy khách (<code>client-side</code>) chạy trên trình duyệt, chủ yếu xử lý giao diện, tương tác và kiểm tra dữ liệu sơ bộ bằng HTML, CSS, JavaScript; mã nguồn có thể bị người dùng xem nên không đáng tin cậy cho bảo mật. Lập trình phía máy chủ (<code>server-side</code>) chạy trên máy chủ, xử lý nghiệp vụ, xác thực, phân quyền và truy cập cơ sở dữ liệu; kết quả kiểm tra tại máy chủ mới có tính quyết định. Ứng dụng Web hiện đại thường kết hợp cả hai phía thông qua yêu cầu HTTP hoặc API."
+      "<strong>[Mở rộng tham khảo] Lập trình phía máy khách và phía máy chủ:</strong> Lập trình phía máy khách (<code>client-side</code>) chạy trên trình duyệt, chủ yếu xử lý giao diện, tương tác và kiểm tra dữ liệu sơ bộ bằng HTML, CSS, JavaScript; mã nguồn có thể bị người dùng xem nên không đáng tin cậy cho bảo mật. Lập trình phía máy chủ (<code>server-side</code>) chạy trên máy chủ, xử lý nghiệp vụ, xác thực, phân quyền và truy cập cơ sở dữ liệu; kết quả kiểm tra tại máy chủ mới có tính quyết định. Ứng dụng Web hiện đại thường kết hợp cả hai phía thông qua yêu cầu HTTP hoặc API."
     ],
     "quickFormulas": "<table><thead><tr><th>Mô hình dịch vụ</th><th>Nhà cung cấp quản lý</th><th>Người dùng quản lý</th><th>Ví dụ điển hình</th></tr></thead><tbody><tr><td><strong>IaaS</strong></td><td>Phần cứng vật lý, ảo hóa</td><td>Hệ điều hành, runtime, ứng dụng, dữ liệu</td><td>AWS EC2, máy chủ ảo VPS</td></tr><tr><td><strong>PaaS</strong></td><td>Hạ tầng + OS + runtime</td><td>Mã nguồn ứng dụng và dữ liệu</td><td>Google App Engine, Vercel</td></tr><tr><td><strong>SaaS</strong></td><td>Toàn bộ từ hạ tầng tới ứng dụng</td><td>Chỉ cấu hình &amp; dữ liệu người dùng</td><td>Google Workspace, Gmail</td></tr><tr><td><strong>NaaS</strong></td><td>Hạ tầng truyền dẫn &amp; mạng ảo hóa</td><td>Chính sách kết nối / lưu lượng thuê</td><td>VPN theo yêu cầu, SD-WAN</td></tr></tbody></table><table><thead><tr><th>Tiêu chí</th><th>Client-side</th><th>Server-side</th></tr></thead><tbody><tr><td>Nơi thực thi</td><td>Trình duyệt của người dùng</td><td>Máy chủ</td></tr><tr><td>Nhiệm vụ chính</td><td>Giao diện và tương tác</td><td>Nghiệp vụ, xác thực, dữ liệu</td></tr><tr><td>Mức độ tin cậy</td><td>Thấp, mã nguồn bị lộ</td><td>Cao hơn, mã nguồn được ẩn</td></tr></tbody></table>",
     "examTraps": [

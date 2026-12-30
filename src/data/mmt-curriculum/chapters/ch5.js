@@ -16,7 +16,7 @@ export const CH5_TOPICS = [
       "Bài toán thời gian phân phối tệp kích thước $F$ tới $N$ máy khách (băng thông tải lên máy chủ $u_s$, tải xuống thấp nhất $d_{min}$, tổng tải lên các peer $\\sum u_i$): Client–Server bị chặn bởi $N \\cdot F / u_s$, còn P2P phân tán tải lên nên mở rộng tốt hơn nhiều.",
       "<strong>Máy chủ trong Client–Server:</strong> Máy chủ <strong>luôn bật thường trực</strong> (always-on), có <strong>địa chỉ IP cố định hoặc dễ tìm</strong> (thường qua tên miền/DNS) và <strong>lắng nghe (listen)</strong> trên cổng dịch vụ để chờ yêu cầu từ Client; Client chủ động khởi tạo liên lạc và có thể có IP động, bật/tắt tùy ý.",
       "<strong>Kiến trúc Peer-to-Peer (P2P):</strong> Không phụ thuộc vào một máy chủ luôn bật cố định; mỗi <strong>peer</strong> vừa là <strong>máy khách yêu cầu dịch vụ</strong> vừa là <strong>máy chủ cung cấp dịch vụ/tài nguyên</strong> cho các peer khác, nên tải được phân tán giữa các nút tham gia.",
-      "<strong>Redis:</strong> Là <strong>kho dữ liệu khóa–giá trị (key–value) lưu trong RAM</strong>, thường dùng làm <strong>bộ nhớ đệm (cache)</strong> để truy xuất rất nhanh; ngoài chuỗi đơn giản, Redis còn hỗ trợ nhiều cấu trúc dữ liệu như <strong>hash, list, set, sorted set</strong>."
+      "<strong>[Mở rộng tham khảo] Redis:</strong> Là <strong>kho dữ liệu khóa–giá trị (key–value) lưu trong RAM</strong>, thường dùng làm <strong>bộ nhớ đệm (cache)</strong> để truy xuất rất nhanh; ngoài chuỗi đơn giản, Redis còn hỗ trợ nhiều cấu trúc dữ liệu như <strong>hash, list, set, sorted set</strong>."
     ],
     "quickFormulas": "<table><thead><tr><th>Mô hình phân phối tệp $F$ tới $N$ máy</th><th>Công thức thời gian tối thiểu</th></tr></thead><tbody><tr><td>Client–Server</td><td>$D_{CS} \\ge \\max\\left(\\frac{NF}{u_s},\\; \\frac{F}{d_{min}}\\right)$</td></tr><tr><td>P2P</td><td>$D_{P2P} \\ge \\max\\left(\\frac{F}{u_s},\\; \\frac{F}{d_{min}},\\; \\frac{NF}{u_s + \\sum u_i}\\right)$</td></tr></tbody></table>",
     "examTraps": [
@@ -67,22 +67,23 @@ export const CH5_TOPICS = [
       "Trình duyệt Web (Giáo trình MTA/Slide 13 Ch05) gồm 3 thành phần: Bộ điều khiển (Controller), Giao thức khách (Client Protocols — HTTP/FTP) và Bộ thông dịch (Interpreters — HTML/CSS/JS). Tài liệu Web chia 3 loại: Tĩnh (Static — lưu sẵn), Động (Dynamic — sinh tại Server khi có yêu cầu), Chủ động (Active — chạy mã tại Browser/Client).",
       "HTTP là giao thức không trạng thái (Stateless) chạy trên TCP cổng 80 (HTTPS cổng 443). Các phương thức chính gồm: <code>GET</code> (lấy tài nguyên), <code>POST</code> (gửi dữ liệu biểu mẫu lên máy chủ xử lý), <code>HEAD</code> (chỉ lấy phần tiêu đề, không lấy body), <code>PUT</code> (tải/ghi đè tệp lên server) và <code>DELETE</code> (xóa tài nguyên).",
       "Cơ chế <strong>Cookie</strong> trong HTTP (Slide 31–34 ch05.pptx) giúp duy trì trạng thái phiên làm việc/giỏ hàng gồm đúng 4 thành phần: (1) dòng header <code>Set-Cookie</code> trong thông điệp HTTP Response từ server, (2) dòng header <code>Cookie</code> trong các HTTP Request tiếp theo từ client, (3) tệp cookie được trình duyệt lưu giữ trên máy người dùng, và (4) cơ sở dữ liệu hậu trường ánh xạ mã cookie tại máy chủ Web.",
-      "Toàn trình khi nhập URL vào trình duyệt: (1) Trình duyệt tách tên miền và truy vấn <code>DNS</code> để lấy địa chỉ IP máy chủ Web → (2) Mở kết nối <code>TCP</code> bằng bắt tay 3 bước tới cổng 80 (HTTP) hoặc 443 (HTTPS) → (3) Gửi thông điệp <code>HTTP Request</code> (ví dụ <code>GET /index.html</code>) → (4) Nhận <code>HTTP Response</code> (<code>200 OK</code> kèm HTML/Cookie) và tiếp tục tải các đối tượng liên quan.",
+      "Toàn trình khi nhập URL vào trình duyệt: <em>(nếu máy mới vào mạng, trước đó cần <code>DHCP</code> để lấy IP/DNS/Gateway và <code>ARP</code> để tìm MAC của Default Gateway)</em> → (1) Trình duyệt tách tên miền và truy vấn <code>DNS</code> để lấy địa chỉ IP máy chủ Web → (2) Mở kết nối <code>TCP</code> bằng bắt tay 3 bước tới cổng 80 (HTTP) hoặc 443 (HTTPS) → (3) Gửi thông điệp <code>HTTP Request</code> (ví dụ <code>GET /index.html</code>) → (4) Nhận <code>HTTP Response</code> (<code>200 OK</code> kèm HTML/Cookie) và tiếp tục tải các đối tượng liên quan.",
       "Kết nối HTTP/1.0 Non-persistent mở một kết nối TCP riêng cho mỗi đối tượng ($2\\text{ RTT}$/đối tượng nếu nối tiếp); HTTP/1.1 Persistent dùng lại 1 kết nối TCP chung ($1\\text{ RTT}$ bắt tay + $1\\text{ RTT}$ HTML + $1\\text{ RTT}$/ảnh nếu không pipeline). Nhóm mã trạng thái: <code>2xx</code> (thành công — 200 OK), <code>3xx</code> (chuyển hướng/cache — 301, 304), <code>4xx</code> (lỗi client — 404), <code>5xx</code> (lỗi server — 500).",
       "<strong>Cấu trúc thông điệp HTTP:</strong> Dòng đầu là <code>Request Line</code> (phương thức, URI, phiên bản) trong yêu cầu hoặc <code>Status Line</code> (phiên bản, mã trạng thái, cụm mô tả) trong đáp ứng; tiếp theo là các dòng tiêu đề dạng <code>Tên: giá trị</code>, một <strong>dòng trống kết thúc bằng CRLF</strong> (<code>\\r\\n</code>) phân tách phần tiêu đề với phần thân, cuối cùng là <strong>phần thân (body)</strong> nếu có. <code>GET</code> thường không có thân yêu cầu, còn <code>POST</code>/<code>PUT</code> thường mang dữ liệu trong thân.",
       "<strong>Tiêu đề Host:</strong> HTTP/1.1 <strong>bắt buộc</strong> có tiêu đề <code>Host</code> trong Request, chứa tên miền và có thể kèm cổng, nhưng không chứa đường dẫn. Nhờ đó, một máy chủ có thể <strong>lưu trữ ảo (virtual hosting)</strong> nhiều tên miền trên cùng một địa chỉ IP và cổng, rồi dùng giá trị <code>Host</code> để chọn đúng website; thiếu tiêu đề này có thể bị trả <code>400 Bad Request</code>.",
-      "<strong>Postman:</strong> Là công cụ giao diện đồ họa hỗ trợ soạn, lưu và tổ chức các yêu cầu API, đặc biệt là REST API; gửi yêu cầu tới máy chủ rồi xem mã trạng thái, tiêu đề, phần thân đáp ứng và thời gian phản hồi. Postman là <strong>công cụ kiểm thử/phát triển</strong>, không phải một giao thức hay thành phần bắt buộc của HTTP.",
+      "<strong>[Mở rộng tham khảo] Postman:</strong> Là công cụ giao diện đồ họa hỗ trợ soạn, lưu và tổ chức các yêu cầu API, đặc biệt là REST API; gửi yêu cầu tới máy chủ rồi xem mã trạng thái, tiêu đề, phần thân đáp ứng và thời gian phản hồi. Postman là <strong>công cụ kiểm thử/phát triển</strong>, không phải một giao thức hay thành phần bắt buộc của HTTP.",
       "<strong>Lưu lượng qua Proxy Cache:</strong> Nếu có $\\lambda$ yêu cầu/giây, mỗi đối tượng dài $L$ bit và tỉ lệ trúng đệm là $h$, lưu lượng gốc là $\\lambda L$ bit/s. Chỉ phần trượt đệm $(1-h)\\lambda L$ bit/s phải đi qua đường truyền truy cập ra Internet, nên mức sử dụng đường truyền này là $U=\\dfrac{(1-h)\\lambda L}{R_{\\text{access}}}$; nếu $L$ tính bằng byte thì nhân thêm $8$.",
       "<strong>Lợi ích của Proxy Cache:</strong> Proxy đặt gần phía client lưu các đối tượng thường được truy cập. Khi trúng đệm, client nhận đối tượng ngay từ proxy nên <strong>giảm thời gian phản hồi</strong>, đồng thời <strong>giảm lưu lượng trên đường truyền Internet ra ngoài</strong> và giảm tải cho máy chủ gốc; chỉ khi trượt đệm proxy mới phải lấy đối tượng từ máy chủ gốc.",
       "<strong>HTTP/2 và HTTP/3:</strong> HTTP/2 dùng <strong>đóng khung nhị phân</strong>, ghép nhiều <strong>luồng (stream)</strong> độc lập trên <strong>một kết nối TCP</strong> và nén tiêu đề bằng <strong>HPACK</strong>. HTTP/3 thay TCP bằng <strong>QUIC chạy trên UDP</strong>, tích hợp bảo mật TLS và cho các luồng độc lập hơn, giúp giảm ảnh hưởng của nghẽn đầu hàng đợi ở tầng giao vận.",
       "<strong>401 so với 403:</strong> <code>401 Unauthorized</code> thực chất báo client <strong>chưa xác thực hoặc thông tin xác thực không hợp lệ</strong>, thường kèm tiêu đề <code>WWW-Authenticate</code> để yêu cầu đăng nhập. <code>403 Forbidden</code> nghĩa là máy chủ hiểu yêu cầu nhưng <strong>từ chối cấp quyền truy cập</strong> tài nguyên; xác thực lại thường không giải quyết được lỗi này.",
       "<strong>Conditional GET và 304:</strong> Khi đã có bản đệm, client gửi <code>GET</code> kèm <code>If-Modified-Since</code> với thời điểm sửa đổi đã lưu. Nếu tài nguyên chưa thay đổi, máy chủ trả <code>304 Not Modified</code> với <strong>phần thân rỗng</strong> và client tiếp tục dùng bản đệm; nếu đã thay đổi, máy chủ trả <code>200 OK</code> kèm nội dung mới.",
       "<strong>Phân nhóm tiêu đề HTTP truyền thống:</strong> Gồm <strong>General Headers</strong> áp dụng cho toàn bộ thông điệp, <strong>Request Headers</strong> mô tả yêu cầu/client, <strong>Response Headers</strong> mô tả đáp ứng/máy chủ và <strong>Entity Headers</strong> mô tả phần thân dữ liệu. Đặc biệt, <code>Content-Length</code> cho biết độ dài phần thân và <code>Content-Type</code> cho biết kiểu phương tiện của dữ liệu, nên cả hai là <strong>Entity Headers</strong>.",
-      "<strong>REST so với GraphQL:</strong> REST tổ chức API quanh các <strong>endpoint theo tài nguyên</strong> như <code>/users/123</code>, kết hợp với động từ HTTP như <code>GET</code>, <code>POST</code>, <code>PUT</code>, <code>DELETE</code>. GraphQL thường dùng <strong>một endpoint duy nhất</strong> như <code>/graphql</code>, tại đó client gửi truy vấn chỉ định đúng các trường dữ liệu cần lấy, giúp hạn chế lấy thừa hoặc thiếu dữ liệu.",
+      "<strong>[Mở rộng tham khảo] REST so với GraphQL:</strong> REST tổ chức API quanh các <strong>endpoint theo tài nguyên</strong> như <code>/users/123</code>, kết hợp với động từ HTTP như <code>GET</code>, <code>POST</code>, <code>PUT</code>, <code>DELETE</code>. GraphQL thường dùng <strong>một endpoint duy nhất</strong> như <code>/graphql</code>, tại đó client gửi truy vấn chỉ định đúng các trường dữ liệu cần lấy, giúp hạn chế lấy thừa hoặc thiếu dữ liệu.",
       "<strong>Đủ 8 phương thức HTTP (Bảng 7.1 MMT.pdf tr. 318):</strong> <code>GET</code> (lấy tài nguyên), <code>HEAD</code> (chỉ lấy header), <code>POST</code> (gửi dữ liệu xử lý), <code>PUT</code> (tải/ghi đè tài nguyên), <code>DELETE</code> (xóa tài nguyên), <code>TRACE</code> (phản hồi lại yêu cầu để chẩn đoán), <code>OPTIONS</code> (hỏi tùy chọn máy chủ hỗ trợ) và <code>CONNECT</code> (thiết lập đường hầm qua proxy).",
-      "<strong>Cấu trúc địa chỉ URL chuẩn:</strong> Gồm 4 thành phần <code>protocol://host[:port]/path</code> (ví dụ <code>https://example.edu.vn:443/index.html</code>)."
+      "<strong>Cấu trúc địa chỉ URL chuẩn:</strong> Gồm 4 thành phần <code>protocol://host[:port]/path</code> (ví dụ <code>https://example.edu.vn:443/index.html</code>).",
+      "<strong>Quy trình giao tiếp 6 bước của HTTPS (MMT.pdf Mục 7.9, tr. 364):</strong> HTTPS kết hợp <code>HTTP + SSL/TLS</code> (cổng <code>443</code>) sử dụng hạ tầng khóa công khai PKI kết hợp mã hóa đối xứng: (1) Client gửi yêu cầu tới địa chỉ <code>https://...</code>; (2) Server gửi lại <strong>chứng chỉ số (Certificate)</strong> của mình; (3) Trình duyệt kiểm tra chữ ký số của <strong>CA (Certificate Authority)</strong> và thời hạn chứng chỉ; (4) Client tự sinh <strong>khóa phiên đối xứng ngẫu nhiên</strong>, dùng <strong>Public Key</strong> của Server (trong chứng chỉ) để mã hóa khóa phiên rồi gửi lên Server; (5) Server dùng <strong>Private Key</strong> của mình giải mã để thu được khóa phiên; (6) Hai bên dùng chung <strong>khóa phiên đối xứng</strong> đó để mã hóa/giải mã toàn bộ dữ liệu trao đổi trong phiên."
     ],
-    "quickFormulas": "<table><thead><tr><th>Chế độ HTTP (1 HTML + $k$ ảnh nhỏ, bỏ qua truyền tệp)</th><th>Tổng số RTT tối thiểu</th></tr></thead><tbody><tr><td>Non-persistent (tuần tự, 1 TCP/lần)</td><td>$2(1 + k)\\text{ RTT}$</td></tr><tr><td>Persistent không Pipeline</td><td>$1\\text{ (TCP)} + 1\\text{ (HTML)} + k\\text{ (ảnh)} = (2 + k)\\text{ RTT}$</td></tr><tr><td>Persistent có Pipeline</td><td>$1\\text{ (TCP)} + 1\\text{ (HTML)} + 1\\text{ (gửi loạt ảnh)} = 3\\text{ RTT}$</td></tr></tbody></table><table><thead><tr><th>Mã trạng thái HTTP</th><th>Ý nghĩa chuẩn thi</th></tr></thead><tbody><tr><td><code>200 OK</code></td><td>Thành công, trả tài nguyên trong phần thân</td></tr><tr><td><code>301</code> / <code>302</code> / <code>304</code></td><td>Chuyển hướng vĩnh viễn / tạm thời / Bản đệm còn hiệu lực (thân rỗng)</td></tr><tr><td><code>400</code> / <code>401</code> / <code>403</code> / <code>404</code></td><td>Sai cú pháp / Chưa xác thực / Cấm quyền / Không tìm thấy</td></tr><tr><td><code>500</code> / <code>503</code> / <code>505</code></td><td>Lỗi nội bộ server / Quá tải bảo trì / Không hỗ trợ phiên bản HTTP</td></tr></tbody></table><p><strong>Proxy cache:</strong> $R_{\\text{gốc}}=\\lambda L$, $R_{\\text{Internet}}=(1-h)\\lambda L$, $U_{\\text{access}}=\\dfrac{(1-h)\\lambda L}{R_{\\text{access}}}$ với $\\lambda$ là số yêu cầu/giây, $L$ là kích thước đối tượng tính bằng bit và $h$ là tỉ lệ trúng đệm.</p>",
+    "quickFormulas": "<table><thead><tr><th>Chế độ HTTP (1 HTML + $k$ ảnh nhỏ, bỏ qua truyền tệp)</th><th>Tổng số RTT tối thiểu</th></tr></thead><tbody><tr><td>Non-persistent (tuần tự, 1 TCP/lần)</td><td>$2(1 + k)\\text{ RTT}$</td></tr><tr><td>Persistent không Pipeline</td><td>$1\\text{ (TCP)} + 1\\text{ (HTML)} + k\\text{ (ảnh)} = (2 + k)\\text{ RTT}$</td></tr><tr><td>Persistent có Pipeline</td><td>$1\\text{ (TCP)} + 1\\text{ (HTML)} + 1\\text{ (gửi loạt ảnh)} = 3\\text{ RTT}$</td></tr></tbody></table><table><thead><tr><th>Mã trạng thái HTTP</th><th>Ý nghĩa chuẩn thi</th></tr></thead><tbody><tr><td><code>200 OK</code></td><td>Thành công, trả tài nguyên trong phần thân</td></tr><tr><td><code>301</code> / <code>302</code> / <code>304</code></td><td>Chuyển hướng vĩnh viễn / tạm thời / Bản đệm còn hiệu lực (thân rỗng)</td></tr><tr><td><code>400</code> / <code>401</code> / <code>403</code> / <code>404</code></td><td>Sai cú pháp / Chưa xác thực / Cấm quyền / Không tìm thấy</td></tr><tr><td><code>500</code> / <code>503</code> / <code>505</code></td><td>Lỗi nội bộ server / Quá tải bảo trì / Không hỗ trợ phiên bản HTTP</td></tr></tbody></table><p><strong>Proxy cache:</strong> $R_{\\text{gốc}}=\\lambda L$, $R_{\\text{Internet}}=(1-h)\\lambda L$, $U_{\\text{access}}=\\dfrac{(1-h)\\lambda L}{R_{\\text{access}}}$ với $\\lambda$ là số yêu cầu/giây, $L$ là kích thước đối tượng tính bằng bit và $h$ là tỉ lệ trúng đệm.</p><p><strong>HTTPS (<code>443/TCP</code>):</strong> Xác thực chứng chỉ (CA) $\\rightarrow$ Trao đổi khóa phiên (bất đối xứng: mã hóa bằng Public Key Server, giải mã bằng Private Key Server) $\\rightarrow$ Truyền dữ liệu (đối xứng bằng khóa phiên).</p>",
     "examTraps": [
       "Nhầm số thông điệp HTTP (Request + Response $= 2 \\times \\text{số đối tượng}$) với số kết nối TCP (Persistent chỉ cần 1 kết nối TCP nhưng vẫn gửi đủ từng cặp Request/Response!).",
       "Nhầm mã <code>4xx</code> (lỗi client) với <code>5xx</code> (lỗi server).",
@@ -90,7 +91,8 @@ export const CH5_TOPICS = [
       "<code>304 Not Modified</code> không phải lỗi và không mang lại thân tài nguyên; client dùng bản đã đệm sau khi vẫn gửi một Conditional GET.",
       "HTTP/2 ghép nhiều luồng trên một kết nối TCP, còn HTTP/3 dùng QUIC trên UDP chứ không dùng TCP.",
       "Khi tính lưu lượng qua đường truyền Internet có proxy, chỉ nhân phần trượt đệm $(1-h)$; phần trúng đệm vẫn tạo lưu lượng trong mạng cục bộ nhưng không đi qua đường truyền ra ngoài.",
-      "<code>Content-Length</code> và <code>Content-Type</code> là Entity Headers vì mô tả phần thân, không phải Request Headers hay Response Headers theo cách phân nhóm truyền thống."
+      "<code>Content-Length</code> và <code>Content-Type</code> là Entity Headers vì mô tả phần thân, không phải Request Headers hay Response Headers theo cách phân nhóm truyền thống.",
+      "Nhầm HTTPS dùng mật mã khóa công khai (bất đối xứng) để mã hóa toàn bộ nội dung trang Web — thực tế khóa công khai chỉ dùng để <strong>xác thực và trao đổi khóa phiên</strong>, còn dữ liệu phiên được mã hóa bằng <strong>khóa đối xứng</strong> để đảm bảo tốc độ."
     ],
     "quickChecks": [
       {
@@ -125,6 +127,17 @@ export const CH5_TOPICS = [
         ],
         "answerIndex": 1,
         "explanation": "Server cấp mã qua header <code>Set-Cookie:</code> trong HTTP Response; các lần truy cập sau, trình duyệt đính kèm mã đó vào header <code>Cookie:</code> trong HTTP Request."
+      },
+      {
+        "question": "Trong quy trình giao tiếp 6 bước của HTTPS (MMT.pdf Mục 7.9), sau khi trình duyệt xác thực thành công chứng chỉ số của máy chủ Web, trình duyệt dùng khóa nào để mã hóa khóa phiên đối xứng trước khi gửi lên máy chủ?",
+        "options": [
+          "Khóa riêng (Private Key) của máy chủ",
+          "Khóa công khai (Public Key) của máy chủ lấy từ chứng chỉ số",
+          "Khóa công khai của trình duyệt",
+          "Mật khẩu đăng nhập của người dùng"
+        ],
+        "answerIndex": 1,
+        "explanation": "Client tạo khóa phiên đối xứng ngẫu nhiên, mã hóa bằng <strong>Public Key của Server</strong> (chỉ Private Key của Server mới giải mã được), sau đó hai bên dùng khóa phiên đối xứng đó cho toàn bộ phiên truyền thông."
       }
     ]
   },
@@ -184,6 +197,17 @@ export const CH5_TOPICS = [
         ],
         "answerIndex": 2,
         "explanation": "Mục 1: <code>A</code> (IPv4), <code>AAAA</code> (IPv6), <code>CNAME</code> (bí danh), <code>MX</code> (Mail Server), <code>NS</code> (DNS thẩm quyền), <code>PTR</code> (ngược)."
+      },
+      {
+        "question": "Khi máy khách nhận được gói đáp ứng DNS qua UDP có cờ <code>TC = 1</code> (Truncated) trong phần Header 12 byte, hành động đúng tiếp theo của máy khách là gì?",
+        "options": [
+          "Bỏ qua hoàn toàn tên miền vì tên miền không tồn tại (NXDOMAIN)",
+          "Chuyển sang mở kết nối TCP cổng 53 để truy vấn lại toàn bộ bản tin đáp ứng",
+          "Gửi lại gói UDP với trường TTL tăng gấp đôi",
+          "Đổi sang giao thức DHCP cổng 67 để xin lại địa chỉ IP"
+        ],
+        "answerIndex": 1,
+        "explanation": "Cờ <code>TC = 1</code> báo hiệu bản tin đáp ứng vượt kích thước gói UDP và bị cắt cụt; khi đó máy khách phải chuyển sang dùng <strong>TCP cổng 53</strong> để nhận đầy đủ dữ liệu."
       }
     ]
   },
@@ -201,7 +225,7 @@ export const CH5_TOPICS = [
       "<strong>Cấu trúc địa chỉ thư:</strong> Địa chỉ có dạng <code>local-part@domain</code>. Phần <strong>domain</strong> sau dấu <code>@</code> xác định miền thư đích, dùng để tìm máy chủ nhận thư của miền đó; phần <strong>local-part</strong> trước dấu <code>@</code> định danh hộp thư cục bộ của người nhận trong miền thư, do hệ thống thư của miền đích diễn giải.",
       "<strong>Kết thúc nội dung thư trong SMTP:</strong> Sau khi máy khách gửi lệnh <code>DATA</code> và máy chủ phản hồi <code>354</code>, máy khách gửi các trường tiêu đề, một dòng trống rồi đến nội dung thư. Toàn bộ dữ liệu kết thúc bằng một dòng chỉ chứa dấu chấm, tức chuỗi <code>&lt;CRLF&gt;.&lt;CRLF&gt;</code>; chỉ khi nhận được dấu kết thúc này máy chủ mới xử lý và phản hồi kết quả chấp nhận thư.",
       "<strong>Quy trình lệnh &amp; mã phản hồi SMTP đầy đủ:</strong> Mở TCP cổng 25 và nhận <code>220</code> từ server $\\rightarrow$ <code>HELO/EHLO</code> $\\rightarrow$ <code>MAIL FROM:&lt;người_gửi&gt;</code> (địa chỉ phong bì) $\\rightarrow$ <code>RCPT TO:&lt;người_nhận&gt;</code> $\\rightarrow$ <code>DATA</code> (server trả <code>354</code>) $\\rightarrow$ nội dung thư kết thúc bằng <code>&lt;CRLF&gt;.&lt;CRLF&gt;</code> (server trả <code>250 OK</code>) $\\rightarrow$ <code>QUIT</code> (<code>221</code>). Lưu ý: <code>MAIL FROM:</code> là địa chỉ trên phong bì giao thức SMTP, khác với header <code>From:</code> bên trong nội dung thư.",
-      "<strong>Bảo mật tầng ứng dụng cho Email (MMT.pdf Mục 7.9, tr. 371):</strong> <strong>PGP (Pretty Good Privacy)</strong> và <strong>S/MIME</strong> cung cấp bảo mật đầu–cuối cho thư điện tử (mã hóa bí mật, chữ ký số xác thực và toàn vẹn). Đặc điểm nổi bật trong giáo trình: PGP <strong>không cung cấp công cụ khôi phục mật khẩu</strong> nếu người dùng quên khóa bảo vệ."
+      "<strong>Bảo mật tầng ứng dụng cho Email (MMT.pdf Mục 6.6 &amp; 7.9, tr. 292, 369–371):</strong> Thư điện tử là giao tiếp <strong>một chiều</strong> (người gửi và người nhận không cần trực tuyến đồng thời) nên không thể áp dụng trực tiếp SSL/TLS (vốn yêu cầu kết nối hai chiều). Do đó, bảo mật đầu–cuối cho Email dùng <strong>PGP (Pretty Good Privacy)</strong> hoặc <strong>S/MIME</strong>. <strong>3 ứng dụng chính của PGP:</strong> (1) Mã hóa email bảo mật nội dung, (2) Xác minh danh tính người gửi &amp; toàn vẹn (chữ ký số — người nhận dùng Public Key của người gửi để kiểm tra), và (3) Mã hóa tệp lưu trữ trên thiết bị/cloud (thường dùng RSA). Lưu ý đặc thù trong giáo trình: PGP <strong>không cung cấp công cụ khôi phục mật khẩu</strong> nếu người dùng quên khóa bảo vệ."
     ],
     "quickFormulas": "<p><strong>Luồng đi 1 bức thư chuẩn:</strong> <code>Người gửi (UA)</code> —[SMTP/HTTPS]→ <code>Mail Server gửi (MTA)</code> —[SMTP:25]→ <code>Mail Server nhận (MTA)</code> —[POP3:110 / IMAP4:143 / HTTPS]→ <code>Người nhận (UA)</code>.</p><p><strong>Địa chỉ thư:</strong> <code>local-part@domain</code> &nbsp;|&nbsp; <strong>Kết thúc DATA:</strong> <code>354</code> → tiêu đề + dòng trống + nội dung → <code>&lt;CRLF&gt;.&lt;CRLF&gt;</code> → <code>250 OK</code> → <code>QUIT (221)</code>.</p>",
     "examTraps": [
@@ -210,7 +234,8 @@ export const CH5_TOPICS = [
       "Nhầm mailbox với hàng đợi spool/queue: mailbox chứa thư đã giao cho người nhận, còn spool/queue chứa thư đang chờ chuyển tiếp hoặc gửi lại tại MTA.",
       "Nhầm vai trò hai phần của địa chỉ thư: domain sau dấu @ xác định miền thư đích, còn local-part trước dấu @ định danh hộp thư trong miền đó.",
       "Cho rằng nội dung thư kết thúc ngay khi hết phần thân thư: trong SMTP DATA, phải gửi thêm dòng chỉ chứa dấu chấm <code>&lt;CRLF&gt;.&lt;CRLF&gt;</code> sau phản hồi 354.",
-      "Nhầm <code>MAIL FROM:</code> (lệnh điều khiển trên phong bì SMTP) với trường tiêu đề <code>From:</code> (phần nội dung hiển thị cho người đọc thư)."
+      "Nhầm <code>MAIL FROM:</code> (lệnh điều khiển trên phong bì SMTP) với trường tiêu đề <code>From:</code> (phần nội dung hiển thị cho người đọc thư).",
+      "Nhầm SSL/TLS có thể bảo vệ trực tiếp đầu–cuối cho toàn bộ luồng Email giữa người gửi và người nhận — vì Email giao tiếp một chiều nên phải dùng giao thức tầng ứng dụng chuyên biệt như <strong>PGP</strong> hoặc <strong>S/MIME</strong>."
     ],
     "quickChecks": [
       {
@@ -234,6 +259,17 @@ export const CH5_TOPICS = [
         ],
         "answerIndex": 1,
         "explanation": "Mục 1: POP3 thiên về tải về cục bộ không đồng bộ thư mục/trạng thái; IMAP4 đồng bộ trạng thái trên máy chủ."
+      },
+      {
+        "question": "Trong phiên gửi thư SMTP, sau khi máy chủ phản hồi mã <code>354</code> cho lệnh <code>DATA</code>, máy khách dùng chuỗi ký tự nào để báo hiệu kết thúc nội dung bức thư?",
+        "options": [
+          "Chuỗi <code>QUIT</code> trên một dòng riêng",
+          "Chuỗi <code>&lt;CRLF&gt;.&lt;CRLF&gt;</code> (một dòng chỉ chứa duy nhất dấu chấm <code>.</code>)",
+          "Chuỗi <code>EOF</code> in hoa",
+          "Dòng tiêu đề <code>Content-Length: 0</code>"
+        ],
+        "answerIndex": 1,
+        "explanation": "Theo chuẩn SMTP, sau mã <code>354</code>, máy khách truyền tiêu đề, dòng trống, nội dung và kết thúc bằng <code>&lt;CRLF&gt;.&lt;CRLF&gt;</code> để máy chủ xác nhận <code>250 OK</code>."
       }
     ]
   },
