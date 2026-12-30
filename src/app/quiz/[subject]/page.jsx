@@ -232,6 +232,8 @@ const Quiz = ({ params }) => {
   const sessionHydratedRef = useRef(false);
   const activeSessionKeyRef = useRef("");
   const activeSessionIdRef = useRef("");
+  const sessionHistoryIdRef = useRef("");
+  const syncedAnswersRef = useRef(new Set());
 
   // Ref quản lý timer tự nhảy câu hỏi
   useEffect(() => {
@@ -435,6 +437,8 @@ const Quiz = ({ params }) => {
             wrong_count: item.wrong_count ?? 0,
             countMeet: item.countMeet ?? item.appears_count ?? 0,
             countCorrect: item.countCorrect ?? 0,
+            correctAttempts: item.correctAttempts,
+            wrongAttempts: item.wrongAttempts,
             nextReviewAt: item.nextReviewAt || null,
             intervalDays: Number.isFinite(Number(item.intervalDays)) ? Number(item.intervalDays) : 0,
             easeFactor: Number.isFinite(Number(item.easeFactor)) ? Number(item.easeFactor) : 2.5,
@@ -872,6 +876,8 @@ const Quiz = ({ params }) => {
     }
     activeSessionKeyRef.current = "";
     activeSessionIdRef.current = "";
+    sessionHistoryIdRef.current = "";
+    syncedAnswersRef.current = new Set();
     setRestoredNotice(false);
   }, [user?.username]);
 
@@ -881,6 +887,11 @@ const Quiz = ({ params }) => {
     const saved = entry.session;
     activeSessionKeyRef.current = entry.key;
     activeSessionIdRef.current = saved.sessionId || `${Date.now()}`;
+    if (!sessionHistoryIdRef.current) {
+      sessionHistoryIdRef.current = Date.now().toString();
+    }
+    // Các câu đã được trả lời từ phiên trước đã được gửi tức thì ở handleAnswer khi luyện tập
+    syncedAnswersRef.current = new Set();
     setPracticeMode(saved.practiceMode);
     setStudyMode(saved.studyMode);
     setSelectedQuestionCount(saved.selectedQuestionCount || restoredQuestions.length);
@@ -1093,18 +1104,23 @@ const Quiz = ({ params }) => {
     if (!user || !subject || questions.length === 0) return;
 
     const effectiveProgress = overrideProgress || quizProgress;
-    // Tổng hợp tiến trình làm bài của từng câu hỏi từ danh sách đề thi hiện tại
-    const stats = questions.map((q, idx) => {
+    // Tổng hợp tiến trình từng câu, bỏ qua các câu đã đồng bộ tức thì trong phiên practice để tránh cộng trùng
+    const stats = [];
+    questions.forEach((q, idx) => {
+      if (syncedAnswersRef.current.has(idx)) return;
       const progress = effectiveProgress[idx];
-      return {
+      stats.push({
         id: q.id, // Gửi kèm UUID câu hỏi trực tiếp lên API để đối chiếu an toàn tuyệt đối
         question_text: q.question,
         isCorrect: progress ? progress.isCorrect : null, // true nếu đúng, false nếu sai, null nếu chưa làm/bỏ qua
         isAnswered: progress ? progress.isAnswered : false, // true nếu đã chọn đáp án, false nếu bỏ qua
         isEncountered: progress !== undefined, // Đánh dấu đã gặp nếu người dùng đã thực sự đi qua câu hỏi này (làm hoặc bỏ qua)
         selectedText: progress?.selectedOption ?? null,
-      };
+        attemptIndex: idx,
+      });
     });
+
+    if (stats.length === 0) return;
 
     try {
       const decodedSubject = decodeURIComponent(subject || "");
@@ -1172,7 +1188,7 @@ const Quiz = ({ params }) => {
       setPoints(finalScore);
       setTotalTimeSpent(elapsed);
 
-      const historyId = Date.now().toString();
+      const historyId = sessionHistoryIdRef.current || Date.now().toString();
       await withLoading(
         () =>
           Promise.all([
@@ -1194,13 +1210,14 @@ const Quiz = ({ params }) => {
           description: "Đang chấm điểm và lưu kết quả lên hệ thống",
         }
       );
+      fetchQuestionStats();
       clearActiveSavedSession();
       setShowResults(true);
     } finally {
       isSubmittingQuizRef.current = false;
       setIsSubmittingQuiz(false);
     }
-  }, [cancelAutoNext, computeSessionStats, quizProgress, examTotalDuration, examTimeLeft, setPoints, withLoading, saveResultToHistory, saveQuestionStats, clearActiveSavedSession]);
+  }, [cancelAutoNext, computeSessionStats, quizProgress, examTotalDuration, examTimeLeft, setPoints, withLoading, saveResultToHistory, saveQuestionStats, fetchQuestionStats, clearActiveSavedSession]);
 
   // Bộ đếm ngược thời gian khi ở chế độ Thi thử bấm giờ
   useEffect(() => {
@@ -1302,7 +1319,7 @@ const Quiz = ({ params }) => {
       setIsSubmittingQuiz(true);
       try {
         // Đợi lưu lịch sử và thống kê hoàn thành đồng thời để tránh race condition khi component Results render HistorySection
-        const historyId = Date.now().toString();
+        const historyId = sessionHistoryIdRef.current || Date.now().toString();
         await withLoading(
           () =>
             Promise.all([
@@ -1324,6 +1341,7 @@ const Quiz = ({ params }) => {
             description: "Đang lưu lịch sử làm bài và cập nhật tiến độ",
           }
         );
+        fetchQuestionStats();
         clearActiveSavedSession();
         setShowResults(true);
       } finally {
@@ -1331,7 +1349,7 @@ const Quiz = ({ params }) => {
         setIsSubmittingQuiz(false);
       }
     }
-  }, [autoNextCountdown, cancelAutoNext, studyMode, totalTimeSpent, isAnswered, quizProgress, currentQuestionIndex, timePerQuestion, questions.length, computeSessionStats, setPoints, withLoading, saveResultToHistory, saveQuestionStats, submitExamSession, clearActiveSavedSession]);
+  }, [autoNextCountdown, cancelAutoNext, studyMode, totalTimeSpent, isAnswered, quizProgress, currentQuestionIndex, timePerQuestion, questions.length, computeSessionStats, setPoints, withLoading, saveResultToHistory, saveQuestionStats, fetchQuestionStats, submitExamSession, clearActiveSavedSession]);
 
   // Luôn giữ tham chiếu tới phiên bản handleNext mới nhất cho timer Auto-Next
   handleNextRef.current = handleNext;
@@ -1380,6 +1398,71 @@ const Quiz = ({ params }) => {
     setWrongAnswers(stats.wrong);
     setUnattemptedQuestions(stats.unattempted);
 
+    // Đồng bộ tức thì câu vừa trả lời trong chế độ ôn tập để không mất dữ liệu nếu người dùng thoát giữa chừng
+    const currQ = questions[currentQuestionIndex];
+    if (!isAlreadyAnswered && user?.username && currQ?.id && !syncedAnswersRef.current.has(currentQuestionIndex)) {
+      if (!sessionHistoryIdRef.current) {
+        sessionHistoryIdRef.current = Date.now().toString();
+      }
+      syncedAnswersRef.current.add(currentQuestionIndex);
+      const historyRef = `history:${sessionHistoryIdRef.current}`;
+      fetch("/api/question-stats", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: user.username,
+          subject: decodedSubject,
+          sourceMode: studyMode || "practice",
+          sourceRef: historyRef,
+          stats: [
+            {
+              id: currQ.id,
+              question_text: currQ.question,
+              isAnswered: true,
+              isEncountered: true,
+              isCorrect,
+              selectedText: option,
+              attemptIndex: currentQuestionIndex,
+            },
+          ],
+        }),
+      }).catch(() => {
+        // Nếu gọi tức thì lỗi mạng, cho phép gửi lại lúc nộp bài
+        syncedAnswersRef.current.delete(currentQuestionIndex);
+      });
+
+      setQuestionStatsMap((prev) => {
+        const old = prev[currQ.id] || prev[currQ.question] || {
+          countMeet: 0,
+          countCorrect: 0,
+          appears_count: 0,
+          wrong_count: 0,
+        };
+        const nextMeet = Number(old.countMeet || 0) + 1;
+        const nextNet = Number(old.countCorrect || 0) + (isCorrect ? 1 : -1);
+        const payload = {
+          ...old,
+          countMeet: nextMeet,
+          appears_count: nextMeet,
+          countCorrect: nextNet,
+          wrong_count: nextNet < 0 ? -nextNet : 0,
+          correctAttempts:
+            old.correctAttempts !== undefined
+              ? Number(old.correctAttempts) + (isCorrect ? 1 : 0)
+              : undefined,
+          wrongAttempts:
+            old.wrongAttempts !== undefined
+              ? Number(old.wrongAttempts) + (isCorrect ? 0 : 1)
+              : undefined,
+        };
+        return {
+          ...prev,
+          [currQ.id]: payload,
+          ...(currQ.question ? { [currQ.question]: payload } : {}),
+        };
+      });
+    }
+
     if (!isAlreadyAnswered && isCorrect && autoNextEnabled) {
       setAutoNextCountdown(3);
 
@@ -1392,7 +1475,7 @@ const Quiz = ({ params }) => {
         setAutoNextCountdown(prev => (prev > 0 ? prev - 1 : 0));
       }, 1000);
     }
-  }, [studyMode, autoNextEnabled, isAnswered, totalTimeSpent, timePerQuestion, questions, currentQuestionIndex, quizProgress, computeSessionStats, setPoints]);
+  }, [studyMode, autoNextEnabled, isAnswered, totalTimeSpent, timePerQuestion, questions, currentQuestionIndex, quizProgress, computeSessionStats, setPoints, user?.username, decodedSubject]);
 
   const handlePrevious = useCallback(() => {
     if (currentQuestionIndex > 0) {
@@ -1590,7 +1673,7 @@ const Quiz = ({ params }) => {
       setTotalTimeSpent(finalTime);
 
       // Đợi lưu lịch sử và thống kê hoàn thành đồng thời để tránh race condition
-      const historyId = Date.now().toString();
+      const historyId = sessionHistoryIdRef.current || Date.now().toString();
       await withLoading(
         () =>
           Promise.all([
@@ -1612,6 +1695,7 @@ const Quiz = ({ params }) => {
           description: "Đang đồng bộ lịch sử làm bài và thống kê học tập",
         }
       );
+      fetchQuestionStats();
       clearActiveSavedSession();
       setShowResults(true);
     } finally {
@@ -1794,12 +1878,11 @@ const Quiz = ({ params }) => {
         }
         const item = map.get(ch);
         item.total += 1;
-        if (group.representative && !isVariantQuestion(group.representative)) {
-          const repMeet =
-            (questionStatsMap[group.representative.id] || questionStatsMap[group.representative.question])
-              ?.countMeet || 0;
-          if (repMeet === 0) item.unseen += 1;
-        }
+        // Khớp logic answeredQuestionsCount & computeRoadmapProgress: chỉ tính chưa gặp khi cả nhóm đều chưa làm
+        const groupHasSeen = group.all.some(
+          (m) => ((questionStatsMap[m.id] || questionStatsMap[m.question])?.countMeet || 0) > 0
+        );
+        if (!groupHasSeen) item.unseen += 1;
       }
     } else {
       for (const q of sourcePool) {
@@ -2048,6 +2131,8 @@ const Quiz = ({ params }) => {
       }));
 
       activeSessionIdRef.current = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      sessionHistoryIdRef.current = Date.now().toString();
+      syncedAnswersRef.current = new Set();
       activeSessionKeyRef.current = quizSessionStorageKey({
         username: user?.username || "guest",
         subject: decodedSubject,
@@ -4410,11 +4495,13 @@ const Quiz = ({ params }) => {
                                 username: user.username,
                                 subject: decodedSubject,
                                 sourceMode: "variant_panel",
-                                sourceRef: `variant:${currQ.id}`,
+                                sourceRef: `variant:${currQ.id}:${Date.now()}`,
                                 stats: [
                                   {
                                     id: variantQ.id,
                                     question_text: variantQ.question,
+                                    isAnswered: true,
+                                    isEncountered: true,
                                     isCorrect,
                                     selectedText,
                                     answeredAt: new Date().toISOString(),

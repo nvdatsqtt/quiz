@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import client, { initDb } from "@/lib/turso";
 import { computeSm2Update } from "@/lib/spacedRepetition";
+import {
+  mergeQuestionStatsWithAttempts,
+  normalizeStatInput,
+} from "@/lib/questionStatsUtils";
 
 export const dynamic = 'force-dynamic';
 
@@ -41,7 +45,7 @@ export async function GET(request) {
     }
 
     const userResult = await client.execute({
-      sql: "SELECT question_stats FROM users WHERE username = ?",
+      sql: "SELECT username, question_stats FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1",
       args: [username]
     });
 
@@ -50,6 +54,7 @@ export async function GET(request) {
       return NextResponse.json([]);
     }
 
+    const canonicalUsername = String(userRow.username || username);
     let stats = [];
     try {
       stats = JSON.parse(userRow.question_stats || "[]");
@@ -65,6 +70,7 @@ export async function GET(request) {
             WHERE LOWER(s.name) = LOWER(?)`,
       args: [subjectName]
     });
+    const subjectQuestions = qResult.rows || [];
 
     // Tổng hợp thêm số lượt Đúng/Sai chính xác từ bảng user_question_attempts (gồm cả làm câu biến thể)
     const exactAttemptsMap = new Map();
@@ -76,7 +82,7 @@ export async function GET(request) {
               FROM user_question_attempts
               WHERE lower(username) = ? AND lower(subject) = ?
               GROUP BY question_id`,
-        args: [username.trim().toLowerCase(), subjectName.trim().toLowerCase()],
+        args: [canonicalUsername.trim().toLowerCase(), subjectName.trim().toLowerCase()],
       });
       for (const r of attRes.rows) {
         exactAttemptsMap.set(String(r.question_id), {
@@ -88,55 +94,11 @@ export async function GET(request) {
       // Tương thích ngược nếu bảng chưa có dữ liệu
     }
 
-    const qById = new Map(subjectQuestions.map((q) => [String(q.id), q]));
-    const seenIds = new Set();
-    const statsResponse = [];
-
-    stats.forEach(item => {
-      const qMatch = qById.get(String(item.id));
-      if (qMatch) {
-        seenIds.add(String(qMatch.id));
-        const exact = exactAttemptsMap.get(String(qMatch.id));
-        statsResponse.push({
-          id: qMatch.id,
-          question_text: qMatch.question,
-          appears_count: item.countMeet || 0,
-          wrong_count: item.countCorrect !== undefined ? (item.countCorrect < 0 ? -item.countCorrect : 0) : 0, // Fallback for UI if needed
-          countMeet: item.countMeet || 0,
-          countCorrect: item.countCorrect || 0,
-          correctAttempts: exact ? exact.correct : undefined,
-          wrongAttempts: exact ? exact.wrong : undefined,
-          nextReviewAt: item.nextReviewAt || null,
-          intervalDays: Number.isFinite(Number(item.intervalDays)) ? Number(item.intervalDays) : 0,
-          easeFactor: Number.isFinite(Number(item.easeFactor)) ? Number(item.easeFactor) : 2.5,
-          repetitions: Number.isFinite(Number(item.repetitions)) ? Number(item.repetitions) : 0,
-          lastReviewedAt: item.lastReviewedAt || null,
-        });
-      }
+    const statsResponse = mergeQuestionStatsWithAttempts({
+      stats,
+      subjectQuestions,
+      exactAttemptsMap,
     });
-
-    // Bổ sung các câu chỉ mới có lượt làm trong user_question_attempts (ví dụ làm từ panel biến thể)
-    for (const [qid, exact] of exactAttemptsMap.entries()) {
-      if (seenIds.has(qid)) continue;
-      const qMatch = qById.get(qid);
-      if (!qMatch) continue;
-      const total = exact.correct + exact.wrong;
-      statsResponse.push({
-        id: qMatch.id,
-        question_text: qMatch.question,
-        appears_count: total,
-        wrong_count: exact.wrong,
-        countMeet: total,
-        countCorrect: exact.correct - exact.wrong,
-        correctAttempts: exact.correct,
-        wrongAttempts: exact.wrong,
-        nextReviewAt: null,
-        intervalDays: 0,
-        easeFactor: 2.5,
-        repetitions: 0,
-        lastReviewedAt: null,
-      });
-    }
 
     return NextResponse.json(statsResponse);
   } catch (error) {
@@ -189,7 +151,7 @@ export async function POST(request) {
     });
 
     const userResult = await client.execute({
-      sql: "SELECT question_stats FROM users WHERE username = ?",
+      sql: "SELECT username, question_stats FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1",
       args: [username]
     });
 
@@ -198,6 +160,7 @@ export async function POST(request) {
       return NextResponse.json({ error: "Không tìm thấy người dùng." }, { status: 404 });
     }
 
+    const canonicalUsername = String(userRow.username || username);
     let stats = [];
     try {
       stats = JSON.parse(userRow.question_stats || "[]");
@@ -207,6 +170,7 @@ export async function POST(request) {
     }
 
     clientStats.forEach((s, idx) => {
+      const normalized = normalizeStatInput(s);
       const cleanStatText = stripHtml(s.question_text || "");
       const qId = s.id || qMap[cleanStatText] || qMap[(s.question_text || "").trim()];
 
@@ -228,16 +192,16 @@ export async function POST(request) {
       entry.skipCount = Number(entry.skipCount || 0);
       entry.regressedCount = Number(entry.regressedCount || 0);
 
-      if (s.isAnswered || s.isEncountered) {
+      if (normalized.isAnswered || normalized.isEncountered) {
         entry.countMeet += 1;
       }
 
-      if (s.isAnswered) {
-        if (s.isCorrect === true) {
+      if (normalized.isAnswered) {
+        if (normalized.isCorrect === true) {
           entry.countCorrect += 1;
           entry.correctCount += 1;
           entry.recentOutcomes.push("C");
-        } else if (s.isCorrect === false) {
+        } else if (normalized.isCorrect === false) {
           const prevOutcome = entry.recentOutcomes[entry.recentOutcomes.length - 1];
           if (prevOutcome === "C") entry.regressedCount += 1;
           entry.countCorrect -= 1;
@@ -247,39 +211,40 @@ export async function POST(request) {
         entry.recentOutcomes = entry.recentOutcomes.slice(-15);
 
         // Cập nhật lịch lặp lại ngắt quãng SM-2 ngay trong object JSON của câu hỏi
-        if (s.isCorrect === true || s.isCorrect === false) {
-          const sm2 = computeSm2Update(entry, { isCorrect: s.isCorrect });
+        if (normalized.isCorrect === true || normalized.isCorrect === false) {
+          const sm2 = computeSm2Update(entry, { isCorrect: normalized.isCorrect });
           Object.assign(entry, sm2);
 
-          // Ghi log chi tiết từng lần trả lời vào bảng user_question_attempts
+          // Dùng attemptIndex tường minh (khi gửi từng câu rời) để khớp khóa chính chống trùng lúc nộp bài
+          const itemIdx = normalized.attemptIndex !== null ? normalized.attemptIndex : idx;
           const attemptId = cleanSourceRef
-            ? `${cleanSourceRef}:${idx}:${qId}`
-            : `live:${Date.now()}:${idx}:${qId}`;
+            ? `${cleanSourceRef}:${itemIdx}:${qId}`
+            : `live:${Date.now()}:${itemIdx}:${qId}`;
           attemptStatements.push({
             sql: `INSERT OR IGNORE INTO user_question_attempts
                   (id, username, subject, question_id, is_correct, selected_text, source_mode, source_ref, answered_at)
                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
             args: [
               attemptId,
-              username,
+              canonicalUsername,
               cleanSubject,
               qId,
-              s.isCorrect ? 1 : 0,
-              String(s.selectedText ?? "").slice(0, 400),
+              normalized.isCorrect ? 1 : 0,
+              normalized.selectedText,
               cleanSourceMode,
               cleanSourceRef,
               nowIso,
             ],
           });
         }
-      } else if (s.isEncountered) {
+      } else if (normalized.isEncountered) {
         entry.skipCount += 1;
       }
     });
 
     await client.execute({
       sql: "UPDATE users SET question_stats = ? WHERE username = ?",
-      args: [JSON.stringify(stats), username]
+      args: [JSON.stringify(stats), canonicalUsername]
     });
 
     if (attemptStatements.length > 0) {
