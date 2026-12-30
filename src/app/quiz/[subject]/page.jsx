@@ -62,6 +62,7 @@ import {
   saveQuizSession,
 } from "@/lib/quizSessionStorage";
 import { applySkipIfUnanswered, computeProgressSegments } from "@/lib/quizProgressUtils";
+import { resolveQuizKeyAction } from "@/lib/quizKeyboardUtils";
 import { resolveQuestionTheoryRefs } from "@/lib/theoryAnchorUtils";
 import { FaPen, FaCheckCircle, FaTimesCircle, FaUser, FaSlidersH, FaPlay, FaHistory, FaBookOpen, FaFilter, FaLayerGroup, FaClock, FaFlag, FaBolt, FaEye, FaEyeSlash, FaChartBar, FaBookmark, FaRegBookmark, FaRedoAlt, FaForward, FaChevronDown, FaChevronUp, FaChevronLeft, FaChevronRight, FaStopCircle, FaRobot, FaCalendarAlt, FaCalculator, FaBars, FaCompress, FaExpandAlt, FaQuestionCircle, FaTimes } from "react-icons/fa";
 
@@ -192,6 +193,7 @@ const Quiz = ({ params }) => {
   const [editingQuestion, setEditingQuestion] = useState(null); // Quản lý Inline-edit
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState(null);
+  const [focusedOptionIndex, setFocusedOptionIndex] = useState(null);
   const [isAnswered, setIsAnswered] = useState(false);
   
   // State quản lý Gợi ý (Hint)
@@ -241,6 +243,7 @@ const Quiz = ({ params }) => {
     setExpandedOptionHints({});
     setMobileToolsOpen(false);
     setTheoryQuickOpen(false);
+    setFocusedOptionIndex(null);
   }, [currentQuestionIndex]);
 
   // Đồng bộ chế độ tập trung (auto-hide Header & Footer trang web) qua thuộc tính trên body
@@ -1356,6 +1359,7 @@ const Quiz = ({ params }) => {
 
   const handleAnswer = useCallback((option) => {
     if (studyMode === "flashcard") return;
+    setFocusedOptionIndex(null);
 
     // Ở chế độ Thi thử bấm giờ: cho phép chọn/đổi đáp án tự do, chưa chấm đúng/sai ngay
     if (studyMode === "exam") {
@@ -1721,6 +1725,7 @@ const Quiz = ({ params }) => {
     setTotalTimeSpent(0);
     setPoints(0);
     setSelectedOption(null);
+    setFocusedOptionIndex(null);
     setIsAnswered(false);
     setTimePerQuestion(0);
     cancelAutoNext();
@@ -1772,38 +1777,70 @@ const Quiz = ({ params }) => {
         return;
       }
 
-      const key = e.key.toLowerCase();
-
       const options = questions[currentQuestionIndex]?.options || [];
-      if (['1', '2', '3', '4', '5', '6'].includes(key)) {
-        const index = parseInt(key, 10) - 1;
-        if (options[index]) handleAnswer(options[index]);
-      } else if (['a', 'b', 'c', 'd', 'e', 'f'].includes(key)) {
-        const index = key.charCodeAt(0) - 97;
-        if (options[index]) handleAnswer(options[index]);
-      }
+      const isInteractiveElementFocused = Boolean(
+        activeEl && ["BUTTON", "A", "SELECT"].includes(activeEl.tagName)
+      );
+      const action = resolveQuizKeyAction({
+        key: e.key,
+        code: e.code,
+        ctrlKey: e.ctrlKey,
+        metaKey: e.metaKey,
+        altKey: e.altKey,
+        optionsCount: options.length,
+        focusedOptionIndex,
+        studyMode,
+        isAnswered,
+        autoNextCountdown,
+        isInteractiveElementFocused,
+      });
 
-      if (e.code === 'Space' || e.key === ' ') {
+      if (action.type === "focus_option") {
         e.preventDefault();
-        // Nếu người dùng đang kéo chuột bôi đen văn bản để copy thì không tự chuyển câu
-    const selection = typeof window !== "undefined" ? window.getSelection() : null;
-    if (selection && selection.toString().trim().length > 0) {
-      return;
-    }
-
-    if (autoNextCountdown !== null) {
-          cancelAutoNext();
-        } else {
-          handleNext();
+        // Bỏ focus DOM cũ trên nút nếu đang có để tránh hiển thị song song hai viền tiêu điểm
+        if (activeEl?.tagName === "BUTTON") {
+          activeEl.blur();
         }
+        setFocusedOptionIndex(action.index);
+        return;
       }
 
-      if (key === 'p') {
-        handlePrevious();
+      if (action.type === "answer_option") {
+        e.preventDefault();
+        if (options[action.index]) {
+          handleAnswer(options[action.index]);
+          setFocusedOptionIndex(null);
+        }
+        return;
       }
 
-      if (key === 'n') {
+      if (action.type === "cancel_auto_next") {
+        e.preventDefault();
+        if (action.checkSelection) {
+          const selection = typeof window !== "undefined" ? window.getSelection() : null;
+          if (selection && selection.toString().trim().length > 0) {
+            return;
+          }
+        }
+        cancelAutoNext();
+        return;
+      }
+
+      if (action.type === "next") {
+        e.preventDefault();
+        if (action.checkSelection) {
+          // Nếu người dùng đang kéo chuột bôi đen văn bản để copy thì không tự chuyển câu
+          const selection = typeof window !== "undefined" ? window.getSelection() : null;
+          if (selection && selection.toString().trim().length > 0) {
+            return;
+          }
+        }
         handleNext();
+        return;
+      }
+
+      if (action.type === "previous") {
+        handlePrevious();
       }
     };
 
@@ -1811,7 +1848,8 @@ const Quiz = ({ params }) => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
     isSubmittingQuiz, isConfigured, showResults, currentQuestionIndex, questions,
-    autoNextCountdown, isAnswered, selectedOption, variantPanelOpen, cheatSheetOpen,
+    autoNextCountdown, isAnswered, selectedOption, focusedOptionIndex, studyMode,
+    variantPanelOpen, cheatSheetOpen,
     handleAnswer, handleNext, handlePrevious, cancelAutoNext,
     showHintForm, selectedOptionForEdit, isEditingHint, theoryModalState.open
   ]);
@@ -4211,6 +4249,9 @@ const Quiz = ({ params }) => {
                   const parsedHintData = parseHint(questions[currentQuestionIndex]?.hint_text, questions[currentQuestionIndex]);
                   const showReveal = (studyMode === "practice" && isAnswered) || (studyMode === "flashcard" && flashcardRevealed);
                   const isExamPicked = studyMode === "exam" && (quizProgress[currentQuestionIndex]?.selectedOption === option || selectedOption === option);
+                  const isKeyboardFocused =
+                    focusedOptionIndex === index &&
+                    (studyMode === "exam" || (studyMode === "practice" && !isAnswered));
                   const optionHintText = parsedHintData.options[index]?.hint;
                   const canExpandHint = showReveal && (Boolean(optionHintText) || isCorrect);
                   const isHintOpen = canExpandHint && Boolean(expandedOptionHints[index]);
@@ -4228,6 +4269,7 @@ const Quiz = ({ params }) => {
                     <div key={option} className="flex flex-col gap-1.5">
                       <button
                         type="button"
+                        data-keyboard-focused={isKeyboardFocused ? "true" : undefined}
                         aria-pressed={selectedOption === option || isExamPicked}
                         aria-expanded={canExpandHint ? isHintOpen : undefined}
                         onClick={(e) => {
@@ -4242,8 +4284,10 @@ const Quiz = ({ params }) => {
                             : showReveal && option === selectedOption
                               ? "bg-red-600 text-white border-red-600 shadow-red-100"
                               : isExamPicked
-                                ? "bg-purple-600 text-white border-purple-600 shadow-purple-100"
-                                : "bg-slate-50 hover:bg-blue-50 hover:border-blue-300 focus:bg-blue-50 text-slate-800 border-slate-200 hover:shadow-sm"
+                                ? `bg-purple-600 text-white border-purple-600 shadow-purple-100${isKeyboardFocused ? " ring-2 ring-blue-500 ring-offset-2" : ""}`
+                                : isKeyboardFocused
+                                  ? "bg-blue-50 border-blue-500 ring-2 ring-blue-500 ring-offset-1 text-slate-900 shadow-sm"
+                                  : "bg-slate-50 hover:bg-blue-50 hover:border-blue-300 focus:bg-blue-50 text-slate-800 border-slate-200 hover:shadow-sm"
                           }`}
                       >
                         <span className={`inline-flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full border text-sm font-black transition ${showReveal && isCorrect
@@ -4252,7 +4296,9 @@ const Quiz = ({ params }) => {
                               ? "bg-white text-red-600 border-white font-extrabold"
                               : isExamPicked
                                 ? "bg-white text-purple-600 border-white font-extrabold"
-                                : "bg-white text-blue-600 border-blue-100"
+                                : isKeyboardFocused
+                                  ? "bg-blue-600 text-white border-blue-600 font-extrabold"
+                                  : "bg-white text-blue-600 border-blue-100"
                           }`}>
                           {optionPrefixes[index]}
                         </span>
@@ -4263,6 +4309,11 @@ const Quiz = ({ params }) => {
                             <RichContent content={option} hideHighlights={true} />
                           )}
                         </span>
+                        {isKeyboardFocused && !canExpandHint && (
+                          <span className="hidden sm:inline-flex shrink-0 items-center rounded-md border border-blue-200 bg-white/90 px-2 py-0.5 text-[11px] font-bold text-blue-700">
+                            Enter / Space
+                          </span>
+                        )}
                         {canExpandHint && (
                           <span
                             className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] font-bold transition ${
@@ -4617,7 +4668,23 @@ const Quiz = ({ params }) => {
                     </div>
                     <ul className="space-y-1.5">
                       <li className="flex items-center justify-between gap-2">
-                        <span>Chọn đáp án</span>
+                        <span>Di chuyển đáp án</span>
+                        <span className="flex gap-1">
+                          <kbd className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-bold text-slate-700">↑</kbd>
+                          <kbd className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-bold text-slate-700">↓</kbd>
+                          <kbd className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-bold text-slate-700">←</kbd>
+                          <kbd className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-bold text-slate-700">→</kbd>
+                        </span>
+                      </li>
+                      <li className="flex items-center justify-between gap-2">
+                        <span>Xác nhận đáp án đang chọn</span>
+                        <span className="flex gap-1">
+                          <kbd className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-bold text-slate-700">Space</kbd>
+                          <kbd className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-bold text-slate-700">Enter</kbd>
+                        </span>
+                      </li>
+                      <li className="flex items-center justify-between gap-2">
+                        <span>Chọn nhanh đáp án</span>
                         <span className="flex gap-1">
                           <kbd className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-bold text-slate-700">A–D</kbd>
                           <kbd className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-bold text-slate-700">1–4</kbd>
