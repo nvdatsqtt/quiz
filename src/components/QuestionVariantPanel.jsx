@@ -373,8 +373,8 @@ export default function QuestionVariantPanel({
       {activeQuestion && (
         <div className="space-y-3 rounded-xl border border-indigo-100 bg-white/90 p-3.5 sm:p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="text-sm sm:text-base font-bold text-slate-900 leading-relaxed flex-1">
-              <RichContent content={activeQuestion.question} />
+            <div className="text-sm sm:text-base font-normal text-slate-900 leading-relaxed flex-1">
+              <RichContent content={activeQuestion.question} hideHighlights={!isAnsweredVariant} />
             </div>
             {isAdmin && activeQuestion.question_role === "variant" && (
               <button
@@ -411,7 +411,7 @@ export default function QuestionVariantPanel({
                   type="button"
                   disabled={isAnsweredVariant}
                   onClick={() => handlePickOption(activeQuestion, idx)}
-                  className={`flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-xs sm:text-sm font-semibold transition ${cls}`}
+                  className={`flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-xs sm:text-sm font-normal transition ${cls}`}
                 >
                   <span
                     className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-black ${
@@ -423,7 +423,7 @@ export default function QuestionVariantPanel({
                     {OPTION_LETTERS[idx]}
                   </span>
                   <span className="flex-1 leading-snug">
-                    <RichContent content={opt} />
+                    <RichContent content={opt} hideHighlights={!isAnsweredVariant} />
                   </span>
                   {isAnsweredVariant && isCorrectOpt && (
                     <FaCheckCircle className="shrink-0 text-white" />

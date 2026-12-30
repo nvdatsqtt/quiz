@@ -366,7 +366,7 @@ export default function QuizHistoryDetail({ params }) {
                   <RichContent
                     as="div"
                     content={parsed.question_highlight}
-                    className="font-bold text-slate-900 mb-4 leading-relaxed text-[15px] sm:text-base"
+                    className="font-normal text-slate-900 mb-4 leading-relaxed text-[15px] sm:text-base"
                   />
                   <QuestionImageGallery images={q.images} placement="question" dark={false} />
                   <QuestionImageGallery images={q.images} placement="hint" dark={false} />
@@ -398,7 +398,7 @@ export default function QuizHistoryDetail({ params }) {
                           <span className={`h-6 w-6 rounded-md font-black font-mono text-xs flex items-center justify-center shrink-0 ${badgeCls}`}>
                             {String.fromCharCode(65 + oIdx)}
                           </span>
-                          <RichContent as="div" content={opt.text} className="flex-1 font-semibold" />
+                          <RichContent as="div" content={opt.text} className="flex-1 font-normal" />
                           {checkIcon}
                         </div>
                       );

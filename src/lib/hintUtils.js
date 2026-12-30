@@ -25,17 +25,74 @@ export function stripHTMLTags(html) {
 }
 
 /**
- * Gỡ các thẻ trang trí gợi ý (in đậm, tô đỏ, gạch chân, gạch ngang) khi đang đọc đề,
- * nhưng vẫn giữ nguyên các thẻ cấu trúc (pre, code, table, br, sup, sub) và công thức LaTeX.
+ * Tạm tách các khối kỹ thuật (`<pre>`, `<code>`, công thức LaTeX `$$...$$` và `$...$`)
+ * để phép biến đổi Markdown / gỡ highlight không làm hỏng mã lệnh hay công thức toán học.
+ * @param {string} raw Chuỗi nội dung gốc.
+ * @param {(safeText: string) => string} transformFn Hàm biến đổi chạy trên phần văn bản thường.
+ * @returns {string} Chuỗi đã được phục hồi đầy đủ các khối kỹ thuật.
+ */
+function withProtectedTechBlocks(raw, transformFn) {
+  if (!raw) return '';
+  const protectedBlocks = [];
+  const stash = (match) => {
+    const token = `@@TECH_BLOCK_${protectedBlocks.length}@@`;
+    protectedBlocks.push(match);
+    return token;
+  };
+
+  let text = String(raw);
+  // 1. Bảo vệ các khối <pre>...</pre> và <code>...</code>
+  text = text.replace(/<(pre|code)\b[^>]*>[\s\S]*?<\/\1>/gi, stash);
+  // 2. Bảo vệ công thức LaTeX khối ($$ ... $$)
+  text = text.replace(/\$\$([\s\S]+?)\$\$/g, stash);
+  // 3. Bảo vệ công thức LaTeX nội dòng ($ ... $), tránh bắt nhầm tiền tệ có khoảng trắng sát dấu $
+  text = text.replace(/(?<!\\)\$([^\n$]+?)(?<!\\)\$/g, (full, expr) => {
+    if (!expr || expr.startsWith(' ') || expr.endsWith(' ')) return full;
+    return stash(full);
+  });
+
+  text = transformFn(text);
+
+  return text.replace(/@@TECH_BLOCK_(\d+)@@/g, (_, idx) => protectedBlocks[Number(idx)] || '');
+}
+
+/**
+ * Gỡ các thẻ trang trí gợi ý (HTML in đậm, in nghiêng, tô đỏ, gạch chân, gạch ngang)
+ * và cú pháp Markdown nhấn mạnh (`**...**`, `__...__`, `~~...~~`, `*...*`) khi đang đọc đề,
+ * nhưng vẫn giữ nguyên các thẻ cấu trúc (`pre`, `code`, `` `code` ``, `table`, `br`, `sup`, `sub`) và công thức LaTeX.
  * @param {string} html Chuỗi nội dung câu hỏi hoặc phương án.
  * @returns {string} Chuỗi đã loại bỏ highlight gợi ý nhưng giữ cấu trúc kỹ thuật.
  */
 export function stripHintDecorations(html) {
   if (!html) return '';
-  return String(html)
-    .replace(/<\/?(span|strong|b|u|s|del|mark|font)(\s+[^>]*)?>/gi, '')
-    .replace(/&nbsp;/g, ' ')
-    .trim();
+  return withProtectedTechBlocks(html, (safeText) =>
+    safeText
+      .replace(/<\/?(span|strong|b|em|i|u|s|del|mark|font)(\s+[^>]*)?>/gi, '')
+      .replace(/`([^`\n]+?)`/g, '<code>$1</code>')
+      .replace(/\*\*([^\n*]+?)\*\*/g, '$1')
+      .replace(/__([^\n_]+?)__/g, '$1')
+      .replace(/~~([^\n~]+?)~~/g, '$1')
+      .replace(/(?<!\*)\*(?!\s)([^*\n]+?)(?<!\s)\*(?!\*)/g, '$1')
+      .replace(/&nbsp;/g, ' ')
+  ).trim();
+}
+
+/**
+ * Chuyển đổi cú pháp Markdown inline (`**bold**`, `__bold__`, `*italic*`, `~~strike~~`, `` `code` ``)
+ * sang HTML tương ứng sau khi đã trả lời, bảo vệ an toàn khối `<pre>`, `<code>` và công thức LaTeX.
+ * @param {string} html Chuỗi nội dung câu hỏi, phương án hoặc giải thích.
+ * @returns {string} Chuỗi HTML đã chuẩn hóa cú pháp Markdown inline.
+ */
+export function formatInlineMarkdown(html) {
+  if (!html) return '';
+  return withProtectedTechBlocks(html, (safeText) =>
+    safeText
+      .replace(/`([^`\n]+?)`/g, '<code>$1</code>')
+      .replace(/\*\*([^\n*]+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/__([^\n_]+?)__/g, '<strong>$1</strong>')
+      .replace(/~~([^\n~]+?)~~/g, '<del>$1</del>')
+      .replace(/(?<!\*)\*(?!\s)([^*\n]+?)(?<!\s)\*(?!\*)/g, '<em>$1</em>')
+  );
 }
 
 /**

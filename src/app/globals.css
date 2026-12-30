@@ -80,6 +80,7 @@ html, body { max-width: 100%; overflow-x: clip; }
 body { text-rendering: optimizeLegibility; }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .rich-content { min-width: 0; overflow-wrap: anywhere; }
+.rich-content strong, .rich-content b { font-weight: 700; }
 .rich-content img, .rich-content video { max-width: 100%; height: auto; }
 .rich-content .katex { font-size: 1em; }
 .rich-content .katex-display { max-width: 100%; padding-bottom: 0.15rem; }

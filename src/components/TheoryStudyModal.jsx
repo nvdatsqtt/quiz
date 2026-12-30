@@ -1328,9 +1328,9 @@ export default function TheoryStudyModal({
                               key={qIdx}
                               className="p-3 sm:p-3.5 rounded-xl bg-white border border-slate-200 space-y-2.5"
                             >
-                              <div className="text-sm sm:text-[15px] font-bold text-slate-900 leading-snug">
+                              <div className="text-sm sm:text-[15px] font-normal text-slate-900 leading-snug">
                                 <span className="text-blue-700 font-black mr-1.5">Câu {qIdx + 1}:</span>
-                                <RichContent content={qc.question} />
+                                <RichContent content={qc.question} hideHighlights={!hasPicked} />
                               </div>
 
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1352,7 +1352,7 @@ export default function TheoryStudyModal({
                                       key={optIdx}
                                       type="button"
                                       onClick={() => handleSelectQuickCheck(qIdx, optIdx)}
-                                      className={`w-full text-left px-3 py-2 rounded-lg border text-xs sm:text-sm font-medium transition flex items-start gap-2 ${btnClass}`}
+                                      className={`w-full text-left px-3 py-2 rounded-lg border text-xs sm:text-sm font-normal transition flex items-start gap-2 ${btnClass}`}
                                     >
                                       <span
                                         className={`w-5 h-5 rounded-full text-[11px] font-black flex items-center justify-center shrink-0 mt-0.5 ${
@@ -1366,7 +1366,7 @@ export default function TheoryStudyModal({
                                         {OPTION_LETTERS[optIdx]}
                                       </span>
                                       <span className="leading-snug flex-1">
-                                        <RichContent content={opt} />
+                                        <RichContent content={opt} hideHighlights={!hasPicked} />
                                       </span>
                                     </button>
                                   );

@@ -4066,7 +4066,7 @@ const Quiz = ({ params }) => {
                   {/* Sử dụng component con EditableContent được bọc React.memo để ngăn chặn re-render mất con trỏ chuột */}
                   <EditableContent 
                     id="question-text-content-edit"
-                    className="text-blue-900 font-bold outline-none border-b border-dashed border-amber-300 focus:border-amber-500 w-full min-h-[1.5em] px-2 py-1 bg-white rounded shadow-inner"
+                    className="text-blue-950 font-normal outline-none border-b border-dashed border-amber-300 focus:border-amber-500 w-full min-h-[1.5em] px-2 py-1 bg-white rounded shadow-inner"
                     initialHtml={parseHint(questions[currentQuestionIndex]?.hint_text, questions[currentQuestionIndex]).question_highlight}
                   />
                 </div>
@@ -4089,7 +4089,7 @@ const Quiz = ({ params }) => {
                         {/* Sử dụng component con EditableContent được bọc React.memo để ngăn chặn re-render mất con trỏ chuột */}
                         <EditableContent 
                           id={`option-text-edit-${index}`} 
-                          className="flex-1 leading-snug font-bold outline-none border-b border-dashed border-amber-300 focus:border-amber-500 p-2 bg-white rounded shadow-inner"
+                          className="flex-1 leading-snug font-normal outline-none border-b border-dashed border-amber-300 focus:border-amber-500 p-2 bg-white rounded shadow-inner"
                           initialHtml={parsedData.options[index]?.text || option}
                         />
                       </div>
@@ -4145,13 +4145,13 @@ const Quiz = ({ params }) => {
                   {(studyMode === "practice" && isAnswered) || (studyMode === "flashcard" && flashcardRevealed) ? (
                     <RichContent
                       content={parseHint(questions[currentQuestionIndex]?.hint_text, questions[currentQuestionIndex]).question_highlight}
-                      className="text-blue-900 font-bold"
+                      className="text-blue-950 font-normal"
                     />
                   ) : (
                     <RichContent
                       content={questions[currentQuestionIndex]?.question_text || rawQuestionText}
                       hideHighlights={true}
-                      className="text-blue-900 font-bold"
+                      className="text-blue-950 font-normal"
                     />
                   )}
                 </div>
@@ -4237,7 +4237,7 @@ const Quiz = ({ params }) => {
                             handleAnswer(option);
                           }
                         }}
-                        className={`flex min-h-[46px] w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-[14px] font-semibold leading-snug transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 sm:min-h-[50px] sm:gap-3 sm:px-4 sm:py-2.5 sm:text-base ${showReveal && isCorrect
+                        className={`flex min-h-[46px] w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-[14px] font-normal leading-snug transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 sm:min-h-[50px] sm:gap-3 sm:px-4 sm:py-2.5 sm:text-base ${showReveal && isCorrect
                             ? "bg-green-600 text-white border-green-600 shadow-green-100"
                             : showReveal && option === selectedOption
                               ? "bg-red-600 text-white border-red-600 shadow-red-100"

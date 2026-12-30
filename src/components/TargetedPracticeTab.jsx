@@ -336,7 +336,8 @@ export default function TargetedPracticeTab({
         <RichContent
           as="div"
           content={q.question}
-          className="text-sm sm:text-base font-bold text-slate-900 leading-relaxed"
+          hideHighlights={!isAnswered}
+          className="text-sm sm:text-base font-normal text-slate-900 leading-relaxed"
         />
 
         <div className="grid grid-cols-1 gap-2.5">
@@ -360,7 +361,7 @@ export default function TargetedPracticeTab({
                 <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-black text-slate-700">
                   {OPTION_LABELS[idx] || idx + 1}
                 </span>
-                <RichContent content={opt} className="flex-1" />
+                <RichContent content={opt} hideHighlights={!isAnswered} className="flex-1" />
                 {isAnswered && isRight && <FaCheckCircle className="text-emerald-600 shrink-0 mt-0.5" />}
                 {isAnswered && isChosen && !isRight && <FaTimesCircle className="text-rose-500 shrink-0 mt-0.5" />}
               </button>
