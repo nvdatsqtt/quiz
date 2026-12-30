@@ -13,7 +13,7 @@ export const MMT_ROADMAP_STAGES = [
     inheritsFromStages: [],
     inheritanceSummary: "Chương nền móng đầu tiên — tạo khung tư duy phân loại mạng, topo, QoS, SDN, dịch vụ đám mây, mô hình OSI/TCP-IP và độ trễ.",
     chapterSummary:
-      "Nắm chắc các chuẩn RFC, PAN/LAN/MAN/WAN, hệ phân tán, VPN, Centralized/P2P, SDN, IaaS/PaaS/SaaS/NaaS, so sánh ưu nhược điểm 5 topology (Bus, Ring, Star, Mesh, Hybrid), chuyển mạch kênh vs gói, QoS, mô hình OSI/TCP-IP, PDU và hiệu suất truyền tin.",
+      "Nắm chắc các chuẩn RFC, PAN/LAN/MAN/WAN, hệ phân tán, VPN, Centralized/P2P, SDN, IaaS/PaaS/SaaS/NaaS, so sánh ưu nhược điểm 6 topology (Bus, Ring, Star, Mesh, Tree, Hybrid), chuyển mạch kênh vs gói, QoS, mô hình OSI/TCP-IP, PDU và hiệu suất truyền tin.",
     masterFormulaSheet:
       "<table><thead><tr><th>Chủ đề</th><th>Công thức / Quy tắc trọng tâm</th><th>Lưu ý thi</th></tr></thead><tbody>" +
       "<tr><td>Độ trễ truyền dẫn &amp; lan truyền</td><td>$d_{trans} = L/R$; $d_{prop} = d/s$</td><td>Đổi $L$ sang bit ($1\\text{ B} = 8\\text{ bit}$), $R$ sang bps</td></tr>" +
@@ -76,6 +76,7 @@ export const MMT_ROADMAP_STAGES = [
       "<tr><td>Tính ACK theo byte</td><td>Nhận đủ byte $1..500$ → gửi <code>ACK = 501</code></td><td>SYN và FIN mỗi cờ tiêu tốn 1 số thứ tự ảo</td></tr>" +
       "<tr><td>Ước lượng RTO (RFC 6298)</td><td>$\\text{Dev}' = (1-\\beta)\\text{Dev} + \\beta|S - E|$; $E' = (1-\\alpha)E + \\alpha S$; $\\text{RTO} = E' + 4\\text{Dev}'$</td><td>Tính <code>DevRTT</code> bằng <code>EstimatedRTT</code> cũ</td></tr>" +
       "<tr><td>MSL &amp; Receive Window</td><td><code>TIME_WAIT</code> $= 2\\text{MSL}$; Gửi thêm $\\le rwnd - \\text{inFlight}$</td><td>Chống tràn đệm máy nhận và chống gói cũ lạc mạng</td></tr>" +
+      "<tr><td>Tắc nghẽn TCP, SCTP &amp; SSL/TLS</td><td>$W_{eff} = \\min(\\text{cwnd}, \\text{rwnd})$; Reno 3 DupACKs $\\Rightarrow \\text{cwnd} = \\text{cwnd}/2$</td><td>SCTP bắt tay 4 bước (<code>COOKIE</code>), CRC-32; SSL/TLS trên TCP</td></tr>" +
       "</tbody></table>",
     topicOrder: [
       "Tổng quan tầng giao vận, cổng và socket",
@@ -98,7 +99,7 @@ export const MMT_ROADMAP_STAGES = [
       "Làm chủ vị trí bit/byte Header IPv4 (20–60 B) và IPv6 (40 B cố định, Next Header byte 7 / bit 48–55), quy tắc rút gọn IPv6, chia Subnet/VLSM tối ưu cho phòng máy (5/10/100/1000 máy & 3 LAN), Default Gateway/Broadcast, hoạt động Router, định tuyến tĩnh/động (Bellman-Ford, RIP, OSPF) và bảo mật tầng mạng IPsec (AH/ESP, Transport/Tunnel, SA/SP).",
     masterFormulaSheet:
       "<table><thead><tr><th>Dạng bài Tầng Mạng</th><th>Công thức / Bố cục nhanh</th><th>Ví dụ chuẩn đề thi</th></tr></thead><tbody>" +
-      "<tr><td>Header IPv4 (20 B cơ bản)</td><td>B1 Ver+HLEN · B3–4 TotalLen · B9 TTL · B10 Protocol · B11–12 Checksum</td><td><code>HLEN=8</code> $\\Rightarrow 32\\text{ B}$; Protocol: 1 ICMP, 6 TCP, 17 UDP, 50 ESP, 51 AH</td></tr>" +
+      "<tr><td>Header IPv4 (20 B cơ bản)</td><td>B1 Ver+HLEN · B2 ToS · B3–4 TotalLen · B5–6 ID · B7–8 Flags/Offset · B9 TTL · B10 Protocol · B11–12 Checksum</td><td><code>HLEN=8</code> $\\Rightarrow 32\\text{ B}$; Protocol: 1 ICMP, 6 TCP, 17 UDP, 50 ESP, 51 AH</td></tr>" +
       "<tr><td>Header IPv6 (40 B cố định)</td><td>B1–4 Ver/TC/Flow · B5–6 PayloadLen · <strong>B7 Next Header</strong> · B8 Hop Limit</td><td><code>Next Header</code> nằm ở <strong>byte 7 (bit 48–55)</strong></td></tr>" +
       "<tr><td>Chọn Subnet tối ưu ($H$ máy)</td><td>Tìm $h$ nhỏ nhất: $2^h - 2 \\ge H \\Rightarrow /(32-h)$</td><td>5→<code>/29</code>, 10→<code>/28</code>, 100→<code>/25</code>, 1000→<code>/22</code></td></tr>" +
       "<tr><td>Phân mảnh IPv4 (Offset)</td><td>$\\text{Offset} = \\text{Byte đầu mảnh} / 8$</td><td>Mảnh 1 tải $552\\text{ B} \\Rightarrow$ mảnh 2 Offset $= 69$</td></tr>" +
