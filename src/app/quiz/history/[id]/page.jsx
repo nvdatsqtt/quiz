@@ -28,6 +28,7 @@ export default function QuizHistoryDetail({ params }) {
   const [history, setHistory] = useState(null);
   const [questions, setQuestions] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [accessError, setAccessError] = useState('');
   const [expandedHints, setExpandedHints] = useState({});
   const [filterMode, setFilterMode] = useState('all'); // 'all' | 'wrong' | 'skipped' | 'correct'
   const [allHintsOpen, setAllHintsOpen] = useState(false);
@@ -39,14 +40,19 @@ export default function QuizHistoryDetail({ params }) {
     }
   }, [user, authLoading, router]);
 
-  // Tải dữ liệu lịch sử chi tiết
+  // Tải dữ liệu lịch sử chi tiết kèm viewer để server kiểm tra quyền sở hữu / quyền Admin
   useEffect(() => {
-    if (!user) return;
+    if (!user?.username) return;
     let cancelled = false;
     const fetchDetail = async () => {
       setLoading(true);
+      setAccessError('');
       try {
-        const res = await fetch(`/api/history?id=${encodeURIComponent(id)}`, { cache: 'no-store' });
+        const params = new URLSearchParams({
+          id: String(id || ''),
+          viewer: user.username,
+        });
+        const res = await fetch(`/api/history?${params.toString()}`, { cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
           if (!cancelled) {
@@ -54,12 +60,22 @@ export default function QuizHistoryDetail({ params }) {
             setQuestions(data.questions || []);
           }
         } else if (!cancelled) {
-          alert('Không tìm thấy dữ liệu lượt thi.');
-          router.push('/');
+          const errData = await res.json().catch(() => ({}));
+          setHistory(null);
+          setQuestions([]);
+          if (res.status === 403) {
+            setAccessError(errData.error || 'Bạn không có quyền xem lượt làm bài của thành viên khác.');
+          } else if (res.status === 401) {
+            setAccessError(errData.error || 'Vui lòng đăng nhập để xem lượt làm bài này.');
+          } else {
+            setAccessError(errData.error || 'Không tìm thấy dữ liệu lượt thi này.');
+          }
         }
       } catch (e) {
         console.error(e);
-        if (!cancelled) alert('Lỗi kết nối máy chủ.');
+        if (!cancelled) {
+          setAccessError('Lỗi kết nối máy chủ khi tải chi tiết lượt thi.');
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -68,7 +84,7 @@ export default function QuizHistoryDetail({ params }) {
     return () => {
       cancelled = true;
     };
-  }, [user, id, router]);
+  }, [user?.username, id]);
 
   // Tính toán trạng thái đúng/sai/bỏ qua cho từng câu hỏi và thống kê bộ lọc
   const enrichedQuestions = useMemo(() => {
@@ -141,7 +157,31 @@ export default function QuizHistoryDetail({ params }) {
     );
   }
 
-  if (!user || !history) return null;
+  if (!user) return null;
+
+  if (accessError) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-2xl border border-rose-200 bg-white p-6 text-center shadow-sm space-y-4">
+          <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-600">
+            <FaTimesCircle className="text-2xl" />
+          </div>
+          <div className="space-y-1">
+            <h1 className="text-lg font-black text-slate-900">Không thể truy cập lượt làm bài</h1>
+            <p className="text-sm font-medium text-slate-600">{accessError}</p>
+          </div>
+          <Link
+            href="/"
+            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-sm font-bold text-white transition"
+          >
+            <FaArrowLeft className="text-xs" /> Quay về trang chủ
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (!history) return null;
 
   const scorePercentage =
     history.totalQuestions > 0

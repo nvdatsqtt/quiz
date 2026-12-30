@@ -9,6 +9,8 @@ import assert from "node:assert/strict";
 import {
   serializeAttemptQuestions,
   resolveHistoryChoiceIndex,
+  isVerifiedAdminRow,
+  resolveHistoryAccessScope,
 } from "../src/lib/historyUtils.js";
 
 test("serializeAttemptQuestions: trả về mảng rỗng khi đầu vào không hợp lệ", () => {
@@ -90,4 +92,83 @@ test("resolveHistoryChoiceIndex: tương thích ngược bản ghi cũ chưa có
   assert.equal(resolveHistoryChoiceIndex(dbOptions, { selected: 5 }), -1);
   assert.equal(resolveHistoryChoiceIndex([], { selected: 0 }), -1);
   assert.equal(resolveHistoryChoiceIndex(dbOptions, null), -1);
+});
+
+test("isVerifiedAdminRow: chỉ chấp nhận tài khoản Admin đang hoạt động", () => {
+  assert.equal(isVerifiedAdminRow({ role: "Admin", is_active: 1 }), true);
+  assert.equal(isVerifiedAdminRow({ role: "Admin", is_active: 0 }), false);
+  assert.equal(isVerifiedAdminRow({ role: "User", is_active: 1 }), false);
+  assert.equal(isVerifiedAdminRow(null), false);
+});
+
+test("resolveHistoryAccessScope: từ chối 401 khi thiếu viewer", () => {
+  const denied = resolveHistoryAccessScope({ viewer: "   " });
+  assert.equal(denied.allowed, false);
+  assert.equal(denied.status, 401);
+  assert.equal(denied.isAdmin, false);
+});
+
+test("resolveHistoryAccessScope: thành viên thường chỉ xem danh sách lịch sử của chính mình", () => {
+  const access = resolveHistoryAccessScope({
+    viewer: "user2",
+    viewerRow: { username: "User2", role: "User", is_active: 1 },
+    requestedUsername: "Admin",
+  });
+  assert.equal(access.allowed, true);
+  assert.equal(access.isAdmin, false);
+  assert.equal(access.effectiveUsername, "user2");
+  assert.equal(access.canListUsers, false);
+});
+
+test("resolveHistoryAccessScope: thành viên thường xem được lượt thi của mình và bị chặn 403 với lượt thi người khác", () => {
+  const ownAccess = resolveHistoryAccessScope({
+    viewer: "user2",
+    viewerRow: { username: "User2", role: "User", is_active: 1 },
+    recordUsername: "User2",
+  });
+  assert.equal(ownAccess.allowed, true);
+  assert.equal(ownAccess.status, 200);
+
+  const otherAccess = resolveHistoryAccessScope({
+    viewer: "user2",
+    viewerRow: { username: "User2", role: "User", is_active: 1 },
+    recordUsername: "Admin",
+  });
+  assert.equal(otherAccess.allowed, false);
+  assert.equal(otherAccess.status, 403);
+});
+
+test("resolveHistoryAccessScope: Admin đang hoạt động xem được tất cả, Admin bị khóa bị chặn như User", () => {
+  const adminAll = resolveHistoryAccessScope({
+    viewer: "Admin",
+    viewerRow: { username: "Admin", role: "Admin", is_active: 1 },
+    requestedUsername: "all",
+  });
+  assert.equal(adminAll.allowed, true);
+  assert.equal(adminAll.isAdmin, true);
+  assert.equal(adminAll.effectiveUsername, null);
+  assert.equal(adminAll.canListUsers, true);
+
+  const adminFilter = resolveHistoryAccessScope({
+    viewer: "Admin",
+    viewerRow: { username: "Admin", role: "Admin", is_active: 1 },
+    requestedUsername: "User2",
+  });
+  assert.equal(adminFilter.allowed, true);
+  assert.equal(adminFilter.effectiveUsername, "User2");
+
+  const adminDetail = resolveHistoryAccessScope({
+    viewer: "Admin",
+    viewerRow: { username: "Admin", role: "Admin", is_active: 1 },
+    recordUsername: "User2",
+  });
+  assert.equal(adminDetail.allowed, true);
+
+  const lockedAdmin = resolveHistoryAccessScope({
+    viewer: "AdminOld",
+    viewerRow: { username: "AdminOld", role: "Admin", is_active: 0 },
+    recordUsername: "User2",
+  });
+  assert.equal(lockedAdmin.allowed, false);
+  assert.equal(lockedAdmin.status, 403);
 });

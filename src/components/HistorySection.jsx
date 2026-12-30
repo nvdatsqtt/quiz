@@ -39,6 +39,15 @@ const HistorySection = ({ currentUser, subjectFilter = null }) => {
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
 
+  // Đặt lại bộ lọc thành viên và trang khi đổi tài khoản hoặc quyền
+  useEffect(() => {
+    setUserFilter("all");
+    setPage(1);
+    if (!currentUser?.isAdmin) {
+      setUniqueUsers([]);
+    }
+  }, [currentUser?.username, currentUser?.isAdmin]);
+
   // Tải lịch sử đã lọc & phân trang trực tiếp từ Server API để giảm payload
   const fetchHistory = useCallback(async () => {
     if (!currentUser?.username) return;
@@ -70,6 +79,12 @@ const HistorySection = ({ currentUser, subjectFilter = null }) => {
           if (Array.isArray(data.users)) setUniqueUsers(data.users);
         }
       } else {
+        if (res.status === 401 || res.status === 403) {
+          setDisplayHistory([]);
+          setTotal(0);
+          setTotalPages(1);
+          setUniqueUsers([]);
+        }
         console.error("[Turso Database Error]: Lỗi tải lịch sử từ API");
       }
     } catch (err) {

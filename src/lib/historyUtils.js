@@ -82,3 +82,88 @@ export function resolveHistoryChoiceIndex(dbOptions, item) {
   }
   return -1;
 }
+
+/**
+ * Kiểm tra bản ghi tài khoản lấy trực tiếp từ CSDL có phải là Quản trị viên đang hoạt động hay không.
+ * @param {{role?: string, is_active?: number|boolean}|null} userRow Bản ghi từ bảng `users`.
+ * @returns {boolean}
+ */
+export function isVerifiedAdminRow(userRow) {
+  if (!userRow || typeof userRow !== "object") return false;
+  const role = String(userRow.role || "").trim();
+  const isActive = Number(userRow.is_active ?? 1) !== 0;
+  return role === "Admin" && isActive;
+}
+
+/**
+ * Xác định phạm vi quyền truy cập khi xem danh sách lịch sử làm bài hoặc chi tiết một lượt thi.
+ * Thành viên thường chỉ được xem dữ liệu của chính mình; chỉ Admin đang hoạt động mới xem được tất cả.
+ * @param {Object} params `{ viewer, viewerRow, requestedUsername, recordUsername }`.
+ * @returns {{allowed: boolean, status: number, error: string|null, isAdmin: boolean, effectiveUsername: string|null, canListUsers: boolean}}
+ */
+export function resolveHistoryAccessScope({
+  viewer = "",
+  viewerRow = null,
+  requestedUsername = "",
+  recordUsername = undefined,
+} = {}) {
+  const cleanViewer = String(viewer || "").trim();
+  if (!cleanViewer) {
+    return {
+      allowed: false,
+      status: 401,
+      error: "Vui lòng đăng nhập để xem lịch sử làm bài.",
+      isAdmin: false,
+      effectiveUsername: null,
+      canListUsers: false,
+    };
+  }
+
+  const isAdmin = isVerifiedAdminRow(viewerRow);
+
+  // Nhánh kiểm tra quyền xem chi tiết một lượt làm bài cụ thể
+  if (recordUsername !== undefined) {
+    const isOwner = String(recordUsername || "").trim().toLowerCase() === cleanViewer.toLowerCase();
+    if (!isAdmin && !isOwner) {
+      return {
+        allowed: false,
+        status: 403,
+        error: "Bạn không có quyền xem lượt làm bài của thành viên khác.",
+        isAdmin: false,
+        effectiveUsername: cleanViewer,
+        canListUsers: false,
+      };
+    }
+    return {
+      allowed: true,
+      status: 200,
+      error: null,
+      isAdmin,
+      effectiveUsername: isAdmin ? null : cleanViewer,
+      canListUsers: isAdmin,
+    };
+  }
+
+  // Nhánh truy vấn danh sách lịch sử làm bài
+  if (isAdmin) {
+    const cleanReq = String(requestedUsername || "").trim();
+    const effectiveUsername = cleanReq && cleanReq !== "all" ? cleanReq : null;
+    return {
+      allowed: true,
+      status: 200,
+      error: null,
+      isAdmin: true,
+      effectiveUsername,
+      canListUsers: true,
+    };
+  }
+
+  return {
+    allowed: true,
+    status: 200,
+    error: null,
+    isAdmin: false,
+    effectiveUsername: cleanViewer,
+    canListUsers: false,
+  };
+}

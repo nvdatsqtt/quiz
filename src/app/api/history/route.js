@@ -7,7 +7,7 @@
 
 import { NextResponse } from "next/server";
 import client, { initDb } from "@/lib/turso";
-import { resolveHistoryChoiceIndex } from "@/lib/historyUtils";
+import { resolveHistoryAccessScope, resolveHistoryChoiceIndex } from "@/lib/historyUtils";
 
 export const dynamic = "force-dynamic";
 
@@ -40,12 +40,23 @@ export async function GET(request) {
     const subject = searchParams.get("subject");
     const id = searchParams.get("id");
     const viewer = (searchParams.get("viewer") || "").trim();
-    const role = (searchParams.get("role") || "").trim();
     const paginated = searchParams.get("paginated") === "1";
     const pageRaw = Number(searchParams.get("page") || 1);
     const limitRaw = Number(searchParams.get("limit") || 8);
     const page = Number.isFinite(pageRaw) && pageRaw >= 1 ? Math.floor(pageRaw) : 1;
     const limit = Number.isFinite(limitRaw) && limitRaw >= 1 ? Math.min(Math.floor(limitRaw), 100) : 8;
+
+    // Bắt buộc có viewer để xác minh quyền truy cập trực tiếp trên CSDL (không tin role từ client)
+    if (!viewer) {
+      const denied = resolveHistoryAccessScope({ viewer: "" });
+      return NextResponse.json({ error: denied.error }, { status: denied.status });
+    }
+
+    const viewerRes = await client.execute({
+      sql: "SELECT username, role, COALESCE(is_active, 1) AS is_active FROM users WHERE LOWER(username) = LOWER(?)",
+      args: [viewer],
+    });
+    const viewerRow = viewerRes.rows[0] || null;
 
     // Nếu truyền id: Lấy chi tiết 1 lượt thi kèm toàn bộ đề thi thực tế
     if (id) {
@@ -57,6 +68,15 @@ export async function GET(request) {
       const record = historyResult.rows[0];
       if (!record) {
         return NextResponse.json({ error: "Không tìm thấy lịch sử lượt thi này" }, { status: 404 });
+      }
+
+      const detailAccess = resolveHistoryAccessScope({
+        viewer,
+        viewerRow,
+        recordUsername: record.username,
+      });
+      if (!detailAccess.allowed) {
+        return NextResponse.json({ error: detailAccess.error }, { status: detailAccess.status });
       }
 
       let detailedQuestions = [];
@@ -128,14 +148,18 @@ export async function GET(request) {
     const conditions = [];
     const params = [];
 
-    // Phân quyền xem tại Server: nếu có viewer và không phải Admin thì chỉ được xem lịch sử của chính mình
-    const isAdminViewer = role === "Admin";
-    if (viewer && !isAdminViewer) {
-      conditions.push("username = ?");
-      params.push(viewer);
-    } else if (username && username !== "all") {
-      conditions.push("username = ?");
-      params.push(username);
+    // Phân quyền xem tại Server dựa trên bản ghi user thực tế trong DB
+    const listAccess = resolveHistoryAccessScope({
+      viewer,
+      viewerRow,
+      requestedUsername: username,
+    });
+    if (!listAccess.allowed) {
+      return NextResponse.json({ error: listAccess.error }, { status: listAccess.status });
+    }
+    if (listAccess.effectiveUsername) {
+      conditions.push("LOWER(username) = LOWER(?)");
+      params.push(listAccess.effectiveUsername);
     }
 
     if (subject) {
@@ -173,7 +197,7 @@ export async function GET(request) {
       });
 
       let users = [];
-      if (isAdminViewer) {
+      if (listAccess.canListUsers) {
         const usersQuery = subject
           ? {
               sql: "SELECT DISTINCT username FROM quiz_history WHERE LOWER(subject) = LOWER(?) ORDER BY username ASC",
@@ -293,7 +317,7 @@ export async function DELETE(request) {
     }
 
     const actorRes = await client.execute({
-      sql: "SELECT role, is_active FROM users WHERE username = ?",
+      sql: "SELECT role, is_active FROM users WHERE LOWER(username) = LOWER(?)",
       args: [actor],
     });
     const actorRow = actorRes.rows[0];
