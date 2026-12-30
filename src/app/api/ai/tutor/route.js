@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { buildAiUserIdentity, streamChatCompletion } from "@/lib/aiClient";
 import { buildTutorMessages, summarizeTheoryForPrompt } from "@/lib/aiPrompts";
-import { getCurriculumForSubject, getTopicTheory } from "@/data/mmt-curriculum";
+import { getTopicTheory } from "@/data/mmt-curriculum";
+import { loadCurriculumFromDb } from "@/lib/theoryServer";
 
 export const dynamic = "force-dynamic";
 
@@ -36,8 +37,8 @@ export async function POST(request) {
       );
     }
 
-    // Tự động tra cứu tóm tắt lý thuyết liên quan nếu môn học có giáo trình tích hợp
-    const curriculum = getCurriculumForSubject(subject);
+    // Ưu tiên nạp giáo trình chuẩn hóa từ Turso DB (fallback về tĩnh nếu chưa seed)
+    const { curriculum } = await loadCurriculumFromDb(subject);
     const theoryEntry = curriculum ? getTopicTheory(curriculum, chapter, topic) : null;
     const theorySummary = summarizeTheoryForPrompt(theoryEntry);
 

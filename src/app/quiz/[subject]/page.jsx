@@ -740,6 +740,7 @@ const Quiz = ({ params }) => {
 
   const decodedSubject = decodeURIComponent(subject || "");
   const baseCurriculum = useMemo(() => getCurriculumForSubject(decodedSubject), [decodedSubject]);
+  const [dbCurriculum, setDbCurriculum] = useState(null);
   const hubModeInitializedRef = useRef(false);
   // Với môn có giáo trình đề cương chính thức (Mạng Máy tính), mặc định mở chế độ Học tập từng bước và lọc lớp 1–3
   useEffect(() => {
@@ -752,8 +753,10 @@ const Quiz = ({ params }) => {
     }
   }, [baseCurriculum]);
   const subjectCurriculum = useMemo(
-    () => applyTheoryOverrides(baseCurriculum, theoryOverrides),
-    [baseCurriculum, theoryOverrides]
+    () => (Array.isArray(dbCurriculum) && dbCurriculum.length > 0
+      ? dbCurriculum
+      : applyTheoryOverrides(baseCurriculum, theoryOverrides)),
+    [dbCurriculum, baseCurriculum, theoryOverrides]
   );
   const theoryStorageKey = useMemo(
     () => `quiz-theory-read-v1:${encodeURIComponent(user?.username || "guest")}:${encodeURIComponent(decodedSubject.trim().toLowerCase())}`,
@@ -764,16 +767,25 @@ const Quiz = ({ params }) => {
     [user?.username, decodedSubject]
   );
 
-  // Tải các bản chỉnh sửa Lý thuyết lâu dài từ Turso DB (áp dụng chung cho mọi tài khoản)
+  // Tải giáo trình chuẩn hóa từ Turso DB (SSOT duy nhất theo Phương án 3), fallback về overrides tĩnh nếu chưa seed
   useEffect(() => {
     if (!baseCurriculum || !decodedSubject) return;
     let cancelled = false;
-    fetch(`/api/theory/overrides?subject=${encodeURIComponent(decodedSubject)}`)
-      .then((res) => (res.ok ? res.json() : { overrides: [] }))
+    fetch(`/api/theory/curriculum?subject=${encodeURIComponent(decodedSubject)}`)
+      .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (!cancelled && Array.isArray(data?.overrides)) {
-          setTheoryOverrides(data.overrides);
+        if (cancelled || !data) return;
+        if (data.source === "db" && Array.isArray(data.curriculum) && data.curriculum.length > 0) {
+          setDbCurriculum(data.curriculum);
+          return;
         }
+        return fetch(`/api/theory/overrides?subject=${encodeURIComponent(decodedSubject)}`)
+          .then((r) => (r.ok ? r.json() : { overrides: [] }))
+          .then((ovData) => {
+            if (!cancelled && Array.isArray(ovData?.overrides)) {
+              setTheoryOverrides(ovData.overrides);
+            }
+          });
       })
       .catch(() => {});
     return () => {

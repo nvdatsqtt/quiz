@@ -52,12 +52,61 @@ export function extractTopicAnchors(topicData) {
   if (!topicData) return [];
   const anchors = [];
 
+  // Ưu tiên danh sách block chuẩn hóa từ Turso DB để giữ nguyên anchorCode & blockId bất biến
+  if (
+    Array.isArray(topicData.principleBlocks) ||
+    Array.isArray(topicData.formulaBlocks) ||
+    Array.isArray(topicData.trapBlocks)
+  ) {
+    const pBlocks = (topicData.principleBlocks || []).filter((b) => !b.isArchived && String(b.content || "").trim());
+    pBlocks.forEach((b, idx) => {
+      const n = idx + 1;
+      anchors.push({
+        blockId: String(b.id || ""),
+        anchor: String(b.anchorCode || `p${n}`).trim().toLowerCase(),
+        kind: "principle",
+        badge: `P${n}`,
+        label: `Nguyên lý ${n}`,
+        content: String(b.content || "").trim(),
+      });
+    });
+
+    const fBlocks = (topicData.formulaBlocks || []).filter((b) => !b.isArchived && String(b.content || "").trim());
+    fBlocks.forEach((b, idx) => {
+      const n = idx + 1;
+      anchors.push({
+        blockId: String(b.id || ""),
+        anchor: String(b.anchorCode || (n === 1 ? "f1" : `f${n}`)).trim().toLowerCase(),
+        kind: "formula",
+        badge: fBlocks.length === 1 ? "F" : `F${n}`,
+        label: fBlocks.length === 1 ? "Bảng công thức & quy tắc nhanh" : `Công thức & quy tắc ${n}`,
+        content: String(b.content || "").trim(),
+      });
+    });
+
+    const tBlocks = (topicData.trapBlocks || []).filter((b) => !b.isArchived && String(b.content || "").trim());
+    tBlocks.forEach((b, idx) => {
+      const n = idx + 1;
+      anchors.push({
+        blockId: String(b.id || ""),
+        anchor: String(b.anchorCode || `t${n}`).trim().toLowerCase(),
+        kind: "trap",
+        badge: `T${n}`,
+        label: `Bẫy thi ${n}`,
+        content: String(b.content || "").trim(),
+      });
+    });
+
+    return anchors;
+  }
+
   if (Array.isArray(topicData.corePrinciples)) {
     topicData.corePrinciples.forEach((item, idx) => {
       const content = String(item ?? "").trim();
       if (!content) return;
       const n = idx + 1;
       anchors.push({
+        blockId: "",
         anchor: `p${n}`,
         kind: "principle",
         badge: `P${n}`,
@@ -69,6 +118,7 @@ export function extractTopicAnchors(topicData) {
 
   if (typeof topicData.quickFormulas === "string" && topicData.quickFormulas.trim()) {
     anchors.push({
+      blockId: "",
       anchor: "f1",
       kind: "formula",
       badge: "F",
@@ -83,6 +133,7 @@ export function extractTopicAnchors(topicData) {
       if (!content) return;
       const n = idx + 1;
       anchors.push({
+        blockId: "",
         anchor: `t${n}`,
         kind: "trap",
         badge: `T${n}`,
@@ -112,8 +163,16 @@ export function parseTheoryRefs(rawRefs) {
   }
   if (!Array.isArray(list)) return [];
   return list
-    .filter((item) => item && typeof item === "object" && typeof item.anchor === "string" && item.anchor.trim())
+    .filter(
+      (item) =>
+        item &&
+        typeof item === "object" &&
+        ((typeof item.anchor === "string" && item.anchor.trim()) ||
+          (typeof item.blockId === "string" && item.blockId.trim()) ||
+          (typeof item.block_id === "string" && item.block_id.trim()))
+    )
     .map((item) => ({
+      blockId: String(item.blockId || item.block_id || "").trim(),
       chapter: String(item.chapter || "").trim(),
       topic: String(item.topic || "").trim(),
       anchor: String(item.anchor || "").trim().toLowerCase(),
@@ -122,11 +181,32 @@ export function parseTheoryRefs(rawRefs) {
 }
 
 /**
+ * Xây dựng bản đồ tra cứu nhanh `blockId -> { stage, topicData, anchorItem }` trên toàn giáo trình.
+ * @param {Array} curriculum Giáo trình chuẩn hóa từ DB hoặc tĩnh.
+ * @returns {Map<string, {stage: Object, topicData: Object, anchorItem: Object}>}
+ */
+function buildBlockIdIndex(curriculum) {
+  const index = new Map();
+  for (const stage of curriculum || []) {
+    for (const topicData of stage?.topics || []) {
+      const anchors = extractTopicAnchors(topicData);
+      for (const anchorItem of anchors) {
+        if (anchorItem.blockId) {
+          index.set(anchorItem.blockId, { stage, topicData, anchorItem });
+        }
+      }
+    }
+  }
+  return index;
+}
+
+/**
  * Phân giải các liên kết lý thuyết của 1 câu hỏi thành danh sách đoạn có đầy đủ nội dung.
- * Nếu `question.theory_refs` rỗng, fallback dùng `selectBestPrinciple` để khớp đoạn `pK` gần nhất.
+ * Ưu tiên khớp chính xác theo `blockId` bất biến (miễn nhiễm với đổi tên chuyên đề / chèn / đảo vị trí),
+ * sau đó fallback khớp `(chapter, topic, anchor)`, cuối cùng là `selectBestPrinciple`.
  * @param {Object|null} question Câu hỏi hiện tại.
- * @param {Array|null} curriculum Danh sách chương lý thuyết (ví dụ MMT_CURRICULUM).
- * @returns {Array<{anchor: string, badge: string, kind: string, label: string, chapter: string, topic: string, quote: string, fullContent: string}>}
+ * @param {Array|null} curriculum Danh sách chương lý thuyết (ví dụ MMT_CURRICULUM hoặc từ Turso DB).
+ * @returns {Array<{blockId?: string, anchor: string, badge: string, kind: string, label: string, chapter: string, topic: string, quote: string, fullContent: string}>}
  */
 export function resolveQuestionTheoryRefs(question, curriculum) {
   if (!question || !Array.isArray(curriculum) || curriculum.length === 0) return [];
@@ -134,29 +214,49 @@ export function resolveQuestionTheoryRefs(question, curriculum) {
   const parsedRefs = parseTheoryRefs(question.theory_refs);
   const resolved = [];
   const seenKeys = new Set();
+  const hasAnyBlockId = parsedRefs.some((r) => Boolean(r.blockId));
+  const blockIndex = hasAnyBlockId ? buildBlockIdIndex(curriculum) : null;
 
   for (const ref of parsedRefs) {
-    const entry = getTopicTheory(
-      curriculum,
-      ref.chapter || question.chapter || "",
-      ref.topic || question.topic || ""
-    );
-    if (!entry?.topicData) continue;
-    const anchors = extractTopicAnchors(entry.topicData);
-    const matched = anchors.find((a) => a.anchor === ref.anchor);
-    if (!matched) continue;
+    let stage = null;
+    let topicData = null;
+    let matched = null;
 
-    const dedupeKey = `${entry.stage.chapter}|||${entry.topicData.topic}|||${matched.anchor}`;
+    if (ref.blockId && blockIndex && blockIndex.has(ref.blockId)) {
+      const hit = blockIndex.get(ref.blockId);
+      stage = hit.stage;
+      topicData = hit.topicData;
+      matched = hit.anchorItem;
+    } else {
+      const entry = getTopicTheory(
+        curriculum,
+        ref.chapter || question.chapter || "",
+        ref.topic || question.topic || ""
+      );
+      if (entry?.topicData) {
+        stage = entry.stage;
+        topicData = entry.topicData;
+        const anchors = extractTopicAnchors(entry.topicData);
+        matched = anchors.find((a) => a.anchor === ref.anchor) || null;
+      }
+    }
+
+    if (!stage || !topicData || !matched) continue;
+
+    const dedupeKey = matched.blockId
+      ? `blk|||${matched.blockId}`
+      : `${stage.chapter}|||${topicData.topic}|||${matched.anchor}`;
     if (seenKeys.has(dedupeKey)) continue;
     seenKeys.add(dedupeKey);
 
     resolved.push({
+      blockId: matched.blockId || "",
       anchor: matched.anchor,
       badge: matched.badge,
       kind: matched.kind,
       label: matched.label,
-      chapter: entry.stage.chapter,
-      topic: entry.topicData.topic,
+      chapter: stage.chapter,
+      topic: topicData.topic,
       quote: ref.quote,
       fullContent: matched.content,
     });

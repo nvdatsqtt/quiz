@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { FaArrowLeft, FaBookOpen, FaLightbulb, FaUser } from 'react-icons/fa';
+import { FaArrowLeft, FaBookOpen, FaLayerGroup, FaLightbulb, FaUser } from 'react-icons/fa';
 
 const ADMIN_TABS = [
   { href: '/admin/users', label: 'Thành viên', icon: FaUser },
   { href: '/admin/questions', label: 'Ngân hàng Câu hỏi', icon: FaBookOpen },
+  { href: '/admin/theory', label: 'Quản lý Lý thuyết', icon: FaLayerGroup },
   { href: '/admin/hints', label: 'Duyệt Gợi ý', icon: FaLightbulb },
 ];
 

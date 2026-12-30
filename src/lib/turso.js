@@ -381,6 +381,93 @@ export async function initDb() {
         "CREATE INDEX IF NOT EXISTS idx_ucq_user_subj ON user_custom_quizzes(username, subject, updated_at);"
       );
 
+      // 4 bảng chuẩn hóa Lý thuyết làm SSOT duy nhất (Phương án 3: Stable Block IDs & FK liên kết câu hỏi)
+      await client.execute(`
+        CREATE TABLE IF NOT EXISTS theory_chapters (
+          id TEXT PRIMARY KEY,
+          subject TEXT NOT NULL,
+          stage INTEGER NOT NULL,
+          slug TEXT NOT NULL,
+          short_title TEXT NOT NULL,
+          chapter TEXT NOT NULL,
+          inherits_from_stages TEXT NOT NULL DEFAULT '[]',
+          inheritance_summary TEXT NOT NULL DEFAULT '',
+          chapter_summary TEXT NOT NULL DEFAULT '',
+          master_formula_sheet TEXT NOT NULL DEFAULT '',
+          sort_order INTEGER NOT NULL DEFAULT 0,
+          updated_by TEXT NOT NULL DEFAULT '',
+          updated_at TEXT NOT NULL DEFAULT ''
+        );
+      `);
+      await client.execute(
+        "CREATE INDEX IF NOT EXISTS idx_theory_chapters_subject ON theory_chapters(subject, sort_order);"
+      );
+
+      await client.execute(`
+        CREATE TABLE IF NOT EXISTS theory_topics (
+          id TEXT PRIMARY KEY,
+          chapter_id TEXT NOT NULL,
+          subject TEXT NOT NULL,
+          topic TEXT NOT NULL,
+          topic_order INTEGER NOT NULL DEFAULT 1,
+          diagram_key TEXT NOT NULL DEFAULT '',
+          inherits_from TEXT NOT NULL DEFAULT '',
+          context_intro TEXT NOT NULL DEFAULT '',
+          quick_checks_json TEXT NOT NULL DEFAULT '[]',
+          images_json TEXT NOT NULL DEFAULT '[]',
+          is_archived INTEGER NOT NULL DEFAULT 0,
+          updated_by TEXT NOT NULL DEFAULT '',
+          updated_at TEXT NOT NULL DEFAULT '',
+          FOREIGN KEY (chapter_id) REFERENCES theory_chapters(id) ON DELETE CASCADE
+        );
+      `);
+      await client.execute(
+        "CREATE INDEX IF NOT EXISTS idx_theory_topics_chapter ON theory_topics(chapter_id, topic_order);"
+      );
+      await client.execute(
+        "CREATE INDEX IF NOT EXISTS idx_theory_topics_subject ON theory_topics(subject);"
+      );
+
+      await client.execute(`
+        CREATE TABLE IF NOT EXISTS theory_blocks (
+          id TEXT PRIMARY KEY,
+          topic_id TEXT NOT NULL,
+          kind TEXT NOT NULL,
+          anchor_code TEXT NOT NULL,
+          sort_order INTEGER NOT NULL DEFAULT 0,
+          content TEXT NOT NULL,
+          is_archived INTEGER NOT NULL DEFAULT 0,
+          updated_by TEXT NOT NULL DEFAULT '',
+          updated_at TEXT NOT NULL DEFAULT '',
+          FOREIGN KEY (topic_id) REFERENCES theory_topics(id) ON DELETE CASCADE
+        );
+      `);
+      await client.execute(
+        "CREATE INDEX IF NOT EXISTS idx_theory_blocks_topic_kind ON theory_blocks(topic_id, kind, is_archived, sort_order);"
+      );
+      await client.execute(
+        "CREATE INDEX IF NOT EXISTS idx_theory_blocks_topic_anchor ON theory_blocks(topic_id, anchor_code);"
+      );
+
+      await client.execute(`
+        CREATE TABLE IF NOT EXISTS question_theory_links (
+          question_id TEXT NOT NULL,
+          block_id TEXT NOT NULL,
+          quote TEXT NOT NULL DEFAULT '',
+          sort_order INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL DEFAULT '',
+          PRIMARY KEY (question_id, block_id),
+          FOREIGN KEY (question_id) REFERENCES questions(id) ON DELETE CASCADE,
+          FOREIGN KEY (block_id) REFERENCES theory_blocks(id) ON DELETE CASCADE
+        );
+      `);
+      await client.execute(
+        "CREATE INDEX IF NOT EXISTS idx_qtl_block ON question_theory_links(block_id);"
+      );
+      await client.execute(
+        "CREATE INDEX IF NOT EXISTS idx_qtl_question ON question_theory_links(question_id);"
+      );
+
       // Đánh dấu đã khởi tạo thành công
       global.isDbInitialized = true;
     } catch (err) {

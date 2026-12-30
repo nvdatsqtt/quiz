@@ -1200,9 +1200,10 @@ export default function TheoryStudyModal({
                   {isDrawerMode && !isEditingTheory ? (
                     <div className="space-y-4">
                       <section
-                        id="theory-anchor-f1"
+                        id={`theory-anchor-${activeTopicData.formulaBlocks?.[0]?.anchorCode || "f1"}`}
+                        data-block-id={activeTopicData.formulaBlocks?.[0]?.id || ""}
                         className={`p-3.5 sm:p-4 rounded-xl border space-y-2 transition ${
-                          highlightedAnchor === "f1"
+                          highlightedAnchor.startsWith("f")
                             ? "bg-amber-100/85 border-amber-400 ring-2 ring-amber-400"
                             : "bg-amber-50/65 border-amber-200"
                         }`}
@@ -1224,12 +1225,14 @@ export default function TheoryStudyModal({
                         </h5>
                         <ul className="space-y-1.5 text-sm text-rose-950 leading-relaxed list-none pl-0">
                           {(activeTopicData.examTraps || []).map((trap, idx) => {
-                            const code = `t${idx + 1}`;
+                            const blk = activeTopicData.trapBlocks?.[idx];
+                            const code = blk?.anchorCode || `t${idx + 1}`;
                             const isHl = highlightedAnchor === code;
                             return (
                               <li
-                                key={idx}
+                                key={blk?.id || idx}
                                 id={`theory-anchor-${code}`}
+                                data-block-id={blk?.id || ""}
                                 className={`flex items-start gap-2 rounded-lg px-2 py-1 transition ${
                                   isHl ? "bg-amber-100/90 ring-2 ring-amber-400" : ""
                                 }`}
@@ -1277,12 +1280,14 @@ export default function TheoryStudyModal({
                           )}
                           <ul className="space-y-2 list-none pl-0">
                             {(activeTopicData.corePrinciples || []).map((item, idx) => {
-                              const code = `p${idx + 1}`;
+                              const blk = activeTopicData.principleBlocks?.[idx];
+                              const code = blk?.anchorCode || `p${idx + 1}`;
                               const isHl = highlightedAnchor === code;
                               return (
                                 <li
-                                  key={idx}
+                                  key={blk?.id || idx}
                                   id={`theory-anchor-${code}`}
+                                  data-block-id={blk?.id || ""}
                                   className={`flex items-start gap-2 rounded-lg px-2 py-1 transition ${
                                     isHl ? "bg-amber-100/90 ring-2 ring-amber-400" : ""
                                   }`}
@@ -1323,12 +1328,14 @@ export default function TheoryStudyModal({
                     </h5>
                     <ul className="space-y-2.5 text-[15px] sm:text-base text-slate-800 leading-7 list-none pl-0 max-w-[72ch]">
                       {(activeTopicData.corePrinciples || []).map((item, idx) => {
-                        const code = `p${idx + 1}`;
+                        const blk = activeTopicData.principleBlocks?.[idx];
+                        const code = blk?.anchorCode || `p${idx + 1}`;
                         const isHl = highlightedAnchor === code;
                         return (
                           <li
-                            key={idx}
+                            key={blk?.id || idx}
                             id={`theory-anchor-${code}`}
+                            data-block-id={blk?.id || ""}
                             className={`flex items-start gap-2.5 rounded-lg px-2 py-1 transition scroll-mt-24 ${
                               isHl ? "bg-amber-100/90 ring-2 ring-amber-400" : ""
                             }`}
@@ -1369,13 +1376,14 @@ export default function TheoryStudyModal({
                   <section
                     id="theory-sec-formulas"
                     className={`scroll-mt-20 p-3.5 sm:p-4 rounded-xl border space-y-2 transition ${
-                      highlightedAnchor === "f1"
+                      highlightedAnchor.startsWith("f")
                         ? "bg-amber-100/85 border-amber-400 ring-2 ring-amber-400"
                         : "bg-amber-50/55 border-amber-200"
                     }`}
                   >
                     <h5
-                      id="theory-anchor-f1"
+                      id={`theory-anchor-${activeTopicData.formulaBlocks?.[0]?.anchorCode || "f1"}`}
+                      data-block-id={activeTopicData.formulaBlocks?.[0]?.id || ""}
                       className="text-xs sm:text-sm font-black uppercase text-amber-950 tracking-wide flex items-center gap-2 scroll-mt-24"
                     >
                       <FaCalculator className="text-amber-600" />
@@ -1402,12 +1410,14 @@ export default function TheoryStudyModal({
                     </h5>
                     <ul className="space-y-1.5 text-sm sm:text-[15px] text-rose-950 leading-relaxed list-none pl-0 max-w-[72ch]">
                       {(activeTopicData.examTraps || []).map((trap, idx) => {
-                        const code = `t${idx + 1}`;
+                        const blk = activeTopicData.trapBlocks?.[idx];
+                        const code = blk?.anchorCode || `t${idx + 1}`;
                         const isHl = highlightedAnchor === code;
                         return (
                           <li
-                            key={idx}
+                            key={blk?.id || idx}
                             id={`theory-anchor-${code}`}
+                            data-block-id={blk?.id || ""}
                             className={`flex items-start gap-2 rounded-lg px-2 py-1 transition scroll-mt-24 ${
                               isHl ? "bg-amber-100/90 ring-2 ring-amber-400" : ""
                             }`}
