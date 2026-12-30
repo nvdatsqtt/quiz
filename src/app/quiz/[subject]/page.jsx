@@ -1251,6 +1251,7 @@ const Quiz = ({ params }) => {
       flaggedQuestions,
       deepDiveMap,
       updateSm2TimingConfig,
+      showResults,
     ]
   );
 
@@ -2702,12 +2703,6 @@ const Quiz = ({ params }) => {
     return map;
   }, [subjectCurriculum, rawQuestions, sourceFilter, questionStatsMap]);
 
-  const activeResultTopicCoverage = useMemo(() => {
-    if (sessionScopeInfo?.scope?.type !== "topic") return null;
-    const key = makeTopicReadKey(sessionScopeInfo.scope.chapter, sessionScopeInfo.scope.topic);
-    return topicRepCoverageMap[key] || null;
-  }, [sessionScopeInfo, topicRepCoverageMap]);
-
   const guidedPath = useMemo(() => {
     if (!subjectCurriculum) return null;
     return computeGuidedLearningPath({
@@ -2851,6 +2846,12 @@ const Quiz = ({ params }) => {
       questions,
     });
   }, [subjectCurriculum, activeSessionMeta, questions]);
+
+  const activeResultTopicCoverage = useMemo(() => {
+    if (sessionScopeInfo?.scope?.type !== "topic") return null;
+    const key = makeTopicReadKey(sessionScopeInfo.scope.chapter, sessionScopeInfo.scope.topic);
+    return topicRepCoverageMap[key] || null;
+  }, [sessionScopeInfo, topicRepCoverageMap]);
 
   const currentMaxSelectCount = useMemo(() => {
     if (practiceMode === "wrong") return wrongQuestionsList.length;
