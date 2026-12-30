@@ -435,6 +435,30 @@ export function buildStudySessionQuestions({
 }
 
 /**
+ * Quyết định có pha 20% câu ôn kế thừa từ chương trước khi khởi chạy nhanh một phiên học hay không.
+ * Tắt pha ôn kế thừa khi: thi thử (`exam`), phiên học từng bước (`isGuidedSession`),
+ * hoặc luyện tập trung theo chuyên đề cụ thể (`selectedTopics.length > 0`) để không mở nhầm câu Chương 1.
+ *
+ * @param {Object} params Cấu hình khởi chạy nhanh.
+ * @returns {boolean}
+ */
+export function resolveQuickStartCumulativeReview({
+  studyMode = "practice",
+  isGuidedSession = false,
+  selectedTopics = [],
+  cumulativeReview = false,
+  explicitCumulativeReview,
+} = {}) {
+  if (typeof explicitCumulativeReview === "boolean") {
+    return explicitCumulativeReview;
+  }
+  if (studyMode === "exam") return false;
+  if (Boolean(isGuidedSession)) return false;
+  if (Array.isArray(selectedTopics) && selectedTopics.length > 0) return false;
+  return Boolean(cumulativeReview);
+}
+
+/**
  * Xây dựng đề Thi thử cân bằng đều giữa các chương theo đúng cơ cấu đề thi chính thức của giảng viên
  * (mặc định 40 câu dàn đều cho 5 chương = 8 câu/chương, chỉ lấy nguồn đề cương chính thức tier1..tier3).
  * Ở chế độ mặc định `roleFilter = "all"`, mỗi nhóm kiến thức chỉ xuất hiện tối đa 1 lần và sẽ bốc

@@ -18,6 +18,7 @@ import {
   computeRoadmapProgress,
   filterQuestionsByCriteria,
   makeTopicReadKey,
+  resolveQuickStartCumulativeReview,
   resolveSessionScopeAndNextStep,
   sortQuestionsProgressively,
 } from "../src/lib/learningPath.js";
@@ -531,4 +532,93 @@ test("buildHierarchicalBreakdown gom đúng 2 cấp Chương -> Chuyên đề v�
   assert.equal(breakdown[1].hasCumulativeReview, true);
   assert.equal(breakdown[1].correct, 1);
   assert.equal(breakdown[1].accuracy, 100);
+});
+
+test("resolveQuickStartCumulativeReview tắt pha câu Chương 1 khi luyện tập trung từng chuyên đề hoặc Học tập từng bước", () => {
+  assert.equal(
+    resolveQuickStartCumulativeReview({
+      studyMode: "practice",
+      isGuidedSession: true,
+      selectedTopics: ["DNS"],
+      cumulativeReview: true,
+    }),
+    false
+  );
+  assert.equal(
+    resolveQuickStartCumulativeReview({
+      studyMode: "practice",
+      isGuidedSession: false,
+      selectedTopics: ["DNS"],
+      cumulativeReview: true,
+    }),
+    false
+  );
+  assert.equal(
+    resolveQuickStartCumulativeReview({
+      studyMode: "practice",
+      isGuidedSession: false,
+      selectedTopics: [],
+      cumulativeReview: true,
+    }),
+    true
+  );
+  assert.equal(
+    resolveQuickStartCumulativeReview({
+      studyMode: "exam",
+      isGuidedSession: false,
+      selectedTopics: [],
+      cumulativeReview: true,
+    }),
+    false
+  );
+  assert.equal(
+    resolveQuickStartCumulativeReview({
+      studyMode: "practice",
+      isGuidedSession: true,
+      selectedTopics: ["DNS"],
+      cumulativeReview: false,
+      explicitCumulativeReview: true,
+    }),
+    true
+  );
+
+  // Xác minh buildStudySessionQuestions cho chuyên đề DNS (Chương 2) trả về 100% câu DNS, không chèn câu Chương 1
+  const ch1 = MMT_CURRICULUM[0].chapter;
+  const ch2 = MMT_CURRICULUM[1].chapter;
+  const ch1Qs = Array.from({ length: 6 }, (_, i) => ({
+    id: `c1-${i}`,
+    chapter: ch1,
+    topic: "Giao thức và chuẩn hóa",
+    source_tier: "tier1",
+    difficulty: "easy",
+    q_type: "theory",
+  }));
+  const dnsQs = Array.from({ length: 8 }, (_, i) => ({
+    id: `dns-${i}`,
+    chapter: ch2,
+    topic: "DNS",
+    source_tier: "tier1",
+    difficulty: "easy",
+    q_type: "theory",
+  }));
+
+  const shouldMix = resolveQuickStartCumulativeReview({
+    studyMode: "practice",
+    isGuidedSession: true,
+    selectedTopics: ["DNS"],
+    cumulativeReview: true,
+  });
+  const session = buildStudySessionQuestions({
+    filteredPool: dnsQs,
+    allQuestions: [...ch1Qs, ...dnsQs],
+    selectedChapters: [ch2],
+    selectedTopics: ["DNS"],
+    practiceMode: "normal",
+    orderMode: "progressive",
+    cumulativeReview: shouldMix,
+    selectedQuestionCount: 5,
+    curriculum: MMT_CURRICULUM,
+  });
+  assert.equal(session.length, 5);
+  assert.ok(session.every((q) => q.chapter === ch2 && q.topic === "DNS"));
 });

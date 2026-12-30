@@ -61,6 +61,7 @@ import {
   filterQuestionsByCriteria,
   makeTopicPracticedKey,
   makeTopicReadKey,
+  resolveQuickStartCumulativeReview,
   resolveSessionScopeAndNextStep,
 } from "@/lib/learningPath";
 import {
@@ -3022,7 +3023,13 @@ const Quiz = ({ params }) => {
         selectedTopics: nextTopics,
         practiceMode: nextPracticeMode,
         orderMode: nextStudyMode === "exam" ? "random" : nextOrderMode,
-        cumulativeReview: nextStudyMode === "exam" ? false : cumulativeReview,
+        cumulativeReview: resolveQuickStartCumulativeReview({
+          studyMode: nextStudyMode,
+          isGuidedSession: overrides.isGuidedSession,
+          selectedTopics: nextTopics,
+          cumulativeReview,
+          explicitCumulativeReview: overrides.cumulativeReview,
+        }),
         selectedQuestionCount: targetCount,
         questionStatsMap,
         deepDiveMap,
