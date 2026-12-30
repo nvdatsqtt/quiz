@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
+import { useLoading } from '@/context/LoadingContext';
 import RichContent from '@/components/RichContent';
 import QuestionImageGallery from '@/components/QuestionImageGallery';
 import { parseHint } from '@/lib/hintUtils';
@@ -18,11 +19,13 @@ import {
   FaLightbulb,
   FaChevronDown,
   FaChevronUp,
+  FaTrash,
 } from 'react-icons/fa';
 
 export default function QuizHistoryDetail({ params }) {
   const { id } = params;
   const { user, loading: authLoading } = useAuth();
+  const { withLoading } = useLoading();
   const router = useRouter();
 
   const [history, setHistory] = useState(null);
@@ -188,6 +191,54 @@ export default function QuizHistoryDetail({ params }) {
       ? Math.round((history.correctAnswers / history.totalQuestions) * 100)
       : 0;
   const subjectHref = `/quiz/${encodeURIComponent(String(history.subject || '').toLowerCase())}`;
+  const canDelete = Boolean(
+    user?.isAdmin ||
+      (user?.username &&
+        history?.username &&
+        user.username.trim().toLowerCase() === String(history.username).trim().toLowerCase())
+  );
+
+  // Xóa lượt làm bài hiện tại kèm nhật ký câu hỏi và tính lại thống kê
+  const handleDeleteCurrentHistory = async () => {
+    if (!canDelete) return;
+    const confirmed = window.confirm(
+      `Bạn có chắc chắn muốn xóa lượt làm bài #${history.id} (${history.subject})?\n\nHệ thống sẽ xóa đồng thời nhật ký câu hỏi của lượt này và tự động tính lại thống kê học tập liên quan.`
+    );
+    if (!confirmed) return;
+
+    let errorMessage = '';
+    let deletedOk = false;
+    try {
+      await withLoading(
+        async () => {
+          const qs = new URLSearchParams({
+            id: String(history.id),
+            actor: user.username,
+          });
+          const res = await fetch(`/api/history?${qs.toString()}`, { method: 'DELETE' });
+          if (res.ok) {
+            deletedOk = true;
+          } else {
+            const err = await res.json().catch(() => ({}));
+            errorMessage = err.error || 'Không thể xóa lượt làm bài này.';
+          }
+        },
+        {
+          message: 'Đang xóa lượt làm bài...',
+          description: 'Đang xóa lịch sử, nhật ký câu hỏi và tính lại thống kê',
+        }
+      );
+    } catch (e) {
+      console.error(e);
+      errorMessage = 'Lỗi kết nối máy chủ khi xóa lượt làm bài.';
+    }
+
+    if (deletedOk) {
+      router.push(subjectHref || '/');
+    } else if (errorMessage) {
+      alert(errorMessage);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 px-3 py-4 sm:p-6">
@@ -208,9 +259,20 @@ export default function QuizHistoryDetail({ params }) {
               Trang chủ
             </Link>
           </div>
-          <span className="text-slate-400 text-xs font-bold tabular-nums">
-            Lượt thi #{history.id}
-          </span>
+          <div className="flex items-center gap-2.5">
+            <span className="text-slate-400 text-xs font-bold tabular-nums">
+              Lượt thi #{history.id}
+            </span>
+            {canDelete && (
+              <button
+                type="button"
+                onClick={handleDeleteCurrentHistory}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition"
+              >
+                <FaTrash className="text-[11px]" /> Xóa lượt này
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Thẻ tổng quan lượt thi (Light Theme đồng bộ) */}

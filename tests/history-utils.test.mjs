@@ -11,6 +11,8 @@ import {
   resolveHistoryChoiceIndex,
   isVerifiedAdminRow,
   resolveHistoryAccessScope,
+  isDuplicateHistorySubmission,
+  resolveHistoryDeleteScope,
 } from "../src/lib/historyUtils.js";
 
 test("serializeAttemptQuestions: trả về mảng rỗng khi đầu vào không hợp lệ", () => {
@@ -171,4 +173,153 @@ test("resolveHistoryAccessScope: Admin đang hoạt động xem được tất c
   });
   assert.equal(lockedAdmin.allowed, false);
   assert.equal(lockedAdmin.status, 403);
+});
+
+test("isDuplicateHistorySubmission: phát hiện trùng theo id hoặc trùng nội dung trong cửa sổ 60s", () => {
+  const recentRows = [
+    {
+      id: "1798640495142",
+      username: "Admin",
+      subject: "mạng máy tính",
+      date: "2026-12-30T14:48:33.405Z",
+      score: 64,
+      totalQuestions: 20,
+      correctAnswers: 16,
+      wrongAnswers: 4,
+      list_questions: '[{"id":"q1","selected":0,"selectedText":"A"}]',
+    },
+  ];
+
+  // Trùng id dù khác thời gian
+  const dupById = isDuplicateHistorySubmission(
+    {
+      id: "1798640495142",
+      username: "Admin",
+      subject: "mạng máy tính",
+      date: "2026-12-30T15:00:00.000Z",
+      score: 64,
+      totalQuestions: 20,
+      correctAnswers: 16,
+      wrongAnswers: 4,
+      list_questions: '[{"id":"q1","selected":0,"selectedText":"A"}]',
+    },
+    recentRows,
+    60000
+  );
+  assert.equal(dupById?.id, "1798640495142");
+
+  // Trùng toàn bộ nội dung trong vòng 3.7s (mô phỏng sự cố nộp lặp)
+  const dupByContent = isDuplicateHistorySubmission(
+    {
+      id: "1798642117107",
+      username: "admin",
+      subject: "Mạng Máy Tính",
+      date: "2026-12-30T14:48:37.108Z",
+      score: 64,
+      totalQuestions: 20,
+      correctAnswers: 16,
+      wrongAnswers: 4,
+      list_questions: [{ id: "q1", selected: 0, selectedText: "A" }],
+    },
+    recentRows,
+    60000
+  );
+  assert.equal(dupByContent?.id, "1798640495142");
+
+  // Quá cửa sổ 60s thì coi là lượt làm bài mới hợp lệ
+  const outsideWindow = isDuplicateHistorySubmission(
+    {
+      id: "1798642999999",
+      username: "Admin",
+      subject: "mạng máy tính",
+      date: "2026-12-30T14:51:00.000Z",
+      score: 64,
+      totalQuestions: 20,
+      correctAnswers: 16,
+      wrongAnswers: 4,
+      list_questions: '[{"id":"q1","selected":0,"selectedText":"A"}]',
+    },
+    recentRows,
+    60000
+  );
+  assert.equal(outsideWindow, null);
+
+  // Khác nội dung list_questions thì không phải trùng
+  const diffContent = isDuplicateHistorySubmission(
+    {
+      id: "1798642117999",
+      username: "Admin",
+      subject: "mạng máy tính",
+      date: "2026-12-30T14:48:39.000Z",
+      score: 64,
+      totalQuestions: 20,
+      correctAnswers: 16,
+      wrongAnswers: 4,
+      list_questions: '[{"id":"q2","selected":1,"selectedText":"B"}]',
+    },
+    recentRows,
+    60000
+  );
+  assert.equal(diffContent, null);
+});
+
+test("resolveHistoryDeleteScope: phân quyền xóa từng lượt (chủ sở hữu/Admin) và xóa sạch (chỉ Admin)", () => {
+  assert.equal(resolveHistoryDeleteScope({ actor: "" }).status, 401);
+  assert.equal(
+    resolveHistoryDeleteScope({
+      actor: "LockedAdmin",
+      actorRow: { username: "LockedAdmin", role: "Admin", is_active: 0 },
+      recordUsername: "User2",
+    }).status,
+    403
+  );
+
+  // Chủ sở hữu xóa lượt của chính mình
+  assert.equal(
+    resolveHistoryDeleteScope({
+      actor: "user2",
+      actorRow: { username: "User2", role: "User", is_active: 1 },
+      recordUsername: "User2",
+      isBulkDelete: false,
+    }).allowed,
+    true
+  );
+
+  // Thành viên thường không được xóa lượt của người khác hoặc xóa sạch
+  assert.equal(
+    resolveHistoryDeleteScope({
+      actor: "user2",
+      actorRow: { username: "User2", role: "User", is_active: 1 },
+      recordUsername: "Admin",
+      isBulkDelete: false,
+    }).status,
+    403
+  );
+  assert.equal(
+    resolveHistoryDeleteScope({
+      actor: "user2",
+      actorRow: { username: "User2", role: "User", is_active: 1 },
+      isBulkDelete: true,
+    }).status,
+    403
+  );
+
+  // Admin đang hoạt động xóa được cả bản ghi riêng lẻ lẫn xóa sạch
+  assert.equal(
+    resolveHistoryDeleteScope({
+      actor: "Admin",
+      actorRow: { username: "Admin", role: "Admin", is_active: 1 },
+      recordUsername: "User2",
+      isBulkDelete: false,
+    }).allowed,
+    true
+  );
+  assert.equal(
+    resolveHistoryDeleteScope({
+      actor: "Admin",
+      actorRow: { username: "Admin", role: "Admin", is_active: 1 },
+      isBulkDelete: true,
+    }).allowed,
+    true
+  );
 });

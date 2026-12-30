@@ -4,6 +4,7 @@ import {
   normalizeStatInput,
   mergeQuestionStatsWithAttempts,
   reconcileUserStatsFromAttempts,
+  rebuildAffectedUserStatsAfterDeletion,
 } from "../src/lib/questionStatsUtils.js";
 
 test("normalizeStatInput nhận diện đã trả lời khi chỉ gửi isCorrect (panel biến thể)", () => {
@@ -120,4 +121,45 @@ test("reconcileUserStatsFromAttempts tái dựng thống kê & SM-2 mà không g
   assert.equal(s3.countMeet, 1);
   assert.equal(s3.countCorrect, 1);
   assert.equal(s3.repetitions, 1);
+});
+
+test("rebuildAffectedUserStatsAfterDeletion: xóa câu không còn attempt, tính lại câu còn attempt và giữ nguyên câu không liên quan", () => {
+  const existingStats = [
+    { id: "q_keep", countMeet: 5, countCorrect: 5, intervalDays: 10 },
+    { id: "q_remove", countMeet: 1, countCorrect: 1, repetitions: 1 },
+    { id: "q_rebuild", countMeet: 3, countCorrect: 3, correctCount: 3, wrongCount: 0 },
+  ];
+  const affectedQuestionIds = ["q_remove", "q_rebuild"];
+  const remainingAttemptRows = [
+    { question_id: "q_rebuild", is_correct: 1, answered_at: "2026-12-29T10:00:00.000Z" },
+    { question_id: "q_rebuild", is_correct: 0, answered_at: "2026-12-30T10:00:00.000Z" },
+  ];
+
+  const result = rebuildAffectedUserStatsAfterDeletion(
+    existingStats,
+    affectedQuestionIds,
+    remainingAttemptRows
+  );
+
+  assert.equal(result.removedCount, 1);
+  assert.equal(result.rebuiltCount, 1);
+  assert.equal(result.nextStats.length, 2);
+
+  // Câu không liên quan giữ nguyên tuyệt đối
+  const keep = result.nextStats.find((x) => x.id === "q_keep");
+  assert.equal(keep.countMeet, 5);
+  assert.equal(keep.intervalDays, 10);
+
+  // Câu không còn attempt bị loại khỏi question_stats (quay về Chưa gặp)
+  assert.equal(result.nextStats.find((x) => x.id === "q_remove"), undefined);
+
+  // Câu còn 2 attempt được tính lại đầy đủ cả SM-2
+  const rebuilt = result.nextStats.find((x) => x.id === "q_rebuild");
+  assert.equal(rebuilt.countMeet, 2);
+  assert.equal(rebuilt.countCorrect, 0);
+  assert.equal(rebuilt.correctCount, 1);
+  assert.equal(rebuilt.wrongCount, 1);
+  assert.equal(rebuilt.regressedCount, 1);
+  assert.deepEqual(rebuilt.recentOutcomes, ["C", "W"]);
+  assert.ok(rebuilt.nextReviewAt);
 });

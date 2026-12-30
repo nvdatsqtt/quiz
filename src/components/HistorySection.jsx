@@ -28,7 +28,7 @@ const getRatingMeta = (itemPercentage) => {
   return { label: "Cần cố gắng", color: "bg-amber-50 text-amber-700 border-amber-200" };
 };
 
-const HistorySection = ({ currentUser, subjectFilter = null }) => {
+const HistorySection = ({ currentUser, subjectFilter = null, onHistoryDeleted = null }) => {
   const { withLoading } = useLoading();
   const [displayHistory, setDisplayHistory] = useState([]);
   const [uniqueUsers, setUniqueUsers] = useState([]);
@@ -97,6 +97,69 @@ const HistorySection = ({ currentUser, subjectFilter = null }) => {
   useEffect(() => {
     fetchHistory();
   }, [fetchHistory]);
+
+  // Kiểm tra quyền xóa từng bản ghi trên UI (Admin hoặc chính chủ sở hữu bản ghi)
+  const canDeleteRecord = useCallback(
+    (record) => {
+      if (!currentUser?.username || !record?.id) return false;
+      if (currentUser?.isAdmin) return true;
+      return (
+        String(record.username || "").trim().toLowerCase() ===
+        String(currentUser.username || "").trim().toLowerCase()
+      );
+    },
+    [currentUser?.username, currentUser?.isAdmin]
+  );
+
+  // Xóa một bản ghi lịch sử làm bài cụ thể kèm nhật ký câu hỏi liên quan và tính lại thống kê
+  const deleteSingleRecord = async (record) => {
+    if (!canDeleteRecord(record)) return;
+    const dateLabel = record.date
+      ? new Date(record.date).toLocaleString("vi-VN", {
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      : "";
+    const confirmed = window.confirm(
+      `Xóa lượt làm bài "${record.subject}" (${record.correctAnswers}/${record.totalQuestions} câu${dateLabel ? ` - ${dateLabel}` : ""})?\n\nHệ thống sẽ xóa đồng thời nhật ký câu hỏi của lượt này và tự động tính lại thống kê học tập liên quan.`
+    );
+    if (!confirmed) return;
+
+    let errorMessage = "";
+    try {
+      await withLoading(
+        async () => {
+          const params = new URLSearchParams({
+            id: String(record.id),
+            actor: currentUser.username,
+          });
+          const res = await fetch(`/api/history?${params.toString()}`, { method: "DELETE" });
+          if (res.ok) {
+            await fetchHistory();
+            if (typeof onHistoryDeleted === "function") {
+              onHistoryDeleted(record.id);
+            }
+          } else {
+            const err = await res.json().catch(() => ({}));
+            errorMessage = err.error || "Không thể xóa lượt làm bài này.";
+          }
+        },
+        {
+          message: "Đang xóa lượt làm bài...",
+          description: "Đang xóa lịch sử, nhật ký câu hỏi và tính lại thống kê",
+        }
+      );
+    } catch (err) {
+      console.error("[Turso Database Error]: Lỗi mạng khi xóa bản ghi lịch sử:", err);
+      errorMessage = "Lỗi kết nối mạng khi xóa lượt làm bài.";
+    }
+    if (errorMessage) {
+      alert(errorMessage);
+    }
+  };
 
   // Gửi yêu cầu DELETE kèm thông tin xác thực Admin tới máy chủ
   const clearHistory = async () => {
@@ -218,7 +281,7 @@ const HistorySection = ({ currentUser, subjectFilter = null }) => {
                   <th className="py-3 px-4">Tỷ lệ</th>
                   <th className="py-3 px-4">Điểm</th>
                   <th className="py-3 px-4 text-center">Đánh giá</th>
-                  <th className="py-3 px-4 text-center">Xem lại</th>
+                  <th className="py-3 px-4 text-center">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -273,16 +336,29 @@ const HistorySection = ({ currentUser, subjectFilter = null }) => {
                         </span>
                       </td>
                       <td className="py-3 px-4 text-center">
-                        {record.has_details || record.list_questions ? (
-                          <Link
-                            href={`/quiz/history/${record.id}`}
-                            className="inline-flex min-h-9 items-center px-3 py-1 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 rounded-lg text-xs font-bold transition"
-                          >
-                            Chi tiết
-                          </Link>
-                        ) : (
-                          <span className="text-[10px] text-slate-400 italic">Không hỗ trợ</span>
-                        )}
+                        <div className="inline-flex items-center justify-center gap-1.5">
+                          {record.has_details || record.list_questions ? (
+                            <Link
+                              href={`/quiz/history/${record.id}`}
+                              className="inline-flex min-h-9 items-center px-3 py-1 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 rounded-lg text-xs font-bold transition"
+                            >
+                              Chi tiết
+                            </Link>
+                          ) : (
+                            <span className="text-[10px] text-slate-400 italic">Không hỗ trợ</span>
+                          )}
+                          {canDeleteRecord(record) && (
+                            <button
+                              type="button"
+                              onClick={() => deleteSingleRecord(record)}
+                              title="Xóa lượt làm bài này"
+                              aria-label={`Xóa lượt làm bài ${record.subject}`}
+                              className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 hover:text-rose-700 transition"
+                            >
+                              <FaTrash className="text-xs" />
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -321,14 +397,27 @@ const HistorySection = ({ currentUser, subjectFilter = null }) => {
                       <span className="text-emerald-700 font-black">{record.correctAnswers}</span>/{record.totalQuestions} câu ({pct}%) ·{" "}
                       <span className="text-indigo-700 font-black">{record.score}đ</span>
                     </div>
-                    {record.has_details || record.list_questions ? (
-                      <Link
-                        href={`/quiz/history/${record.id}`}
-                        className="inline-flex min-h-9 items-center px-3 bg-indigo-600 text-white rounded-lg text-xs font-bold"
-                      >
-                        Chi tiết
-                      </Link>
-                    ) : null}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {record.has_details || record.list_questions ? (
+                        <Link
+                          href={`/quiz/history/${record.id}`}
+                          className="inline-flex min-h-9 items-center px-3 bg-indigo-600 text-white rounded-lg text-xs font-bold"
+                        >
+                          Chi tiết
+                        </Link>
+                      ) : null}
+                      {canDeleteRecord(record) && (
+                        <button
+                          type="button"
+                          onClick={() => deleteSingleRecord(record)}
+                          title="Xóa lượt làm bài này"
+                          aria-label={`Xóa lượt làm bài ${record.subject}`}
+                          className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 transition"
+                        >
+                          <FaTrash className="text-xs" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               );

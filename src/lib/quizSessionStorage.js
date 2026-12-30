@@ -106,6 +106,7 @@ export function sanitizeQuizSession(value) {
   return {
     version: QUIZ_SESSION_VERSION,
     sessionId: asString(value.sessionId),
+    historyId: asString(value.historyId),
     username: asString(value.username),
     subject: asString(value.subject),
     studyMode: value.studyMode,
@@ -149,6 +150,7 @@ export function createQuizSessionSnapshot(state, now = Date.now()) {
   return sanitizeQuizSession({
     version: QUIZ_SESSION_VERSION,
     sessionId: state.sessionId,
+    historyId: state.historyId,
     username: state.username,
     subject: state.subject,
     studyMode: state.studyMode,

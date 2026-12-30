@@ -113,6 +113,8 @@ const Quiz = ({ params }) => {
   const { withLoading } = useLoading();
   const [isSubmittingQuiz, setIsSubmittingQuiz] = useState(false);
   const isSubmittingQuizRef = useRef(false);
+  // Khóa vĩnh viễn cho cả phiên sau khi đã nộp bài thành công (chỉ reset khi mở/tạo phiên mới)
+  const hasSubmittedSessionRef = useRef(false);
 
   // State cấu hình (Setup Screen)
   const [isConfigured, setIsConfigured] = useState(false);
@@ -1227,8 +1229,12 @@ const Quiz = ({ params }) => {
       }
 
       // Chờ tối thiểu 1.2 giây sau khi tự đánh giá SM-2 để người dùng kịp nhìn rõ trạng thái trước khi tự chuyển câu
+      if (isSubmittingQuizRef.current || hasSubmittedSessionRef.current || showResults) {
+        return;
+      }
       setAutoNextCountdown(1);
       autoNextTimerRef.current = setTimeout(() => {
+        if (isSubmittingQuizRef.current || hasSubmittedSessionRef.current) return;
         handleNextRef.current?.({ fromAutoNext: true });
       }, 1200);
     },
@@ -1347,9 +1353,8 @@ const Quiz = ({ params }) => {
     const saved = entry.session;
     activeSessionKeyRef.current = entry.key;
     activeSessionIdRef.current = saved.sessionId || `${Date.now()}`;
-    if (!sessionHistoryIdRef.current) {
-      sessionHistoryIdRef.current = Date.now().toString();
-    }
+    hasSubmittedSessionRef.current = false;
+    sessionHistoryIdRef.current = saved.historyId || sessionHistoryIdRef.current || Date.now().toString();
     // Các câu đã được trả lời từ phiên trước đã được gửi tức thì ở handleAnswer khi luyện tập
     syncedAnswersRef.current = new Set();
     setPracticeMode(saved.practiceMode);
@@ -1452,6 +1457,7 @@ const Quiz = ({ params }) => {
     if (!activeSessionIdRef.current) activeSessionIdRef.current = `${Date.now()}`;
     const snapshot = createQuizSessionSnapshot({
       sessionId: activeSessionIdRef.current,
+      historyId: sessionHistoryIdRef.current,
       username: user.username,
       subject: decodedSubject,
       studyMode,
@@ -1662,8 +1668,9 @@ const Quiz = ({ params }) => {
 
   // Chấm điểm và nộp bài toàn bộ phiên Thi thử bấm giờ (khóa chống nộp lặp)
   const submitExamSession = useCallback(async () => {
-    if (isSubmittingQuizRef.current) return;
+    if (isSubmittingQuizRef.current || hasSubmittedSessionRef.current || showResults) return;
     isSubmittingQuizRef.current = true;
+    hasSubmittedSessionRef.current = true;
     setIsSubmittingQuiz(true);
     try {
       cancelAutoNext();
@@ -1682,6 +1689,7 @@ const Quiz = ({ params }) => {
       setTotalTimeSpent(elapsed);
 
       const historyId = sessionHistoryIdRef.current || Date.now().toString();
+      sessionHistoryIdRef.current = historyId;
       // Lưu kết quả Auto-SM-2 của từng câu trong đề thi để hiển thị tóm tắt trên Results
       const nextExamSm2 = {};
       questions.forEach((q, idx) => {
@@ -1745,7 +1753,14 @@ const Quiz = ({ params }) => {
       isSubmittingQuizRef.current = false;
       setIsSubmittingQuiz(false);
     }
-  }, [cancelAutoNext, computeSessionStats, quizProgress, questions, questionStatsMap, flaggedQuestions, deepDiveMap, sm2TimingConfig, examTotalDuration, examTimeLeft, setPoints, withLoading, saveResultToHistory, saveQuestionStats, fetchQuestionStats, clearActiveSavedSession, activeSessionMeta.selectedChapters, activeSessionMeta.selectedTopics, markTopicPracticeCompleted]);
+  }, [cancelAutoNext, showResults, computeSessionStats, quizProgress, questions, questionStatsMap, flaggedQuestions, deepDiveMap, sm2TimingConfig, examTotalDuration, examTimeLeft, setPoints, withLoading, saveResultToHistory, saveQuestionStats, fetchQuestionStats, clearActiveSavedSession, activeSessionMeta.selectedChapters, activeSessionMeta.selectedTopics, markTopicPracticeCompleted]);
+
+  // Hủy mọi timer tự chuyển câu ngay khi chuyển sang màn hình kết quả
+  useEffect(() => {
+    if (showResults) {
+      cancelAutoNext();
+    }
+  }, [showResults, cancelAutoNext]);
 
   // Bộ đếm ngược thời gian khi ở chế độ Thi thử bấm giờ (tự tạm dừng khi mất focus / ẩn tab / bấm Pause)
   useEffect(() => {
@@ -1764,6 +1779,7 @@ const Quiz = ({ params }) => {
 
   // Khai báo handleNext trước để handleAnswer có thể sử dụng (đã bọc useCallback)
   const handleNext = useCallback(async (options) => {
+    if (isSubmittingQuizRef.current || hasSubmittedSessionRef.current || showResults) return;
     const fromAutoNext = Boolean(options && options.fromAutoNext === true);
 
     // Nếu người dùng đang kéo chuột bôi đen văn bản để copy thì không tự chuyển câu
@@ -1866,12 +1882,14 @@ const Quiz = ({ params }) => {
 
       setTimePerQuestion(0);
     } else {
-      if (isSubmittingQuizRef.current) return;
+      if (isSubmittingQuizRef.current || hasSubmittedSessionRef.current || showResults) return;
       isSubmittingQuizRef.current = true;
+      hasSubmittedSessionRef.current = true;
       setIsSubmittingQuiz(true);
       try {
         // Đợi lưu lịch sử và thống kê hoàn thành đồng thời để tránh race condition khi component Results render HistorySection
         const historyId = sessionHistoryIdRef.current || Date.now().toString();
+        sessionHistoryIdRef.current = historyId;
         await withLoading(
           () =>
             Promise.all([
@@ -1913,7 +1931,7 @@ const Quiz = ({ params }) => {
         setIsSubmittingQuiz(false);
       }
     }
-  }, [autoNextCountdown, cancelAutoNext, studyMode, totalTimeSpent, isAnswered, quizProgress, currentQuestionIndex, timePerQuestion, questions.length, computeSessionStats, setPoints, withLoading, saveResultToHistory, saveQuestionStats, fetchQuestionStats, submitExamSession, clearActiveSavedSession, getQuestionSignals, recomputeAutoSm2ForIndex, finalizeQuestionSm2, activeSessionMeta.selectedChapters, activeSessionMeta.selectedTopics, markTopicPracticeCompleted]);
+  }, [autoNextCountdown, showResults, cancelAutoNext, studyMode, totalTimeSpent, isAnswered, quizProgress, currentQuestionIndex, timePerQuestion, questions.length, computeSessionStats, setPoints, withLoading, saveResultToHistory, saveQuestionStats, fetchQuestionStats, submitExamSession, clearActiveSavedSession, getQuestionSignals, recomputeAutoSm2ForIndex, finalizeQuestionSm2, activeSessionMeta.selectedChapters, activeSessionMeta.selectedTopics, markTopicPracticeCompleted]);
 
   // Luôn giữ tham chiếu tới phiên bản handleNext mới nhất cho timer Auto-Next
   handleNextRef.current = handleNext;
@@ -2074,9 +2092,13 @@ const Quiz = ({ params }) => {
     }
 
     if (!isAlreadyAnswered && isCorrect && autoNextEnabled) {
+      if (isSubmittingQuizRef.current || hasSubmittedSessionRef.current || showResults) {
+        return;
+      }
       setAutoNextCountdown(3);
 
       const timer = setTimeout(() => {
+        if (isSubmittingQuizRef.current || hasSubmittedSessionRef.current) return;
         handleNextRef.current?.({ fromAutoNext: true });
       }, 3000);
       autoNextTimerRef.current = timer;
@@ -2085,7 +2107,7 @@ const Quiz = ({ params }) => {
         setAutoNextCountdown(prev => (prev > 0 ? prev - 1 : 0));
       }, 1000);
     }
-  }, [studyMode, autoNextEnabled, isAnswered, selectedOption, totalTimeSpent, timePerQuestion, questions, currentQuestionIndex, quizProgress, computeSessionStats, setPoints, user?.username, decodedSubject, getQuestionSignals, questionStatsMap, flaggedQuestions, deepDiveMap, sm2TimingConfig]);
+  }, [studyMode, autoNextEnabled, showResults, isAnswered, selectedOption, totalTimeSpent, timePerQuestion, questions, currentQuestionIndex, quizProgress, computeSessionStats, setPoints, user?.username, decodedSubject, getQuestionSignals, questionStatsMap, flaggedQuestions, deepDiveMap, sm2TimingConfig]);
 
   const handlePrevious = useCallback(() => {
     if (currentQuestionIndex > 0) {
@@ -2279,8 +2301,9 @@ const Quiz = ({ params }) => {
       await submitExamSession();
       return;
     }
-    if (isSubmittingQuizRef.current) return;
+    if (isSubmittingQuizRef.current || hasSubmittedSessionRef.current || showResults) return;
     isSubmittingQuizRef.current = true;
+    hasSubmittedSessionRef.current = true;
     setIsSubmittingQuiz(true);
     try {
       cancelAutoNext();
@@ -2298,6 +2321,7 @@ const Quiz = ({ params }) => {
 
       // Đợi lưu lịch sử và thống kê hoàn thành đồng thời để tránh race condition
       const historyId = sessionHistoryIdRef.current || Date.now().toString();
+      sessionHistoryIdRef.current = historyId;
       // Lưu kết quả Auto-SM-2 của từng câu trong đề thi để hiển thị tóm tắt trên Results
       const nextExamSm2 = {};
       questions.forEach((q, idx) => {
@@ -2365,6 +2389,7 @@ const Quiz = ({ params }) => {
 
   const handleRestartSetup = () => {
     clearActiveSavedSession();
+    hasSubmittedSessionRef.current = false;
     setIsConfigured(false);
     setShowResults(false);
     // Reset all tracking states
@@ -2413,8 +2438,8 @@ const Quiz = ({ params }) => {
     const handleKeyDown = (e) => {
       // Đóng thẻ biến thể AI mỗi khi chuyển sang câu hỏi khác
       setVariantPanelOpen(false);
-      // Khóa phím tắt hoàn toàn khi đang nộp bài, form sửa gợi ý đang hiển thị, chưa cấu hình, đang ở trang kết quả, mở Lightbox ảnh hoặc mở biến thể AI
-      if (isSubmittingQuiz || showResults || !isConfigured || showHintForm || selectedOptionForEdit !== null || isEditingHint || theoryModalState.open || variantPanelOpen || cheatSheetOpen || showSm2TimingModal || document.querySelector('[data-image-lightbox="true"]')) return;
+      // Khóa phím tắt hoàn toàn khi đang nộp bài, đã nộp xong, form sửa gợi ý đang hiển thị, chưa cấu hình, đang ở trang kết quả, mở Lightbox ảnh hoặc mở biến thể AI
+      if (isSubmittingQuiz || isSubmittingQuizRef.current || hasSubmittedSessionRef.current || showResults || !isConfigured || showHintForm || selectedOptionForEdit !== null || isEditingHint || theoryModalState.open || variantPanelOpen || cheatSheetOpen || showSm2TimingModal || document.querySelector('[data-image-lightbox="true"]')) return;
 
       // Khóa phím tắt khi đang nhập liệu trong bất kỳ input, textarea, math-field, cửa sổ nổi hoặc phần tử contenteditable nào khác
       const activeEl = document.activeElement;
@@ -2528,7 +2553,7 @@ const Quiz = ({ params }) => {
   ]);
 
   const handleContainerClick = (e) => {
-    if (isSubmittingQuiz) return;
+    if (isSubmittingQuiz || isSubmittingQuizRef.current || hasSubmittedSessionRef.current || showResults) return;
     // Nếu click trúng bất kỳ button, textarea, input, vùng contenteditable, gallery ảnh, popover phím tắt, panel giải thích hoặc toast -> Bỏ qua không tự chuyển câu
     if (
       e.target.closest("button") ||
@@ -2915,6 +2940,7 @@ const Quiz = ({ params }) => {
 
       activeSessionIdRef.current = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       sessionHistoryIdRef.current = Date.now().toString();
+      hasSubmittedSessionRef.current = false;
       syncedAnswersRef.current = new Set();
       activeSessionKeyRef.current = quizSessionStorageKey({
         username: user?.username || "guest",
@@ -6292,6 +6318,7 @@ const Quiz = ({ params }) => {
             })
           }
           onRestart={handleRestartSetup}
+          onHistoryDeleted={() => fetchQuestionStats()}
           sm2Summary={sm2SessionSummary}
           unlockedNextTopic={unlockedNextTopicInSession}
           topicCoverage={activeResultTopicCoverage}

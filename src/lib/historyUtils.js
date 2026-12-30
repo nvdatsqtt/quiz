@@ -167,3 +167,150 @@ export function resolveHistoryAccessScope({
     canListUsers: false,
   };
 }
+
+/**
+ * Kiểm tra bản ghi lịch sử sắp lưu có bị trùng lặp với các bản ghi gần đây hay không.
+ * Phát hiện trùng theo `id` hoặc trùng toàn bộ nội dung chính (`username`, `subject`, điểm số,
+ * số câu đúng/sai, `list_questions`) trong cửa sổ thời gian `windowMs`.
+ *
+ * @param {Object} incoming Bản ghi lịch sử chuẩn bị ghi vào DB.
+ * @param {Array<Object>} recentRows Các bản ghi gần đây truy vấn từ `quiz_history`.
+ * @param {number} [windowMs=60000] Cửa sổ thời gian chống nộp lặp (mặc định 60 giây).
+ * @returns {Object|null} Trả về bản ghi gốc bị trùng nếu có, ngược lại trả về `null`.
+ */
+export function isDuplicateHistorySubmission(incoming, recentRows = [], windowMs = 60000) {
+  if (!incoming || !Array.isArray(recentRows) || recentRows.length === 0) {
+    return null;
+  }
+
+  const incomingId = String(incoming.id ?? "").trim();
+  const incomingUser = String(incoming.username ?? "").trim().toLowerCase();
+  const incomingSubject = String(incoming.subject ?? "").trim().toLowerCase();
+  const incomingScore = Number(incoming.score ?? 0);
+  const incomingTotal = Number(incoming.totalQuestions ?? 0);
+  const incomingCorrect = Number(incoming.correctAnswers ?? 0);
+  const incomingWrong = Number(incoming.wrongAnswers ?? 0);
+  const incomingList =
+    incoming.list_questions === null || incoming.list_questions === undefined
+      ? null
+      : typeof incoming.list_questions === "string"
+      ? incoming.list_questions
+      : JSON.stringify(incoming.list_questions);
+  const incomingTs = incoming.date ? new Date(incoming.date).getTime() : NaN;
+  const safeWindow = Number.isFinite(windowMs) && windowMs >= 0 ? windowMs : 60000;
+
+  for (const row of recentRows) {
+    if (!row) continue;
+    // Trùng khóa chính id thì chắc chắn là request nộp lặp lại
+    if (incomingId && String(row.id ?? "").trim() === incomingId) {
+      return row;
+    }
+
+    const rowUser = String(row.username ?? "").trim().toLowerCase();
+    const rowSubject = String(row.subject ?? "").trim().toLowerCase();
+    if (rowUser !== incomingUser || rowSubject !== incomingSubject) {
+      continue;
+    }
+
+    const rowScore = Number(row.score ?? 0);
+    const rowTotal = Number(row.totalQuestions ?? 0);
+    const rowCorrect = Number(row.correctAnswers ?? 0);
+    const rowWrong = Number(row.wrongAnswers ?? 0);
+    const rowList =
+      row.list_questions === null || row.list_questions === undefined
+        ? null
+        : typeof row.list_questions === "string"
+        ? row.list_questions
+        : JSON.stringify(row.list_questions);
+
+    if (
+      rowScore === incomingScore &&
+      rowTotal === incomingTotal &&
+      rowCorrect === incomingCorrect &&
+      rowWrong === incomingWrong &&
+      rowList === incomingList
+    ) {
+      const rowTs = row.date ? new Date(row.date).getTime() : NaN;
+      if (Number.isFinite(incomingTs) && Number.isFinite(rowTs)) {
+        if (Math.abs(incomingTs - rowTs) <= safeWindow) {
+          return row;
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Xác định quyền xóa lịch sử làm bài ở tầng server dựa trên bản ghi `users` trong CSDL.
+ * - Xóa toàn bộ (`isBulkDelete = true`): chỉ Admin đang hoạt động.
+ * - Xóa từng bản ghi (`isBulkDelete = false`): Admin đang hoạt động hoặc chính chủ sở hữu bản ghi.
+ *
+ * @param {Object} params `{ actor, actorRow, recordUsername, isBulkDelete }`.
+ * @returns {{allowed: boolean, status: number, error: string|null, isAdmin: boolean}}
+ */
+export function resolveHistoryDeleteScope({
+  actor = "",
+  actorRow = null,
+  recordUsername = undefined,
+  isBulkDelete = false,
+} = {}) {
+  const cleanActor = String(actor || "").trim();
+  if (!cleanActor) {
+    return {
+      allowed: false,
+      status: 401,
+      error: "Vui lòng đăng nhập để thực hiện thao tác xóa.",
+      isAdmin: false,
+    };
+  }
+
+  if (!actorRow || typeof actorRow !== "object" || Number(actorRow.is_active ?? 1) === 0) {
+    return {
+      allowed: false,
+      status: 403,
+      error: "Tài khoản không hợp lệ hoặc đã bị khóa.",
+      isAdmin: false,
+    };
+  }
+
+  const isAdmin = isVerifiedAdminRow(actorRow);
+
+  if (isBulkDelete) {
+    if (!isAdmin) {
+      return {
+        allowed: false,
+        status: 403,
+        error: "Chỉ Quản trị viên (Admin) đang hoạt động mới có quyền xóa toàn bộ lịch sử thi.",
+        isAdmin: false,
+      };
+    }
+    return {
+      allowed: true,
+      status: 200,
+      error: null,
+      isAdmin: true,
+    };
+  }
+
+  const actorUsername = String(actorRow.username || cleanActor).trim().toLowerCase();
+  const ownerUsername = String(recordUsername || "").trim().toLowerCase();
+  const isOwner = Boolean(ownerUsername) && actorUsername === ownerUsername;
+
+  if (!isAdmin && !isOwner) {
+    return {
+      allowed: false,
+      status: 403,
+      error: "Bạn chỉ có quyền xóa lượt làm bài của chính mình.",
+      isAdmin: false,
+    };
+  }
+
+  return {
+    allowed: true,
+    status: 200,
+    error: null,
+    isAdmin,
+  };
+}

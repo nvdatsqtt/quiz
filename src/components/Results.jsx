@@ -65,6 +65,7 @@ const Results = ({
   onPracticeTopic,
   onRetryWrongQuestions,
   onRestart,
+  onHistoryDeleted = null,
   sm2Summary = null,
   unlockedNextTopic = false,
   topicCoverage = null,
@@ -731,7 +732,7 @@ const Results = ({
       />
 
       {/* Bảng Lịch sử ôn tập chi tiết */}
-      <HistorySection currentUser={user} subjectFilter={subject} />
+      <HistorySection currentUser={user} subjectFilter={subject} onHistoryDeleted={onHistoryDeleted} />
     </div>
   );
 };

@@ -7,7 +7,13 @@
 
 import { NextResponse } from "next/server";
 import client, { initDb } from "@/lib/turso";
-import { resolveHistoryAccessScope, resolveHistoryChoiceIndex } from "@/lib/historyUtils";
+import {
+  isDuplicateHistorySubmission,
+  resolveHistoryAccessScope,
+  resolveHistoryChoiceIndex,
+  resolveHistoryDeleteScope,
+} from "@/lib/historyUtils";
+import { rebuildAffectedUserStatsAfterDeletion } from "@/lib/questionStatsUtils";
 
 export const dynamic = "force-dynamic";
 
@@ -258,15 +264,23 @@ export async function POST(request) {
       return NextResponse.json({ error: "Thiếu dữ liệu bắt buộc (id, username, subject)" }, { status: 400 });
     }
 
-    // Thực hiện truy vấn chèn dữ liệu
-    await client.execute({
+    const listQuestionsStr = list_questions ? JSON.stringify(list_questions) : null;
+
+    // Lớp chống trùng lặp tại server: kiểm tra trùng id hoặc trùng toàn bộ nội dung nộp trong 60 giây gần nhất
+    const recentRes = await client.execute({
       sql: `
-        INSERT INTO quiz_history (
-          id, username, subject, date, score, totalQuestions, 
-          correctAnswers, wrongAnswers, unattemptedQuestions, timeSpent, averageTime, list_questions
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        SELECT id, username, subject, date, score, totalQuestions,
+               correctAnswers, wrongAnswers, unattemptedQuestions, timeSpent, averageTime, list_questions
+        FROM quiz_history
+        WHERE id = ? OR (LOWER(username) = LOWER(?) AND LOWER(subject) = LOWER(?))
+        ORDER BY date DESC
+        LIMIT 5
       `,
-      args: [
+      args: [id, username, subject],
+    });
+
+    const dupRow = isDuplicateHistorySubmission(
+      {
         id,
         username,
         subject,
@@ -275,12 +289,58 @@ export async function POST(request) {
         totalQuestions,
         correctAnswers,
         wrongAnswers,
-        unattemptedQuestions,
-        timeSpent,
-        averageTime,
-        list_questions ? JSON.stringify(list_questions) : null
-      ]
-    });
+        list_questions: listQuestionsStr,
+      },
+      recentRes.rows,
+      60000
+    );
+
+    if (dupRow) {
+      return NextResponse.json({ success: true, deduplicated: true, record: dupRow });
+    }
+
+    // Thực hiện truy vấn chèn dữ liệu
+    try {
+      await client.execute({
+        sql: `
+          INSERT INTO quiz_history (
+            id, username, subject, date, score, totalQuestions, 
+            correctAnswers, wrongAnswers, unattemptedQuestions, timeSpent, averageTime, list_questions
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `,
+        args: [
+          id,
+          username,
+          subject,
+          date,
+          score,
+          totalQuestions,
+          correctAnswers,
+          wrongAnswers,
+          unattemptedQuestions,
+          timeSpent,
+          averageTime,
+          listQuestionsStr
+        ]
+      });
+    } catch (insertError) {
+      // Hai request song song cùng id trong 1 mili-giây có thể chạm ràng buộc UNIQUE -> trả về bản ghi cũ
+      const msg = String(insertError?.message || "");
+      if (msg.toLowerCase().includes("unique constraint failed")) {
+        const existingRes = await client.execute({
+          sql: "SELECT * FROM quiz_history WHERE id = ? LIMIT 1",
+          args: [id],
+        });
+        if (existingRes.rows[0]) {
+          return NextResponse.json({
+            success: true,
+            deduplicated: true,
+            record: existingRes.rows[0],
+          });
+        }
+      }
+      throw insertError;
+    }
 
     return NextResponse.json({ success: true, record: data });
   } catch (error) {
@@ -290,53 +350,171 @@ export async function POST(request) {
 }
 
 /**
- * API DELETE: Xóa sạch hoặc xóa bản ghi lịch sử thi cụ thể.
- * - Nếu truyền tham số `id`: thực hiện xóa một bản ghi cụ thể.
- * - Nếu không truyền tham số: thực hiện xóa toàn bộ lịch sử ôn tập (chỉ dành cho tính năng Xóa sạch của Admin).
+ * API DELETE: Xóa sạch hoặc xóa một bản ghi lịch sử thi cụ thể kèm dữ liệu liên quan.
+ * - Nếu truyền tham số `id`: chủ sở hữu hoặc Admin đang hoạt động được xóa bản ghi trong `quiz_history`,
+ *   dọn các dòng `user_question_attempts` có `source_ref = 'history:<id>'` và tái tính lại `users.question_stats`.
+ * - Nếu không truyền tham số `id`: chỉ Admin đang hoạt động mới được xóa toàn bộ lịch sử ôn tập.
  */
 export async function DELETE(request) {
   try {
     await ensureDb();
     const { searchParams } = new URL(request.url);
-    const id = searchParams.get("id");
+    const id = (searchParams.get("id") || "").trim();
     let actor = (searchParams.get("actor") || "").trim();
-    let role = (searchParams.get("role") || "").trim();
 
-    if (!actor || !role) {
+    if (!actor) {
       const body = await request.json().catch(() => ({}));
       if (!actor) actor = String(body?.actor || "").trim();
-      if (!role) role = String(body?.role || "").trim();
     }
 
-    // Xác minh quyền Admin trực tiếp từ bảng users để chặn xóa trái phép qua API
-    if (role !== "Admin" || !actor) {
-      return NextResponse.json(
-        { error: "Chỉ Quản trị viên (Admin) đang hoạt động mới có quyền xóa lịch sử thi." },
-        { status: 403 }
-      );
+    if (!actor) {
+      const denied = resolveHistoryDeleteScope({ actor: "" });
+      return NextResponse.json({ error: denied.error }, { status: denied.status });
     }
 
+    // Xác minh tài khoản trực tiếp từ bảng users (không tin role từ client)
     const actorRes = await client.execute({
-      sql: "SELECT role, is_active FROM users WHERE LOWER(username) = LOWER(?)",
+      sql: "SELECT username, role, COALESCE(is_active, 1) AS is_active FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1",
       args: [actor],
     });
-    const actorRow = actorRes.rows[0];
-    if (!actorRow || actorRow.role !== "Admin" || Number(actorRow.is_active) === 0) {
-      return NextResponse.json(
-        { error: "Tài khoản không có quyền Admin hợp lệ để thực hiện thao tác xóa." },
-        { status: 403 }
-      );
-    }
+    const actorRow = actorRes.rows[0] || null;
 
     if (id) {
-      // Xóa 1 bản ghi cụ thể
-      await client.execute({
-        sql: "DELETE FROM quiz_history WHERE id = ?",
-        args: [id]
+      // 1. Lấy bản ghi cần xóa để xác định chủ sở hữu và danh sách câu hỏi liên quan
+      const histRes = await client.execute({
+        sql: "SELECT id, username, subject, list_questions FROM quiz_history WHERE id = ? LIMIT 1",
+        args: [id],
       });
-      return NextResponse.json({ success: true, message: `Đã xóa bản ghi ${id} thành công!` });
+      const record = histRes.rows[0];
+      if (!record) {
+        return NextResponse.json({ error: "Không tìm thấy bản ghi lịch sử thi này." }, { status: 404 });
+      }
+
+      const deleteAccess = resolveHistoryDeleteScope({
+        actor,
+        actorRow,
+        recordUsername: record.username,
+        isBulkDelete: false,
+      });
+      if (!deleteAccess.allowed) {
+        return NextResponse.json({ error: deleteAccess.error }, { status: deleteAccess.status });
+      }
+
+      const ownerUsername = String(record.username || "");
+      const sourceRef = `history:${id}`;
+
+      // 2. Gom toàn bộ question_id bị ảnh hưởng từ cả list_questions và bảng user_question_attempts
+      const affectedQuestionIds = new Set();
+      if (record.list_questions) {
+        try {
+          const parsedList = JSON.parse(String(record.list_questions));
+          if (Array.isArray(parsedList)) {
+            parsedList.forEach((item) => {
+              if (item && item.id) affectedQuestionIds.add(String(item.id));
+            });
+          }
+        } catch {
+          // Bỏ qua nếu JSON list_questions cũ không hợp lệ
+        }
+      }
+
+      const relatedAttemptsRes = await client.execute({
+        sql: "SELECT DISTINCT question_id FROM user_question_attempts WHERE LOWER(username) = LOWER(?) AND source_ref = ?",
+        args: [ownerUsername, sourceRef],
+      });
+      relatedAttemptsRes.rows.forEach((row) => {
+        if (row?.question_id) affectedQuestionIds.add(String(row.question_id));
+      });
+
+      const countAttemptsRes = await client.execute({
+        sql: "SELECT COUNT(*) AS cnt FROM user_question_attempts WHERE LOWER(username) = LOWER(?) AND source_ref = ?",
+        args: [ownerUsername, sourceRef],
+      });
+      const deletedAttemptsCount = Number(countAttemptsRes.rows[0]?.cnt || 0);
+
+      // 3. Xóa đồng thời bản ghi lịch sử và nhật ký câu hỏi liên quan trong cùng một transaction batch
+      await client.batch(
+        [
+          {
+            sql: "DELETE FROM quiz_history WHERE id = ?",
+            args: [id],
+          },
+          {
+            sql: "DELETE FROM user_question_attempts WHERE LOWER(username) = LOWER(?) AND source_ref = ?",
+            args: [ownerUsername, sourceRef],
+          },
+        ],
+        "write"
+      );
+
+      // 4. Tái tính lại users.question_stats cho các câu hỏi thuộc lượt vừa xóa dựa trên dữ liệu còn lại
+      let statsRemovedCount = 0;
+      let statsRebuiltCount = 0;
+
+      if (affectedQuestionIds.size > 0) {
+        const ownerRes = await client.execute({
+          sql: "SELECT username, question_stats FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1",
+          args: [ownerUsername],
+        });
+        const ownerRow = ownerRes.rows[0];
+        if (ownerRow) {
+          let existingStats = [];
+          try {
+            existingStats = JSON.parse(ownerRow.question_stats || "[]");
+            if (!Array.isArray(existingStats)) existingStats = [];
+          } catch {
+            existingStats = [];
+          }
+
+          const qIdArray = Array.from(affectedQuestionIds);
+          const remainingRows = [];
+          // Truy vấn theo từng cụm tối đa 200 ID để không vượt giới hạn tham số SQLite
+          for (let i = 0; i < qIdArray.length; i += 200) {
+            const chunk = qIdArray.slice(i, i + 200);
+            const placeholders = chunk.map(() => "?").join(",");
+            const remRes = await client.execute({
+              sql: `SELECT question_id, is_correct, answered_at
+                    FROM user_question_attempts
+                    WHERE LOWER(username) = LOWER(?) AND question_id IN (${placeholders})
+                    ORDER BY answered_at ASC`,
+              args: [ownerUsername, ...chunk],
+            });
+            remRes.rows.forEach((r) => remainingRows.push(r));
+          }
+
+          const rebuilt = rebuildAffectedUserStatsAfterDeletion(
+            existingStats,
+            qIdArray,
+            remainingRows
+          );
+          statsRemovedCount = rebuilt.removedCount;
+          statsRebuiltCount = rebuilt.rebuiltCount;
+
+          await client.execute({
+            sql: "UPDATE users SET question_stats = ? WHERE username = ?",
+            args: [JSON.stringify(rebuilt.nextStats), ownerRow.username],
+          });
+        }
+      }
+
+      return NextResponse.json({
+        success: true,
+        deletedId: id,
+        deletedAttemptsCount,
+        statsRemovedCount,
+        statsRebuiltCount,
+        message: `Đã xóa bản ghi ${id} cùng ${deletedAttemptsCount} nhật ký câu hỏi liên quan.`,
+      });
     } else {
-      // Xóa toàn bộ lịch sử ôn tập (Chức năng Xóa sạch của Admin)
+      // Xóa toàn bộ lịch sử ôn tập (Chức năng Xóa sạch chỉ dành cho Admin)
+      const bulkAccess = resolveHistoryDeleteScope({
+        actor,
+        actorRow,
+        isBulkDelete: true,
+      });
+      if (!bulkAccess.allowed) {
+        return NextResponse.json({ error: bulkAccess.error }, { status: bulkAccess.status });
+      }
       await client.execute("DELETE FROM quiz_history");
       return NextResponse.json({ success: true, message: "Đã xóa toàn bộ lịch sử thi thành công!" });
     }

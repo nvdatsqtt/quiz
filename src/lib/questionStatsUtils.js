@@ -257,3 +257,114 @@ export function reconcileUserStatsFromAttempts(
 
   return { nextStats, updatedCount };
 }
+
+/**
+ * Tái tính lại `users.question_stats` cho đúng tập câu hỏi bị ảnh hưởng sau khi xóa một lượt làm bài.
+ * - Các câu hỏi không thuộc `affectedQuestionIds` được giữ nguyên hoàn toàn.
+ * - Với câu hỏi bị ảnh hưởng nhưng không còn dòng nào trong `remainingAttemptRows`: xóa khỏi `nextStats`
+ *   để quay về trạng thái *Chưa gặp*.
+ * - Với câu hỏi vẫn còn lượt làm trong `remainingAttemptRows` (đã sắp xếp `answered_at ASC`):
+ *   tính lại đầy đủ chỉ số đếm, chuỗi kết quả gần đây và lịch SM-2.
+ *
+ * @param {Array<Object>} existingStats Mảng thống kê hiện tại trong `users.question_stats`.
+ * @param {Array<string>} affectedQuestionIds Danh sách UUID câu hỏi thuộc lượt làm vừa xóa.
+ * @param {Array<Object>} remainingAttemptRows Các dòng `user_question_attempts` còn lại của những câu đó (`answered_at ASC`).
+ * @returns {{ nextStats: Array<Object>, removedCount: number, rebuiltCount: number }}
+ */
+export function rebuildAffectedUserStatsAfterDeletion(
+  existingStats = [],
+  affectedQuestionIds = [],
+  remainingAttemptRows = []
+) {
+  const affectedSet = new Set(
+    (Array.isArray(affectedQuestionIds) ? affectedQuestionIds : [])
+      .map((id) => String(id || "").trim())
+      .filter(Boolean)
+  );
+
+  if (affectedSet.size === 0) {
+    return {
+      nextStats: Array.isArray(existingStats) ? [...existingStats] : [],
+      removedCount: 0,
+      rebuiltCount: 0,
+    };
+  }
+
+  // Giữ nguyên các câu hỏi không liên quan đến lượt thi vừa xóa
+  const nextStats = (Array.isArray(existingStats) ? existingStats : [])
+    .filter((entry) => entry && entry.id && !affectedSet.has(String(entry.id)))
+    .map((entry) => ({ ...entry }));
+
+  const existingIdSet = new Set(
+    (Array.isArray(existingStats) ? existingStats : [])
+      .filter((entry) => entry && entry.id)
+      .map((entry) => String(entry.id))
+  );
+
+  // Gom các dòng attempt còn lại theo từng question_id giữ thứ tự thời gian tăng dần
+  const remainingByQid = new Map();
+  for (const row of Array.isArray(remainingAttemptRows) ? remainingAttemptRows : []) {
+    if (!row || !row.question_id) continue;
+    const qid = String(row.question_id);
+    if (!affectedSet.has(qid)) continue;
+    if (!remainingByQid.has(qid)) remainingByQid.set(qid, []);
+    remainingByQid.get(qid).push(row);
+  }
+
+  let removedCount = 0;
+  let rebuiltCount = 0;
+
+  for (const qid of affectedSet) {
+    const rows = remainingByQid.get(qid) || [];
+    if (rows.length === 0) {
+      if (existingIdSet.has(qid)) {
+        removedCount += 1;
+      }
+      continue;
+    }
+
+    // Dựng lại toàn bộ chỉ số và lịch SM-2 từ các lần trả lời còn tồn tại
+    const rebuilt = {
+      id: qid,
+      countMeet: 0,
+      countCorrect: 0,
+      correctCount: 0,
+      wrongCount: 0,
+      skipCount: 0,
+      regressedCount: 0,
+      recentOutcomes: [],
+      repetitions: 0,
+      intervalDays: 0,
+      easeFactor: 2.5,
+    };
+
+    for (const row of rows) {
+      const isCorrect = Number(row.is_correct) === 1;
+      rebuilt.countMeet += 1;
+      if (isCorrect) {
+        rebuilt.countCorrect += 1;
+        rebuilt.correctCount += 1;
+        rebuilt.recentOutcomes.push("C");
+      } else {
+        const prev = rebuilt.recentOutcomes[rebuilt.recentOutcomes.length - 1];
+        if (prev === "C") rebuilt.regressedCount += 1;
+        rebuilt.countCorrect -= 1;
+        rebuilt.wrongCount += 1;
+        rebuilt.recentOutcomes.push("W");
+      }
+      if (rebuilt.recentOutcomes.length > 15) {
+        rebuilt.recentOutcomes = rebuilt.recentOutcomes.slice(-15);
+      }
+
+      const sm2Date = row.answered_at ? new Date(row.answered_at) : new Date();
+      const sm2Now = Number.isNaN(sm2Date.getTime()) ? new Date() : sm2Date;
+      const sm2 = computeSm2Update(rebuilt, { isCorrect, now: sm2Now });
+      Object.assign(rebuilt, sm2);
+    }
+
+    nextStats.push(rebuilt);
+    rebuiltCount += 1;
+  }
+
+  return { nextStats, removedCount, rebuiltCount };
+}

@@ -169,6 +169,19 @@ export async function POST(request) {
       stats = [];
     }
 
+    // Nếu có sourceRef và có phần tử ghi nhận lượt mới, đọc sẵn các attemptId đã tồn tại để chặn cộng trùng vào question_stats
+    const existingAttemptIds = new Set();
+    const hasNonFinalizeItem = clientStats.some((item) => !normalizeStatInput(item).finalizeOnly);
+    if (cleanSourceRef && hasNonFinalizeItem) {
+      const existingAttRes = await client.execute({
+        sql: "SELECT id FROM user_question_attempts WHERE LOWER(username) = LOWER(?) AND source_ref = ?",
+        args: [canonicalUsername, cleanSourceRef],
+      });
+      for (const row of existingAttRes.rows) {
+        if (row?.id) existingAttemptIds.add(String(row.id));
+      }
+    }
+
     clientStats.forEach((s, idx) => {
       const normalized = normalizeStatInput(s);
       const cleanStatText = stripHtml(s.question_text || "");
@@ -177,6 +190,15 @@ export async function POST(request) {
       if (!qId) {
         console.warn(`[Stats Sync Warning]: Không tìm thấy ID cho câu: "${(s.question_text || "").substring(0, 30)}..."`);
         return;
+      }
+
+      // Chặn cộng dồn lặp lại nếu attemptId của lượt làm này đã được ghi nhận trước đó trong user_question_attempts
+      if (!normalized.finalizeOnly && cleanSourceRef) {
+        const checkIdx = normalized.attemptIndex !== null ? normalized.attemptIndex : idx;
+        const candidateAttemptId = `${cleanSourceRef}:${checkIdx}:${qId}`;
+        if (existingAttemptIds.has(candidateAttemptId)) {
+          return;
+        }
       }
 
       let existingIndex = stats.findIndex(item => item.id === qId);
