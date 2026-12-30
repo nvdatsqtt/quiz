@@ -36,12 +36,34 @@ export function normalizeStatInput(rawItem = {}) {
     ? rawItem.attemptIndex
     : null;
 
+  const rawQuality = Number(rawItem?.quality);
+  const quality =
+    rawItem?.quality !== null &&
+    rawItem?.quality !== undefined &&
+    rawItem?.quality !== "" &&
+    Number.isFinite(rawQuality)
+      ? Math.min(5, Math.max(0, Math.round(rawQuality)))
+      : null;
+
+  const rawSeconds = Number(rawItem?.thinkingSeconds);
+  const thinkingSeconds =
+    rawItem?.thinkingSeconds !== null &&
+    rawItem?.thinkingSeconds !== undefined &&
+    rawItem?.thinkingSeconds !== "" &&
+    Number.isFinite(rawSeconds) &&
+    rawSeconds >= 0
+      ? Math.round(rawSeconds)
+      : null;
+
   return {
     isAnswered,
     isEncountered,
     isCorrect,
     attemptIndex,
     selectedText: String(rawItem?.selectedText ?? "").slice(0, 400),
+    quality,
+    thinkingSeconds,
+    finalizeOnly: Boolean(rawItem?.finalizeOnly),
   };
 }
 
@@ -108,6 +130,9 @@ export function mergeQuestionStatsWithAttempts({
         ? Number(item.repetitions)
         : 0,
       lastReviewedAt: item.lastReviewedAt || null,
+      lastQuality: Number.isFinite(Number(item.lastQuality))
+        ? Number(item.lastQuality)
+        : null,
     });
   });
 

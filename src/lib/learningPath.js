@@ -1041,3 +1041,159 @@ export function buildHierarchicalBreakdown(questions = [], quizProgress = {}, cu
       return a.chapter.localeCompare(b.chapter, "vi");
     });
 }
+
+/**
+ * Tạo khóa lưu trạng thái "Đã hoàn thành 1 phiên luyện tập chuyên đề" trong `readTopicsMap`
+ * (mở rộng additive trên cột `read_topics_json` sẵn có, không thay đổi schema DB).
+ * @param {string} chapter Tên chương.
+ * @param {string} topic Tên chuyên đề.
+ * @returns {string}
+ */
+export function makeTopicPracticedKey(chapter, topic) {
+  return `__practiced__|||${makeTopicReadKey(chapter, topic)}`;
+}
+
+/**
+ * Tính toán lộ trình Học tập tuyến tính từng bước (Guided Learning):
+ * - Mỗi chuyên đề gồm 3 bước: Đọc lý thuyết -> Qua 100% Kiểm tra nhanh -> Hoàn thành 1 phiên luyện tập chuyên đề.
+ * - Các chuyên đề đã hoàn thành và chuyên đề hiện tại đều mở khóa (cho phép học lại/luyện lại cũ tự do).
+ * - Các chuyên đề đứng sau chuyên đề hiện tại bị khóa cho tới khi hoàn thành chuyên đề trước.
+ * @param {Object} params Dữ liệu giáo trình, câu hỏi và tiến độ học viên.
+ * @returns {{
+ *   stages: Array,
+ *   flatTopics: Array,
+ *   unlockedTopicKeys: Array<string>,
+ *   currentStep: Object|null,
+ *   completedTopicsCount: number,
+ *   totalTopicsCount: number,
+ *   overallPct: number,
+ *   isAllCompleted: boolean
+ * }}
+ */
+export function computeGuidedLearningPath({
+  curriculum = [],
+  rawQuestions = [],
+  questionStatsMap = {},
+  readTopicsMap = {},
+  quickChecksMap = {},
+} = {}) {
+  if (!Array.isArray(curriculum) || curriculum.length === 0) {
+    return {
+      stages: [],
+      flatTopics: [],
+      unlockedTopicKeys: [],
+      currentStep: null,
+      completedTopicsCount: 0,
+      totalTopicsCount: 0,
+      overallPct: 0,
+      isAllCompleted: false,
+    };
+  }
+
+  const baseProgress = computeRoadmapProgress({
+    rawQuestions,
+    questionStatsMap,
+    readTopicsMap,
+    curriculum,
+  });
+
+  const flatTopics = [];
+  let currentAssigned = false;
+
+  const stages = baseProgress.stages.map((st) => {
+    const topics = (st.topicsProgress || []).map((t) => {
+      const readKey = makeTopicReadKey(st.chapter, t.topic);
+      const practicedKey = makeTopicPracticedKey(st.chapter, t.topic);
+      const quickChecks = Array.isArray(t.quickChecks) ? t.quickChecks : [];
+      const selMap = quickChecksMap?.[readKey] || {};
+
+      const quickCheckPassed =
+        quickChecks.length > 0
+          ? quickChecks.every(
+              (qc, idx) =>
+                selMap[idx] !== undefined && Number(selMap[idx]) === Number(qc.answerIndex)
+            )
+          : Boolean(readTopicsMap?.[readKey]);
+
+      const isTheoryAndCheckDone = Boolean(readTopicsMap?.[readKey]) || quickCheckPassed;
+      // Hoàn thành Bước 3 khi đã luyện xong 1 phiên chuyên đề, chuyên đề không có câu hỏi hoặc đã vững từ trước
+      const isPracticeDone =
+        Boolean(readTopicsMap?.[practicedKey]) ||
+        Number(t.totalQuestions || 0) === 0 ||
+        Boolean(t.isMastered);
+      const isCompleted = isTheoryAndCheckDone && isPracticeDone;
+
+      let status = "locked";
+      let isUnlocked = false;
+      let currentSubStep = "done";
+
+      if (isCompleted && !currentAssigned) {
+        status = "completed";
+        isUnlocked = true;
+        currentSubStep = "done";
+      } else if (!currentAssigned) {
+        currentAssigned = true;
+        status = "current";
+        isUnlocked = true;
+        currentSubStep = isTheoryAndCheckDone ? "practice" : "theory_check";
+      } else if (isCompleted) {
+        // Trường hợp người dùng đã từng làm vượt cấp ở chế độ Ôn tập: vẫn giữ mở khóa để không khóa mất thành quả cũ
+        status = "completed";
+        isUnlocked = true;
+        currentSubStep = "done";
+      }
+
+      const item = {
+        ...t,
+        stage: st.stage,
+        shortTitle: st.shortTitle,
+        chapter: st.chapter,
+        readKey,
+        practicedKey,
+        quickCheckPassed,
+        isTheoryAndCheckDone,
+        isPracticeDone,
+        isCompleted,
+        isUnlocked,
+        status,
+        currentSubStep,
+      };
+      flatTopics.push(item);
+      return item;
+    });
+
+    const completedCount = topics.filter((t) => t.isCompleted).length;
+    let stageStatus = "locked";
+    if (topics.length > 0 && completedCount === topics.length) {
+      stageStatus = "completed";
+    } else if (topics.some((t) => t.status === "current")) {
+      stageStatus = "current";
+    } else if (topics.some((t) => t.isUnlocked)) {
+      stageStatus = "completed";
+    }
+
+    return {
+      ...st,
+      topics,
+      completedCount,
+      stageStatus,
+    };
+  });
+
+  const currentStep = flatTopics.find((t) => t.status === "current") || null;
+  const completedTopicsCount = flatTopics.filter((t) => t.isCompleted).length;
+  const totalTopicsCount = flatTopics.length;
+  const unlockedTopicKeys = flatTopics.filter((t) => t.isUnlocked).map((t) => t.readKey);
+
+  return {
+    stages,
+    flatTopics,
+    unlockedTopicKeys,
+    currentStep,
+    completedTopicsCount,
+    totalTopicsCount,
+    overallPct:
+      totalTopicsCount > 0 ? Math.round((completedTopicsCount / totalTopicsCount) * 100) : 0,
+    isAllCompleted: totalTopicsCount > 0 && completedTopicsCount === totalTopicsCount,
+  };
+}

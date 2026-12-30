@@ -21,6 +21,7 @@ import {
   FaExpandAlt,
   FaLightbulb,
   FaLink,
+  FaLock,
   FaPen,
   FaPlay,
   FaProjectDiagram,
@@ -69,6 +70,9 @@ export default function TheoryStudyModal({
   onQuickChecksChange,
   onSaveTheoryOverride,
   onResetTheoryOverride,
+  guidedMode = false,
+  unlockedTopicKeys = null,
+  guidedTopicStatusMap = null,
 }) {
   const [activeStageNum, setActiveStageNum] = useState(1);
   const [activeTopicName, setActiveTopicName] = useState("");
@@ -304,6 +308,19 @@ export default function TheoryStudyModal({
       ? flatSequence[currentFlatIndex + 1]
       : null;
 
+  // Kiểm tra trạng thái mở khóa chuyên đề khi ở chế độ Học tập tuyến tính (guidedMode)
+  const isGuidedLocked = Boolean(guidedMode && !inQuizQuickLookup && unlockedTopicKeys);
+  const unlockedKeySet = useMemo(() => {
+    if (!unlockedTopicKeys) return null;
+    return unlockedTopicKeys instanceof Set ? unlockedTopicKeys : new Set(unlockedTopicKeys);
+  }, [unlockedTopicKeys]);
+  const isStepUnlocked = (chapterName, topicName) => {
+    if (!isGuidedLocked || !unlockedKeySet) return true;
+    return unlockedKeySet.has(makeTopicReadKey(chapterName, topicName));
+  };
+  const canGoPrev = Boolean(prevStep && isStepUnlocked(prevStep.chapter, prevStep.topic));
+  const canGoNext = Boolean(nextStep && isStepUnlocked(nextStep.chapter, nextStep.topic));
+
   // Phím tắt điều hướng trong Lý thuyết: Alt+←/→ chuyển bài, Esc đóng modal (khi không mở Lightbox hay đang gõ chữ)
   useEffect(() => {
     if (!isOpen) return;
@@ -323,12 +340,12 @@ export default function TheoryStudyModal({
         return;
       }
       if (isTyping || !e.altKey) return;
-      if (e.key === "ArrowLeft" && prevStep) {
+      if (e.key === "ArrowLeft" && canGoPrev && prevStep) {
         e.preventDefault();
         setActiveStageNum(prevStep.stage);
         setActiveTopicName(prevStep.topic);
         setShowChapterMasterSheet(false);
-      } else if (e.key === "ArrowRight" && nextStep) {
+      } else if (e.key === "ArrowRight" && canGoNext && nextStep) {
         e.preventDefault();
         setActiveStageNum(nextStep.stage);
         setActiveTopicName(nextStep.topic);
@@ -337,7 +354,7 @@ export default function TheoryStudyModal({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, onClose, prevStep, nextStep]);
+  }, [isOpen, onClose, prevStep, nextStep, canGoPrev, canGoNext]);
 
   if (!isOpen || !activeStage) return null;
 
@@ -370,10 +387,23 @@ export default function TheoryStudyModal({
 
   const handleNavigateFlat = (step) => {
     if (!step) return;
+    if (!isStepUnlocked(step.chapter, step.topic)) return;
     setActiveStageNum(step.stage);
     setActiveTopicName(step.topic);
     setShowChapterMasterSheet(false);
   };
+
+  const currentGuidedStatus = guidedTopicStatusMap
+    ? guidedTopicStatusMap instanceof Map
+      ? guidedTopicStatusMap.get(currentReadKey)
+      : guidedTopicStatusMap[currentReadKey]
+    : null;
+  const mustPassQuickCheckFirst = Boolean(
+    isGuidedLocked &&
+      quickChecks.length > 0 &&
+      !allChecksPassed &&
+      !isCurrentTopicRead
+  );
 
   // Xử lý khi học viên chọn đáp án cho một câu hỏi kiểm tra nhanh
   const handleSelectQuickCheck = (qIdx, optIdx) => {
@@ -534,8 +564,13 @@ export default function TheoryStudyModal({
                 const nextNum = Number(e.target.value);
                 const target = curriculum.find((c) => c.stage === nextNum);
                 if (target) {
+                  const firstUnlockedTopic =
+                    (target.topics || []).find((t) => isStepUnlocked(target.chapter, t.topic));
+                  if (isGuidedLocked && !firstUnlockedTopic) return;
                   setActiveStageNum(target.stage);
-                  setActiveTopicName(target.topics[0]?.topic || "");
+                  setActiveTopicName(
+                    (firstUnlockedTopic ? firstUnlockedTopic.topic : target.topics[0]?.topic) || ""
+                  );
                   setShowChapterMasterSheet(false);
                 }
               }}
@@ -543,9 +578,13 @@ export default function TheoryStudyModal({
             >
               {curriculum.map((st) => {
                 const prog = stageProgressMap.get(st.stage);
+                const stageUnlocked =
+                  !isGuidedLocked ||
+                  (st.topics || []).some((t) => isStepUnlocked(st.chapter, t.topic));
                 const suffix = prog ? ` (${prog.theoryReadCount}/${prog.theoryTotalCount})` : "";
                 return (
-                  <option key={st.stage} value={st.stage}>
+                  <option key={st.stage} value={st.stage} disabled={!stageUnlocked}>
+                    {!stageUnlocked ? "🔒 " : ""}
                     {st.shortTitle}
                     {suffix}
                   </option>
@@ -558,7 +597,7 @@ export default function TheoryStudyModal({
           <div className="hidden md:flex items-center gap-1 shrink-0">
             <button
               type="button"
-              disabled={!prevStep}
+              disabled={!canGoPrev}
               onClick={() => handleNavigateFlat(prevStep)}
               title="Chuyên đề trước"
               className="h-8 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-xs font-bold flex items-center gap-1 transition"
@@ -571,13 +610,21 @@ export default function TheoryStudyModal({
             </span>
             <button
               type="button"
-              disabled={!nextStep}
+              disabled={!canGoNext}
               onClick={() => handleNavigateFlat(nextStep)}
-              title="Chuyên đề tiếp theo"
+              title={
+                nextStep && !canGoNext
+                  ? "Hoàn thành chuyên đề hiện tại để mở khóa chuyên đề tiếp theo"
+                  : "Chuyên đề tiếp theo"
+              }
               className="h-8 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-xs font-bold flex items-center gap-1 transition"
             >
               <span className="hidden lg:inline">Tiếp</span>
-              <FaArrowRight className="text-[10px]" />
+              {nextStep && !canGoNext ? (
+                <FaLock className="text-[10px]" />
+              ) : (
+                <FaArrowRight className="text-[10px]" />
+              )}
             </button>
           </div>
 
@@ -727,13 +774,17 @@ export default function TheoryStudyModal({
                 {filteredTopics.map((t) => {
                   const rKey = makeTopicReadKey(activeStage.chapter, t.topic);
                   const isRead = Boolean(readTopicsMap[rKey]);
+                  const isUnlocked = isStepUnlocked(activeStage.chapter, t.topic);
                   const isCurr = !showChapterMasterSheet && activeTopicData?.topic === t.topic;
                   const tProg = activeStageProgress?.topicsProgress?.find((x) => x.topic === t.topic);
                   return (
                     <button
                       key={t.topic}
                       type="button"
+                      disabled={!isUnlocked}
+                      title={!isUnlocked ? "Hoàn thành chuyên đề trước để mở khóa" : t.topic}
                       onClick={() => {
+                        if (!isUnlocked) return;
                         setActiveTopicName(t.topic);
                         setShowChapterMasterSheet(false);
                         if (typeof window !== "undefined" && window.innerWidth < 768) {
@@ -743,15 +794,29 @@ export default function TheoryStudyModal({
                       className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition flex items-center gap-2 ${
                         isCurr
                           ? "bg-blue-600 text-white font-bold shadow-sm"
+                          : !isUnlocked
+                          ? "text-slate-400 bg-slate-100/70 cursor-not-allowed opacity-75"
                           : "text-slate-700 hover:bg-slate-200/70 font-medium"
                       }`}
                     >
                       <span
                         className={`w-4 text-center text-[11px] font-black shrink-0 tabular-nums ${
-                          isCurr ? "text-amber-300" : isRead ? "text-emerald-600" : "text-slate-400"
+                          isCurr
+                            ? "text-amber-300"
+                            : !isUnlocked
+                            ? "text-slate-400"
+                            : isRead
+                            ? "text-emerald-600"
+                            : "text-slate-400"
                         }`}
                       >
-                        {isRead ? <FaCheckCircle className="inline text-xs" /> : `${t.order}.`}
+                        {!isUnlocked ? (
+                          <FaLock className="inline text-[10px]" />
+                        ) : isRead ? (
+                          <FaCheckCircle className="inline text-xs" />
+                        ) : (
+                          `${t.order}.`
+                        )}
                       </span>
                       <span className="min-w-0 flex-1 truncate">{t.topic}</span>
                       {tProg && (
@@ -848,6 +913,45 @@ export default function TheoryStudyModal({
             )}
 
             <div className={`mx-auto space-y-5 ${isDrawerMode ? "pt-3.5 max-w-full" : showChapterMasterSheet || isEditingTheory ? "pt-4 max-w-4xl" : "max-w-[78ch]"}`}>
+              {/* Thanh tiến độ 3 bước dành riêng cho Chế độ Học tập tuyến tính */}
+              {isGuidedLocked && activeTopicData && !showChapterMasterSheet && !isEditingTheory && (
+                <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 flex flex-wrap items-center gap-2 text-xs font-bold text-slate-700">
+                  <span className="inline-flex items-center gap-1.5 text-blue-800">
+                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-[10px] font-black text-white">1</span>
+                    Đọc lý thuyết
+                  </span>
+                  <FaArrowRight className="text-[10px] text-slate-400" />
+                  <span
+                    className={`inline-flex items-center gap-1.5 ${
+                      allChecksPassed || isCurrentTopicRead ? "text-emerald-700" : "text-amber-800"
+                    }`}
+                  >
+                    <span
+                      className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-black text-white ${
+                        allChecksPassed || isCurrentTopicRead ? "bg-emerald-600" : "bg-amber-500"
+                      }`}
+                    >
+                      {allChecksPassed || isCurrentTopicRead ? "✓" : "2"}
+                    </span>
+                    Kiểm tra nhanh ({correctCheckCount}/{quickChecks.length || 0})
+                  </span>
+                  <FaArrowRight className="text-[10px] text-slate-400" />
+                  <span
+                    className={`inline-flex items-center gap-1.5 ${
+                      currentGuidedStatus?.isPracticeDone ? "text-emerald-700" : "text-slate-600"
+                    }`}
+                  >
+                    <span
+                      className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-black text-white ${
+                        currentGuidedStatus?.isPracticeDone ? "bg-emerald-600" : "bg-slate-400"
+                      }`}
+                    >
+                      {currentGuidedStatus?.isPracticeDone ? "✓" : "3"}
+                    </span>
+                    Luyện tập chuyên đề
+                  </span>
+                </div>
+              )}
               {showChapterMasterSheet ? (
                 <div className="space-y-4">
                   <div className="pb-3 border-b border-slate-200">
@@ -1421,7 +1525,7 @@ export default function TheoryStudyModal({
                   {/* Thanh điều hướng hành động cuối chuyên đề */}
                   <div className="pt-2 pb-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
                     <div className="flex items-center gap-2">
-                      {prevStep && (
+                      {prevStep && canGoPrev && (
                         <button
                           type="button"
                           onClick={() => handleNavigateFlat(prevStep)}
@@ -1430,7 +1534,7 @@ export default function TheoryStudyModal({
                           <FaArrowLeft className="text-xs" /> Mục trước
                         </button>
                       )}
-                      {nextStep && (
+                      {nextStep && canGoNext && (
                         <button
                           type="button"
                           onClick={() => handleNavigateFlat(nextStep)}
@@ -1446,7 +1550,7 @@ export default function TheoryStudyModal({
 
                     {!inQuizQuickLookup && (onStartPracticeTopic || onPracticeTopic) && (
                       <div className="flex flex-wrap items-center gap-2">
-                        {onPracticeTopic && onStartPracticeTopic && (
+                        {!isGuidedLocked && onPracticeTopic && onStartPracticeTopic && (
                           <button
                             type="button"
                             onClick={() => {
@@ -1458,13 +1562,26 @@ export default function TheoryStudyModal({
                             Chọn vào bộ lọc
                           </button>
                         )}
-                        <button
-                          type="button"
-                          onClick={handleStartTopicNow}
-                          className="min-h-10 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs sm:text-sm shadow-sm flex items-center gap-2 transition"
-                        >
-                          <FaPlay className="text-xs" /> Bước 2: Luyện ngay chuyên đề này
-                        </button>
+                        {mustPassQuickCheckFirst ? (
+                          <button
+                            type="button"
+                            onClick={() => scrollToSection("theory-sec-check")}
+                            className="min-h-10 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs sm:text-sm shadow-sm flex items-center gap-2 transition"
+                          >
+                            <FaLock className="text-xs" /> Hoàn thành Kiểm tra nhanh ({correctCheckCount}/{quickChecks.length}) để mở Bước 3
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={handleStartTopicNow}
+                            className="min-h-10 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs sm:text-sm shadow-sm flex items-center gap-2 transition"
+                          >
+                            <FaPlay className="text-xs" />{" "}
+                            {isGuidedLocked
+                              ? "Bước 3: Luyện tập câu hỏi chuyên đề này"
+                              : "Bước 2: Luyện ngay chuyên đề này"}
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>

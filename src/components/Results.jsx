@@ -65,6 +65,8 @@ const Results = ({
   onPracticeTopic,
   onRetryWrongQuestions,
   onRestart,
+  sm2Summary = null,
+  unlockedNextTopic = false,
 }) => {
   // Trạng thái pháo hoa chúc mừng
   const [showConfetti, setShowConfetti] = useState(true);
@@ -273,11 +275,36 @@ const Results = ({
             </div>
           </div>
         </div>
+        {sm2Summary && sm2Summary.total > 0 && (
+          <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 sm:px-6 flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-black uppercase tracking-wide text-slate-600 text-[10px]">
+              Phân loại SM-2 tự động:
+            </span>
+            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-black text-emerald-800 tabular-nums">
+              Dễ: {sm2Summary.easy}
+            </span>
+            <span className="rounded-full bg-blue-100 px-2.5 py-0.5 font-black text-blue-800 tabular-nums">
+              Ổn: {sm2Summary.good}
+            </span>
+            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-black text-amber-900 tabular-nums">
+              Khó: {sm2Summary.hard}
+            </span>
+            <span className="rounded-full bg-rose-100 px-2.5 py-0.5 font-black text-rose-800 tabular-nums">
+              Quên: {sm2Summary.again}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Khối Bước tiếp theo trong lộ trình: điều hướng thẳng sang Lý thuyết chuyên đề / Chương kế tiếp */}
       {showNextStepCard && (
         <div className="w-full bg-gradient-to-br from-amber-50 via-white to-indigo-50/60 border border-amber-200 shadow-sm rounded-2xl p-4 sm:p-5 mb-5 sm:mb-7 text-left space-y-3">
+          {unlockedNextTopic && (
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 border border-emerald-300 px-3 py-1 text-xs font-black text-emerald-900">
+              <FaCheckCircle className="text-emerald-600" />
+              <span>Đã hoàn thành chuyên đề &amp; mở khóa bước tiếp theo trong chế độ Học tập!</span>
+            </div>
+          )}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="min-w-0 space-y-1">
               {nextTheoryStep ? (

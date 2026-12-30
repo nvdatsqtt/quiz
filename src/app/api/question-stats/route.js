@@ -192,6 +192,24 @@ export async function POST(request) {
       entry.skipCount = Number(entry.skipCount || 0);
       entry.regressedCount = Number(entry.regressedCount || 0);
 
+      // Pha 2 (finalizeOnly): chỉ cập nhật lại lịch SM-2 dựa trên snapshot trước lượt trả lời,
+      // tuyệt đối không cộng trùng countMeet/countCorrect hay ghi trùng user_question_attempts.
+      if (normalized.finalizeOnly) {
+        if (normalized.quality !== null) {
+          const baseForSm2 = entry._sm2Base || entry;
+          const sm2 = computeSm2Update(baseForSm2, {
+            isCorrect:
+              normalized.isCorrect !== null
+                ? normalized.isCorrect
+                : normalized.quality >= 3,
+            quality: normalized.quality,
+            guardSameDay: true,
+          });
+          Object.assign(entry, sm2);
+        }
+        return;
+      }
+
       if (normalized.isAnswered || normalized.isEncountered) {
         entry.countMeet += 1;
       }
@@ -212,7 +230,20 @@ export async function POST(request) {
 
         // Cập nhật lịch lặp lại ngắt quãng SM-2 ngay trong object JSON của câu hỏi
         if (normalized.isCorrect === true || normalized.isCorrect === false) {
-          const sm2 = computeSm2Update(entry, { isCorrect: normalized.isCorrect });
+          // Lưu lại snapshot SM-2 nền trước lượt trả lời để Pha 2 (finalizeOnly) tái tính chính xác
+          entry._sm2Base = {
+            repetitions: entry.repetitions,
+            intervalDays: entry.intervalDays,
+            easeFactor: entry.easeFactor,
+            lastReviewedAt: entry.lastReviewedAt,
+            nextReviewAt: entry.nextReviewAt,
+            countCorrect: entry.countCorrect,
+          };
+          const sm2 = computeSm2Update(entry, {
+            isCorrect: normalized.isCorrect,
+            quality: normalized.quality ?? undefined,
+            guardSameDay: true,
+          });
           Object.assign(entry, sm2);
 
           // Dùng attemptIndex tường minh (khi gửi từng câu rời) để khớp khóa chính chống trùng lúc nộp bài
