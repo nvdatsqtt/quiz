@@ -182,3 +182,56 @@ test("resolveQuizKeyAction tương thích ngược đầy đủ với các phím
     { type: "next", checkSelection: false }
   );
 });
+
+test("resolveQuizKeyAction cho phép bấm 1-4 đánh giá lại SM-2 sau khi trả lời hoặc lật Flashcard", () => {
+  assert.deepEqual(
+    resolveQuizKeyAction({
+      key: "1",
+      optionsCount: 4,
+      studyMode: "practice",
+      isAnswered: true,
+    }),
+    { type: "rate_sm2", quality: 1 }
+  );
+  assert.deepEqual(
+    resolveQuizKeyAction({
+      key: "2",
+      optionsCount: 4,
+      studyMode: "practice",
+      isAnswered: true,
+    }),
+    { type: "rate_sm2", quality: 3 }
+  );
+  assert.deepEqual(
+    resolveQuizKeyAction({
+      key: "3",
+      optionsCount: 4,
+      studyMode: "flashcard",
+      isAnswered: false,
+      flashcardRevealed: true,
+    }),
+    { type: "rate_sm2", quality: 4 }
+  );
+  assert.deepEqual(
+    resolveQuizKeyAction({
+      key: "4",
+      optionsCount: 4,
+      studyMode: "flashcard",
+      isAnswered: false,
+      flashcardRevealed: true,
+    }),
+    { type: "rate_sm2", quality: 5 }
+  );
+
+  // Khi chưa lật thẻ Flashcard, phím 1-4 không kích hoạt đánh giá SM-2
+  assert.deepEqual(
+    resolveQuizKeyAction({
+      key: "2",
+      optionsCount: 4,
+      studyMode: "flashcard",
+      isAnswered: false,
+      flashcardRevealed: false,
+    }),
+    { type: "none" }
+  );
+});

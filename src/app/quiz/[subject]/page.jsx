@@ -190,6 +190,7 @@ const Quiz = ({ params }) => {
   const [examTimeLeft, setExamTimeLeft] = useState(0); // Số giây còn lại của phiên thi thử
   const [examTotalDuration, setExamTotalDuration] = useState(0); // Tổng thời lượng ban đầu của phiên thi thử
   const [flashcardRevealed, setFlashcardRevealed] = useState(false); // Lật thẻ ở chế độ Flashcard
+  const [flashcardRatedQuality, setFlashcardRatedQuality] = useState(null); // Lưu mức SM-2 vừa chọn để highlight trong 1.2s chờ chuyển thẻ
   const [showAssessmentModal, setShowAssessmentModal] = useState(false); // Modal xuất báo cáo đánh giá cho AI Tutor
   const [deepDiveMap, setDeepDiveMap] = useState({}); // Danh sách ID câu hỏi được gắn nhãn "Cần tìm hiểu thêm"
   const [metadataExpanded, setMetadataExpanded] = useState(false);
@@ -259,6 +260,7 @@ const Quiz = ({ params }) => {
     setMobileToolsOpen(false);
     setTheoryQuickOpen(false);
     setFocusedOptionIndex(null);
+    setFlashcardRatedQuality(null);
   }, [currentQuestionIndex]);
 
   // Đồng bộ chế độ tập trung (auto-hide Header & Footer trang web) qua thuộc tính trên body
@@ -305,6 +307,7 @@ const Quiz = ({ params }) => {
   }, [shortcutHelpOpen]);
   const autoNextTimerRef = useRef(null);
   const handleNextRef = useRef(null);
+  const handleFlashcardRateRef = useRef(null);
   const countdownIntervalRef = useRef(null);
 
   // Helper xử lý highlight và phân tách hint đã được đưa về src/lib/hintUtils.js để dùng chung.
@@ -1005,7 +1008,7 @@ const Quiz = ({ params }) => {
         ...prev,
         [idx]: {
           ...meta,
-          reason: "Bạn đã tự điều chỉnh",
+          reason: "Bạn tự đánh giá",
           isManualOverride: true,
           syncedQuality: quality,
         },
@@ -1050,6 +1053,12 @@ const Quiz = ({ params }) => {
           };
         });
       }
+
+      // Chờ tối thiểu 1.2 giây sau khi tự đánh giá SM-2 để người dùng kịp nhìn rõ trạng thái trước khi tự chuyển câu
+      setAutoNextCountdown(1);
+      autoNextTimerRef.current = setTimeout(() => {
+        handleNextRef.current?.({ fromAutoNext: true });
+      }, 1200);
     },
     [
       currentQuestionIndex,
@@ -2257,9 +2266,20 @@ const Quiz = ({ params }) => {
         focusedOptionIndex,
         studyMode,
         isAnswered,
+        flashcardRevealed,
         autoNextCountdown,
         isInteractiveElementFocused,
       });
+
+      if (action.type === "rate_sm2") {
+        e.preventDefault();
+        if (studyMode === "practice") {
+          handleManualSm2Override(action.quality);
+        } else if (studyMode === "flashcard") {
+          handleFlashcardRateRef.current?.(action.quality);
+        }
+        return;
+      }
 
       if (action.type === "focus_option") {
         e.preventDefault();
@@ -2319,9 +2339,9 @@ const Quiz = ({ params }) => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
     isSubmittingQuiz, isConfigured, showResults, currentQuestionIndex, questions,
-    autoNextCountdown, isAnswered, selectedOption, focusedOptionIndex, studyMode,
+    autoNextCountdown, isAnswered, flashcardRevealed, selectedOption, focusedOptionIndex, studyMode,
     variantPanelOpen, cheatSheetOpen,
-    handleAnswer, handleNext, handlePrevious, cancelAutoNext,
+    handleAnswer, handleNext, handlePrevious, cancelAutoNext, handleManualSm2Override,
     getQuestionSignals, recomputeAutoSm2ForIndex,
     showHintForm, selectedOptionForEdit, isEditingHint, theoryModalState.open
   ]);
@@ -2674,6 +2694,7 @@ const Quiz = ({ params }) => {
       });
       questionSignalsRef.current = {};
       setQuestionSm2Map({});
+      setFlashcardRatedQuality(null);
       setUnlockedNextTopicInSession(false);
       setIsTimerPaused(false);
 
@@ -2873,10 +2894,11 @@ const Quiz = ({ params }) => {
     ]
   );
 
-  // Tự chấm 4 mức SM-2 ngay trên thẻ Flashcard (Quên=1, Khó=3, Ổn=4, Dễ=5) và cập nhật lịch lặp lại
+  // Tự chấm 4 mức SM-2 ngay trên thẻ Flashcard (Quên=1, Khó=3, Ổn=4, Dễ=5), chờ 1.2s rồi tự chuyển thẻ
   const handleFlashcardRate = useCallback(
     async (ratingInput) => {
-      const currQ = questions[currentQuestionIndex];
+      const idx = currentQuestionIndex;
+      const currQ = questions[idx];
       const quality =
         typeof ratingInput === "number"
           ? ratingInput
@@ -2885,13 +2907,30 @@ const Quiz = ({ params }) => {
           : 1;
       const isRemembered = quality >= 3;
       const meta = SM2_RATING_META[quality] || SM2_RATING_META[isRemembered ? 4 : 1];
-      if (!currQ || !user?.username) {
+      if (!currQ) {
         handleNext();
         return;
       }
 
+      cancelAutoNext();
+      setFlashcardRatedQuality(quality);
+      setQuestionSm2Map((prev) => ({
+        ...prev,
+        [idx]: {
+          ...meta,
+          reason: "Bạn tự đánh giá",
+          isManualOverride: true,
+          syncedQuality: quality,
+        },
+      }));
+
+      const alreadySynced = syncedAnswersRef.current.has(idx);
       const thinkingSecs = Math.max(0, Number(timePerQuestion || 0));
-      try {
+
+      if (user?.username) {
+        if (!alreadySynced) {
+          syncedAnswersRef.current.add(idx);
+        }
         fetch("/api/question-stats", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -2909,6 +2948,7 @@ const Quiz = ({ params }) => {
                 selectedText: meta.label,
                 quality,
                 thinkingSeconds: thinkingSecs,
+                finalizeOnly: alreadySynced,
               },
             ],
           }),
@@ -2916,7 +2956,9 @@ const Quiz = ({ params }) => {
 
         setQuestionStatsMap((prev) => {
           const old = prev[currQ.id] || { countMeet: 0, countCorrect: 0, appears_count: 0, wrong_count: 0 };
-          const nextCorrect = (old.countCorrect || 0) + (isRemembered ? 1 : -1);
+          const nextCorrect = alreadySynced
+            ? old.countCorrect || 0
+            : (old.countCorrect || 0) + (isRemembered ? 1 : -1);
           const sm2Updated = computeSm2Update(old, {
             isCorrect: isRemembered,
             quality,
@@ -2927,19 +2969,26 @@ const Quiz = ({ params }) => {
             [currQ.id]: {
               ...old,
               ...sm2Updated,
-              countMeet: (old.countMeet || 0) + 1,
-              appears_count: (old.appears_count || 0) + 1,
+              countMeet: alreadySynced ? old.countMeet || 0 : (old.countMeet || 0) + 1,
+              appears_count: alreadySynced ? old.appears_count || 0 : (old.appears_count || 0) + 1,
               countCorrect: nextCorrect,
               wrong_count: nextCorrect < 0 ? -nextCorrect : 0,
             },
           };
         });
-      } finally {
-        handleNext();
       }
+
+      // Chờ tối thiểu 1.2 giây để người dùng thấy rõ mức SM-2 vừa chọn trước khi chuyển sang thẻ tiếp theo
+      setAutoNextCountdown(1);
+      autoNextTimerRef.current = setTimeout(() => {
+        handleNextRef.current?.({ fromAutoNext: true });
+      }, 1200);
     },
-    [questions, currentQuestionIndex, user?.username, decodedSubject, handleNext, timePerQuestion]
+    [questions, currentQuestionIndex, user?.username, decodedSubject, handleNext, timePerQuestion, cancelAutoNext]
   );
+
+  // Luôn giữ tham chiếu tới phiên bản handleFlashcardRate mới nhất cho listener phím tắt 1–4
+  handleFlashcardRateRef.current = handleFlashcardRate;
 
   // Hàm chuyển đổi chế độ làm bài và điều chỉnh slider tương ứng cho đủ cả 5 chế độ
   const handleModeChange = (mode) => {
@@ -5007,34 +5056,50 @@ const Quiz = ({ params }) => {
                       markedDeepDive: Boolean(deepDiveMap[currFcQ.id]),
                     });
                     const fcOptions = [
-                      { quality: 1, label: "Quên", sub: "1 ngày", cls: "border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800" },
-                      { quality: 3, label: "Khó", sub: "Chậm nhịp", cls: "border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900" },
-                      { quality: 4, label: "Ổn", sub: "Chuẩn SM-2", cls: "border-blue-300 bg-blue-50 hover:bg-blue-100 text-blue-800" },
-                      { quality: 5, label: "Dễ", sub: "Nhớ nhanh", cls: "border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800" },
+                      { keyNum: "1", quality: 1, label: "Quên", sub: "1 ngày", cls: "border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800", activeCls: "bg-rose-600 border-rose-700 text-white shadow-md ring-2 ring-rose-400 ring-offset-1" },
+                      { keyNum: "2", quality: 3, label: "Khó", sub: "Chậm nhịp", cls: "border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900", activeCls: "bg-amber-500 border-amber-600 text-slate-950 shadow-md ring-2 ring-amber-400 ring-offset-1" },
+                      { keyNum: "3", quality: 4, label: "Ổn", sub: "Chuẩn SM-2", cls: "border-blue-300 bg-blue-50 hover:bg-blue-100 text-blue-800", activeCls: "bg-blue-600 border-blue-700 text-white shadow-md ring-2 ring-blue-400 ring-offset-1" },
+                      { keyNum: "4", quality: 5, label: "Dễ", sub: "Nhớ nhanh", cls: "border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800", activeCls: "bg-emerald-600 border-emerald-700 text-white shadow-md ring-2 ring-emerald-400 ring-offset-1" },
                     ];
                     return (
-                      <div className="mt-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2" data-sm2-bar="true">
-                        {fcOptions.map((opt) => {
-                          const isSuggested = suggestedFc.quality === opt.quality;
-                          return (
-                            <button
-                              key={opt.quality}
-                              type="button"
-                              onClick={() => handleFlashcardRate(opt.quality)}
-                              className={`relative min-h-12 rounded-xl border px-2.5 py-2 text-center transition flex flex-col items-center justify-center ${opt.cls} ${
-                                isSuggested ? "ring-2 ring-offset-1 ring-indigo-500 shadow-sm" : ""
-                              }`}
-                            >
-                              {isSuggested && (
-                                <span className="absolute -top-2 rounded-full bg-indigo-600 px-1.5 py-0.2 text-[9px] font-black uppercase text-white">
-                                  Gợi ý
+                      <div className="mt-2.5 space-y-1.5" data-sm2-bar="true">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                          {fcOptions.map((opt) => {
+                            const isSelected = flashcardRatedQuality === opt.quality;
+                            const isSuggested = flashcardRatedQuality === null && suggestedFc.quality === opt.quality;
+                            return (
+                              <button
+                                key={opt.quality}
+                                type="button"
+                                aria-pressed={isSelected}
+                                onClick={() => handleFlashcardRate(opt.quality)}
+                                className={`relative min-h-14 rounded-xl border-2 px-2.5 py-2 text-center transition flex flex-col items-center justify-center ${
+                                  isSelected ? opt.activeCls : opt.cls
+                                } ${isSuggested ? "ring-2 ring-offset-1 ring-indigo-500 shadow-sm" : ""}`}
+                              >
+                                {isSuggested && (
+                                  <span className="absolute -top-2.5 rounded-full bg-indigo-600 px-1.5 py-0.5 text-[9px] font-black uppercase text-white shadow-sm">
+                                    Gợi ý
+                                  </span>
+                                )}
+                                <kbd className={`absolute left-1.5 top-1.5 rounded px-1 py-0.2 text-[10px] font-black border ${
+                                  isSelected ? "bg-white/20 border-white/40 text-inherit" : "bg-white/80 border-slate-300 text-slate-600"
+                                }`}>
+                                  {opt.keyNum}
+                                </kbd>
+                                <span className="font-black text-xs sm:text-sm leading-tight">{opt.label}</span>
+                                <span className="text-[10px] font-semibold opacity-85">
+                                  {isSelected ? "Đang chuyển..." : opt.sub}
                                 </span>
-                              )}
-                              <span className="font-black text-xs sm:text-sm leading-tight">{opt.label}</span>
-                              <span className="text-[10px] font-semibold opacity-80">{opt.sub}</span>
-                            </button>
-                          );
-                        })}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {flashcardRatedQuality !== null && (
+                          <p className="text-center text-[11px] font-bold text-indigo-700">
+                            Đã ghi nhận đánh giá · đang chuyển thẻ sau 1 giây... (bấm 1–4 để đổi mức)
+                          </p>
+                        )}
                       </div>
                     );
                   })()}
@@ -5210,41 +5275,56 @@ const Quiz = ({ params }) => {
                 })}
               </div>
 
-              {/* Thanh Badge Auto-SM-2 & Sửa nhanh 1 chạm sau khi trả lời ở chế độ Luyện tập */}
+              {/* Thẻ đánh giá Auto-SM-2 nổi bật & đổi nhanh bằng phím 1–4 sau khi trả lời */}
               {studyMode === "practice" && isAnswered && !isEditingHint && questionSm2Map[currentQuestionIndex] && (() => {
                 const sm2Info = questionSm2Map[currentQuestionIndex];
+                const cardTheme =
+                  sm2Info.tone === "emerald"
+                    ? "bg-emerald-50/90 border-emerald-300 border-l-emerald-600"
+                    : sm2Info.tone === "blue"
+                    ? "bg-blue-50/90 border-blue-300 border-l-blue-600"
+                    : sm2Info.tone === "amber"
+                    ? "bg-amber-50/90 border-amber-300 border-l-amber-500"
+                    : "bg-rose-50/90 border-rose-300 border-l-rose-600";
                 const badgeTone =
                   sm2Info.tone === "emerald"
-                    ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+                    ? "bg-emerald-600 text-white shadow-sm"
                     : sm2Info.tone === "blue"
-                    ? "bg-blue-100 text-blue-800 border-blue-200"
+                    ? "bg-blue-600 text-white shadow-sm"
                     : sm2Info.tone === "amber"
-                    ? "bg-amber-100 text-amber-900 border-amber-200"
-                    : "bg-rose-100 text-rose-800 border-rose-200";
+                    ? "bg-amber-500 text-slate-950 shadow-sm"
+                    : "bg-rose-600 text-white shadow-sm";
                 const quickChoices = [
-                  { q: 1, label: "Quên", activeCls: "bg-rose-600 text-white border-rose-600" },
-                  { q: 3, label: "Khó", activeCls: "bg-amber-500 text-slate-950 border-amber-500" },
-                  { q: 4, label: "Ổn", activeCls: "bg-blue-600 text-white border-blue-600" },
-                  { q: 5, label: "Dễ", activeCls: "bg-emerald-600 text-white border-emerald-600" },
+                  { keyNum: "1", q: 1, label: "Quên", activeCls: "bg-rose-600 text-white border-rose-700 ring-2 ring-rose-400 ring-offset-1 shadow-sm" },
+                  { keyNum: "2", q: 3, label: "Khó", activeCls: "bg-amber-500 text-slate-950 border-amber-600 ring-2 ring-amber-400 ring-offset-1 shadow-sm" },
+                  { keyNum: "3", q: 4, label: "Ổn", activeCls: "bg-blue-600 text-white border-blue-700 ring-2 ring-blue-400 ring-offset-1 shadow-sm" },
+                  { keyNum: "4", q: 5, label: "Dễ", activeCls: "bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-400 ring-offset-1 shadow-sm" },
                 ];
                 return (
                   <div
                     data-sm2-bar="true"
                     onClick={(e) => e.stopPropagation()}
-                    className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
+                    className={`mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl border border-l-4 px-3.5 py-2.5 text-xs shadow-sm transition-colors ${cardTheme}`}
                   >
-                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                      <span className="font-bold text-slate-500">SM-2{sm2Info.isManualOverride ? "" : " tự động"}:</span>
-                      <span className={`inline-flex items-center rounded-full border px-2 py-0.5 font-black ${badgeTone}`}>
-                        {sm2Info.shortLabel}
-                      </span>
-                      {sm2Info.reason && (
-                        <span className="text-[11px] font-medium text-slate-600 truncate">
-                          ({sm2Info.reason})
+                    <div className="flex flex-col gap-0.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] font-black uppercase tracking-wide text-slate-700">
+                          Mức ghi nhớ SM-2:
                         </span>
-                      )}
+                        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs sm:text-sm font-black ${badgeTone}`}>
+                          {sm2Info.shortLabel}
+                        </span>
+                        {sm2Info.isManualOverride && autoNextCountdown !== null && (
+                          <span className="inline-flex items-center rounded-full bg-white/90 border border-slate-300 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                            Chuyển câu sau 1s...
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] font-medium text-slate-600 truncate">
+                        {sm2Info.reason ? `${sm2Info.reason} · ` : ""}Bấm phím <kbd className="rounded border border-slate-300 bg-white px-1 py-0.2 text-[10px] font-bold text-slate-700">1–4</kbd> để đánh giá lại
+                      </p>
                     </div>
-                    <div className="flex items-center gap-1 shrink-0" role="group" aria-label="Sửa nhanh mức nhớ SM-2">
+                    <div className="grid grid-cols-4 sm:flex items-center gap-1.5 shrink-0" role="group" aria-label="Đánh giá lại mức nhớ SM-2">
                       {quickChoices.map((ch) => {
                         const isActive =
                           sm2Info.quality === ch.q || (ch.q === 1 && sm2Info.quality === 0);
@@ -5257,13 +5337,18 @@ const Quiz = ({ params }) => {
                               e.stopPropagation();
                               handleManualSm2Override(ch.q);
                             }}
-                            className={`h-7 rounded-lg border px-2 text-[11px] font-bold transition ${
+                            className={`inline-flex h-8 sm:h-9 items-center justify-center gap-1 rounded-lg border px-2 sm:px-2.5 text-xs font-black transition ${
                               isActive
                                 ? ch.activeCls
-                                : "border-slate-300 bg-white text-slate-600 hover:border-blue-400 hover:text-blue-700"
+                                : "border-slate-300 bg-white text-slate-700 hover:border-blue-400 hover:text-blue-700"
                             }`}
                           >
-                            {ch.label}
+                            <kbd className={`hidden sm:inline-flex h-4 min-w-4 items-center justify-center rounded px-1 text-[10px] font-bold ${
+                              isActive ? "bg-white/25 text-inherit" : "bg-slate-100 text-slate-500"
+                            }`}>
+                              {ch.keyNum}
+                            </kbd>
+                            <span>{ch.label}</span>
                           </button>
                         );
                       })}
@@ -5463,17 +5548,89 @@ const Quiz = ({ params }) => {
           <div className="quiz-actionbar select-none">
             <div className="flex items-center gap-2">
               <div className="quiz-nav-grid grid flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1.35fr)] items-center gap-1.5 sm:gap-2.5">
-                <button
-                  type="button"
-                  onClick={handlePrevious}
-                  disabled={currentQuestionIndex === 0 || isSubmittingQuiz}
-                  aria-label="Quay lại câu trước"
-                  title="Quay lại câu trước"
-                  className={`flex h-11 min-w-0 items-center justify-center gap-1 rounded-xl px-2 text-sm font-black shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 sm:text-base ${currentQuestionIndex === 0 || isSubmittingQuiz ? "cursor-not-allowed bg-slate-200 text-slate-400" : "cursor-pointer bg-slate-700 text-white hover:bg-slate-800"}`}
-                >
-                  <FaChevronLeft aria-hidden="true" />
-                  <span className="truncate">Trước</span>
-                </button>
+                {(() => {
+                  const prevIdx = currentQuestionIndex - 1;
+                  const prevDisabled = currentQuestionIndex === 0 || isSubmittingQuiz;
+                  let prevPill = null;
+                  if (prevIdx >= 0) {
+                    const prevProg = quizProgress[prevIdx];
+                    const prevSm2 = questionSm2Map[prevIdx];
+                    const toneClsMap = {
+                      emerald: "bg-emerald-100 text-emerald-800 border-emerald-200",
+                      blue: "bg-blue-100 text-blue-800 border-blue-200",
+                      amber: "bg-amber-100 text-amber-900 border-amber-200",
+                      rose: "bg-rose-100 text-rose-800 border-rose-200",
+                      purple: "bg-purple-100 text-purple-800 border-purple-200",
+                      slate: "bg-slate-100 text-slate-600 border-slate-200",
+                    };
+                    if (studyMode === "practice") {
+                      if (prevProg?.isAnswered) {
+                        const ok = Boolean(prevProg.isCorrect);
+                        const sm2Label = prevSm2?.shortLabel || (ok ? "Ổn" : "Quên");
+                        const tone = prevSm2?.tone || (ok ? "blue" : "rose");
+                        prevPill = {
+                          cls: toneClsMap[tone] || toneClsMap.slate,
+                          short: `${ok ? "✓" : "✕"} ${sm2Label}`,
+                          full: `${ok ? "✓ Đúng" : "✕ Sai"} · ${sm2Label}`,
+                          title: `Câu ${prevIdx + 1}: ${ok ? "Đúng" : "Sai"} — Mức SM-2: ${sm2Label}`,
+                        };
+                      } else {
+                        prevPill = {
+                          cls: toneClsMap.slate,
+                          short: "Bỏ qua",
+                          full: "Bỏ qua",
+                          title: `Câu ${prevIdx + 1}: Đã bỏ qua`,
+                        };
+                      }
+                    } else if (studyMode === "flashcard" && prevSm2) {
+                      prevPill = {
+                        cls: toneClsMap[prevSm2.tone] || toneClsMap.slate,
+                        short: prevSm2.shortLabel,
+                        full: prevSm2.shortLabel,
+                        title: `Thẻ ${prevIdx + 1}: ${prevSm2.shortLabel}`,
+                      };
+                    } else if (studyMode === "exam") {
+                      if (flaggedQuestions[prevIdx]) {
+                        prevPill = {
+                          cls: toneClsMap.amber,
+                          short: "Cờ",
+                          full: "Cắm cờ",
+                          title: `Câu ${prevIdx + 1}: Đã cắm cờ nghi ngờ`,
+                        };
+                      } else if (prevProg?.isAnswered) {
+                        prevPill = {
+                          cls: toneClsMap.purple,
+                          short: "Đã chọn",
+                          full: "Đã chọn",
+                          title: `Câu ${prevIdx + 1}: Đã chọn đáp án`,
+                        };
+                      }
+                    }
+                  }
+                  return (
+                    <button
+                      type="button"
+                      onClick={handlePrevious}
+                      disabled={prevDisabled}
+                      aria-label={prevPill ? `Quay lại câu trước (${prevPill.title})` : "Quay lại câu trước"}
+                      title={prevPill ? prevPill.title : "Quay lại câu trước"}
+                      className={`flex h-11 min-w-0 items-center justify-center gap-1 sm:gap-1.5 rounded-xl border px-2 sm:px-3 text-sm font-black shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 sm:text-base ${
+                        prevDisabled
+                          ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400"
+                          : "cursor-pointer border-slate-300 bg-white text-slate-800 hover:border-slate-400 hover:bg-slate-50"
+                      }`}
+                    >
+                      <FaChevronLeft aria-hidden="true" className="shrink-0 text-xs sm:text-sm" />
+                      <span className={prevPill ? "hidden md:inline shrink-0" : "truncate"}>Trước</span>
+                      {prevPill && (
+                        <span className={`inline-flex max-w-full items-center truncate rounded-full border px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-black leading-none ${prevPill.cls}`}>
+                          <span className="sm:hidden truncate">{prevPill.short}</span>
+                          <span className="hidden sm:inline truncate">{prevPill.full}</span>
+                        </span>
+                      )}
+                    </button>
+                  );
+                })()}
                 <button
                   type="button"
                   onClick={handleForceFinish}
@@ -5568,6 +5725,10 @@ const Quiz = ({ params }) => {
                           <kbd className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-bold text-slate-700">A–D</kbd>
                           <kbd className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-bold text-slate-700">1–4</kbd>
                         </span>
+                      </li>
+                      <li className="flex items-center justify-between gap-2">
+                        <span>Đánh giá lại SM-2 (sau khi trả lời)</span>
+                        <kbd className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-bold text-slate-700">1–4</kbd>
                       </li>
                       <li className="flex items-center justify-between gap-2">
                         <span>Tiếp / Dừng tự chuyển</span>

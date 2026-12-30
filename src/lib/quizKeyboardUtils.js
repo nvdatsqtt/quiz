@@ -4,6 +4,16 @@
  */
 
 /**
+ * Ánh xạ phím tắt `1–4` sang mức chất lượng SM-2 sau khi đã trả lời câu hỏi hoặc đã lật Flashcard.
+ */
+export const SM2_SHORTCUT_QUALITY_MAP = {
+  1: 1, // Quên
+  2: 3, // Khó
+  3: 4, // Ổn
+  4: 5, // Dễ
+};
+
+/**
  * Tính chỉ số đáp án kế tiếp khi người dùng nhấn các phím mũi tên trên bàn phím.
  * Hỗ trợ di chuyển vòng tròn: từ đáp án cuối về đầu và từ đầu về cuối.
  *
@@ -47,10 +57,11 @@ export function getNextFocusedOptionIndex(currentIndex, key, optionsCount) {
  * @param {number} params.optionsCount Số lượng phương án của câu hiện tại
  * @param {number|null} params.focusedOptionIndex Chỉ số phương án đang được trỏ bằng bàn phím
  * @param {string} params.studyMode Chế độ học: `"practice"` | `"exam"` | `"flashcard"`
- * @param {boolean} params.isAnswered Trạng thái đã trả lời câu hỏi hiện tại
+ * @param {boolean} [params.isAnswered] Trạng thái đã trả lời câu hỏi hiện tại
+ * @param {boolean} [params.flashcardRevealed] Trạng thái đã lật đáp án ở chế độ Flashcard
  * @param {number|null} params.autoNextCountdown Số giây đếm ngược tự chuyển câu (hoặc null)
  * @param {boolean} [params.isInteractiveElementFocused] Có đang focus button/link/select trên DOM hay không
- * @returns {{ type: "none" | "focus_option" | "answer_option" | "cancel_auto_next" | "next" | "previous", index?: number, checkSelection?: boolean }}
+ * @returns {{ type: "none" | "focus_option" | "answer_option" | "rate_sm2" | "cancel_auto_next" | "next" | "previous", index?: number, quality?: number, checkSelection?: boolean }}
  */
 export function resolveQuizKeyAction({
   key = "",
@@ -62,6 +73,7 @@ export function resolveQuizKeyAction({
   focusedOptionIndex = null,
   studyMode = "practice",
   isAnswered = false,
+  flashcardRevealed = false,
   autoNextCountdown = null,
   isInteractiveElementFocused = false,
 }) {
@@ -122,6 +134,17 @@ export function resolveQuizKeyAction({
   }
 
   const lowerKey = String(key).toLowerCase();
+
+  const canRateSm2 =
+    (studyMode === "practice" && isAnswered) ||
+    (studyMode === "flashcard" && flashcardRevealed);
+
+  if (["1", "2", "3", "4"].includes(lowerKey) && canRateSm2) {
+    return {
+      type: "rate_sm2",
+      quality: SM2_SHORTCUT_QUALITY_MAP[lowerKey],
+    };
+  }
 
   if (["1", "2", "3", "4", "5", "6"].includes(lowerKey)) {
     const index = parseInt(lowerKey, 10) - 1;
