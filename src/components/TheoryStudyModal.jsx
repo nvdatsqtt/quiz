@@ -191,7 +191,7 @@ export default function TheoryStudyModal({
     setActiveTopicName(defaultStage.topics[0]?.topic || "");
   }, [isOpen, curriculum, initialChapter, initialTopic, initialAnchor]);
 
-  // Tự động cuộn mượt tới đúng đoạn lý thuyết đang được liên kết từ câu hỏi
+  // Tự động cuộn mượt tới đúng đoạn lý thuyết đang được liên kết từ câu hỏi (tự mở <details> nếu bị gập)
   useEffect(() => {
     if (!isOpen || !highlightedAnchor) return;
     const timer = setTimeout(() => {
@@ -199,6 +199,13 @@ export default function TheoryStudyModal({
       if (!el) return;
       const target = el.querySelector(`#theory-anchor-${highlightedAnchor}`);
       if (target) {
+        let parent = target.parentElement;
+        while (parent && parent !== el) {
+          if (parent.tagName === "DETAILS") {
+            parent.open = true;
+          }
+          parent = parent.parentElement;
+        }
         target.scrollIntoView({ behavior: "smooth", block: "center" });
       }
     }, 180);
@@ -889,7 +896,7 @@ export default function TheoryStudyModal({
           <main
             ref={mainScrollRef}
             onScroll={handleMainScroll}
-            className="flex-1 min-w-0 overflow-y-auto px-4 pb-6 pt-0 sm:px-7 text-left bg-white"
+            className="flex-1 min-w-0 overflow-y-auto px-4 pb-16 pt-0 sm:px-7 text-left bg-white"
           >
             {/* Thanh neo mục lục dính trên đỉnh + thanh mảnh báo tiến độ đọc */}
             {!showChapterMasterSheet && activeTopicData && !isEditingTheory && !isDrawerMode && (

@@ -80,6 +80,11 @@ import {
 } from "@/lib/quizSessionStorage";
 import { applySkipIfUnanswered, computeProgressSegments } from "@/lib/quizProgressUtils";
 import { resolveQuizKeyAction } from "@/lib/quizKeyboardUtils";
+import {
+  DEFAULT_QUIZ_UI_PREFS,
+  loadQuizUiPrefs,
+  saveQuizUiPrefs,
+} from "@/lib/quizUiPrefs";
 import { resolveQuestionTheoryRefs } from "@/lib/theoryAnchorUtils";
 import { FaPen, FaCheckCircle, FaTimesCircle, FaUser, FaSlidersH, FaPlay, FaHistory, FaBookOpen, FaFilter, FaLayerGroup, FaClock, FaFlag, FaBolt, FaEye, FaEyeSlash, FaChartBar, FaBookmark, FaRegBookmark, FaRedoAlt, FaForward, FaChevronDown, FaChevronUp, FaChevronLeft, FaChevronRight, FaStopCircle, FaRobot, FaCalendarAlt, FaCalculator, FaBars, FaCompress, FaExpandAlt, FaQuestionCircle, FaTimes, FaLock } from "react-icons/fa";
 
@@ -116,7 +121,8 @@ const Quiz = ({ params }) => {
   const [questionStatsMap, setQuestionStatsMap] = useState({});
   const [practiceMode, setPracticeMode] = useState("normal"); // "normal" | "unseen" | "wrong" | "deep_dive" | "due_today"
   const [studyMode, setStudyMode] = useState("practice"); // "practice" | "exam" | "flashcard"
-  const [autoNextEnabled, setAutoNextEnabled] = useState(true); // Bật/tắt tự chuyển câu sau 3s
+  const [autoNextEnabled, setAutoNextEnabled] = useState(DEFAULT_QUIZ_UI_PREFS.autoNextEnabled); // Bật/tắt tự chuyển câu sau 3s (mặc định tắt, lưu theo tài khoản)
+  const [shortcutHintVisible, setShortcutHintVisible] = useState(DEFAULT_QUIZ_UI_PREFS.shortcutHintVisible); // Hiện/ẩn dải hướng dẫn phím tắt ở chân trang Quiz (lưu theo tài khoản)
   const [selectedChapters, setSelectedChapters] = useState([]); // Rỗng = tất cả chương
   const [selectedTopics, setSelectedTopics] = useState([]); // Rỗng = tất cả chuyên đề con
   // Ghi nhận ngữ cảnh Chương/Chuyên đề của phiên đang chạy hoặc vừa kết thúc để hiển thị rõ ở Results
@@ -301,6 +307,37 @@ const Quiz = ({ params }) => {
   const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false); // Popover hướng dẫn phím tắt PC
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false); // Menu công cụ phụ trên Mobile
   const shortcutHelpRef = useRef(null);
+
+  // Nạp cài đặt giao diện làm bài (tự chuyển câu, hiện dải phím tắt) riêng cho từng tài khoản
+  useEffect(() => {
+    const prefs = loadQuizUiPrefs(user?.username || "");
+    setAutoNextEnabled(prefs.autoNextEnabled);
+    setShortcutHintVisible(prefs.shortcutHintVisible);
+  }, [user?.username]);
+
+  const handleToggleAutoNext = useCallback(() => {
+    setAutoNextEnabled((prev) => {
+      const next = !prev;
+      saveQuizUiPrefs(user?.username || "", {
+        autoNextEnabled: next,
+        shortcutHintVisible,
+      });
+      return next;
+    });
+  }, [user?.username, shortcutHintVisible]);
+
+  const handleSetShortcutHintVisible = useCallback(
+    (nextVisible) => {
+      const safeVisible = Boolean(nextVisible);
+      setShortcutHintVisible(safeVisible);
+      if (safeVisible) setShortcutHelpOpen(false);
+      saveQuizUiPrefs(user?.username || "", {
+        autoNextEnabled,
+        shortcutHintVisible: safeVisible,
+      });
+    },
+    [user?.username, autoNextEnabled]
+  );
   const sessionHydratedRef = useRef(false);
   const activeSessionKeyRef = useRef("");
   const activeSessionIdRef = useRef("");
@@ -4482,7 +4519,7 @@ const Quiz = ({ params }) => {
                   aria-label={`Tự động chuyển câu sau 3 giây: ${autoNextEnabled ? "đang bật" : "đang tắt"}`}
                   onClick={(e) => {
                     e.stopPropagation();
-                    setAutoNextEnabled((prev) => !prev);
+                    handleToggleAutoNext();
                     cancelAutoNext();
                   }}
                   className={`flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full border text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 ${
@@ -4617,7 +4654,16 @@ const Quiz = ({ params }) => {
                     if (studyMode === "practice" && isAnswered) {
                       recomputeAutoSm2ForIndex(currentQuestionIndex);
                     }
-                    openTheoryModal(currQ?.chapter || "", currQ?.topic || "");
+                    const linkedRefs = subjectCurriculum
+                      ? resolveQuestionTheoryRefs(currQ, subjectCurriculum)
+                      : [];
+                    const primaryRef = linkedRefs[0] || null;
+                    openTheoryModal(
+                      primaryRef?.chapter || currQ?.chapter || "",
+                      primaryRef?.topic || currQ?.topic || "",
+                      primaryRef?.anchor || "",
+                      { guidedMode: false }
+                    );
                   }}
                   className="flex h-8 sm:h-9 shrink-0 items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 lg:px-2.5 text-xs font-black text-amber-900 transition hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-1"
                   title="Mở nhanh Bảng Lý thuyết & Công thức của chuyên đề này"
@@ -5870,7 +5916,8 @@ const Quiz = ({ params }) => {
                 </button>
               </div>
 
-              {/* Nút Help Icon thu gọn hướng dẫn phím tắt PC (bấm mở, bấm ra ngoài hoặc Esc ẩn) */}
+              {/* Nút Help Icon thu gọn hướng dẫn phím tắt PC (chỉ hiện khi người dùng đã ẩn thanh hướng dẫn dưới chân trang) */}
+              {!shortcutHintVisible && (
               <div ref={shortcutHelpRef} data-shortcut-popover="true" className="relative hidden sm:block shrink-0">
                 <button
                   type="button"
@@ -5954,10 +6001,72 @@ const Quiz = ({ params }) => {
                         <kbd className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-bold text-slate-700">Esc</kbd>
                       </li>
                     </ul>
+                    <div className="mt-2.5 border-t border-slate-100 pt-2">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSetShortcutHintVisible(true);
+                        }}
+                        className="w-full rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[11px] font-bold text-blue-700 hover:bg-blue-100 transition"
+                      >
+                        Hiện cố định ở cuối trang
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
+              )}
             </div>
+            {/* Dải note hướng dẫn thao tác phím tắt cố định ở footer (mặc định hiển thị, có nút ẩn thành biểu tượng ?) */}
+            {shortcutHintVisible && (
+              <div
+                data-shortcut-popover="true"
+                className="hidden sm:flex items-center justify-between gap-2 mt-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500"
+              >
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                  <span className="inline-flex items-center gap-1">
+                    <kbd className="rounded border border-slate-200 bg-slate-100 px-1 py-0.5 font-bold text-slate-700">↑↓←→</kbd>
+                    <span>Chọn đáp án</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <kbd className="rounded border border-slate-200 bg-slate-100 px-1 py-0.5 font-bold text-slate-700">Space/Enter</kbd>
+                    <span>Xác nhận</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <kbd className="rounded border border-slate-200 bg-slate-100 px-1 py-0.5 font-bold text-slate-700">A–D</kbd>
+                    <span>/</span>
+                    <kbd className="rounded border border-slate-200 bg-slate-100 px-1 py-0.5 font-bold text-slate-700">1–4</kbd>
+                    <span>Chọn nhanh</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <kbd className="rounded border border-slate-200 bg-slate-100 px-1 py-0.5 font-bold text-slate-700">1–4</kbd>
+                    <span>Đánh giá lại SM-2</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <kbd className="rounded border border-slate-200 bg-slate-100 px-1 py-0.5 font-bold text-slate-700">Space</kbd>
+                    <span>Tiếp / Dừng</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <kbd className="rounded border border-slate-200 bg-slate-100 px-1 py-0.5 font-bold text-slate-700">P / N</kbd>
+                    <span>Trước / Sau</span>
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleSetShortcutHintVisible(false);
+                  }}
+                  aria-label="Ẩn hướng dẫn phím tắt"
+                  title="Ẩn xuống biểu tượng ?"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition"
+                >
+                  <FaTimes className="text-[9px]" aria-hidden="true" />
+                  <span>Ẩn</span>
+                </button>
+              </div>
+            )}
             <p className="sr-only" role="status">
               {autoNextCountdown !== null ? `Đang tự chuyển câu sau ${autoNextCountdown} giây.` : isAnswered && selectedOption !== questions[currentQuestionIndex]?.answer ? "Trả lời sai. Bấm Tiếp để tiếp tục." : ""}
             </p>
@@ -6086,7 +6195,7 @@ const Quiz = ({ params }) => {
               isGuidedSession: Boolean(theoryModalState.guidedMode),
             })
           }
-          inQuizQuickLookup={isConfigured && !showResults}
+          inQuizQuickLookup={false}
           guidedMode={Boolean(theoryModalState.guidedMode)}
           unlockedTopicKeys={unlockedTopicKeysSet}
           guidedTopicStatusMap={guidedTopicStatusMap}
