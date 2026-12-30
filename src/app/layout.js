@@ -1,4 +1,4 @@
-import localFont from "next/font/local";
+import { Be_Vietnam_Pro, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import "katex/dist/katex.min.css";
 import { SpeedInsights } from "@vercel/speed-insights/next"
@@ -8,16 +8,19 @@ import { PointsProvider } from "@/context/PointsContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { LoadingProvider } from "@/context/LoadingContext";
 
-
-const geistSans = localFont({
-  src: "./fonts/GeistVF.woff",
-  variable: "--font-geist-sans",
-  weight: "100 900",
+// Sử dụng Be Vietnam Pro và JetBrains Mono với subset vietnamese
+// nhằm hiển thị đầy đủ các dấu thanh chồng tiếng Việt (ế, ề, ố, ầ, ấ...),
+// khắc phục lỗi mất/lệch dấu của bộ font GeistVF mặc định.
+const beVietnamPro = Be_Vietnam_Pro({
+  subsets: ["latin", "vietnamese"],
+  weight: ["400", "500", "600", "700", "800", "900"],
+  variable: "--font-sans",
+  display: "swap",
 });
-const geistMono = localFont({
-  src: "./fonts/GeistMonoVF.woff",
-  variable: "--font-geist-mono",
-  weight: "100 900",
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin", "vietnamese"],
+  variable: "--font-mono",
+  display: "swap",
 });
 
 export const viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
@@ -33,10 +36,11 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="vi">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
+    <html
+      lang="vi"
+      className={`${beVietnamPro.variable} ${jetbrainsMono.variable}`}
+    >
+      <body className="font-sans antialiased">
         <AuthProvider>
           <PointsProvider>
             <LoadingProvider>
