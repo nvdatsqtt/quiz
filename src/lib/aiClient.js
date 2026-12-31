@@ -121,6 +121,27 @@ export function buildAiUserIdentity(username = "", fullName = "") {
 }
 
 /**
+ * Chuẩn hóa chuỗi định danh để đưa vào HTTP header (`X-Session-Id`, `X-User-Id`) an toàn chuẩn ASCII (`ByteString`).
+ * Chuyển ký tự tiếng Việt có dấu sang không dấu và loại bỏ mọi ký tự ngoài `[A-Za-z0-9._:-]`.
+ * @param {string} value Chuỗi đầu vào bất kỳ.
+ * @param {number} [maxLen=128] Độ dài tối đa sau khi chuẩn hóa.
+ * @returns {string} Chuỗi ASCII an toàn cho HTTP header (có thể rỗng nếu đầu vào không còn ký tự hợp lệ).
+ */
+export function sanitizeAsciiHeaderId(value = "", maxLen = 128) {
+  const limit = Number.isFinite(Number(maxLen)) && Number(maxLen) > 0 ? Math.floor(Number(maxLen)) : 128;
+  const ascii = String(value || "")
+    .trim()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .replace(/[^A-Za-z0-9._:-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return ascii.slice(0, limit).replace(/-+$/g, "");
+}
+
+/**
  * Đóng gói header & JSON body chuẩn OpenAI-compatible kèm định danh người dùng (`user` & `X-User-Id`).
  * Khi `ephemeral = true`, gắn thêm `X-Muse-Ephemeral: 1` để Muse2API bỏ qua cache và xóa phiên ngay.
  * @param {Object} provider `{ baseUrl, apiKey, model }`.
@@ -135,10 +156,12 @@ export function buildChatCompletionRequest(
     "Content-Type": "application/json",
     Authorization: `Bearer ${provider.apiKey}`,
   };
-  if (sessionId) {
-    headers["X-Session-Id"] = String(sessionId).slice(0, 128);
+  // Chuẩn hóa ASCII trước khi gán HTTP header để tránh lỗi ByteString khi giá trị có ký tự Unicode
+  const cleanSessionId = sanitizeAsciiHeaderId(sessionId, 128);
+  if (cleanSessionId) {
+    headers["X-Session-Id"] = cleanSessionId;
   }
-  const cleanUserId = String(userId || "").trim().slice(0, 96);
+  const cleanUserId = sanitizeAsciiHeaderId(userId, 96);
   if (cleanUserId) {
     headers["X-User-Id"] = cleanUserId;
   }

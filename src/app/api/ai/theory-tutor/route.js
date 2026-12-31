@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { buildAiUserIdentity, streamChatCompletion } from "@/lib/aiClient";
+import { buildAiUserIdentity, sanitizeAsciiHeaderId, streamChatCompletion } from "@/lib/aiClient";
 import { buildTheoryTutorMessages } from "@/lib/aiPrompts";
 
 export const dynamic = "force-dynamic";
@@ -38,8 +38,11 @@ export async function POST(request) {
       userMessage,
     });
 
-    // Gắn sessionEpoch để khi xóa lịch sử chat thì upstream AI mở phiên mới
-    const sessionId = `quiz-theory-${identity.userId || username}-${chapter}-${topicData.topic}-${sessionEpoch}`;
+    // Chuẩn hóa ASCII từng đoạn và đặt giới hạn độ dài để không lỗi ByteString và không cắt mất sessionEpoch
+    const safeUser = identity.userId || sanitizeAsciiHeaderId(username, 32) || "anon";
+    const safeChapter = sanitizeAsciiHeaderId(chapter, 36) || "ch";
+    const safeTopic = sanitizeAsciiHeaderId(topicData.topic, 40) || "topic";
+    const sessionId = `quiz-theory-${safeUser}-${safeChapter}-${safeTopic}-${sessionEpoch}`;
     const stream = await streamChatCompletion({
       messages,
       sessionId,

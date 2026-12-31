@@ -5,6 +5,7 @@ import {
   resolveAiConfig,
   parseSseLine,
   buildAiUserIdentity,
+  sanitizeAsciiHeaderId,
   buildChatCompletionRequest,
 } from "../src/lib/aiClient.js";
 import {
@@ -216,4 +217,35 @@ test("buildTutorMessages và buildTheoryTutorMessages gắn định danh cô l�
   });
   assert.ok(theoryMsgs[0].content.includes("Phiên khách"));
   assert.ok(!theoryMsgs[0].content.includes("user_id: quiz:"));
+});
+
+test("sanitizeAsciiHeaderId và buildChatCompletionRequest chống lỗi ByteString với tiếng Việt có dấu", () => {
+  assert.equal(sanitizeAsciiHeaderId("quiz:nguyendat", 96), "quiz:nguyendat");
+  assert.equal(sanitizeAsciiHeaderId("quiz-tutor-1", 128), "quiz-tutor-1");
+  assert.equal(
+    sanitizeAsciiHeaderId("Chương 2: Chủ đề Tầng Ứng dụng — DHCP & Đ", 128),
+    "Chuong-2:-Chu-de-Tang-Ung-dung-DHCP-D"
+  );
+
+  const req = buildChatCompletionRequest(
+    { baseUrl: "https://muse.sqtt.site/v1", apiKey: "m2a_key", model: "muse-spark" },
+    {
+      messages: [{ role: "user", content: "Giải thích RARP, BOOTP" }],
+      sessionId: "quiz-theory-quiz:admin-Chương 2: Chủ đề Tầng Ứng dụng-DHCP-0",
+      userId: "quiz:nguyễn_đạt",
+      temperature: 0.4,
+    }
+  );
+
+  for (const key of ["X-Session-Id", "X-User-Id"]) {
+    const val = req.headers[key];
+    assert.ok(val && val.length > 0, `${key} không được rỗng`);
+    for (let i = 0; i < val.length; i += 1) {
+      assert.ok(val.charCodeAt(i) <= 127, `${key} chứa ký tự ngoài ASCII tại index ${i}: ${val[i]}`);
+    }
+  }
+  assert.doesNotThrow(() => new Headers(req.headers));
+  assert.equal(req.headers["X-User-Id"], "quiz:nguyen_dat");
+  assert.equal(req.body.user, "quiz:nguyen_dat");
+  assert.equal(req.headers["X-Session-Id"], "quiz-theory-quiz:admin-Chuong-2:-Chu-de-Tang-Ung-dung-DHCP-0");
 });
