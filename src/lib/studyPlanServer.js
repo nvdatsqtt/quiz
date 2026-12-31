@@ -46,7 +46,7 @@ export async function studyFacts(db,username,subject) {
 /** Chỉ trả các số tổng hợp và ID cần cho lượt học, không đưa lịch sử chi tiết lên trang chủ. */
 export function publicPlan(plan,facts,now=Date.now(),minutes=0) {
   const {pool,...view}=planView(plan,facts,now);
-  const size=minutes?Math.min(25,Math.max(1,Math.floor(minutes*60/view.seconds))):20;
+  const size=minutes?Math.min(60,Math.max(1,Math.floor(minutes*60/view.seconds))):20;
   const ids=selectRound(plan,facts,now,size);
   const reasons={};
   for(const item of pool)if(item.reason)reasons[item.reason]=(reasons[item.reason]||0)+1;

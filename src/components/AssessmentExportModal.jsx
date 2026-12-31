@@ -1,5 +1,6 @@
 "use client";
 
+import { learningDay } from "@/lib/learningTime";
 import { useEffect, useRef, useState } from "react";
 import {
   FaBolt,
@@ -30,7 +31,7 @@ function buildFileName(subject, ext) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "");
-  const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  const dateStr = learningDay().replace(/-/g, "");
   return `danh_gia_${slug}_${dateStr}.${ext}`;
 }
 

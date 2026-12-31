@@ -9,6 +9,7 @@
  *  - Tổng hợp các chủ đề/câu hỏi học viên hay hỏi AI Gia sư
  */
 
+import { learningDay } from "@/lib/learningTime";
 import { useState } from "react";
 import {
   FaBolt,
@@ -95,7 +96,7 @@ export default function LearningReportTab({
 
   const handleExportMd = () => {
     const slug = subject === "all" ? "tat_ca_mon" : subject.toLowerCase().replace(/\s+/g, "_");
-    const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+    const dateStr = learningDay().replace(/-/g, "");
     triggerDownload(markdownSummary, `bao_cao_nang_luc_${slug}_${dateStr}.md`);
   };
 

@@ -19,13 +19,14 @@ export async function readEvidence(db, username, subject) {
     });
   }
   return new Map([...grouped].map(([id, attempts]) => {
-    const last = attempts.at(-1);
+    const independent = attempts.filter(x=>!x.instantRepeat);
+    const last = independent.at(-1) || attempts.at(-1);
     return [id, {
-      ...masteryEvidence(attempts), answered: true,
-      correct: attempts.filter(x => x.isCorrect).length,
-      wrong: attempts.filter(x => !x.isCorrect).length,
+      ...masteryEvidence(independent), answered: !!independent.length, reason: last.reason,
+      correct: independent.filter(x => x.isCorrect).length,
+      wrong: independent.filter(x => !x.isCorrect).length,
       lastAnswer: last.answeredAt, assisted: Boolean(last.assisted), guessed: Boolean(last.guessed),
-      recentOutcomes: attempts.slice(-15).map(x => x.isCorrect ? "C" : "W"),
+      recentOutcomes: independent.slice(-15).map(x => x.isCorrect ? "C" : "W"),
       attempts,
     }];
   }));

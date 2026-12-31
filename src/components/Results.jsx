@@ -34,6 +34,7 @@ import {
 import Confetti from 'react-confetti';
 import { useWindowSize } from 'react-use';
 
+import SessionInsights from "@/components/quiz/SessionInsights";
 import HistorySection from "@/components/HistorySection";
 import AssessmentExportModal from "@/components/AssessmentExportModal";
 import RichContent from "@/components/RichContent";
@@ -43,7 +44,7 @@ import SessionProgress from "./study-plan/SessionProgress";
 import Image from "next/image";
 
 const Results = ({
-  planView,
+  planView, sessionId,
   score,
   totalQuestions,
   correctAnswers,
@@ -137,6 +138,7 @@ const Results = ({
 
   return (
     <div className="w-full max-w-5xl mx-auto flex flex-col items-center">
+      <SessionInsights username={username} subject={subject} session={sessionId} percentage={percentage}/>
       <SessionProgress view={planView} answered={correctAnswers+wrongAnswers} results />
       {/* Hiệu ứng pháo hoa chúc mừng nếu đạt điểm số tốt (>= 50%) */}
       {showConfetti && percentage >= 50 && (
@@ -308,7 +310,7 @@ const Results = ({
           {unlockedNextTopic && (
             <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 border border-emerald-300 px-3 py-1 text-xs font-black text-emerald-900">
               <FaCheckCircle className="text-emerald-600" />
-              <span>Đã hoàn thành chuyên đề &amp; mở khóa bước tiếp theo trong chế độ Học tập!</span>
+              <span>Đã luyện chuyên đề. Bạn có thể học tiếp và quay lại ôn các câu chưa vững.</span>
             </div>
           )}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">

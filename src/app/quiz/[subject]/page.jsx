@@ -12,7 +12,11 @@
  */
 
 import { useEffect, useState, useRef, useCallback, useMemo, memo } from "react";
-import { createPortal } from "react-dom";
+import {StudyShortcuts,Reflect} from "@/components/quiz/StudyShortcuts";
+import {useExamTimer} from "@/hooks/useExamTimer";
+import Sm2Feedback from "@/components/quiz/Sm2Feedback";
+import QuizOptions from "@/components/quiz/QuizOptions";
+import {scheduleReview,scoredRound,isQuizBackground} from "@/lib/quizReview";
 import { usePoints } from "@/context/PointsContext";
 import { useAuth } from "@/context/AuthContext";
 import { useLoading } from "@/context/LoadingContext";
@@ -93,7 +97,7 @@ import {
   saveQuizUiPrefs,
 } from "@/lib/quizUiPrefs";
 import { resolveQuestionTheoryRefs } from "@/lib/theoryAnchorUtils";
-import { FaPen, FaCheckCircle, FaTimesCircle, FaUser, FaSlidersH, FaPlay, FaHistory, FaBookOpen, FaFilter, FaLayerGroup, FaClock, FaFlag, FaBolt, FaEye, FaEyeSlash, FaChartBar, FaBookmark, FaRegBookmark, FaRedoAlt, FaForward, FaChevronDown, FaChevronUp, FaChevronLeft, FaChevronRight, FaStopCircle, FaRobot, FaCalendarAlt, FaCalculator, FaBars, FaCompress, FaExpandAlt, FaQuestionCircle, FaTimes, FaLock } from "react-icons/fa";
+import { FaPen, FaCheckCircle, FaTimesCircle, FaUser, FaSlidersH, FaPlay, FaHistory, FaBookOpen, FaFilter, FaLayerGroup, FaClock, FaFlag, FaBolt, FaEye, FaEyeSlash, FaChartBar, FaBookmark, FaRegBookmark, FaRedoAlt, FaForward, FaChevronDown, FaChevronUp, FaChevronLeft, FaChevronRight, FaStopCircle, FaRobot, FaCalendarAlt, FaCalculator, FaBars, FaCompress, FaExpandAlt, FaQuestionCircle, FaTimes } from "react-icons/fa";
 
 // Component chỉnh sửa nội dung tối ưu hóa hiệu năng, triệt tiêu hoàn toàn re-render khi bôi đen
 // Tác giả: Nguyễn Văn Đạt | Giúp bảo toàn selection và cursor của trình duyệt
@@ -232,8 +236,13 @@ const Quiz = ({ params }) => {
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState(null);
   const [focusedOptionIndex, setFocusedOptionIndex] = useState(null);
-  const { pendingClick, setPendingClick, markOptionsShown, confirmOption } = useAnswerGuard();
   const [isAnswered, setIsAnswered] = useState(false);
+  const [recall,setRecall] = useState(false);
+  const [revealedIndex,setRevealedIndex] = useState(null);
+  useEffect(()=>{setRevealedIndex(null)},[currentQuestionIndex,isConfigured]);
+  useEffect(()=>{setRecall(localStorage.getItem("quiz:recall:"+user?.username)==="1")},[user?.username]);
+  const hideChoices = recall && studyMode==="practice" && !isAnswered && revealedIndex!==currentQuestionIndex;
+  const { pendingClick, setPendingClick, markOptionsShown, confirmOption } = useAnswerGuard();
   
   // State quản lý Gợi ý (Hint)
   const [showHint, setShowHint] = useState(false);
@@ -1335,6 +1344,7 @@ const Quiz = ({ params }) => {
     });
   }, [hubMode, isConfigured]);
 
+  const completedSession = useRef("");
   const clearActiveSavedSession = useCallback(() => {
     if (sessionSyncTimerRef.current) {
       clearTimeout(sessionSyncTimerRef.current);
@@ -1352,6 +1362,7 @@ const Quiz = ({ params }) => {
     }
     activeSessionKeyRef.current = "";
     activeSessionIdRef.current = "";
+    completedSession.current=sessionHistoryIdRef.current;
     sessionHistoryIdRef.current = "";
     syncedAnswersRef.current = new Set();
     setRestoredNotice(false);
@@ -1500,7 +1511,8 @@ const Quiz = ({ params }) => {
 
     const effectiveProgress = overrideProgress || quizProgress;
     // Lưu kèm selectedText để xem lại lịch sử đối chiếu chính xác với mảng options gốc trên DB
-    const list_questions = serializeAttemptQuestions(questions, effectiveProgress);
+    const graded = scoredRound(questions,effectiveProgress);
+    const list_questions = serializeAttemptQuestions(graded.questions, graded.answers);
 
     const record = {
       id: overrideId || Date.now().toString(),
@@ -1508,12 +1520,12 @@ const Quiz = ({ params }) => {
       subject: decodeURIComponent(subject || ""),
       date: new Date().toISOString(),
       score: overrideSummary ? overrideSummary.score : points,
-      totalQuestions: questions.length,
+      totalQuestions: list_questions.length,
       correctAnswers: overrideSummary ? overrideSummary.correct : correctAnswers,
       wrongAnswers: overrideSummary ? overrideSummary.wrong : wrongAnswers,
       unattemptedQuestions: overrideUnattempted !== undefined ? overrideUnattempted : unattemptedQuestions,
       timeSpent: overrideTimeSpent !== undefined ? overrideTimeSpent : totalTimeSpent,
-      averageTime: ((overrideTimeSpent !== undefined ? overrideTimeSpent : totalTimeSpent) / questions.length).toFixed(1),
+      averageTime: ((overrideTimeSpent !== undefined ? overrideTimeSpent : totalTimeSpent) / list_questions.length).toFixed(1),
       list_questions: list_questions
     };
 
@@ -1618,6 +1630,7 @@ const Quiz = ({ params }) => {
       let wrong = 0;
       let unattempted = 0;
       questions.forEach((q, idx) => {
+        if (q.instantRepeat) return;
         const p = progressObj?.[idx];
         if (!p || !p.isAnswered || !p.selectedOption) {
           unattempted += 1;
@@ -1728,20 +1741,8 @@ const Quiz = ({ params }) => {
     }
   }, [showResults, cancelAutoNext]);
 
-  // Bộ đếm ngược thời gian khi ở chế độ Thi thử bấm giờ (tự tạm dừng khi mất focus / ẩn tab / bấm Pause)
-  useEffect(() => {
-    if (!isConfigured || showResults || studyMode !== "exam" || isTimerPaused) return;
-    if (examTimeLeft <= 0) {
-      if (!isSubmittingQuizRef.current) {
-        submitExamSession();
-      }
-      return;
-    }
-    const timer = setInterval(() => {
-      setExamTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [isConfigured, showResults, studyMode, isTimerPaused, examTimeLeft, submitExamSession]);
+  useExamTimer(isConfigured && !showResults && studyMode==="exam" && !isTimerPaused,
+    examTimeLeft,setExamTimeLeft,submitExamSession,isSubmittingQuizRef);
 
   // Khai báo handleNext trước để handleAnswer có thể sử dụng (đã bọc useCallback)
   const handleNext = useCallback(async (options) => {
@@ -1769,6 +1770,8 @@ const Quiz = ({ params }) => {
     cancelAutoNext();
 
     if (studyMode === "practice" && isAnswered) {
+      const updated = scheduleReview(questions,quizProgress,currentQuestionIndex,questionSm2MapRef.current[currentQuestionIndex]?.quality);
+      if (updated !== questions) setQuestions(updated);
       finalizeQuestionSm2(currentQuestionIndex);
     }
 
@@ -1897,7 +1900,7 @@ const Quiz = ({ params }) => {
         setIsSubmittingQuiz(false);
       }
     }
-  }, [autoNextCountdown, showResults, cancelAutoNext, studyMode, totalTimeSpent, isAnswered, quizProgress, currentQuestionIndex, timePerQuestion, questions.length, computeSessionStats, setPoints, withLoading, saveResultToHistory, saveQuestionStats, fetchQuestionStats, submitExamSession, clearActiveSavedSession, getQuestionSignals, recomputeAutoSm2ForIndex, finalizeQuestionSm2, activeSessionMeta.selectedChapters, activeSessionMeta.selectedTopics, markTopicPracticeCompleted]);
+  }, [autoNextCountdown, showResults, cancelAutoNext, studyMode, totalTimeSpent, isAnswered, quizProgress, currentQuestionIndex, timePerQuestion, questions, computeSessionStats, setPoints, withLoading, saveResultToHistory, saveQuestionStats, fetchQuestionStats, submitExamSession, clearActiveSavedSession, getQuestionSignals, recomputeAutoSm2ForIndex, finalizeQuestionSm2, activeSessionMeta.selectedChapters, activeSessionMeta.selectedTopics, markTopicPracticeCompleted]);
 
   // Luôn giữ tham chiếu tới phiên bản handleNext mới nhất cho timer Auto-Next
   handleNextRef.current = handleNext;
@@ -2039,7 +2042,7 @@ const Quiz = ({ params }) => {
           countMeet: nextMeet,
           appears_count: nextMeet,
           countCorrect: nextNet,
-          recentOutcomes: [...(old.recentOutcomes || []), isCorrect ? "C" : "W"].slice(-15),
+          recentOutcomes: currQ.instantRepeat ? old.recentOutcomes : [...(old.recentOutcomes || []), isCorrect ? "C" : "W"].slice(-15),
           wrong_count: nextNet < 0 ? -nextNet : 0,
           correctAttempts:
             old.correctAttempts !== undefined
@@ -2403,6 +2406,7 @@ const Quiz = ({ params }) => {
   // 2. Xử lý phím tắt bàn phím
   useEffect(() => {
     const handleKeyDown = (e) => {
+      if (hideChoices) return;
       // Đóng thẻ biến thể AI mỗi khi chuyển sang câu hỏi khác
       setVariantPanelOpen(false);
       // Khóa phím tắt hoàn toàn khi đang nộp bài, đã nộp xong, form sửa gợi ý đang hiển thị, chưa cấu hình, đang ở trang kết quả, mở Lightbox ảnh hoặc mở biến thể AI
@@ -2512,7 +2516,7 @@ const Quiz = ({ params }) => {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
-    setPendingClick, isSubmittingQuiz, isConfigured, showResults, currentQuestionIndex, questions,
+    hideChoices, setPendingClick, isSubmittingQuiz, isConfigured, showResults, currentQuestionIndex, questions,
     autoNextCountdown, isAnswered, flashcardRevealed, selectedOption, focusedOptionIndex, studyMode,
     variantPanelOpen, cheatSheetOpen,
     handleAnswer, handleNext, handlePrevious, cancelAutoNext, handleManualSm2Override,
@@ -2522,21 +2526,7 @@ const Quiz = ({ params }) => {
 
   const handleContainerClick = (e) => {
     if (isSubmittingQuiz || isSubmittingQuizRef.current || hasSubmittedSessionRef.current || showResults) return;
-    // Nếu click trúng bất kỳ button, textarea, input, vùng contenteditable, gallery ảnh, popover phím tắt, panel giải thích hoặc toast -> Bỏ qua không tự chuyển câu
-    if (
-      e.target.closest("button") ||
-      e.target.closest("textarea") ||
-      e.target.closest("input") ||
-      e.target.closest("[contenteditable]") ||
-      e.target.closest("[data-image-gallery]") ||
-      e.target.closest("[data-image-lightbox]") ||
-      e.target.closest("[data-shortcut-popover]") ||
-      e.target.closest("[data-option-hint-panel]") ||
-      e.target.closest("[data-sm2-bar]") ||
-      e.target.closest("[data-quiz-toast]")
-    ) {
-      return;
-    }
+    if (!isQuizBackground(e.target)) return;
 
     // Nếu người dùng đang kéo chuột bôi đen văn bản để copy thì không tự chuyển câu
     const selection = typeof window !== "undefined" ? window.getSelection() : null;
@@ -2555,8 +2545,9 @@ const Quiz = ({ params }) => {
     }
   };
 
-  const percentage = questions.length > 0 ? Math.round((correctAnswers / questions.length) * 100) : 0;
-  const averageTimePerQuestion = questions.length > 0 ? (totalTimeSpent / questions.length).toFixed(1) : "0.0";
+  const graded = useMemo(()=>scoredRound(questions,quizProgress),[questions,quizProgress]);
+  const percentage = graded.questions.length > 0 ? Math.round((correctAnswers / graded.questions.length) * 100) : 0;
+  const averageTimePerQuestion = graded.questions.length > 0 ? (totalTimeSpent / graded.questions.length).toFixed(1) : "0.0";
   const rawQuestionText = questions[currentQuestionIndex]?.question || "";
   const optionPrefixes = ["A", "B", "C", "D", "E", "F"];
 
@@ -2696,7 +2687,8 @@ const Quiz = ({ params }) => {
 
   const sm2SessionSummary = useMemo(() => {
     const summary = { easy: 0, good: 0, hard: 0, again: 0, total: 0 };
-    Object.values(questionSm2Map).forEach((entry) => {
+    Object.entries(questionSm2Map).forEach(([index,entry]) => {
+      if(questions[index]?.instantRepeat) return;
       if (!entry || typeof entry.quality !== "number") return;
       summary.total += 1;
       if (entry.quality === 5) summary.easy += 1;
@@ -2705,7 +2697,7 @@ const Quiz = ({ params }) => {
       else summary.again += 1;
     });
     return summary;
-  }, [questionSm2Map]);
+  }, [questionSm2Map, questions]);
 
   const availableSourceTiers = useMemo(() => {
     const set = new Set();
@@ -2796,8 +2788,8 @@ const Quiz = ({ params }) => {
 
   // Tính toán phân bố độ chính xác phân cấp Chương ⊃ Chuyên đề để truyền sang Results
   const chapterBreakdown = useMemo(() => {
-    return buildHierarchicalBreakdown(questions, quizProgress, subjectCurriculum);
-  }, [questions, quizProgress, subjectCurriculum]);
+    return buildHierarchicalBreakdown(graded.questions, graded.answers, subjectCurriculum);
+  }, [graded, subjectCurriculum]);
 
   // Xác định phạm vi phiên vừa làm (Ôn Chuyên đề / Ôn toàn Chương / Thi thử) và bước học lý thuyết tiếp theo
   const sessionScopeInfo = useMemo(() => {
@@ -3328,6 +3320,10 @@ const Quiz = ({ params }) => {
 
           {launch.error && <p role="alert" className="p-3 text-amber-800">{launch.error}</p>}
           <SessionProgress view={launch.view} />
+          <StudyShortcuts bank={rawQuestions} stats={questionStatsMap} start={handleQuickStartQuiz} recall={recall} onRecall={value=>{
+            setRecall(value);
+            localStorage.setItem("quiz:recall:"+user.username,value?"1":"0");
+          }}/>
           {/* Bộ chuyển đổi 2 chế độ rõ ràng sau khi chọn môn (khi môn có giáo trình) */}
           {subjectCurriculum && guidedPath && (
             <div
@@ -3425,14 +3421,14 @@ const Quiz = ({ params }) => {
             </section>
           )}
 
-          {/* CHẾ ĐỘ HỌC TẬP: Bắt buộc đi từng bước tuần tự, cho phép học lại/luyện lại các chuyên đề cũ */}
+          {/* CHẾ ĐỘ HỌC TẬP: Đề xuất bước tiếp theo, vẫn cho phép chọn chuyên đề khác */}
           {subjectCurriculum && guidedPath && hubMode === "learn" && (
             <section className="mb-6 space-y-4" aria-label="Lộ trình học tập từng bước">
               <div className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50 via-indigo-50/40 to-white p-4 sm:p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-[11px] font-black uppercase tracking-wider text-blue-700">
-                      Tiến độ lộ trình bắt buộc
+                      Lộ trình đề xuất
                     </p>
                     <h2 className="text-lg sm:text-xl font-black text-slate-900">
                       Hoàn thành {guidedPath.completedTopicsCount}/{guidedPath.totalTopicsCount} chuyên đề ({guidedPath.overallPct}%)
@@ -3442,7 +3438,7 @@ const Quiz = ({ params }) => {
                     <button
                       type="button"
                       onClick={() => setShowSm2TimingModal(true)}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-indigo-200 bg-white hover:bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-800 transition tabular-nums"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-indigo-200 bg-white hover:bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-800 transition tabular-nums"
                       title="Cài đặt hệ số thời gian đánh giá SM-2 và tự động thích nghi"
                     >
                       <FaSlidersH className="text-indigo-600" aria-hidden="true" />
@@ -3451,7 +3447,7 @@ const Quiz = ({ params }) => {
                     <button
                       type="button"
                       onClick={() => setShowAssessmentModal(true)}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 px-3 py-1.5 text-xs font-bold text-white transition"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 px-3 py-1.5 text-xs font-bold text-white transition"
                     >
                       <FaChartBar className="text-yellow-300" /> Xuất đánh giá
                     </button>
@@ -3633,7 +3629,7 @@ const Quiz = ({ params }) => {
                 )}
               </div>
 
-              {/* Danh sách Chương -> Chuyên đề với 3 trạng thái: Hoàn thành / Đang học / Chưa mở khóa */}
+              {/* Danh sách Chương -> Chuyên đề với 3 trạng thái: Hoàn thành / Đang học / Học trước */}
               <div className="space-y-3">
                 {guidedPath.stages.map((st) => (
                   <div key={st.stage} className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
@@ -3684,8 +3680,6 @@ const Quiz = ({ params }) => {
                               >
                                 {tp.isCompleted ? (
                                   <FaCheckCircle />
-                                ) : isLocked ? (
-                                  <FaLock className="text-[10px]" />
                                 ) : (
                                   tp.order
                                 )}
@@ -3695,25 +3689,18 @@ const Quiz = ({ params }) => {
                                   {tp.topic}
                                 </p>
                                 <p className="text-[11px] font-medium text-slate-500 mt-0.5">
-                                  {tp.isCompleted
-                                    ? `Đã hoàn thành · ${tp.coreSeen}/${tp.coreTotal} câu cốt lõi đã gặp`
-                                    : isCurrent
-                                    ? tp.currentSubStep === "theory_check"
-                                      ? "Bước tiếp theo: Đọc lý thuyết & vượt qua Kiểm tra nhanh 100%"
-                                      : "Bước tiếp theo: Hoàn thành 1 phiên luyện tập chuyên đề"
-                                    : "Hoàn thành chuyên đề trước để mở khóa"}
+                                  {tp.isTheoryRead?"Đã đọc":"Chưa đọc"} · {tp.quickCheckPassed?"Đạt kiểm tra":"Chưa đạt kiểm tra"} · {tp.isPracticeDone?"Đã luyện":"Chưa luyện"} · Đã vững {tp.coreMastered}/{tp.coreTotal}
                                 </p>
                               </div>
                             </div>
 
-                            {!isLocked ? (
                               <div className="flex flex-wrap items-center gap-1.5 shrink-0 pl-8 sm:pl-0">
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    openTheoryModal(st.chapter, tp.topic, "", { guidedMode: true })
+                                    openTheoryModal(st.chapter, tp.topic, "", { guidedMode: !isLocked })
                                   }
-                                  className={`min-h-9 rounded-lg px-3 py-1.5 text-xs font-bold border transition ${
+                                  className={`min-h-11 rounded-lg px-3 py-1.5 text-xs font-bold border transition ${
                                     isCurrent && tp.currentSubStep === "theory_check"
                                       ? "bg-blue-600 border-blue-600 text-white hover:bg-blue-700"
                                       : "bg-white border-amber-300 text-amber-900 hover:bg-amber-50"
@@ -3723,10 +3710,10 @@ const Quiz = ({ params }) => {
                                 </button>
                                 <button
                                   type="button"
-                                  disabled={!tp.isTheoryAndCheckDone && !tp.isCompleted}
+                                  disabled={!tp.totalQuestions}
                                   title={
                                     !tp.isTheoryAndCheckDone && !tp.isCompleted
-                                      ? "Qua 100% Kiểm tra nhanh trong Lý thuyết trước khi luyện tập"
+                                      ? "Có thể luyện trước và quay lại kiểm tra lý thuyết sau"
                                       : "Luyện tập câu hỏi chuyên đề này"
                                   }
                                   onClick={() =>
@@ -3739,7 +3726,7 @@ const Quiz = ({ params }) => {
                                       isGuidedSession: true,
                                     })
                                   }
-                                  className={`min-h-9 rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                                  className={`min-h-11 rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-45 ${
                                     isCurrent && tp.currentSubStep === "practice"
                                       ? "bg-emerald-600 text-white hover:bg-emerald-700"
                                       : "bg-slate-800 text-white hover:bg-slate-900"
@@ -3748,11 +3735,6 @@ const Quiz = ({ params }) => {
                                   {tp.isCompleted ? "Luyện lại" : "Luyện tập"}
                                 </button>
                               </div>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-400 pl-8 sm:pl-0 shrink-0">
-                                <FaLock className="text-[10px]" /> Đang khóa
-                              </span>
-                            )}
                           </div>
                         );
                       })}
@@ -4567,7 +4549,7 @@ const Quiz = ({ params }) => {
               e.stopPropagation();
               setRestoredNotice(false);
             }}
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-emerald-700 hover:bg-emerald-200/70 transition"
+            className="min-h-11 min-w-11 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-emerald-700 hover:bg-emerald-200/70 transition"
           >
             <FaTimes className="text-[11px]" aria-hidden="true" />
           </button>
@@ -4653,7 +4635,7 @@ const Quiz = ({ params }) => {
                     handleToggleAutoNext();
                     cancelAutoNext();
                   }}
-                  className={`flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full border text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 ${
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 ${
                     autoNextEnabled
                       ? "border-blue-400 bg-blue-600 text-white"
                       : "border-slate-300 bg-white text-slate-400 hover:text-slate-600"
@@ -4689,7 +4671,7 @@ const Quiz = ({ params }) => {
                     e.stopPropagation();
                     setFlaggedQuestions((prev) => ({ ...prev, [currentQuestionIndex]: !prev[currentQuestionIndex] }));
                   }}
-                  className={`flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full border text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-1 ${
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-1 ${
                     flaggedQuestions[currentQuestionIndex]
                       ? "border-amber-400 bg-amber-400 text-white"
                       : "border-slate-300 bg-white text-slate-500"
@@ -4803,7 +4785,7 @@ const Quiz = ({ params }) => {
                   aria-pressed={Boolean(deepDiveMap[currQ.id])}
                   aria-label={deepDiveMap[currQ.id] ? "Bỏ đánh dấu Cần tìm hiểu thêm" : "Đánh dấu Cần tìm hiểu thêm"}
                   onClick={(e) => handleToggleDeepDive(e, currQ.id)}
-                  className={`flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full border text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-1 ${
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-1 ${
                     deepDiveMap[currQ.id]
                       ? "border-amber-400 bg-amber-400 text-white"
                       : "border-slate-300 bg-white text-slate-500 hover:border-amber-400 hover:text-amber-700"
@@ -4847,7 +4829,7 @@ const Quiz = ({ params }) => {
                     cancelAutoNext();
                     setShowSm2TimingModal(true);
                   }}
-                  className="hidden sm:flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-indigo-200 bg-white text-indigo-700 text-xs transition hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1"
+                  className="hidden sm:flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-indigo-200 bg-white text-indigo-700 text-xs transition hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1"
                 >
                   <FaSlidersH aria-hidden="true" />
                 </button>
@@ -4862,7 +4844,7 @@ const Quiz = ({ params }) => {
                       e.stopPropagation();
                       setEditingQuestion(currQ);
                     }}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-700 transition hover:bg-blue-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-700 transition hover:bg-blue-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1"
                     title="Chỉnh sửa câu hỏi (Admin)"
                   >
                     <FaPen size={12} aria-hidden="true" />
@@ -4874,7 +4856,7 @@ const Quiz = ({ params }) => {
                       e.stopPropagation();
                       handleDeleteQuestion(currQ.id);
                     }}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-700 transition hover:bg-red-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-1"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-700 transition hover:bg-red-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-1"
                     title="Xóa câu hỏi (Admin)"
                   >
                     <FaTimesCircle size={13} aria-hidden="true" />
@@ -4890,7 +4872,7 @@ const Quiz = ({ params }) => {
                   e.stopPropagation();
                   if (window.confirm("Xóa tiến trình phiên này và làm lại từ đầu?")) handleRestartSetup();
                 }}
-                className="hidden sm:flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-600 text-xs transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1"
+                className="hidden sm:flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-600 text-xs transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1"
               >
                 <FaRedoAlt aria-hidden="true" />
               </button>
@@ -4905,7 +4887,7 @@ const Quiz = ({ params }) => {
                     e.stopPropagation();
                     setFocusMode((prev) => !prev);
                   }}
-                  className={`flex h-9 w-9 items-center justify-center rounded-full border text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 ${
+                  className={`flex h-11 w-11 items-center justify-center rounded-full border text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 ${
                     focusMode
                       ? "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
                       : "border-indigo-400 bg-indigo-50 text-indigo-700"
@@ -4930,7 +4912,7 @@ const Quiz = ({ params }) => {
                   e.stopPropagation();
                   setMobileToolsOpen((prev) => !prev);
                 }}
-                className={`flex sm:hidden h-8 w-8 shrink-0 items-center justify-center rounded-full border text-xs transition ${
+                className={`flex sm:hidden h-11 w-11 shrink-0 items-center justify-center rounded-full border text-xs transition ${
                   mobileToolsOpen
                     ? "border-blue-500 bg-blue-600 text-white"
                     : "border-slate-300 bg-white text-slate-600"
@@ -5109,7 +5091,7 @@ const Quiz = ({ params }) => {
                         setSelectedOption(quizProgress[qIdx]?.selectedOption || null);
                         setIsAnswered(false);
                       }}
-                      className={`h-9 w-9 sm:h-10 sm:w-10 shrink-0 rounded-lg text-xs font-black border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                      className={`h-11 w-11 shrink-0 rounded-lg text-xs font-black border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                         isCurr ? "ring-2 ring-blue-500 border-blue-600" : "border-slate-200"
                       } ${
                         flagged
@@ -5492,206 +5474,24 @@ const Quiz = ({ params }) => {
                 </div>
               )}
 
-              <div
-                key={`${currentQuestionIndex}:${questions[currentQuestionIndex]?.id}`}
-                ref={markOptionsShown}
-                className="mt-2.5 space-y-2"
-              >
-                {questions[currentQuestionIndex]?.options?.map((option, index) => {
-                  const isCorrect = option === questions[currentQuestionIndex].answer;
-                  const parsedHintData = parseHint(questions[currentQuestionIndex]?.hint_text, questions[currentQuestionIndex]);
-                  const showReveal = (studyMode === "practice" && isAnswered) || (studyMode === "flashcard" && flashcardRevealed);
-                  const isExamPicked = studyMode === "exam" && (quizProgress[currentQuestionIndex]?.selectedOption === option || selectedOption === option);
-                  const isPending = pendingClick?.index === index && !showReveal;
-                  const isKeyboardFocused =
-                    focusedOptionIndex === index &&
-                    (studyMode === "exam" || (studyMode === "practice" && !isAnswered));
-                  const optionHintText = parsedHintData.options[index]?.hint;
-                  const canExpandHint = showReveal && (Boolean(optionHintText) || isCorrect);
-                  const isHintOpen = canExpandHint && Boolean(expandedOptionHints[index]);
+              {questions[currentQuestionIndex]?.instantRepeat && <p className="my-2 font-bold text-indigo-700">Ôn lại · Không tính điểm</p>}
+              {hideChoices ? <button type="button" className="mt-4 min-h-12 w-full rounded-xl bg-blue-700 px-4 font-bold text-white" onClick={()=>setRevealedIndex(currentQuestionIndex)}>Hiện các phương án</button> :
+                <QuizOptions question={questions[currentQuestionIndex]} parsedHintData={parseHint(questions[currentQuestionIndex]?.hint_text, questions[currentQuestionIndex])}
+                  {...{currentQuestionIndex, markOptionsShown, studyMode, isAnswered, flashcardRevealed, quizProgress, selectedOption, pendingClick, focusedOptionIndex, expandedOptionHints, cancelAutoNext, setExpandedOptionHints, confirmOption, setFocusedOptionIndex, handleAnswer, optionPrefixes, handleStartEditHint, user}} />}
+              {studyMode === "practice" && isAnswered && sm2Burst && <Sm2Feedback {...{autoNextEnabled,sm2Burst,setSm2Burst}} />}
 
-                  const toggleOptionHint = (e) => {
-                    e.stopPropagation();
-                    cancelAutoNext();
-                    const willOpen = !expandedOptionHints[index];
-                    if (willOpen && studyMode === "practice" && isAnswered) {
-                      const sig = getQuestionSignals(currentQuestionIndex);
-                      sig.openedExplanation = true;
-                      recomputeAutoSm2ForIndex(currentQuestionIndex);
-                    }
-                    setExpandedOptionHints((prev) => ({
-                      ...prev,
-                      [index]: willOpen,
-                    }));
-                  };
-
-                  return (
-                    <div key={option} className="flex flex-col gap-1.5">
-                      <button
-                        type="button"
-                        data-keyboard-focused={isKeyboardFocused ? "true" : undefined}
-                        aria-pressed={isPending || selectedOption === option || isExamPicked}
-                        aria-expanded={canExpandHint ? isHintOpen : undefined}
-                        onClick={(e) => {
-                          if (canExpandHint) {
-                            toggleOptionHint(e);
-                          } else if (studyMode === "exam" || (studyMode === "practice" && !isAnswered)) {
-                            if (!confirmOption(index)) {
-                              setFocusedOptionIndex(null);
-                              return;
-                            }
-                            handleAnswer(option);
-                          }
-                        }}
-                        className={`relative flex min-h-[46px] w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-[14px] font-normal leading-snug transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 sm:min-h-[50px] sm:gap-3 sm:px-4 sm:py-2.5 sm:text-base ${showReveal && isCorrect
-                            ? "bg-green-600 text-white border-green-600 shadow-green-100"
-                            : showReveal && option === selectedOption
-                              ? "bg-red-600 text-white border-red-600 shadow-red-100"
-                              : isExamPicked
-                                ? `bg-purple-600 text-white border-purple-600 shadow-purple-100${isKeyboardFocused ? " ring-2 ring-blue-500 ring-offset-2" : ""}`
-                                : isKeyboardFocused || isPending
-                                  ? "bg-blue-50 border-blue-500 ring-2 ring-blue-500 ring-offset-1 text-slate-900 shadow-sm"
-                                  : "bg-slate-50 hover:bg-blue-50 hover:border-blue-300 focus:bg-blue-50 text-slate-800 border-slate-200 hover:shadow-sm"
-                          }`}
-                      >
-                        <span className={`inline-flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full border text-sm font-black transition ${showReveal && isCorrect
-                            ? "bg-white text-green-600 border-white font-extrabold"
-                            : showReveal && option === selectedOption
-                              ? "bg-white text-red-600 border-white font-extrabold"
-                              : isExamPicked
-                                ? "bg-white text-purple-600 border-white font-extrabold"
-                                : isKeyboardFocused || isPending
-                                  ? "bg-blue-600 text-white border-blue-600 font-extrabold"
-                                  : "bg-white text-blue-600 border-blue-100"
-                          }`}>
-                          {optionPrefixes[index]}
-                        </span>
-                        <span id={`option-text-${index}`} className={`flex-1 min-w-0 leading-snug ${isPending ? "pb-3" : ""}`}>
-                          {showReveal ? (
-                            <RichContent content={parsedHintData.options[index]?.text || option} />
-                          ) : (
-                            <RichContent content={option} hideHighlights={true} />
-                          )}
-                        </span>
-                        {isPending && (
-                          <span className="absolute inset-x-0 bottom-0 text-center text-[11px] font-semibold text-blue-800" role="status">Chạm lại để xác nhận</span>
-                        )}
-                        {isKeyboardFocused && !canExpandHint && (
-                          <span className="hidden sm:inline-flex shrink-0 items-center rounded-md border border-blue-200 bg-white/90 px-2 py-0.5 text-[11px] font-bold text-blue-700">
-                            Enter / Space
-                          </span>
-                        )}
-                        {canExpandHint && (
-                          <span
-                            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] font-bold transition ${
-                              showReveal && (isCorrect || option === selectedOption)
-                                ? "bg-white/20 text-white"
-                                : "bg-slate-200/80 text-slate-600"
-                            }`}
-                            title={isHintOpen ? "Thu gọn giải thích" : "Mở xem giải thích"}
-                          >
-                            <span className="hidden sm:inline">{isHintOpen ? "Ẩn" : "Giải thích"}</span>
-                            <FaChevronDown
-                              aria-hidden="true"
-                              className={`text-[10px] transition-transform duration-200 ${isHintOpen ? "rotate-180" : ""}`}
-                            />
-                          </span>
-                        )}
-                      </button>
-
-                      {/* Khối giải thích chỉ hiển thị khi người dùng bấm mở rộng trên từng đáp án */}
-                      {isHintOpen && isCorrect && (
-                        <div
-                          data-option-hint-panel="true"
-                          className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-left text-sm relative z-10 shadow-sm leading-relaxed"
-                        >
-                          <div className="flex items-center justify-between gap-2 mb-1.5">
-                            <span className="font-extrabold text-emerald-800 flex items-center gap-1.5 text-xs sm:text-sm">
-                              <FaBookOpen className="text-emerald-600" /> Gợi ý giải thích đáp án
-                            </span>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleStartEditHint();
-                              }}
-                              className="inline-flex min-h-8 items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-extrabold text-emerald-800 transition hover:bg-emerald-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
-                            >
-                              <FaPen size={10} /> Sửa gợi ý &amp; Highlight
-                            </button>
-                          </div>
-                          <div>
-                            {optionHintText ? (
-                              <RichContent
-                                as="div"
-                                content={optionHintText}
-                                className="text-slate-800 font-medium whitespace-pre-line leading-relaxed text-sm"
-                              />
-                            ) : (
-                              <p className="text-slate-500 italic font-bold text-xs">Chưa có gợi ý nào</p>
-                            )}
-                            <QuestionImageGallery
-                              images={questions[currentQuestionIndex]?.images}
-                              placement="hint"
-                            />
-                          </div>
-                        </div>
-                      )}
-
-                      {isHintOpen && !isCorrect && optionHintText && (
-                        <div
-                          data-option-hint-panel="true"
-                          className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-left text-sm relative z-10 shadow-sm leading-relaxed"
-                        >
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="font-bold text-slate-700 flex items-center gap-1.5 text-xs sm:text-sm">
-                              <FaBookOpen className="text-blue-500" /> Giải thích vì sao sai
-                            </span>
-                          </div>
-                          <RichContent
-                            as="div"
-                            content={optionHintText}
-                            className="text-slate-700 font-medium whitespace-pre-line leading-relaxed text-sm"
-                          />
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
-              {studyMode === "practice" && isAnswered && sm2Burst && createPortal(
-                <div
-                  role="status"
-                  className={autoNextEnabled ? "sm2-focus" : "sm2-focus sm2-manual"}
-                  onAnimationEnd={(event) => {
-                    if (event.target === event.currentTarget) setSm2Burst(null);
-                  }}
-                >
-                  {!autoNextEnabled && (
-                    <button
-                      type="button"
-                      aria-label="Đóng đánh giá SM-2"
-                      className="pointer-events-auto absolute inset-0 z-10 cursor-pointer"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setSm2Burst(null);
-                      }}
-                    />
-                  )}
-                  <div data-tone={sm2Burst.tone} className="sm2-burst relative grid h-40 w-40 select-none place-items-center rounded-full border-[3px] border-white text-white sm:h-48 sm:w-48">
-                    <span className="absolute top-[12%] text-xs font-bold tracking-widest">SM-2</span>
-                    <span aria-hidden="true" className="text-6xl font-bold leading-none sm:text-7xl">
-                      {{ emerald: "★", blue: "✓", amber: "◆", rose: "↻" }[sm2Burst.tone]}
-                    </span>
-                    <strong className="absolute bottom-[9%] text-3xl leading-none sm:text-4xl">
-                      {sm2Burst.quality <= 1 ? "Quên" : sm2Burst.shortLabel}
-                    </strong>
-                  </div>
-                </div>,
-                document.body
-              )}
-
+              {studyMode==="practice" && isAnswered && <Reflect key={currentQuestionIndex}
+                question={questions[currentQuestionIndex]} selected={selectedOption} cancel={cancelAutoNext}
+                hints={parseHint(questions[currentQuestionIndex]?.hint_text,questions[currentQuestionIndex])}
+                subject={decodedSubject} username={user.username}
+                reason={getQuestionSignals(currentQuestionIndex).reason}
+                onReason={reason=>{
+                  const id=questions[currentQuestionIndex].id;
+                  getQuestionSignals(currentQuestionIndex).reason=reason;
+                  setQuestionStatsMap(prev=>({...prev,[id]:{...prev[id],reason}}));
+                  queueQuizStats({username:user.username,subject:decodedSubject,sourceMode:"practice",
+                    sourceRef:"history:"+sessionHistoryIdRef.current,stats:[{id,attemptIndex:currentQuestionIndex,reason,finalizeOnly:true}]});
+                }}/>}
               {/* Thẻ đánh giá Auto-SM-2 nổi bật & đổi nhanh bằng phím 1–4 sau khi trả lời */}
               {studyMode === "practice" && isAnswered && !isEditingHint && questionSm2Map[currentQuestionIndex] && (() => {
                 const sm2Info = questionSm2Map[currentQuestionIndex];
@@ -5805,7 +5605,7 @@ const Quiz = ({ params }) => {
                             cancelAutoNext();
                             setTheoryQuickOpen((prev) => !prev);
                           }}
-                          className={`inline-flex min-h-8 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-black transition ${
+                          className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-black transition ${
                             theoryQuickOpen
                               ? "border-amber-500 bg-amber-500 text-white shadow-sm"
                               : "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
@@ -5830,7 +5630,7 @@ const Quiz = ({ params }) => {
                             cancelAutoNext();
                             setVariantPanelOpen((prev) => !prev);
                           }}
-                          className={`inline-flex min-h-8 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-black transition ${
+                          className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-black transition ${
                             variantPanelOpen
                               ? "border-indigo-600 bg-indigo-600 text-white shadow-sm"
                               : highlightVariant
@@ -6306,10 +6106,10 @@ const Quiz = ({ params }) => {
         </div>
         );
       })() : (
-        <Results
+        <Results sessionId={completedSession.current}
           planView={activeSessionMeta.planId ? launch.view : null}
           score={points}
-          totalQuestions={questions.length}
+          totalQuestions={graded.questions.length}
           correctAnswers={correctAnswers}
           wrongAnswers={wrongAnswers}
           unattemptedQuestions={unattemptedQuestions}
@@ -6319,8 +6119,8 @@ const Quiz = ({ params }) => {
           username={user.username}
           subject={decodeURIComponent(subject || "")}
           chapterBreakdown={chapterBreakdown}
-          questions={questions}
-          quizProgress={quizProgress}
+          questions={graded.questions}
+          quizProgress={graded.answers}
           sessionScope={sessionScopeInfo.scope}
           nextTheoryStep={sessionScopeInfo.nextTheoryStep}
           isCurriculumEnd={sessionScopeInfo.isCurriculumEnd}

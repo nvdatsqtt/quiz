@@ -263,6 +263,7 @@ export function buildLearningAnalyticsReport({
   const attemptsByQid = new Map();
   let totalAttempts = 0;
   for (const att of Array.isArray(attempts) ? attempts : []) {
+    if (att?.instant_repeat || att?.instantRepeat || (att?.source_mode || att?.sourceMode)==="flashcard") continue;
     const qid = String(att?.question_id || att?.questionId || "");
     if (!qid) continue;
     if (safeQuestions.length > 0 && !questionById.has(qid)) continue;
@@ -506,6 +507,7 @@ export function buildLearningAnalyticsReport({
   // Tổng hợp năng lực hiểu thực chất theo nhóm câu đại diện <-> biến thể
   const attemptStatsByQid = {};
   for (const att of Array.isArray(attempts) ? attempts : []) {
+    if (att?.instant_repeat || att?.instantRepeat || (att?.source_mode || att?.sourceMode)==="flashcard") continue;
     const qid = String(att?.question_id || "");
     if (!qid) continue;
     if (!attemptStatsByQid[qid]) {

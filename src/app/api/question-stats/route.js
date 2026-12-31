@@ -1,3 +1,4 @@
+import {sessionInsights} from "@/lib/sessionInsights";
 import { readEvidence } from "@/lib/studyEvidence";
 import { NextResponse } from "next/server";
 import client, { initDb } from "@/lib/turso";
@@ -81,6 +82,19 @@ export async function GET(request) {
       exactAttemptsMap,
     });
 
+    const session=searchParams.get("session");
+    if(session) {
+      const {rows}=await client.execute({
+        sql:`SELECT prev.correctAnswers,prev.totalQuestions FROM quiz_history cur
+             JOIN quiz_history prev ON prev.username=cur.username AND lower(prev.subject)=lower(cur.subject)
+               AND prev.totalQuestions=cur.totalQuestions AND prev.date<cur.date
+             WHERE cur.id=? AND lower(cur.username)=lower(?) AND lower(cur.subject)=lower(?)
+             ORDER BY prev.date DESC LIMIT 1`,
+        args:[session,canonicalUsername,subjectName],
+      });
+      const previous=rows[0]?.totalQuestions?Math.round(100*rows[0].correctAnswers/rows[0].totalQuestions):null;
+      return NextResponse.json({...sessionInsights(exactAttemptsMap,"history:"+session,statsResponse),previous});
+    }
     return NextResponse.json(statsResponse.map(item => {
       const { attempts, ...evidence } = exactAttemptsMap.get(item.id) || { answered: false };
       return { ...item, ...evidence };

@@ -110,7 +110,7 @@ function progress(plan,facts,now,schedule) {
     actual.delete(q.id);
     if(current.fingerprint!==q.fingerprint) drift.changed++;
     const key=q.variant?"variant":"rep";
-    const attempts=(facts.evidence.get(q.id)?.attempts||[]).filter(a=>plan.inherit||Date.parse(a.answeredAt)>=plan.created);
+    const attempts=(facts.evidence.get(q.id)?.attempts||[]).filter(a=>!a.instantRepeat && (plan.inherit||Date.parse(a.answeredAt)>=plan.created));
     const proof=masteryEvidence(attempts);
     if(attempts.length) done[key]++;
     if(!q.variant && proof.mastered) done.mastery++;
@@ -154,13 +154,20 @@ export function planView(plan,facts,now=Date.now()) {
   }
   const next=available[0]||null;
   const samples=events.filter(e=>e.seconds>0 && e.seconds<=600);
-  const seconds=samples.length>=15?samples.slice(-100).reduce((v,e)=>v+e.seconds,0)/Math.min(samples.length,100):facts.seconds||40;
+  const calibrated=samples.length>=15 && now-Math.min(...samples.map(e=>e.time))>=1200000;
+  const mean=rows=>rows.slice(-100).reduce((v,e)=>v+e.seconds,0)/Math.min(rows.length,100);
+  // Giữ cả thời gian đọc lời giải đã ghi trong lịch sử khi mẫu chỉ đo thời gian chọn.
+  const seconds=calibrated?Math.max(mean(samples),facts.seconds||0):facts.seconds||40;
+  const pace=key=>{
+    const rows=samples.filter(e=>e.key===key);
+    return calibrated && rows.length>=5?Math.max(mean(rows),facts.seconds||0):seconds;
+  };
   const theoryMinutes=pendingTopics.slice(0,remaining.theory).reduce((n,t)=>n+(t.read?5:10),0);
   const reserve=available.reduce((n,s)=>n+Math.min((s.end-Math.max(s.start,now))/60000*.2,duration(s)>=120?30:0),0);
-  const missing=remaining.rep+remaining.variant;
+  const workload=remaining.rep*pace("rep")+remaining.variant*pace("variant");
   const costs=pool.filter(x=>!x.variant&&!x.mastered).map(x=>Math.max(1,3-x.independentCorrect-(x.seen?0:1))).sort((a,b)=>a-b);
   const confirmations=costs.slice(0,remaining.mastery).reduce((a,b)=>a+b,0);
-  const estimate=extra=>Math.ceil(theoryMinutes+reserve+(missing+extra)*seconds/60);
+  const estimate=extra=>Math.ceil(theoryMinutes+reserve+(workload+extra*pace("review"))/60);
   return {done,total,target,remaining,drift,schedule,next,minutes:Math.floor(minutes),seconds,
     needed:estimate(review), fullNeeded:estimate(Math.max(review,confirmations)), review, pool,
     pendingTopics:pendingTopics.slice(0,remaining.theory),
@@ -178,8 +185,9 @@ export function selectRound(plan,facts,now=Date.now(),size=20) {
   const usedGroups=new Set(v.pool.filter(x=>x.seen&&x.variant).map(x=>x.parent));
   const unvisited=v.pool.filter(q=>!q.seen);
   const reps=unvisited.filter(q=>!q.variant).slice(0,v.remaining.rep);
-  const variants=unvisited.filter(q=>q.variant).sort((a,b)=>Number(usedGroups.has(a.parent))-Number(usedGroups.has(b.parent))).slice(0,v.remaining.variant);
-  const weight=q=>Number(q.weak)*8+Number(q.due)*4+Number(!q.mastered&&!q.variant)*2+Number(learningDay(q.last)!==learningDay(now));
+  const weakGroups=new Set(v.pool.filter(x=>x.weak).map(x=>x.parent||x.id));
+  const variants=unvisited.filter(q=>q.variant).sort((a,b)=>Number(usedGroups.has(a.parent))-Number(usedGroups.has(b.parent))||Number(weakGroups.has(b.parent))-Number(weakGroups.has(a.parent))).slice(0,v.remaining.variant);
+  const weight=q=>Number(q.weak||q.quality===3)*8+Number(q.due)*4+Number(!q.mastered&&!q.variant)*2+Number(learningDay(q.last)!==learningDay(now));
   const reviews=v.pool.filter(x=>x.seen).sort((a,b)=>weight(b)-weight(a)||a.last-b.last);
   const picks=[...reviews.splice(0,review),...reps.splice(0,rep),...variants.splice(0,variant)];
   return [...picks,...reps,...variants,...reviews].slice(0,limit).map(x=>x.id);

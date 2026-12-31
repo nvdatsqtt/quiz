@@ -124,7 +124,7 @@ const QuestionTimer = ({
           aria-label={manualPaused ? "Tiếp tục tính giờ" : "Tạm dừng tính giờ"}
           title={manualPaused ? "Tiếp tục tính giờ" : "Tạm dừng tính giờ"}
           className={`ml-0.5 flex items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-            compact ? "h-5 w-5" : "h-6 w-6"
+            "h-11 w-11"
           } ${
             manualPaused
               ? "bg-amber-500 text-white hover:bg-amber-600"

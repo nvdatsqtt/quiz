@@ -1,0 +1,46 @@
+import { needsReview } from "./learningMastery.js";
+
+/** Nhận danh sách, tiến độ, vị trí và mức SM-2. Chỉ chèn vào phần chưa đi qua. */
+export function scheduleReview(items, progress, index, quality) {
+  const item = items[index];
+  if (!item || quality == null || quality > 3 || !progress[index]?.isAnswered) return items;
+  const tail = items.slice(index + 1);
+  if (tail.some(q => q.id === item.id) || items.filter(q => q.id === item.id && q.instantRepeat).length >= 2) return items;
+  const gap = quality === 3 ? tail.length : Math.min(5, tail.length);
+  if (new Set(tail.slice(0,gap).map(q => q.id)).size < 4 ||
+      Object.keys(progress).some(key => Number(key) > index)) return items;
+  const pos = index + gap + 1;
+  const options = [...item.options];
+  for (let i = options.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [options[i], options[j]] = [options[j], options[i]];
+  }
+  return [...items.slice(0,pos), {...item, options, instantRepeat:true}, ...items.slice(pos)];
+}
+
+/** Nhận lượt học đầy đủ, trả về các câu tính điểm cùng chỉ số tiến độ tương ứng. */
+export function scoredRound(items, progress) {
+  const questions = [], answers = {};
+  items.forEach((q,i) => {
+    if (q.instantRepeat) return;
+    if (progress[i]) answers[questions.length] = progress[i];
+    questions.push(q);
+  });
+  return {questions, answers};
+}
+
+/** Xếp câu yếu, đến hạn, chưa gặp rồi đến các câu còn lại, không lặp ID. */
+export function quickRound(items, stats, minutes, now = Date.now()) {
+  function rank(q) {
+    const s = stats[q.id] || {};
+    if (needsReview(s)) return 0;
+    if (Date.parse(s.nextReviewAt) <= now) return 1;
+    return s.answered || s.countMeet ? 3 : 2;
+  }
+  return [...new Map(items.map(q => [q.id,q])).values()].sort((a,b) => rank(a)-rank(b)).slice(0,minutes*2);
+}
+
+/** Chỉ nhận thao tác trên nền, bỏ qua phần điều khiển và nội dung đang đọc. */
+export function isQuizBackground(target) {
+  return !target.closest("button,textarea,input,select,label,details,summary,a,[contenteditable],[data-image-gallery],[data-image-lightbox],[data-shortcut-popover],[data-option-hint-panel],[data-sm2-bar],[data-quiz-toast],[data-reflection]");
+}

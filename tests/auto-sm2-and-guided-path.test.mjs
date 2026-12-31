@@ -192,8 +192,21 @@ test("computeGuidedLearningPath khóa tuần tự từng chuyên đề và mở 
   assert.equal(p1.currentStep.currentSubStep, "practice");
   assert.equal(p1.flatTopics[1].isUnlocked, false);
 
-  // Hoàn thành 1 phiên luyện T1 -> T1 completed (vẫn học lại được), T2 mở khóa làm current
+  // Đọc và luyện chưa thay thế kết quả kiểm tra nhanh.
+  const pending = computeGuidedLearningPath({
+    curriculum, rawQuestions,
+    readTopicsMap: {
+      [makeTopicReadKey("Ch1", "T1")]: true,
+      [makeTopicPracticedKey("Ch1", "T1")]: true,
+    },
+  });
+  assert.equal(pending.flatTopics[0].isPracticeDone, true);
+  assert.equal(pending.flatTopics[0].isCompleted, false);
+  assert.equal(pending.currentStep.currentSubStep, "theory_check");
+
+  // Khi đã qua kiểm tra và luyện xong, chuyển đề xuất sang T2.
   const p2 = computeGuidedLearningPath({
+    quickChecksMap: { [makeTopicReadKey("Ch1", "T1")]: { 0: 1 } },
     curriculum,
     rawQuestions,
     readTopicsMap: {

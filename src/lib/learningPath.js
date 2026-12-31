@@ -1223,7 +1223,7 @@ export function computeGuidedLearningPath({
             )
           : Boolean(readTopicsMap?.[readKey]);
 
-      const isTheoryAndCheckDone = Boolean(readTopicsMap?.[readKey]) || quickCheckPassed;
+      const isTheoryAndCheckDone = quickCheckPassed;
       // Hoàn thành Bước 3 khi đã luyện xong 1 phiên chuyên đề, chuyên đề không có câu hỏi hoặc đã vững từ trước
       const isPracticeDone =
         Boolean(readTopicsMap?.[practicedKey]) ||

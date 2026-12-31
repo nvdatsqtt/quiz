@@ -34,7 +34,7 @@ export function useQuizSession({ username,subject,rawQuestions,sessionHydratedRe
       if(planId){
         if(view.error||view.subject.toLowerCase()!==subject.toLowerCase())throw Error("Không tìm thấy kế hoạch cho môn này.");
         if(view.status==="paused")throw Error("Kế hoạch đang tạm dừng.");
-        const resumedCount = !theory && current && current.session.updatedAt>=view.next?.start ? Object.values(current.session.quizProgress || {}).filter(x => x.isAnswered).length : 0;
+        const resumedCount = !theory && current && current.session.updatedAt>=view.next?.start ? Object.entries(current.session.quizProgress || {}).filter(([i,x]) => x.isAnswered && !current.session.repeats?.includes(Number(i))).length : 0;
         setLaunch({loading:false,view:{...view,resumedCount}});
         if(theory){
           const t=view.pendingTopics[0];
