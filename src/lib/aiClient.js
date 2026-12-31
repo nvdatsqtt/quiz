@@ -66,6 +66,21 @@ export function parseSseLine(line) {
 
   try {
     const parsed = JSON.parse(payload);
+    // Upstream OpenAI-compatible (như Muse2API) có thể trả HTTP 200 rồi nhúng lỗi ngay trong luồng SSE
+    if (parsed?.error) {
+      const errMsg =
+        typeof parsed.error === "string"
+          ? parsed.error
+          : parsed.error?.message ||
+            parsed.error?.error ||
+            "Máy chủ AI trả về lỗi trong luồng phản hồi.";
+      return {
+        done: false,
+        content: "",
+        reasoning: "",
+        error: String(errMsg).trim(),
+      };
+    }
     const delta = parsed?.choices?.[0]?.delta || {};
     const content = typeof delta.content === "string" ? delta.content : "";
     const reasoning =
@@ -290,6 +305,8 @@ export async function streamChatCompletion({
     async start(controller) {
       let buffer = "";
       let sentDone = false;
+      let sentError = false;
+      let hasOutput = false;
 
       try {
         while (true) {
@@ -303,19 +320,28 @@ export async function streamChatCompletion({
           for (const line of lines) {
             const parsed = parseSseLine(line);
             if (!parsed) continue;
+            if (parsed.error) {
+              controller.enqueue(
+                encodeSseEvent(encoder, { type: "error", message: parsed.error })
+              );
+              sentError = true;
+              continue;
+            }
             if (parsed.done) {
-              if (!sentDone) {
+              if (!sentDone && !sentError && hasOutput) {
                 controller.enqueue(encodeSseEvent(encoder, { type: "done" }));
                 sentDone = true;
               }
               continue;
             }
             if (parsed.reasoning) {
+              hasOutput = true;
               controller.enqueue(
                 encodeSseEvent(encoder, { type: "reasoning", text: parsed.reasoning })
               );
             }
             if (parsed.content) {
+              hasOutput = true;
               controller.enqueue(
                 encodeSseEvent(encoder, { type: "token", text: parsed.content })
               );
@@ -326,13 +352,20 @@ export async function streamChatCompletion({
         // Xử lý phần dữ liệu còn sót lại trong bộ đệm nếu luồng kết thúc không có dấu xuống dòng
         if (buffer.trim()) {
           const parsed = parseSseLine(buffer);
-          if (parsed && !parsed.done) {
+          if (parsed?.error) {
+            controller.enqueue(
+              encodeSseEvent(encoder, { type: "error", message: parsed.error })
+            );
+            sentError = true;
+          } else if (parsed && !parsed.done) {
             if (parsed.reasoning) {
+              hasOutput = true;
               controller.enqueue(
                 encodeSseEvent(encoder, { type: "reasoning", text: parsed.reasoning })
               );
             }
             if (parsed.content) {
+              hasOutput = true;
               controller.enqueue(
                 encodeSseEvent(encoder, { type: "token", text: parsed.content })
               );
@@ -340,7 +373,16 @@ export async function streamChatCompletion({
           }
         }
 
-        if (!sentDone) {
+        if (!sentError && !hasOutput) {
+          controller.enqueue(
+            encodeSseEvent(encoder, {
+              type: "error",
+              message:
+                "Máy chủ AI kết thúc luồng nhưng không trả về nội dung. Vui lòng thử gửi lại.",
+            })
+          );
+          sentError = true;
+        } else if (!sentDone && !sentError) {
           controller.enqueue(encodeSseEvent(encoder, { type: "done" }));
         }
       } catch (err) {

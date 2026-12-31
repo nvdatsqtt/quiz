@@ -7,6 +7,7 @@ import {
   buildAiUserIdentity,
   sanitizeAsciiHeaderId,
   buildChatCompletionRequest,
+  streamChatCompletion,
 } from "../src/lib/aiClient.js";
 import {
   buildTutorMessages,
@@ -248,4 +249,87 @@ test("sanitizeAsciiHeaderId và buildChatCompletionRequest chống lỗi ByteStr
   assert.equal(req.headers["X-User-Id"], "quiz:nguyen_dat");
   assert.equal(req.body.user, "quiz:nguyen_dat");
   assert.equal(req.headers["X-Session-Id"], "quiz-theory-quiz:admin-Chuong-2:-Chu-de-Tang-Ung-dung-DHCP-0");
+});
+
+test("parseSseLine và streamChatCompletion phát hiện lỗi nhúng trong HTTP 200 SSE và luồng rỗng", async () => {
+  assert.deepEqual(
+    parseSseLine('data: {"error": {"message": "Noise /chat/stream HTTP 502: startup_not_ready"}}'),
+    {
+      done: false,
+      content: "",
+      reasoning: "",
+      error: "Noise /chat/stream HTTP 502: startup_not_ready",
+    }
+  );
+  assert.deepEqual(parseSseLine('data: {"error": "Upstream busy"}'), {
+    done: false,
+    content: "",
+    reasoning: "",
+    error: "Upstream busy",
+  });
+
+  const env = {
+    AI_BASE_URL: "https://mock-ai.local/v1",
+    AI_API_KEY: "test_key",
+    AI_MODEL: "muse-spark",
+  };
+
+  async function collectEvents(sseText) {
+    const originalFetch = globalThis.fetch;
+    const encoder = new TextEncoder();
+    globalThis.fetch = async () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(encoder.encode(sseText));
+            controller.close();
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "text/event-stream" } }
+      );
+    try {
+      const stream = await streamChatCompletion({
+        messages: [{ role: "user", content: "Chào" }],
+        sessionId: "quiz-theory-test",
+        env,
+      });
+      const reader = stream.getReader();
+      const decoder = new TextDecoder();
+      let raw = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        raw += decoder.decode(value, { stream: true });
+      }
+      return raw
+        .split(/\r?\n/)
+        .filter((l) => l.startsWith("data:"))
+        .map((l) => JSON.parse(l.slice(5).trim()));
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  }
+
+  // Trường hợp 1: HTTP 200 nhưng nhúng error object trong SSE
+  const errEvents = await collectEvents(
+    [
+      'data: {"choices":[{"delta":{"role":"assistant"}}]}',
+      'data: {"error":{"message":"Noise /chat/stream HTTP 502: startup_not_ready"}}',
+      "data: [DONE]",
+      "",
+    ].join("\n\n")
+  );
+  assert.equal(errEvents.some((e) => e.type === "error"), true);
+  assert.equal(errEvents.some((e) => e.type === "done"), false);
+
+  // Trường hợp 2: HTTP 200 nhưng kết thúc với 0 nội dung
+  const emptyEvents = await collectEvents(
+    [
+      'data: {"choices":[{"delta":{"role":"assistant"}}]}',
+      "data: [DONE]",
+      "",
+    ].join("\n\n")
+  );
+  assert.equal(emptyEvents.some((e) => e.type === "error"), true);
+  assert.equal(emptyEvents.some((e) => e.type === "done"), false);
 });

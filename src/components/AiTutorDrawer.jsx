@@ -365,6 +365,9 @@ export default function AiTutorDrawer({
     const controller = new AbortController();
     abortRef.current = controller;
     setIsStreaming(true);
+    let receivedContent = false;
+    let receivedError = false;
+    let wasAborted = false;
 
     try {
       const response = await fetch("/api/ai/tutor", {
@@ -401,10 +404,12 @@ export default function AiTutorDrawer({
 
       await readAiSseStream(response, (event) => {
         if (event.type === "error") {
+          receivedError = true;
           setStreamError(event.message || "Lỗi khi nhận dữ liệu từ AI.");
           return;
         }
         if (event.type === "token" && event.text) {
+          receivedContent = true;
           latestList = latestList.map((m) =>
             m.id === assistantMsgId ? { ...m, content: m.content + event.text } : m
           );
@@ -431,12 +436,28 @@ export default function AiTutorDrawer({
         }
       });
     } catch (err) {
-      if (err?.name !== "AbortError") {
+      if (err?.name === "AbortError") {
+        wasAborted = true;
+      } else {
+        receivedError = true;
         setStreamError(err?.message || "Không thể kết nối tới AI Gia sư.");
       }
     } finally {
       if (abortRef.current === controller) {
         abortRef.current = null;
+      }
+      // Loại bỏ bong bóng assistant rỗng để tránh treo mãi dòng "AI đang suy nghĩ..." sau khi stream kết thúc
+      if (!receivedContent) {
+        latestList = latestList.filter((m) => m.id !== assistantMsgId);
+        setThreadsByQuestion((prev) => ({
+          ...prev,
+          [questionKey]: (prev[questionKey] || []).filter((m) => m.id !== assistantMsgId),
+        }));
+        if (!receivedError && !wasAborted) {
+          setStreamError(
+            "AI chưa trả về nội dung (máy chủ có thể đang bận). Hãy thử gửi lại."
+          );
+        }
       }
       setIsStreaming(false);
       persistThread(questionKey, localKey, latestList);
@@ -590,10 +611,14 @@ export default function AiTutorDrawer({
                     as="div"
                     className="text-sm text-slate-800"
                   />
-                ) : (
+                ) : isStreaming ? (
                   <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500">
                     <span className="h-2 w-2 animate-pulse rounded-full bg-indigo-500" />
                     AI đang suy nghĩ...
+                  </span>
+                ) : (
+                  <span className="text-xs font-semibold text-slate-400">
+                    Không có nội dung phản hồi.
                   </span>
                 )}
               </div>
