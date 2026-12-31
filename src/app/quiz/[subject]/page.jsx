@@ -5682,11 +5682,22 @@ const Quiz = ({ params }) => {
               {studyMode === "practice" && isAnswered && sm2Burst && createPortal(
                 <div
                   role="status"
-                  className="sm2-focus"
+                  className={autoNextEnabled ? "sm2-focus" : "sm2-focus sm2-manual"}
                   onAnimationEnd={(event) => {
                     if (event.target === event.currentTarget) setSm2Burst(null);
                   }}
                 >
+                  {!autoNextEnabled && (
+                    <button
+                      type="button"
+                      aria-label="Đóng đánh giá SM-2"
+                      className="pointer-events-auto absolute inset-0 z-10 cursor-pointer"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setSm2Burst(null);
+                      }}
+                    />
+                  )}
                   <div data-tone={sm2Burst.tone} className="sm2-burst relative grid h-40 w-40 select-none place-items-center rounded-full border-[3px] border-white text-white sm:h-48 sm:w-48">
                     <span className="absolute top-[12%] text-xs font-bold tracking-widest">SM-2</span>
                     <span aria-hidden="true" className="text-6xl font-bold leading-none sm:text-7xl">
