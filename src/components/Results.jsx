@@ -39,9 +39,11 @@ import AssessmentExportModal from "@/components/AssessmentExportModal";
 import RichContent from "@/components/RichContent";
 import { parseHint } from "@/lib/hintUtils";
 import { useAuth } from "@/context/AuthContext";
+import SessionProgress from "./study-plan/SessionProgress";
 import Image from "next/image";
 
 const Results = ({
+  planView,
   score,
   totalQuestions,
   correctAnswers,
@@ -135,6 +137,7 @@ const Results = ({
 
   return (
     <div className="w-full max-w-5xl mx-auto flex flex-col items-center">
+      <SessionProgress view={planView} answered={correctAnswers+wrongAnswers} results />
       {/* Hiệu ứng pháo hoa chúc mừng nếu đạt điểm số tốt (>= 50%) */}
       {showConfetti && percentage >= 50 && (
         <Confetti width={width} height={height} numberOfPieces={350} recycle={false} />

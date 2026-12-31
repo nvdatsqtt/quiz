@@ -459,7 +459,7 @@ export default function TheoryStudyModal({
     if (onQuickChecksChange) {
       onQuickChecksChange(
         nextChecks,
-        passedAll && !isCurrentTopicRead
+        passedAll
           ? { chapter: activeStage.chapter, topic: activeTopicData.topic }
           : null
       );

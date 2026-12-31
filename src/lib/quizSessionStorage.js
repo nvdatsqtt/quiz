@@ -106,6 +106,9 @@ export function sanitizeQuizSession(value) {
   return {
     version: QUIZ_SESSION_VERSION,
     sessionId: asString(value.sessionId),
+    planId: asString(value.planId),
+    ratingMap: value.ratingMap && typeof value.ratingMap==="object" ? value.ratingMap : {},
+    repeats: Array.isArray(value.repeats) ? value.repeats.filter(Number.isInteger) : [],
     historyId: asString(value.historyId),
     username: asString(value.username),
     subject: asString(value.subject),
@@ -150,6 +153,9 @@ export function createQuizSessionSnapshot(state, now = Date.now()) {
   return sanitizeQuizSession({
     version: QUIZ_SESSION_VERSION,
     sessionId: state.sessionId,
+    planId: state.planId,
+    ratingMap: state.ratingMap,
+    repeats: questions.flatMap((q,i)=>q.instantRepeat?[i]:[]),
     historyId: state.historyId,
     username: state.username,
     subject: state.subject,
@@ -220,7 +226,7 @@ export function restoreSessionQuestions(session, rawQuestions) {
       if (optionIndex < 0) return null;
       remaining.splice(optionIndex, 1);
     }
-    restored.push({ ...question, options: [...savedOptions] });
+    restored.push({ ...question, ...(clean.repeats.includes(index) ? {instantRepeat:true}:{}), options: [...savedOptions] });
   }
   return restored;
 }

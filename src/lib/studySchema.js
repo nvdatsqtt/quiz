@@ -1,5 +1,6 @@
 /** Bảng bổ sung độc lập với câu hỏi và lịch sử gốc. Không đổi dữ liệu của phiên cũ. */
 export const studySchema = [
+  "CREATE TABLE IF NOT EXISTS study_topic_checks (username TEXT COLLATE NOCASE, topic_id TEXT, completed_at INTEGER NOT NULL, PRIMARY KEY(username,topic_id))",
   `CREATE TABLE IF NOT EXISTS study_plans (
     id TEXT PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE, subject TEXT NOT NULL,
     plan_json TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL

@@ -1,0 +1,62 @@
+import { useEffect, useRef, useState } from "react";
+import { listQuizSessions, removeQuizSession, restoreSessionQuestions, saveQuizSession } from "@/lib/quizSessionStorage";
+import { mergeQuizSessionEntries } from "@/lib/theorySync";
+
+/** Ghép các bản lưu theo thời điểm cập nhật, không để phiên tự do chiếm lượt kế hoạch. */
+export function useQuizSession({ username,subject,rawQuestions,sessionHydratedRef,applySavedSession,
+  setSavedSessions,begin,openTheoryModal,curriculum }) {
+  const [launch,setLaunch]=useState({loading:true});
+  const actions=useRef({});
+  actions.current={applySavedSession,begin,openTheoryModal,rawQuestions};
+  const ready=rawQuestions.length>0;
+  useEffect(()=>{
+    if(!username||!ready)return;
+    let canceled=false;
+    const params=new URLSearchParams(location.search);
+    const planId=params.get("plan"), theory=params.has("theory");
+    if(theory&&!curriculum)return;
+    const load=async()=>{
+      const local=listQuizSessions(localStorage,{username,subject});
+      const valid=entry=>restoreSessionQuestions(entry.session,actions.current.rawQuestions);
+      const localValid=local.filter(valid);
+      for(const e of local)if(!localValid.includes(e))removeQuizSession(localStorage,e.key);
+      const query=new URLSearchParams({username,subject});
+      const remote=fetch("/api/quiz-sessions?"+query,{signal:AbortSignal.timeout(8000)})
+        .then(r=>r.ok?r.json():null).catch(()=>null);
+      const plan=planId?fetch("/api/study-plans?"+new URLSearchParams({username,id:planId,minutes:params.get("minutes")||""}))
+        .then(r=>r.json()):null;
+      const [saved,view]=await Promise.all([remote,plan]);
+      if(canceled)return;
+      const entries=mergeQuizSessionEntries(localValid,(saved?.entries||[]).filter(valid));
+      setSavedSessions(entries);
+      const current=entries.find(e=>(e.session.planId||"")===(planId||""));
+      sessionHydratedRef.current=true;
+      if(planId){
+        if(view.error||view.subject.toLowerCase()!==subject.toLowerCase())throw Error("Không tìm thấy kế hoạch cho môn này.");
+        if(view.status==="paused")throw Error("Kế hoạch đang tạm dừng.");
+        const resumedCount = !theory && current && current.session.updatedAt>=view.next?.start ? Object.values(current.session.quizProgress || {}).filter(x => x.isAnswered).length : 0;
+        setLaunch({loading:false,view:{...view,resumedCount}});
+        if(theory){
+          const t=view.pendingTopics[0];
+          if(!t) throw Error("Đã hoàn thành phần lý thuyết.");
+          actions.current.openTheoryModal(t.chapter,t.topic,"",{guidedMode:false});
+          return;
+        }
+      }else setLaunch({loading:false});
+      if(current){
+        saveQuizSession(localStorage,current.key,current.session);
+        actions.current.applySavedSession(current);
+      }else if(planId){
+        const bank=new Map(actions.current.rawQuestions.map(q=>[q.id,q]));
+        const questions=view.ids.map(id=>bank.get(id)).filter(Boolean);
+        if(!questions.length)throw Error("Chưa có câu cần học. Kiểm tra lại thời hạn và lịch buổi học.");
+        actions.current.begin(questions,planId);
+      }
+    };
+    load().catch(e=>{
+      if(!canceled){sessionHydratedRef.current=true;setLaunch({loading:false,error:e.message});}
+    });
+    return ()=>{canceled=true;};
+  },[username,subject,ready,sessionHydratedRef,setSavedSessions,curriculum]);
+  return launch;
+}

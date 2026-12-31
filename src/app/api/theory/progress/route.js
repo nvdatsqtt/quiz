@@ -102,6 +102,14 @@ export async function PUT(request) {
       ],
     });
 
+    if (body.completedTopic?.chapter && body.completedTopic?.topic) {
+      await client.execute({
+        sql: `INSERT OR REPLACE INTO study_topic_checks(username,topic_id,completed_at)
+              SELECT ?,t.id,? FROM theory_topics t JOIN theory_chapters c ON c.id=t.chapter_id
+              WHERE LOWER(t.subject)=LOWER(?) AND c.chapter=? AND t.topic=? AND t.is_archived=0`,
+        args:[username,Date.now(),subject,body.completedTopic.chapter,body.completedTopic.topic],
+      });
+    }
     return NextResponse.json({ success: true, updatedAt });
   } catch (error) {
     console.error("[API PUT /api/theory/progress Error]:", error);

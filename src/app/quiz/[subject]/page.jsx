@@ -70,19 +70,19 @@ import {
 import {
   applyTheoryOverrides,
   mergeQuickChecksMaps,
-  mergeQuizSessionEntries,
   mergeReadTopicsMaps,
   reconcileTheoryProgressFromChecks,
 } from "@/lib/theorySync";
 import {
   createQuizSessionSnapshot,
-  listQuizSessions,
   quizSessionStorageKey,
   removeQuizSession,
   restoreSessionQuestions,
   saveQuizSession,
 } from "@/lib/quizSessionStorage";
 import { queueQuizStats } from "@/lib/quizOutbox";
+import { useQuizSession } from "@/hooks/useQuizSession";
+import SessionProgress from "@/components/study-plan/SessionProgress";
 import { useAnswerGuard } from "@/hooks/useAnswerGuard";
 import { needsReview } from "@/lib/learningMastery";
 import { applySkipIfUnanswered, computeProgressSegments } from "@/lib/quizProgressUtils";
@@ -903,7 +903,7 @@ const Quiz = ({ params }) => {
   }, [subjectCurriculum]);
 
   // Gom mọi cập nhật readTopicsMap và quickChecksMap vào duy nhất 1 request PUT (tránh race condition ghi đè nhau)
-  const syncTheoryProgressRemote = useCallback(() => {
+  const syncTheoryProgressRemote = useCallback((completedTopic = null) => {
     if (!user?.username || !decodedSubject) return;
     if (theorySyncTimerRef.current) clearTimeout(theorySyncTimerRef.current);
     theorySyncTimerRef.current = setTimeout(() => {
@@ -913,6 +913,7 @@ const Quiz = ({ params }) => {
         body: JSON.stringify({
           username: user.username,
           subject: decodedSubject,
+          completedTopic,
           readTopicsMap: readTopicsRef.current,
           quickChecksMap: quickChecksRef.current,
         }),
@@ -932,7 +933,7 @@ const Quiz = ({ params }) => {
       try {
         window.localStorage.setItem(theoryStorageKey, JSON.stringify(updated));
       } catch {}
-      syncTheoryProgressRemote();
+      syncTheoryProgressRemote(nextVal ? {chapter:chapterName,topic:topicName} : null);
     },
     [theoryStorageKey, syncTheoryProgressRemote]
   );
@@ -958,7 +959,7 @@ const Quiz = ({ params }) => {
         }
       }
 
-      syncTheoryProgressRemote();
+      syncTheoryProgressRemote(autoCompletedTopic);
     },
     [quickChecksStorageKey, theoryStorageKey, syncTheoryProgressRemote]
   );
@@ -1360,6 +1361,8 @@ const Quiz = ({ params }) => {
     const restoredQuestions = restoreSessionQuestions(entry.session, rawQuestions);
     if (!restoredQuestions) return false;
     const saved = entry.session;
+    questionSignalsRef.current = {};
+    setQuestionSm2Map(saved.ratingMap || {});
     activeSessionKeyRef.current = entry.key;
     activeSessionIdRef.current = saved.sessionId || `${Date.now()}`;
     hasSubmittedSessionRef.current = false;
@@ -1372,6 +1375,7 @@ const Quiz = ({ params }) => {
     setSelectedChapters(saved.selectedChapters);
     setSelectedTopics(saved.selectedTopics || []);
     setActiveSessionMeta({
+      planId: saved.planId,
       selectedChapters: Array.isArray(saved.selectedChapters) ? saved.selectedChapters : [],
       selectedTopics: Array.isArray(saved.selectedTopics) ? saved.selectedTopics : [],
       studyMode: saved.studyMode || "practice",
@@ -1408,51 +1412,6 @@ const Quiz = ({ params }) => {
     return true;
   }, [rawQuestions, setPoints]);
 
-  // Khôi phục phiên gần nhất bằng cách hợp nhất localStorage và Turso DB (ưu tiên bản cập nhật mới nhất).
-  useEffect(() => {
-    if (sessionHydratedRef.current || !user?.username || rawQuestions.length === 0) return;
-    sessionHydratedRef.current = true;
-
-    const localEntries = listQuizSessions(window.localStorage, {
-      username: user.username,
-      subject: decodedSubject,
-    });
-    const validLocal = localEntries.filter((entry) =>
-      restoreSessionQuestions(entry.session, rawQuestions)
-    );
-    localEntries
-      .filter((entry) => !validLocal.includes(entry))
-      .forEach((entry) => removeQuizSession(window.localStorage, entry.key));
-
-    if (validLocal[0]) {
-      setSavedSessions(validLocal);
-      applySavedSession(validLocal[0]);
-    }
-
-    fetch(
-      `/api/quiz-sessions?username=${encodeURIComponent(user.username)}&subject=${encodeURIComponent(decodedSubject)}`
-    )
-      .then((res) => (res.ok ? res.json() : { entries: [] }))
-      .then((data) => {
-        const remoteValid = (data?.entries || []).filter((entry) =>
-          restoreSessionQuestions(entry.session, rawQuestions)
-        );
-        const merged = mergeQuizSessionEntries(validLocal, remoteValid);
-        if (merged.length === 0) return;
-        setSavedSessions(merged);
-
-        // Nếu chưa mở phiên nào hoặc bản trên server mới hơn bản local thì áp dụng ngay
-        const top = merged[0];
-        const localTopTs = validLocal[0]?.session?.updatedAt || 0;
-        const topTs = top?.session?.updatedAt || 0;
-        if (top && (!validLocal[0] || topTs > localTopTs)) {
-          saveQuizSession(window.localStorage, top.key, top.session);
-          applySavedSession(top);
-        }
-      })
-      .catch(() => {});
-  }, [user?.username, rawQuestions, decodedSubject, applySavedSession]);
-
   // Ghi tiến trình tức thì vào localStorage và đồng bộ debounce lên Turso DB (1.5s) để tránh spam API.
   useEffect(() => {
     if (!sessionHydratedRef.current || !isConfigured || showResults || questions.length === 0 || !user?.username) return;
@@ -1466,6 +1425,8 @@ const Quiz = ({ params }) => {
     if (!activeSessionIdRef.current) activeSessionIdRef.current = `${Date.now()}`;
     const snapshot = createQuizSessionSnapshot({
       sessionId: activeSessionIdRef.current,
+      planId: activeSessionMeta.planId,
+      ratingMap: questionSm2Map,
       historyId: sessionHistoryIdRef.current,
       username: user.username,
       subject: decodedSubject,
@@ -1513,7 +1474,7 @@ const Quiz = ({ params }) => {
       }, 1500);
     }
   }, [
-    isConfigured, showResults, questions, user?.username, decodedSubject, studyMode,
+    activeSessionMeta.planId, questionSm2Map, isConfigured, showResults, questions, user?.username, decodedSubject, studyMode,
     practiceMode, selectedQuestionCount, selectedChapters, selectedTopics, sourceFilter, qTypeFilter,
     difficultyFilter, orderMode, cumulativeReview, autoNextEnabled, currentQuestionIndex, selectedOption, isAnswered, quizProgress,
     flaggedQuestions, flashcardRevealed, points, correctAnswers, wrongAnswers,
@@ -2928,6 +2889,7 @@ const Quiz = ({ params }) => {
         studyMode: nextStudyMode,
         practiceMode: nextPracticeMode,
         isGuidedSession: Boolean(meta.isGuidedSession),
+        planId: meta.planId || "",
       });
       questionSignalsRef.current = {};
       calibratedQuestionsRef.current = new Set();
@@ -2952,7 +2914,7 @@ const Quiz = ({ params }) => {
         subject: decodedSubject,
         studyMode: nextStudyMode,
         practiceMode: nextPracticeMode,
-      });
+      }) + (meta.planId ? ":plan:" + meta.planId : "");
       setRestoredNotice(false);
       setQuestions(questionsWithShuffledOptions);
       setCurrentQuestionIndex(0);
@@ -3310,6 +3272,19 @@ const Quiz = ({ params }) => {
 
   // --- CÁC RETURN CÓ ĐIỀU KIỆN PHẢI ĐẶT SAU TẤT CẢ CÁC HOOKS ---
 
+  const launch = useQuizSession({
+    username:user?.username, subject:decodedSubject, rawQuestions, sessionHydratedRef,
+    applySavedSession, setSavedSessions, openTheoryModal, curriculum:!!subjectCurriculum,
+    begin: (items,planId) => {
+      setStudyMode("practice");
+      setPracticeMode("normal");
+      setSelectedQuestionCount(items.length);
+      setSelectedChapters([]);
+      setSelectedTopics([]);
+      startConfiguredSession(items, {planId, studyMode:"practice", practiceMode:"normal", selectedChapters:[], selectedTopics:[]});
+    },
+  });
+
   if (authLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -3322,7 +3297,7 @@ const Quiz = ({ params }) => {
     return <Login />;
   }
 
-  if (rawQuestions.length === 0) {
+  if (rawQuestions.length === 0 || launch.loading) {
     return (
       <div className="p-4 sm:p-6 bg-slate-50 min-h-screen flex items-center justify-center">
         <div className="text-center bg-white p-8 rounded-2xl shadow-xl max-w-md w-full">
@@ -3351,6 +3326,8 @@ const Quiz = ({ params }) => {
             Môn học: <span className="text-blue-900 font-bold">{decodeURIComponent(subject || "")}</span>
           </p>
 
+          {launch.error && <p role="alert" className="p-3 text-amber-800">{launch.error}</p>}
+          <SessionProgress view={launch.view} />
           {/* Bộ chuyển đổi 2 chế độ rõ ràng sau khi chọn môn (khi môn có giáo trình) */}
           {subjectCurriculum && guidedPath && (
             <div
@@ -4619,6 +4596,7 @@ const Quiz = ({ params }) => {
           }`}
         >
         <div className="relative w-full min-w-0 flex-1 rounded-2xl border border-slate-200 bg-white px-3 pb-3 pt-3.5 shadow-sm transition-all duration-300 sm:px-6 sm:pb-4 sm:pt-4 sm:shadow-lg">
+          {activeSessionMeta.planId && <SessionProgress view={launch.view} answered={progressSeg.answeredCount} />}
           {/* Thanh tiến trình mảnh đa màu: xanh lá = đúng, đỏ = sai, xám/tím = bỏ qua/đã chọn */}
           <div
             className="absolute top-0 left-0 right-0 h-2 bg-slate-100 rounded-t-2xl overflow-hidden flex"
@@ -6329,6 +6307,7 @@ const Quiz = ({ params }) => {
         );
       })() : (
         <Results
+          planView={activeSessionMeta.planId ? launch.view : null}
           score={points}
           totalQuestions={questions.length}
           correctAnswers={correctAnswers}

@@ -7,6 +7,7 @@
  */
 
 import { useEffect, useState } from "react";
+import StudyDashboard from '@/components/study-plan/StudyDashboard';
 import SubjectCard from '@/components/SubjectCard';
 import Login from '@/components/Login';
 import HistorySection from '@/components/HistorySection';
@@ -62,7 +63,7 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-slate-100 px-3 py-5 sm:p-6 flex flex-col items-center">
       {/* Tiêu đề ứng dụng */}
-      <h1 className="text-center text-3xl font-black text-blue-700 mb-2 uppercase tracking-tight sm:text-4xl">Website trắc nghiệm</h1>
+      <h1 className="text-center text-3xl font-black text-blue-700 mb-2 uppercase tracking-tight sm:text-4xl">Góc học tập</h1>
       
       {/* Chào mừng người dùng */}
       <div className="bg-white px-4 py-2.5 rounded-full shadow-sm border border-blue-100 mb-6 text-sm sm:text-base flex items-center gap-2">
@@ -72,6 +73,7 @@ export default function Home() {
 
       {/* Grid hiển thị các chủ đề */}
       <div className="w-full max-w-screen-xl space-y-8 sm:space-y-12">
+        <StudyDashboard key={user.username} username={user.username} subjects={subjects} />
         <section>
           <div className="flex items-center gap-3 mb-4 sm:mb-6">
             <div className="relative w-8 h-6 shadow-sm border border-gray-200 overflow-hidden rounded-sm shrink-0">
