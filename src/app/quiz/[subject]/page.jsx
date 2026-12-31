@@ -12,6 +12,7 @@
  */
 
 import { useEffect, useState, useRef, useCallback, useMemo, memo } from "react";
+import { createPortal } from "react-dom";
 import { usePoints } from "@/context/PointsContext";
 import { useAuth } from "@/context/AuthContext";
 import { useLoading } from "@/context/LoadingContext";
@@ -5678,21 +5679,25 @@ const Quiz = ({ params }) => {
                 })}
               </div>
 
-              {studyMode === "practice" && isAnswered && sm2Burst && (
+              {studyMode === "practice" && isAnswered && sm2Burst && createPortal(
                 <div
                   role="status"
-                  className="sm2-burst pointer-events-none fixed left-1/2 z-[100] flex select-none items-center gap-3 rounded-full border-2 border-white px-5 py-2 text-white shadow-xl"
-                  data-tone={sm2Burst.tone}
-                  onAnimationEnd={() => setSm2Burst(null)}
+                  className="sm2-focus"
+                  onAnimationEnd={(event) => {
+                    if (event.target === event.currentTarget) setSm2Burst(null);
+                  }}
                 >
-                  <span aria-hidden="true" className="grid h-10 w-10 place-items-center rounded-full bg-white/20 text-2xl font-bold">
-                    {{ emerald: "★", blue: "✓", amber: "◆", rose: "↻" }[sm2Burst.tone]}
-                  </span>
-                  <span className="flex flex-col">
-                    <span className="text-[10px] font-bold tracking-widest">SM-2</span>
-                    <strong className="text-2xl leading-none">{sm2Burst.quality <= 1 ? "Quên" : sm2Burst.shortLabel}</strong>
-                  </span>
-                </div>
+                  <div data-tone={sm2Burst.tone} className="sm2-burst relative grid h-40 w-40 select-none place-items-center rounded-full border-[3px] border-white text-white sm:h-48 sm:w-48">
+                    <span className="absolute top-[12%] text-xs font-bold tracking-widest">SM-2</span>
+                    <span aria-hidden="true" className="text-6xl font-bold leading-none sm:text-7xl">
+                      {{ emerald: "★", blue: "✓", amber: "◆", rose: "↻" }[sm2Burst.tone]}
+                    </span>
+                    <strong className="absolute bottom-[9%] text-3xl leading-none sm:text-4xl">
+                      {sm2Burst.quality <= 1 ? "Quên" : sm2Burst.shortLabel}
+                    </strong>
+                  </div>
+                </div>,
+                document.body
               )}
 
               {/* Thẻ đánh giá Auto-SM-2 nổi bật & đổi nhanh bằng phím 1–4 sau khi trả lời */}
