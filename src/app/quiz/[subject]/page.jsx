@@ -258,6 +258,8 @@ const Quiz = ({ params }) => {
   const [questionSm2Map, setQuestionSm2Map] = useState({}); // { [qIdx]: { quality, label, shortLabel, tone, reason, isManualOverride, syncedQuality, autoQuality, thresholds, adaptiveNote } }
   const [sm2TimingConfig, setSm2TimingConfig] = useState(DEFAULT_SM2_TIMING_CONFIG);
   const [showSm2TimingModal, setShowSm2TimingModal] = useState(false);
+  // attempt_ui-ux: chỉ phát khi chọn đáp án mới, tránh phát lại khi xem câu cũ.
+  const [sm2Burst, setSm2Burst] = useState(null);
   const sm2TimingConfigRef = useRef(DEFAULT_SM2_TIMING_CONFIG);
   sm2TimingConfigRef.current = sm2TimingConfig;
   const calibratedQuestionsRef = useRef(new Set());
@@ -375,6 +377,7 @@ const Quiz = ({ params }) => {
     setTheoryQuickOpen(false);
     setFocusedOptionIndex(null);
     setFlashcardRatedQuality(null);
+    setSm2Burst(null);
   }, [currentQuestionIndex]);
 
   // Đồng bộ chế độ tập trung (auto-hide Header & Footer trang web) qua thuộc tính trên body
@@ -1131,6 +1134,7 @@ const Quiz = ({ params }) => {
 
   const handleManualSm2Override = useCallback(
     (quality) => {
+      setSm2Burst(null);
       const idx = currentQuestionIndex;
       const currQ = questions[idx];
       const prog = quizProgress[idx];
@@ -1993,6 +1997,7 @@ const Quiz = ({ params }) => {
       wasRegressed: !isCorrect && recentForEval[recentForEval.length - 1] === "C",
       timingConfig: sm2TimingConfig,
     });
+    setSm2Burst(autoSm2);
     setQuestionSm2Map((prev) => ({
       ...prev,
       [currentQuestionIndex]: {
@@ -2929,6 +2934,7 @@ const Quiz = ({ params }) => {
       questionSignalsRef.current = {};
       calibratedQuestionsRef.current = new Set();
       setQuestionSm2Map({});
+      setSm2Burst(null);
       setFlashcardRatedQuality(null);
       setUnlockedNextTopicInSession(false);
       setIsTimerPaused(false);
@@ -5671,6 +5677,23 @@ const Quiz = ({ params }) => {
                   );
                 })}
               </div>
+
+              {studyMode === "practice" && isAnswered && sm2Burst && (
+                <div
+                  role="status"
+                  className="sm2-burst pointer-events-none fixed left-1/2 z-[100] flex select-none items-center gap-3 rounded-full border-2 border-white px-5 py-2 text-white shadow-xl"
+                  data-tone={sm2Burst.tone}
+                  onAnimationEnd={() => setSm2Burst(null)}
+                >
+                  <span aria-hidden="true" className="grid h-10 w-10 place-items-center rounded-full bg-white/20 text-2xl font-bold">
+                    {{ emerald: "★", blue: "✓", amber: "◆", rose: "↻" }[sm2Burst.tone]}
+                  </span>
+                  <span className="flex flex-col">
+                    <span className="text-[10px] font-bold tracking-widest">SM-2</span>
+                    <strong className="text-2xl leading-none">{sm2Burst.quality <= 1 ? "Quên" : sm2Burst.shortLabel}</strong>
+                  </span>
+                </div>
+              )}
 
               {/* Thẻ đánh giá Auto-SM-2 nổi bật & đổi nhanh bằng phím 1–4 sau khi trả lời */}
               {studyMode === "practice" && isAnswered && !isEditingHint && questionSm2Map[currentQuestionIndex] && (() => {

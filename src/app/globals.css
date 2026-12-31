@@ -2,6 +2,30 @@
 @tailwind components;
 @tailwind utilities;
 
+.sm2-burst {
+  top: max(12vh, env(safe-area-inset-top));
+  transform: translateX(-50%);
+  background: #be123c;
+  animation: sm2-pop 1.2s ease-out both;
+}
+.sm2-burst[data-tone="emerald"] { background: #047857; }
+.sm2-burst[data-tone="blue"] { background: #1d4ed8; }
+.sm2-burst[data-tone="amber"] { background: #b45309; }
+
+@keyframes sm2-pop {
+  0% { opacity: 0; transform: translate(-50%, 14px) scale(.65); }
+  16% { opacity: 1; transform: translateX(-50%) scale(1.12); }
+  28%, 75% { opacity: 1; transform: translateX(-50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -24px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sm2-burst { animation-name: sm2-fade; }
+}
+@keyframes sm2-fade {
+  0%, 80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
 :root {
   --background: #f8fafc;
   --foreground: #0f172a;
