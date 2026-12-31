@@ -1,3 +1,4 @@
+import { studySchema } from "./studySchema.js";
 /**
  * Tác giả: Nguyễn Văn Đạt | Email: nguyenvandatsqtt@gmail.com
  * Mô tả: Cấu hình kết nối cơ sở dữ liệu Turso libSQL Database thông qua thư viện @libsql/client.
@@ -467,6 +468,8 @@ export async function initDb() {
       await client.execute(
         "CREATE INDEX IF NOT EXISTS idx_qtl_question ON question_theory_links(question_id);"
       );
+
+      await client.batch(studySchema, "write");
 
       // Đánh dấu đã khởi tạo thành công
       global.isDbInitialized = true;

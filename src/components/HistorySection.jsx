@@ -115,7 +115,7 @@ const HistorySection = ({ currentUser, subjectFilter = null, onHistoryDeleted = 
   const deleteSingleRecord = async (record) => {
     if (!canDeleteRecord(record)) return;
     const dateLabel = record.date
-      ? new Date(record.date).toLocaleString("vi-VN", {
+      ? new Date(record.date).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh",
           day: "2-digit",
           month: "2-digit",
           year: "numeric",
@@ -310,10 +310,10 @@ const HistorySection = ({ currentUser, subjectFilter = null, onHistoryDeleted = 
                       <td className="py-3 px-4 text-xs">
                         <div className="font-bold text-slate-700 flex items-center gap-1.5">
                           <FaCalendarAlt className="text-slate-400 text-[10px]" />
-                          {new Date(record.date).toLocaleDateString("vi-VN")}
+                          {new Date(record.date).toLocaleDateString("vi-VN", {timeZone:"Asia/Ho_Chi_Minh"})}
                         </div>
                         <span className="text-[10px] text-slate-400">
-                          {new Date(record.date).toLocaleTimeString("vi-VN", {
+                          {new Date(record.date).toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh",
                             hour: "2-digit",
                             minute: "2-digit",
                           })}
@@ -381,8 +381,8 @@ const HistorySection = ({ currentUser, subjectFilter = null, onHistoryDeleted = 
                     <div className="min-w-0">
                       <p className="text-sm font-black text-slate-800 truncate">{record.subject}</p>
                       <p className="text-[11px] font-semibold text-slate-500">
-                        {record.username} · {new Date(record.date).toLocaleDateString("vi-VN")}{" "}
-                        {new Date(record.date).toLocaleTimeString("vi-VN", {
+                        {record.username} · {new Date(record.date).toLocaleDateString("vi-VN", {timeZone:"Asia/Ho_Chi_Minh"})}{" "}
+                        {new Date(record.date).toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh",
                           hour: "2-digit",
                           minute: "2-digit",
                         })}

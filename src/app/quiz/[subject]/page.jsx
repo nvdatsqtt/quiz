@@ -82,7 +82,10 @@ import {
   restoreSessionQuestions,
   saveQuizSession,
 } from "@/lib/quizSessionStorage";
-import { applySkipIfUnanswered, canSubmitOptionClick, computeProgressSegments } from "@/lib/quizProgressUtils";
+import { queueQuizStats } from "@/lib/quizOutbox";
+import { useAnswerGuard } from "@/hooks/useAnswerGuard";
+import { needsReview } from "@/lib/learningMastery";
+import { applySkipIfUnanswered, computeProgressSegments } from "@/lib/quizProgressUtils";
 import { resolveQuizKeyAction } from "@/lib/quizKeyboardUtils";
 import {
   DEFAULT_QUIZ_UI_PREFS,
@@ -229,14 +232,7 @@ const Quiz = ({ params }) => {
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState(null);
   const [focusedOptionIndex, setFocusedOptionIndex] = useState(null);
-  const [pendingClick, setPendingClick] = useState(null);
-  const optionsShownAt = useRef(0);
-  // attempt_ui-ux: đo từ lúc nhóm đáp án gắn vào trang, kể cả khi quay lại câu cũ.
-  const markOptionsShown = useCallback((node) => {
-    if (!node) return;
-    optionsShownAt.current = performance.now();
-    setPendingClick(null);
-  }, []);
+  const { pendingClick, setPendingClick, markOptionsShown, confirmOption } = useAnswerGuard();
   const [isAnswered, setIsAnswered] = useState(false);
   
   // State quản lý Gợi ý (Hint)
@@ -580,6 +576,7 @@ const Quiz = ({ params }) => {
         const statsMap = {};
         data.forEach((item) => {
           const statPayload = {
+            ...item,
             appears_count: item.countMeet ?? item.appears_count ?? 0,
             wrong_count: item.wrong_count ?? 0,
             countMeet: item.countMeet ?? item.appears_count ?? 0,
@@ -1100,10 +1097,7 @@ const Quiz = ({ params }) => {
         prev[idx] ? { ...prev, [idx]: { ...prev[idx], syncedQuality: nextQuality } } : prev
       );
 
-      fetch("/api/question-stats", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      queueQuizStats({
           username: user.username,
           subject: decodedSubject,
           sourceMode: studyMode || "practice",
@@ -1117,11 +1111,10 @@ const Quiz = ({ params }) => {
               isEncountered: true,
               quality: nextQuality,
               thinkingSeconds: Number(sig.thinkingSeconds || prog.timeSpent || 0),
-              finalizeOnly: true,
+              finalizeOnly: true, attemptIndex: idx, guessed: sig.guessed, reason: sig.reason,
             },
           ],
-        }),
-      }).catch(() => {});
+        });
 
       setQuestionStatsMap((prev) => {
         const old = prev[currQ.id] || prev[currQ.question] || {};
@@ -1142,7 +1135,7 @@ const Quiz = ({ params }) => {
   );
 
   const handleManualSm2Override = useCallback(
-    (quality) => {
+    (quality, guessed = false) => {
       setSm2Burst(null);
       const idx = currentQuestionIndex;
       const currQ = questions[idx];
@@ -1152,6 +1145,10 @@ const Quiz = ({ params }) => {
 
       cancelAutoNext();
       const sig = getQuestionSignals(idx);
+      if (guessed) {
+        sig.guessed = true;
+        sig.reason = "Đoán đáp án";
+      }
       const historyRef = sessionHistoryIdRef.current
         ? `history:${sessionHistoryIdRef.current}`
         : "";
@@ -1163,7 +1160,7 @@ const Quiz = ({ params }) => {
       // Tự động co/giãn ngưỡng thời gian SM-2 khi người dùng đổi mức khác với gợi ý hệ thống (1 lần/câu/phiên)
       let adaptiveNote = prevEntry?.adaptiveNote || "";
       if (
-        !calibratedQuestionsRef.current.has(idx) &&
+        !guessed && !calibratedQuestionsRef.current.has(idx) &&
         autoQuality !== null &&
         autoQuality !== quality
       ) {
@@ -1192,7 +1189,8 @@ const Quiz = ({ params }) => {
         ...prev,
         [idx]: {
           ...meta,
-          reason: "Bạn tự đánh giá",
+          reason: guessed ? "Đúng do đoán · cần củng cố" : "Bạn tự đánh giá",
+          guessed: sig.guessed,
           autoQuality,
           thresholds: autoThresholds,
           adaptiveNote,
@@ -1202,10 +1200,7 @@ const Quiz = ({ params }) => {
       }));
 
       if (user?.username && decodedSubject) {
-        fetch("/api/question-stats", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+        queueQuizStats({
             username: user.username,
             subject: decodedSubject,
             sourceMode: studyMode || "practice",
@@ -1219,11 +1214,10 @@ const Quiz = ({ params }) => {
                 isEncountered: true,
                 quality,
                 thinkingSeconds: thinkingSecs,
-                finalizeOnly: true,
+                finalizeOnly: true, attemptIndex: idx, guessed: sig.guessed, reason: sig.reason,
               },
             ],
-          }),
-        }).catch(() => {});
+          });
 
         setQuestionStatsMap((prev) => {
           const old = prev[currQ.id] || prev[currQ.question] || {};
@@ -1241,6 +1235,7 @@ const Quiz = ({ params }) => {
         });
       }
 
+      if (guessed) return;
       // Chờ tối thiểu 1.2 giây sau khi tự đánh giá SM-2 để người dùng kịp nhìn rõ trạng thái trước khi tự chuyển câu
       if (isSubmittingQuizRef.current || hasSubmittedSessionRef.current || showResults) {
         return;
@@ -1627,6 +1622,8 @@ const Quiz = ({ params }) => {
         isAnswered: progress ? progress.isAnswered : false, // true nếu đã chọn đáp án, false nếu bỏ qua
         isEncountered: progress !== undefined, // Đánh dấu đã gặp nếu người dùng đã thực sự đi qua câu hỏi này (làm hoặc bỏ qua)
         selectedText: progress?.selectedOption ?? null,
+        assisted: Boolean(questionSignalsRef.current[idx]?.openedTheory || questionSignalsRef.current[idx]?.openedAiTutor),
+        instantRepeat: Boolean(q.instantRepeat),
         attemptIndex: idx,
         ...(quality !== undefined ? { quality } : {}),
         ...(thinkingSeconds !== undefined ? { thinkingSeconds } : {}),
@@ -1637,21 +1634,15 @@ const Quiz = ({ params }) => {
 
     try {
       const decodedSubject = decodeURIComponent(subject || "");
-      const res = await fetch("/api/question-stats", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+      const res = await queueQuizStats({
           username: user.username,
           subject: decodedSubject,
           sourceMode: meta?.sourceMode || studyMode || "quiz",
           sourceRef: meta?.sourceRef || "",
           stats: stats,
-        }),
-      });
+        });
 
-      if (!res.ok) {
+      if (!res) {
         console.error("[Turso Database]: Gặp lỗi khi lưu thống kê câu hỏi lên Server.");
       }
     } catch (err) {
@@ -2040,12 +2031,8 @@ const Quiz = ({ params }) => {
       if (!sessionHistoryIdRef.current) {
         sessionHistoryIdRef.current = Date.now().toString();
       }
-      syncedAnswersRef.current.add(currentQuestionIndex);
       const historyRef = `history:${sessionHistoryIdRef.current}`;
-      fetch("/api/question-stats", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      queueQuizStats({
           username: user.username,
           subject: decodedSubject,
           sourceMode: studyMode || "practice",
@@ -2058,15 +2045,17 @@ const Quiz = ({ params }) => {
               isEncountered: true,
               isCorrect,
               selectedText: option,
+              assisted: Boolean(sig.openedTheory || sig.openedAiTutor),
+              instantRepeat: Boolean(currQ.instantRepeat),
               attemptIndex: currentQuestionIndex,
               quality: autoSm2.quality,
               thinkingSeconds: sig.thinkingSeconds,
             },
           ],
-        }),
-      }).catch(() => {
-        // Nếu gọi tức thì lỗi mạng, cho phép gửi lại lúc nộp bài
-        syncedAnswersRef.current.delete(currentQuestionIndex);
+        }).then(saved => {
+        if (saved && historyRef === `history:${sessionHistoryIdRef.current}`) {
+          syncedAnswersRef.current.add(currentQuestionIndex);
+        }
       });
 
       setQuestionStatsMap((prev) => {
@@ -2089,6 +2078,7 @@ const Quiz = ({ params }) => {
           countMeet: nextMeet,
           appears_count: nextMeet,
           countCorrect: nextNet,
+          recentOutcomes: [...(old.recentOutcomes || []), isCorrect ? "C" : "W"].slice(-15),
           wrong_count: nextNet < 0 ? -nextNet : 0,
           correctAttempts:
             old.correctAttempts !== undefined
@@ -2123,7 +2113,7 @@ const Quiz = ({ params }) => {
         setAutoNextCountdown(prev => (prev > 0 ? prev - 1 : 0));
       }, 1000);
     }
-  }, [studyMode, autoNextEnabled, showResults, isAnswered, selectedOption, totalTimeSpent, timePerQuestion, questions, currentQuestionIndex, quizProgress, computeSessionStats, setPoints, user?.username, decodedSubject, getQuestionSignals, questionStatsMap, flaggedQuestions, deepDiveMap, sm2TimingConfig]);
+  }, [setPendingClick, studyMode, autoNextEnabled, showResults, isAnswered, selectedOption, totalTimeSpent, timePerQuestion, questions, currentQuestionIndex, quizProgress, computeSessionStats, setPoints, user?.username, decodedSubject, getQuestionSignals, questionStatsMap, flaggedQuestions, deepDiveMap, sm2TimingConfig]);
 
   const handlePrevious = useCallback(() => {
     if (currentQuestionIndex > 0) {
@@ -2561,7 +2551,7 @@ const Quiz = ({ params }) => {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
-    isSubmittingQuiz, isConfigured, showResults, currentQuestionIndex, questions,
+    setPendingClick, isSubmittingQuiz, isConfigured, showResults, currentQuestionIndex, questions,
     autoNextCountdown, isAnswered, flashcardRevealed, selectedOption, focusedOptionIndex, studyMode,
     variantPanelOpen, cheatSheetOpen,
     handleAnswer, handleNext, handlePrevious, cancelAutoNext, handleManualSm2Override,
@@ -2801,10 +2791,7 @@ const Quiz = ({ params }) => {
   }, [filteredQuestions]);
 
   const wrongQuestionsList = useMemo(() => {
-    return filteredQuestions.filter((q) => {
-      const countCorrect = (questionStatsMap[q.id] || questionStatsMap[q.question])?.countCorrect || 0;
-      return countCorrect < 0;
-    });
+    return filteredQuestions.filter(q => needsReview(questionStatsMap[q.id] || questionStatsMap[q.question]));
   }, [filteredQuestions, questionStatsMap]);
 
   const unseenQuestionsList = useMemo(() => {
@@ -3422,7 +3409,7 @@ const Quiz = ({ params }) => {
                     Ôn tập tự do
                   </span>
                   <span className="block mt-0.5 text-[11px] sm:text-xs font-medium text-slate-500">
-                    Bộ lọc, Ôn thông minh, SM-2 ({dueTodayQuestionsList.length}), Hay sai ({wrongQuestionsList.length}), Thi thử
+                    Bộ lọc, Ôn thông minh, SM-2 ({dueTodayQuestionsList.length}), Cần củng cố ({wrongQuestionsList.length}), Thi thử
                   </span>
                 </span>
               </button>
@@ -3832,7 +3819,7 @@ const Quiz = ({ params }) => {
                     : "border-rose-200 bg-white text-rose-700 hover:bg-rose-50"
                 }`}
               >
-                <span>Hay sai</span>
+                <span>Cần củng cố</span>
                 <span className="tabular-nums font-black">{wrongQuestionsList.length}</span>
               </button>
               <button
@@ -4381,7 +4368,7 @@ const Quiz = ({ params }) => {
                         },
                         {
                           key: "wrong",
-                          label: "Hay sai",
+                          label: "Cần củng cố",
                           count: wrongQuestionsList.length,
                           disabled: wrongQuestionsList.length === 0,
                           activeCls: "border-rose-600 bg-rose-600 text-white shadow-sm",
@@ -4546,7 +4533,7 @@ const Quiz = ({ params }) => {
                       <span>·</span>
                       <span>
                         {practiceMode === "wrong"
-                          ? "Hay sai"
+                          ? "Cần củng cố"
                           : practiceMode === "due_today"
                           ? "Đến hạn SM-2"
                           : practiceMode === "unseen"
@@ -4776,10 +4763,7 @@ const Quiz = ({ params }) => {
                     const nextOpen = !isAiTutorOpen;
                     if (nextOpen) {
                       const sig = getQuestionSignals(currentQuestionIndex);
-                      sig.openedAiTutor = true;
-                      if (studyMode === "practice" && isAnswered) {
-                        recomputeAutoSm2ForIndex(currentQuestionIndex);
-                      }
+                      if (!isAnswered) sig.openedAiTutor = true;
                     }
                     setIsAiTutorOpen(nextOpen);
                   }}
@@ -4816,10 +4800,7 @@ const Quiz = ({ params }) => {
                     e.stopPropagation();
                     cancelAutoNext();
                     const sig = getQuestionSignals(currentQuestionIndex);
-                    sig.openedTheory = true;
-                    if (studyMode === "practice" && isAnswered) {
-                      recomputeAutoSm2ForIndex(currentQuestionIndex);
-                    }
+                    if (!isAnswered) sig.openedTheory = true;
                     const linkedRefs = subjectCurriculum
                       ? resolveQuestionTheoryRefs(currQ, subjectCurriculum)
                       : [];
@@ -5577,16 +5558,14 @@ const Quiz = ({ params }) => {
                           if (canExpandHint) {
                             toggleOptionHint(e);
                           } else if (studyMode === "exam" || (studyMode === "practice" && !isAnswered)) {
-                            const now = performance.now();
-                            if (!canSubmitOptionClick(optionsShownAt.current, pendingClick, index, now)) {
+                            if (!confirmOption(index)) {
                               setFocusedOptionIndex(null);
-                              setPendingClick({ index, at: now });
                               return;
                             }
                             handleAnswer(option);
                           }
                         }}
-                        className={`flex min-h-[46px] w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-[14px] font-normal leading-snug transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 sm:min-h-[50px] sm:gap-3 sm:px-4 sm:py-2.5 sm:text-base ${showReveal && isCorrect
+                        className={`relative flex min-h-[46px] w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-[14px] font-normal leading-snug transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 sm:min-h-[50px] sm:gap-3 sm:px-4 sm:py-2.5 sm:text-base ${showReveal && isCorrect
                             ? "bg-green-600 text-white border-green-600 shadow-green-100"
                             : showReveal && option === selectedOption
                               ? "bg-red-600 text-white border-red-600 shadow-red-100"
@@ -5609,7 +5588,7 @@ const Quiz = ({ params }) => {
                           }`}>
                           {optionPrefixes[index]}
                         </span>
-                        <span id={`option-text-${index}`} className="flex-1 min-w-0 leading-snug">
+                        <span id={`option-text-${index}`} className={`flex-1 min-w-0 leading-snug ${isPending ? "pb-3" : ""}`}>
                           {showReveal ? (
                             <RichContent content={parsedHintData.options[index]?.text || option} />
                           ) : (
@@ -5617,7 +5596,7 @@ const Quiz = ({ params }) => {
                           )}
                         </span>
                         {isPending && (
-                          <span className="sr-only" role="status">Đang chọn, chưa ghi nhận câu trả lời.</span>
+                          <span className="absolute inset-x-0 bottom-0 text-center text-[11px] font-semibold text-blue-800" role="status">Chạm lại để xác nhận</span>
                         )}
                         {isKeyboardFocused && !canExpandHint && (
                           <span className="hidden sm:inline-flex shrink-0 items-center rounded-md border border-blue-200 bg-white/90 px-2 py-0.5 text-[11px] font-bold text-blue-700">
@@ -5774,6 +5753,12 @@ const Quiz = ({ params }) => {
                         <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs sm:text-sm font-black ${badgeTone}`}>
                           {sm2Info.shortLabel}
                         </span>
+                        {quizProgress[currentQuestionIndex]?.isCorrect && (
+                          <button type="button" className="min-h-11 rounded-lg border border-amber-300 bg-amber-50 px-3 font-bold text-amber-950"
+                            disabled={sm2Info.guessed} onClick={() => handleManualSm2Override(3, true)}>
+                            {sm2Info.guessed ? "Đã ghi nhận đoán đúng" : "Đúng do đoán"}
+                          </button>
+                        )}
                         {sm2Info.isManualOverride && autoNextCountdown !== null && (
                           <span className="inline-flex items-center rounded-full bg-white/90 border border-slate-300 px-2 py-0.5 text-[10px] font-bold text-slate-700">
                             Chuyển câu sau 1s...

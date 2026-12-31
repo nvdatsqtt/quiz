@@ -45,23 +45,23 @@ test("evaluateAutoSm2Quality phân loại chính xác đủ 5 mức SM-2 (5, 4, 
   assert.equal(easy.quality, 5);
   assert.equal(easy.label, "Dễ");
 
-  // Đúng nhưng mở xem giải thích -> Ổn (4)
+  // Đúng nhưng đọc giải thích sau đó vẫn Dễ
   const goodExplain = evaluateAutoSm2Quality({
     isCorrect: true,
     thinkingSeconds: 8,
     question: qTheory,
     openedExplanation: true,
   });
-  assert.equal(goodExplain.quality, 4);
+  assert.equal(goodExplain.quality, 5);
 
-  // Đúng nhưng dừng auto-next -> Ổn (4)
+  // Đúng nhưng dừng tự chuyển vẫn Dễ
   const goodCancel = evaluateAutoSm2Quality({
     isCorrect: true,
     thinkingSeconds: 6,
     question: qTheory,
     canceledAutoNext: true,
   });
-  assert.equal(goodCancel.quality, 4);
+  assert.equal(goodCancel.quality, 5);
 
   // Đúng nhưng mở lại lý thuyết -> Khó (3)
   const hardTheory = evaluateAutoSm2Quality({

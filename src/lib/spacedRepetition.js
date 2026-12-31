@@ -1,3 +1,4 @@
+import { learningDay, endOfLearningDay } from "./learningTime.js";
 /**
  * Module thuần JavaScript cài đặt thuật toán Lặp lại ngắt quãng (Spaced Repetition — SM-2)
  * trên dữ liệu `users.question_stats` sẵn có (không làm thay đổi schema bảng `users`).
@@ -126,10 +127,8 @@ export function evaluateAutoSm2Quality(signals = {}) {
     thinkingSeconds = 0,
     question = null,
     studyMode = "practice",
-    openedExplanation = false,
     openedTheory = false,
     openedAiTutor = false,
-    canceledAutoNext = false,
     answerChangeCount = 0,
     flagged = false,
     markedDeepDive = false,
@@ -169,9 +168,7 @@ export function evaluateAutoSm2Quality(signals = {}) {
   if (markedDeepDive) hardReasons.push("đánh dấu cần tìm hiểu");
   if (flagged) hardReasons.push("cắm cờ nghi ngờ");
   if (safeChanges >= 2) hardReasons.push(`đổi đáp án ${safeChanges} lần`);
-  if (openedExplanation && safeSeconds > thresholds.mediumMax) {
-    hardReasons.push(`suy nghĩ lâu (${safeSeconds}s) & xem giải thích`);
-  } else if (safeSeconds > Math.round(thresholds.mediumMax * 1.6)) {
+  if (safeSeconds > Math.round(thresholds.mediumMax * 1.6)) {
     hardReasons.push(`suy nghĩ rất lâu (${safeSeconds}s)`);
   }
 
@@ -181,8 +178,6 @@ export function evaluateAutoSm2Quality(signals = {}) {
   }
 
   const goodReasons = [];
-  if (openedExplanation) goodReasons.push("mở xem giải thích");
-  if (canceledAutoNext) goodReasons.push("dừng tự chuyển để xem lại");
   if (safeChanges === 1) goodReasons.push("đổi đáp án 1 lần");
   if (safeSeconds > thresholds.fastMax) goodReasons.push(`suy nghĩ ${safeSeconds}s`);
 
@@ -251,9 +246,9 @@ export function computeSm2Update(
   const nowMs = toTimestampMs(now);
   const nowIso = new Date(nowMs).toISOString();
   const prevDayKey = prevStat?.lastReviewedAt
-    ? new Date(toTimestampMs(prevStat.lastReviewedAt)).toISOString().slice(0, 10)
+    ? learningDay(prevStat.lastReviewedAt)
     : "";
-  const isSameDay = Boolean(guardSameDay && prevDayKey && prevDayKey === nowIso.slice(0, 10));
+  const isSameDay = Boolean(guardSameDay && prevDayKey && prevDayKey === learningDay(nowMs));
 
   let repetitions = 0;
   let intervalDays = 1;
@@ -308,18 +303,8 @@ export function isQuestionDueToday(stat, now = new Date(), { exactNow = false } 
   const meet = Number(stat.countMeet ?? stat.appears_count ?? 0);
   if (meet <= 0) return false;
 
-  const nowDate = new Date(toTimestampMs(now));
-  const cutoffMs = exactNow
-    ? nowDate.getTime()
-    : new Date(
-        nowDate.getFullYear(),
-        nowDate.getMonth(),
-        nowDate.getDate(),
-        23,
-        59,
-        59,
-        999
-      ).getTime();
+  const nowMs = toTimestampMs(now);
+  const cutoffMs = exactNow ? nowMs : endOfLearningDay(nowMs);
 
   if (stat.nextReviewAt) {
     const dueMs = Date.parse(String(stat.nextReviewAt));

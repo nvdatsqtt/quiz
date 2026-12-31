@@ -3,7 +3,7 @@
 /**
  * Tab Báo cáo năng lực trong Trung tâm Học tập & AI Coach (/learning-hub).
  * Hiển thị:
- *  - 5 thẻ KPI tổng quan (Sai dai dẳng, Nắm chưa chắc / Tái sai, Đang khắc phục, Đã vững, Lượt hỏi AI)
+ *  - 5 thẻ KPI tổng quan (Sai dai dẳng, Nắm chưa chắc / Tái sai, Đang củng cố, Đã vững, Lượt hỏi AI)
  *  - Thanh tiến trình phân bổ 5 trạng thái theo từng Chương & danh sách Chuyên đề rủi ro
  *  - Danh sách chi tiết câu hỏi theo 3 nhóm ưu tiên kèm chuỗi chip lịch sử (✓ / ✗)
  *  - Tổng hợp các chủ đề/câu hỏi học viên hay hỏi AI Gia sư
@@ -102,7 +102,7 @@ export default function LearningReportTab({
   return (
     <div className="space-y-5">
       {/* 5 thẻ KPI tổng quan */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
         <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-3.5">
           <div className="flex items-center justify-between text-rose-700">
             <span className="text-[11px] font-black uppercase">Sai dai dẳng</span>
@@ -127,15 +127,20 @@ export default function LearningReportTab({
           </p>
         </div>
 
+        <div className="rounded-2xl border border-indigo-200 bg-indigo-50 p-3.5 text-indigo-900">
+          <span className="text-xs font-bold uppercase">Mới biết</span>
+          <p className="text-2xl font-black">{overall.newly_learned || 0}</p>
+          <p className="text-xs">Cần kiểm tra khác ngày</p>
+        </div>
         <div className="rounded-2xl border border-sky-200 bg-sky-50/80 p-3.5">
           <div className="flex items-center justify-between text-sky-800">
-            <span className="text-[11px] font-black uppercase">Đang khắc phục</span>
+            <span className="text-[11px] font-black uppercase">Đang củng cố</span>
             <FaLightbulb className="text-sm" />
           </div>
           <p className="mt-1.5 text-2xl font-black text-sky-950 tabular-nums">
             {overall.recovering || 0}
           </p>
-          <p className="text-[11px] font-semibold text-sky-800/80">Từng sai, vừa đúng lại</p>
+          <p className="text-[11px] font-semibold text-sky-800/80">Chưa đủ lượt xác nhận</p>
         </div>
 
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-3.5">
@@ -275,7 +280,7 @@ export default function LearningReportTab({
               const total = Math.max(1, ch.total);
               const wWeak = (ch.persistent_weak / total) * 100;
               const wFragile = (ch.fragile / total) * 100;
-              const wRec = (ch.recovering / total) * 100;
+              const wRec = ((ch.recovering + (ch.newly_learned || 0)) / total) * 100;
               const wMast = (ch.mastered / total) * 100;
               const badgeCls =
                 ch.status === "KHẨN CẤP"
@@ -304,7 +309,7 @@ export default function LearningReportTab({
                   <div className="flex h-3 w-full overflow-hidden rounded-full bg-slate-100">
                     {wWeak > 0 && <div className="bg-rose-500" style={{ width: `${wWeak}%` }} title={`Sai dai dẳng: ${ch.persistent_weak}`} />}
                     {wFragile > 0 && <div className="bg-amber-400" style={{ width: `${wFragile}%` }} title={`Chưa chắc/Tái sai: ${ch.fragile}`} />}
-                    {wRec > 0 && <div className="bg-sky-400" style={{ width: `${wRec}%` }} title={`Đang khắc phục: ${ch.recovering}`} />}
+                    {wRec > 0 && <div className="bg-sky-400" style={{ width: `${wRec}%` }} title={`Đang củng cố: ${ch.recovering}`} />}
                     {wMast > 0 && <div className="bg-emerald-500" style={{ width: `${wMast}%` }} title={`Đã vững: ${ch.mastered}`} />}
                   </div>
                 </div>
@@ -350,7 +355,7 @@ export default function LearningReportTab({
                   : "bg-white text-slate-600 border border-slate-200 hover:bg-sky-50"
               }`}
             >
-              Đang khắc phục ({recoveringQuestions.length})
+              Đang củng cố ({recoveringQuestions.length})
             </button>
           </div>
         </div>

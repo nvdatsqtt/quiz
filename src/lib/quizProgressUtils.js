@@ -14,7 +14,7 @@
  */
 export function canSubmitOptionClick(shownAt, pending, index, now) {
   return now - shownAt >= 3000 ||
-    (pending?.index === index && now - pending.at <= 500);
+    pending?.index === index;
 }
 
 /**

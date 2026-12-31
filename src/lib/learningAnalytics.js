@@ -1,3 +1,4 @@
+import { masteryEvidence } from "./learningMastery.js";
 /**
  * Module phân tích năng lực học tập thuần JavaScript (không phụ thuộc DB).
  * Phân loại 5 trạng thái nắm kiến thức dựa trên CHUỖI diễn biến Đúng/Sai theo thời gian
@@ -5,7 +6,7 @@
  *  - unseen          : Chưa gặp
  *  - persistent_weak : Sai dai dẳng (sai liên tiếp hoặc chưa từng làm đúng)
  *  - fragile         : Nắm chưa chắc / Tái sai (từng đúng rồi lại sai, đúng-sai xen kẽ, hoặc hỏi AI nhiều lần)
- *  - recovering      : Đang khắc phục (đã từng sai và mới làm đúng lại 1 lần)
+ *  - recovering      : Đang củng cố (đã từng sai và mới làm đúng lại 1 lần)
  *  - mastered        : Đã vững (làm đúng ổn định / đã khắc phục bền vững sau tái sai)
  */
 
@@ -15,7 +16,8 @@ export const MASTERY_LABELS = {
   unseen: "Chưa gặp",
   persistent_weak: "Sai dai dẳng",
   fragile: "Nắm chưa chắc / Tái sai",
-  recovering: "Đang khắc phục",
+  newly_learned: "Mới biết",
+  recovering: "Đang củng cố",
   mastered: "Đã vững",
 };
 
@@ -99,29 +101,13 @@ export function analyzeQuestionTrajectory(rawAttempts = [], statFallback = null,
       }
     }
 
-    // Phân loại 5 trạng thái dựa trên diễn biến thực tế
-    let masteryStatus = "mastered";
-    if (lastOutcome === "W" && (wrongCount >= 2 || correctCount === 0)) {
-      // Nếu từng làm đúng rồi lại sai -> gắn cờ fragile để học viên phân biệt với sai liên tục chưa từng đúng
-      masteryStatus = regressedCount >= 1 ? "fragile" : "persistent_weak";
-    } else if (
-      wrongCount >= 1 &&
-      lastOutcome === "C" &&
-      regressedCount === 0 &&
-      currentCorrectStreak === 1 &&
-      aiAskCount < 2
-    ) {
-      // Đã từng sai nhưng vừa làm đúng lại (chưa bị tái sai lần nào) -> đang khắc phục
-      masteryStatus = "recovering";
-    } else if (
-      (regressedCount >= 1 && currentCorrectStreak < 3) ||
-      (wrongCount >= 1 && correctCount >= 1 && currentCorrectStreak < 2) ||
-      (aiAskCount >= 2 && currentCorrectStreak < 2)
-    ) {
-      masteryStatus = "fragile";
-    } else {
-      masteryStatus = "mastered";
-    }
+    let masteryStatus;
+    const evidence = masteryEvidence(sorted);
+    if (lastOutcome === "W") masteryStatus = regressedCount ? "fragile" : "persistent_weak";
+    else if (evidence.mastered) masteryStatus = "mastered";
+    else if (regressedCount || !evidence.independentCorrect) masteryStatus = "fragile";
+    else if (wrongCount || evidence.independentCorrect > 1) masteryStatus = "recovering";
+    else masteryStatus = "newly_learned";
 
     return {
       totalAttempts: sorted.length,
@@ -171,8 +157,8 @@ export function analyzeQuestionTrajectory(rawAttempts = [], statFallback = null,
   let masteryStatus = "mastered";
   if (fbRegressed >= 1) masteryStatus = "fragile";
   else if (netCorr < 0) masteryStatus = "persistent_weak";
-  else if (netCorr === 0 || (aiAskCount >= 2 && netCorr < 2)) masteryStatus = "fragile";
-  else masteryStatus = "mastered";
+  else if (netCorr === 0) masteryStatus = "fragile";
+  else masteryStatus = netCorr === 1 ? "newly_learned" : "recovering";
 
   return {
     totalAttempts: fbCorrect + fbWrong > 0 ? fbCorrect + fbWrong : meet,
@@ -202,6 +188,7 @@ function createBucket(key, extra = {}) {
     total: 0,
     encountered: 0,
     unseen: 0,
+    newly_learned: 0,
     mastered: 0,
     recovering: 0,
     fragile: 0,
@@ -235,6 +222,7 @@ function finalizeBuckets(map, labelField) {
         total: b.total,
         encountered: b.encountered,
         unseen: b.unseen,
+        newly_learned: b.newly_learned,
         mastered: b.mastered,
         recovering: b.recovering,
         fragile: b.fragile,
@@ -281,6 +269,11 @@ export function buildLearningAnalyticsReport({
     if (!attemptsByQid.has(qid)) attemptsByQid.set(qid, []);
     attemptsByQid.get(qid).push({
       isCorrect: att.is_correct === 1 || att.is_correct === true || att.isCorrect === true,
+      sourceRef: att.source_ref || att.sourceRef,
+      sourceMode: att.source_mode || att.sourceMode,
+      assisted: Boolean(att.assisted),
+      guessed: Boolean(att.guessed),
+      instantRepeat: Boolean(att.instant_repeat || att.instantRepeat),
       answeredAt: String(att.answered_at || att.answeredAt || ""),
       selectedText: String(att.selected_text || att.selectedText || ""),
     });
@@ -395,6 +388,7 @@ export function buildLearningAnalyticsReport({
     totalQuestions: safeQuestions.length,
     encountered: 0,
     unseen: 0,
+    newly_learned: 0,
     mastered: 0,
     recovering: 0,
     fragile: 0,
@@ -532,12 +526,12 @@ export function buildLearningAnalyticsReport({
     `# HỒ SƠ NĂNG LỰC HỌC TẬP: ${subject === "all" ? "TẤT CẢ MÔN HỌC" : subject.toUpperCase()}`,
     `- **Học viên:** ${username || "Học viên"}`,
     `- **Tổng quan:** Đã gặp ${overall.encountered}/${overall.totalQuestions} câu (${overall.coveragePct}%) | Độ vững trên câu đã gặp: **${overall.masteryPctOnSeen}%**`,
-    `- **Phân nhóm 5 trạng thái:** Sai dai dẳng: **${overall.persistent_weak}** | Nắm chưa chắc / Tái sai: **${overall.fragile}** | Đang khắc phục: **${overall.recovering}** | Đã vững: **${overall.mastered}** | Chưa gặp: **${overall.unseen}**`,
+    `- **Phân nhóm 6 trạng thái:** Mới biết: **${overall.newly_learned}** | Sai dai dẳng: **${overall.persistent_weak}** | Nắm chưa chắc / Tái sai: **${overall.fragile}** | Đang củng cố: **${overall.recovering}** | Đã vững: **${overall.mastered}** | Chưa gặp: **${overall.unseen}**`,
     `- **Tín hiệu bổ sung:** Tổng lượt trả lời đã ghi nhận: ${overall.totalAttempts} | Tổng lần đúng→sai (tái sai): **${overall.totalRegressions}** | Lượt hỏi AI Gia sư: **${overall.totalAiUserQuestions}** (trên ${overall.aiChatThreadCount} chủ đề/câu hỏi)`,
     `- **Hiểu thực chất (Câu đại diện ↔ Biến thể):** Hiểu sâu: **${groupMastery.trueMasteredCount}** nhóm | **Cảnh báo học vẹt (đúng gốc, sai biến thể): ${groupMastery.roteMemorizedCount} nhóm** | Chưa kiểm chứng biến thể: **${groupMastery.untestedVariantsCount}** nhóm | Yếu cả nhóm: **${groupMastery.weakCount}** nhóm`,
     ``,
     `## 1. Thống kê theo Chương (Ưu tiên rủi ro cao nhất)`,
-    `| Chương | Đã gặp/Tổng | Sai dai dẳng | Chưa chắc/Tái sai | Đang khắc phục | Đã vững | Hỏi AI | Độ vững |`,
+    `| Chương | Đã gặp/Tổng | Sai dai dẳng | Chưa chắc/Tái sai | Đang củng cố | Đã vững | Hỏi AI | Độ vững |`,
     `| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |`,
     ...byChapter
       .slice(0, 12)
@@ -575,7 +569,7 @@ export function buildLearningAnalyticsReport({
           )
       : [`- Hiện chưa phát hiện câu nào bị tái sai (đúng → sai).`]),
     ``,
-    `## 5. Câu Đang khắc phục (đã từng sai, mới làm đúng lại — Top 8)`,
+    `## 5. Câu Đang củng cố (đã từng sai, mới làm đúng lại — Top 8)`,
     ...(recoveringQuestions.length > 0
       ? recoveringQuestions
           .slice(0, 8)

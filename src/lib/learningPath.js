@@ -1,3 +1,4 @@
+import { needsReview } from "./learningMastery.js";
 /**
  * Module thuật toán Lộ trình Học Cuốn Chiếu Có Tính Kế Thừa (Sequential & Cumulative Learning Path).
  * Thiết kế thuần JavaScript (không phụ thuộc React/DOM) để kiểm thử tự động độc lập 100%.
@@ -275,7 +276,7 @@ export function buildStudySessionQuestions({
   let primaryCandidates = filteredPool;
   if (practiceMode === "wrong") {
     primaryCandidates = filteredPool.filter(
-      (q) => getQuestionStat(q, questionStatsMap).countCorrect < 0
+      (q) => needsReview(questionStatsMap[q.id] || questionStatsMap[q.question])
     );
   } else if (practiceMode === "unseen") {
     primaryCandidates = filteredPool.filter((q) => {
@@ -689,39 +690,23 @@ export function computeRoadmapProgress({
   let totalCoreMastered = 0;
   let firstUnmasteredStageFound = false;
 
-  // Tính chỉ số tiến độ theo nhóm kiến thức (đại diện + biến thể) để tránh biến thể làm phình mẫu số
-  const computeGroupProgressCounts = (repList, variantsByParent) => {
+  // Biến thể không thay thế bằng chứng đã làm hoặc nắm vững câu đại diện.
+  const computeGroupProgressCounts = (repList) => {
     let seen = 0;
     let mastered = 0;
     let weak = 0;
     for (const rep of repList) {
-      const members = [rep, ...(variantsByParent.get(String(rep.id)) || [])];
-      let hasSeen = false;
-      let netCorrect = 0;
-      for (const m of members) {
-        const st = getQuestionStat(m, questionStatsMap);
-        if (st.countMeet > 0) {
-          hasSeen = true;
-          netCorrect += st.countCorrect;
-        }
-      }
-      if (hasSeen) seen += 1;
-      if (hasSeen && netCorrect >= 1) mastered += 1;
-      if (hasSeen && netCorrect < 0) weak += 1;
+      const stat = questionStatsMap[rep.id] || questionStatsMap[rep.question];
+      if (!stat) continue;
+      if (stat.answered ?? (stat.countMeet > 0)) seen++;
+      if (stat.mastered) mastered++;
+      if (needsReview(stat)) weak++;
     }
     return { seen, mastered, weak };
   };
 
   const stages = curriculum.map((stageMeta) => {
     const stageQuestions = rawQuestions.filter((q) => q.chapter === stageMeta.chapter);
-    const variantsByParent = new Map();
-    for (const q of stageQuestions) {
-      if (isVariantQuestion(q) && q.parent_question_id) {
-        const pid = String(q.parent_question_id);
-        if (!variantsByParent.has(pid)) variantsByParent.set(pid, []);
-        variantsByParent.get(pid).push(q);
-      }
-    }
     const coreQuestions = stageQuestions.filter(
       (q) =>
         !isVariantQuestion(q) &&
@@ -732,7 +717,7 @@ export function computeRoadmapProgress({
       seen: coreSeen,
       mastered: coreMastered,
       weak: weakCount,
-    } = computeGroupProgressCounts(coreQuestions, variantsByParent);
+    } = computeGroupProgressCounts(coreQuestions);
 
     const topicsProgress = (stageMeta.topics || []).map((t) => {
       totalTopics += 1;
@@ -750,7 +735,7 @@ export function computeRoadmapProgress({
         seen: tSeen,
         mastered: tMastered,
         weak: tWeak,
-      } = computeGroupProgressCounts(tCore, variantsByParent);
+      } = computeGroupProgressCounts(tCore);
       const coveragePct = tCore.length > 0 ? Math.round((tSeen / tCore.length) * 100) : 0;
       const masteryPct = tSeen > 0 ? Math.round((tMastered / tSeen) * 100) : 0;
       const isMastered = tCore.length > 0 && coveragePct >= 70 && masteryPct >= 75;

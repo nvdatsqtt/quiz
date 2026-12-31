@@ -290,7 +290,7 @@ export default function QuizHistoryDetail({ params }) {
                   <FaUser className="text-[10px]" /> {history.username}
                 </span>
                 <span className="flex items-center gap-1">
-                  <FaCalendarAlt className="text-[10px]" /> {new Date(history.date).toLocaleString('vi-VN')}
+                  <FaCalendarAlt className="text-[10px]" /> {new Date(history.date).toLocaleString('vi-VN', {timeZone:'Asia/Ho_Chi_Minh'})}
                 </span>
               </div>
             </div>

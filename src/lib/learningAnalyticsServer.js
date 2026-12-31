@@ -187,15 +187,15 @@ export async function loadUserLearningReport({ username, subject = "all" }) {
     client.execute(
       isAll
         ? {
-            sql: `SELECT question_id, is_correct, selected_text, source_mode, answered_at
-                  FROM user_question_attempts
+            sql: `SELECT question_id, is_correct, selected_text, source_mode, source_ref, answered_at, f.assisted, f.guessed, f.instant_repeat
+                  FROM user_question_attempts a LEFT JOIN study_feedback f ON a.id = f.attempt_id
                   WHERE lower(username) = ?
                   ORDER BY answered_at ASC;`,
             args: [cleanUser.toLowerCase()],
           }
         : {
-            sql: `SELECT question_id, is_correct, selected_text, source_mode, answered_at
-                  FROM user_question_attempts
+            sql: `SELECT question_id, is_correct, selected_text, source_mode, source_ref, answered_at, f.assisted, f.guessed, f.instant_repeat
+                  FROM user_question_attempts a LEFT JOIN study_feedback f ON a.id = f.attempt_id
                   WHERE lower(username) = ? AND lower(subject) = lower(?)
                   ORDER BY answered_at ASC;`,
             args: [cleanUser.toLowerCase(), cleanSubject],

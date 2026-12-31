@@ -129,6 +129,7 @@ export function mergeQuestionStatsWithAttempts({
       repetitions: Number.isFinite(Number(item.repetitions))
         ? Number(item.repetitions)
         : 0,
+      recentOutcomes: item.recentOutcomes || [],
       lastReviewedAt: item.lastReviewedAt || null,
       lastQuality: Number.isFinite(Number(item.lastQuality))
         ? Number(item.lastQuality)

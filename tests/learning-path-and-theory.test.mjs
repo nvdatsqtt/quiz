@@ -203,7 +203,7 @@ test("computeRoadmapProgress tracks theory read & recommends next unmastered top
     { id: "a", chapter: ch1, topic: t1, source_tier: "tier1", difficulty: "easy", q_type: "theory" },
     { id: "b", chapter: ch1, topic: t2, source_tier: "tier1", difficulty: "easy", q_type: "theory" },
   ];
-  const stats = { a: { countMeet: 1, countCorrect: 1 } };
+  const stats = { a: { countMeet: 3, countCorrect: 3, mastered: true } };
   const readMap = { [makeTopicReadKey(ch1, t1)]: true };
 
   const progress = computeRoadmapProgress({
@@ -391,7 +391,7 @@ test("buildStudySessionQuestions: Ôn tập thông minh bốc ngẫu nhiên theo
   assert.equal(unseenSession.every((q) => !isVariantQuestion(q)), true);
 });
 
-test("computeRoadmapProgress không để biến thể làm phình mẫu số coreTotal nhưng vẫn ghi nhận tiến độ nhóm", () => {
+test("computeRoadmapProgress không để biến thể làm phình mẫu số coreTotal hoặc thay thế đại diện", () => {
   const ch1 = MMT_CURRICULUM[0].chapter;
   const t1 = MMT_CURRICULUM[0].topics[0].topic;
   const bank = [
@@ -399,7 +399,7 @@ test("computeRoadmapProgress không để biến thể làm phình mẫu số co
     { id: "r1-v1", chapter: ch1, topic: t1, source_tier: "tier1", question_role: "variant", parent_question_id: "r1" },
     { id: "r2", chapter: ch1, topic: t1, source_tier: "tier1", question_role: "representative" },
   ];
-  // Chỉ làm đúng biến thể r1-v1 cũng phải ghi nhận nhóm r1 đã gặp & vững
+  // Làm đúng biến thể chưa xác nhận đã vững đại diện
   const stats = {
     "r1-v1": { countMeet: 1, countCorrect: 1 },
   };
@@ -410,11 +410,11 @@ test("computeRoadmapProgress không để biến thể làm phình mẫu số co
   });
   const stage1 = progress.stages[0];
   assert.equal(stage1.coreTotal, 2);
-  assert.equal(stage1.coreSeen, 1);
-  assert.equal(stage1.coreMastered, 1);
+  assert.equal(stage1.coreSeen, 0);
+  assert.equal(stage1.coreMastered, 0);
   assert.equal(stage1.topicsProgress[0].coreTotal, 2);
-  assert.equal(stage1.topicsProgress[0].coreSeen, 1);
-  assert.equal(stage1.topicsProgress[0].coreMastered, 1);
+  assert.equal(stage1.topicsProgress[0].coreSeen, 0);
+  assert.equal(stage1.topicsProgress[0].coreMastered, 0);
 });
 
 test("resolveSessionScopeAndNextStep phân định rõ Ôn Chuyên đề / Ôn toàn Chương / Thi thử và tính đúng bước học lý thuyết tiếp theo", () => {

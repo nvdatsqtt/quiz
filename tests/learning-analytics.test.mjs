@@ -50,9 +50,9 @@ test("phân loại đúng chuỗi W->W->C là recovering", () => {
   assert.equal(res.recoveredCount, 1);
 });
 
-test("phân loại đúng chuỗi W->C->C là mastered", () => {
+test("phân loại đúng chuỗi W->C->C chưa đủ ba lần xác nhận", () => {
   const res = analyzeQuestionTrajectory(makeAttempts(["W", "C", "C"]));
-  assert.equal(res.masteryStatus, "mastered");
+  assert.equal(res.masteryStatus, "recovering");
   assert.equal(res.currentCorrectStreak, 2);
 });
 
@@ -63,12 +63,12 @@ test("phân loại đúng chuỗi C->W->C->C->C là mastered (khắc phục bề
   assert.equal(res.currentCorrectStreak, 3);
 });
 
-test("câu hỏi được hỏi AI >= 2 lần nhưng chuỗi đúng < 2 được xếp vào fragile", () => {
+test("không hạ mức chỉ vì đọc thêm sau khi trả lời", () => {
   const res = analyzeQuestionTrajectory(makeAttempts(["C"]), null, {
     askCount: 2,
     recentQuestions: ["Sao đáp án không phải A?", "Giải thích thêm phần này"],
   });
-  assert.equal(res.masteryStatus, "fragile");
+  assert.equal(res.masteryStatus, "newly_learned");
   assert.equal(res.aiAskCount, 2);
 });
 

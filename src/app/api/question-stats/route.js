@@ -1,3 +1,4 @@
+import { readEvidence } from "@/lib/studyEvidence";
 import { NextResponse } from "next/server";
 import client, { initDb } from "@/lib/turso";
 import { computeSm2Update } from "@/lib/spacedRepetition";
@@ -73,34 +74,17 @@ export async function GET(request) {
     const subjectQuestions = qResult.rows || [];
 
     // Tổng hợp thêm số lượt Đúng/Sai chính xác từ bảng user_question_attempts (gồm cả làm câu biến thể)
-    const exactAttemptsMap = new Map();
-    try {
-      const attRes = await client.execute({
-        sql: `SELECT question_id,
-                     SUM(CASE WHEN is_correct = 1 THEN 1 ELSE 0 END) AS exact_correct,
-                     SUM(CASE WHEN is_correct = 0 THEN 1 ELSE 0 END) AS exact_wrong
-              FROM user_question_attempts
-              WHERE lower(username) = ? AND lower(subject) = ?
-              GROUP BY question_id`,
-        args: [canonicalUsername.trim().toLowerCase(), subjectName.trim().toLowerCase()],
-      });
-      for (const r of attRes.rows) {
-        exactAttemptsMap.set(String(r.question_id), {
-          correct: Number(r.exact_correct || 0),
-          wrong: Number(r.exact_wrong || 0),
-        });
-      }
-    } catch {
-      // Tương thích ngược nếu bảng chưa có dữ liệu
-    }
-
+    const exactAttemptsMap = await readEvidence(client, canonicalUsername, subjectName);
     const statsResponse = mergeQuestionStatsWithAttempts({
       stats,
       subjectQuestions,
       exactAttemptsMap,
     });
 
-    return NextResponse.json(statsResponse);
+    return NextResponse.json(statsResponse.map(item => {
+      const { attempts, ...evidence } = exactAttemptsMap.get(item.id) || { answered: false };
+      return { ...item, ...evidence };
+    }));
   } catch (error) {
     console.error("[API GET Question Stats Error]:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -111,6 +95,7 @@ export async function GET(request) {
  * API POST: Cập nhật countMeet và countCorrect vào question_stats
  */
 export async function POST(request) {
+  let tx;
   try {
     await ensureDb();
     const data = await request.json();
@@ -137,20 +122,19 @@ export async function POST(request) {
     const cleanSubject = String(subject || "").trim().slice(0, 120);
     const cleanSourceMode = String(sourceMode || "quiz").trim().slice(0, 40) || "quiz";
     const cleanSourceRef = String(sourceRef || "").trim().slice(0, 120);
-    const nowIso = new Date().toISOString();
+    const nowIso = data.answeredAt && Number.isFinite(Date.parse(data.answeredAt))
+      ? new Date(data.answeredAt).toISOString() : new Date().toISOString();
     const attemptStatements = [];
-
-    const allQsResult = await client.execute("SELECT id, question FROM questions");
     const qMap = {};
-    allQsResult.rows.forEach(q => {
-      if (q.question) {
-        const cleanText = stripHtml(q.question);
-        qMap[cleanText] = q.id;
+    if (clientStats.some(x => !x.id)) {
+      const all = await client.execute("SELECT id, question FROM questions");
+      for (const q of all.rows) {
+        qMap[stripHtml(q.question)] = q.id;
         qMap[q.question.trim()] = q.id;
       }
-    });
-
-    const userResult = await client.execute({
+    }
+    tx = await client.transaction("write");
+    const userResult = await tx.execute({
       sql: "SELECT username, question_stats FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1",
       args: [username]
     });
@@ -161,19 +145,23 @@ export async function POST(request) {
     }
 
     const canonicalUsername = String(userRow.username || username);
-    let stats = [];
-    try {
-      stats = JSON.parse(userRow.question_stats || "[]");
-      if (!Array.isArray(stats)) stats = [];
-    } catch (e) {
-      stats = [];
+    if (data.requestId) {
+      const receipt = await tx.execute({
+        sql: "INSERT OR IGNORE INTO study_receipts(username,request_id,created_at) VALUES(?,?,?)",
+        args: [canonicalUsername, data.requestId, nowIso],
+      });
+      if (!receipt.rowsAffected) {
+        await tx.rollback();
+        return NextResponse.json({success:true, duplicate:true});
+      }
     }
-
+    const stats = JSON.parse(userRow.question_stats || "[]");
+    if (!Array.isArray(stats)) throw new Error("Thống kê không đúng định dạng");
     // Nếu có sourceRef và có phần tử ghi nhận lượt mới, đọc sẵn các attemptId đã tồn tại để chặn cộng trùng vào question_stats
     const existingAttemptIds = new Set();
     const hasNonFinalizeItem = clientStats.some((item) => !normalizeStatInput(item).finalizeOnly);
     if (cleanSourceRef && hasNonFinalizeItem) {
-      const existingAttRes = await client.execute({
+      const existingAttRes = await tx.execute({
         sql: "SELECT id FROM user_question_attempts WHERE LOWER(username) = LOWER(?) AND source_ref = ?",
         args: [canonicalUsername, cleanSourceRef],
       });
@@ -217,6 +205,14 @@ export async function POST(request) {
       // Pha 2 (finalizeOnly): chỉ cập nhật lại lịch SM-2 dựa trên snapshot trước lượt trả lời,
       // tuyệt đối không cộng trùng countMeet/countCorrect hay ghi trùng user_question_attempts.
       if (normalized.finalizeOnly) {
+        const target = `${cleanSourceRef}:${normalized.attemptIndex ?? idx}:${qId}`;
+        attemptStatements.push({
+          sql: `UPDATE study_feedback SET guessed=COALESCE(?,guessed), reason=COALESCE(?,reason),
+                quality=COALESCE(?,quality) WHERE attempt_id=? AND EXISTS
+                (SELECT 1 FROM user_question_attempts WHERE id=? AND username=?)`,
+          args: [s.guessed == null ? null : Number(Boolean(s.guessed)), s.reason ?? null, normalized.quality, target, target, canonicalUsername],
+        });
+        if (entry.lastAttemptId && entry.lastAttemptId !== target) return;
         if (normalized.quality !== null) {
           const baseForSm2 = entry._sm2Base || entry;
           const sm2 = computeSm2Update(baseForSm2, {
@@ -225,7 +221,7 @@ export async function POST(request) {
                 ? normalized.isCorrect
                 : normalized.quality >= 3,
             quality: normalized.quality,
-            guardSameDay: true,
+            guardSameDay: true, now: nowIso,
           });
           Object.assign(entry, sm2);
         }
@@ -264,7 +260,7 @@ export async function POST(request) {
           const sm2 = computeSm2Update(entry, {
             isCorrect: normalized.isCorrect,
             quality: normalized.quality ?? undefined,
-            guardSameDay: true,
+            guardSameDay: true, now: nowIso,
           });
           Object.assign(entry, sm2);
 
@@ -273,6 +269,7 @@ export async function POST(request) {
           const attemptId = cleanSourceRef
             ? `${cleanSourceRef}:${itemIdx}:${qId}`
             : `live:${Date.now()}:${itemIdx}:${qId}`;
+          entry.lastAttemptId = attemptId;
           attemptStatements.push({
             sql: `INSERT OR IGNORE INTO user_question_attempts
                   (id, username, subject, question_id, is_correct, selected_text, source_mode, source_ref, answered_at)
@@ -289,30 +286,40 @@ export async function POST(request) {
               nowIso,
             ],
           });
+          attemptStatements.push({
+            sql: `INSERT OR IGNORE INTO study_feedback
+              (attempt_id,assisted,guessed,instant_repeat,reason,seconds,quality)
+              VALUES (?,?,?,?,?,?,?)`,
+            args: [attemptId, Number(Boolean(s.assisted)), Number(Boolean(s.guessed)), Number(Boolean(s.instantRepeat)),
+              String(s.reason || "").slice(0,80), normalized.thinkingSeconds || 0, normalized.quality],
+          });
         }
       } else if (normalized.isEncountered) {
         entry.skipCount += 1;
       }
     });
 
-    await client.execute({
+    await tx.execute({
       sql: "UPDATE users SET question_stats = ? WHERE username = ?",
       args: [JSON.stringify(stats), canonicalUsername]
     });
 
     if (attemptStatements.length > 0) {
       for (let i = 0; i < attemptStatements.length; i += 100) {
-        await client.batch(attemptStatements.slice(i, i + 100), "write");
+        await tx.batch(attemptStatements.slice(i, i + 100), "write");
       }
     }
 
+    await tx.commit();
     return NextResponse.json({
       success: true,
       count: clientStats.length,
-      attemptsLogged: attemptStatements.length,
+      attemptsLogged: attemptStatements.filter(x => x.sql.includes("INSERT OR IGNORE INTO user_question_attempts")).length,
     });
   } catch (error) {
     console.error("[API POST Question Stats Error]:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
+   } finally {
+    if (tx && !tx.closed) await tx.rollback();
   }
 }
