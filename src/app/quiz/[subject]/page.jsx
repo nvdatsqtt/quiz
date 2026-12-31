@@ -82,7 +82,7 @@ import {
   restoreSessionQuestions,
   saveQuizSession,
 } from "@/lib/quizSessionStorage";
-import { applySkipIfUnanswered, computeProgressSegments } from "@/lib/quizProgressUtils";
+import { applySkipIfUnanswered, canSubmitOptionClick, computeProgressSegments } from "@/lib/quizProgressUtils";
 import { resolveQuizKeyAction } from "@/lib/quizKeyboardUtils";
 import {
   DEFAULT_QUIZ_UI_PREFS,
@@ -229,6 +229,14 @@ const Quiz = ({ params }) => {
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState(null);
   const [focusedOptionIndex, setFocusedOptionIndex] = useState(null);
+  const [pendingClick, setPendingClick] = useState(null);
+  const optionsShownAt = useRef(0);
+  // attempt_ui-ux: đo từ lúc nhóm đáp án gắn vào trang, kể cả khi quay lại câu cũ.
+  const markOptionsShown = useCallback((node) => {
+    if (!node) return;
+    optionsShownAt.current = performance.now();
+    setPendingClick(null);
+  }, []);
   const [isAnswered, setIsAnswered] = useState(false);
   
   // State quản lý Gợi ý (Hint)
@@ -1944,6 +1952,7 @@ const Quiz = ({ params }) => {
 
   const handleAnswer = useCallback((option) => {
     if (studyMode === "flashcard") return;
+    setPendingClick(null);
     setFocusedOptionIndex(null);
 
     // Ở chế độ Thi thử bấm giờ: cho phép chọn/đổi đáp án tự do, chưa chấm đúng/sai ngay
@@ -2496,6 +2505,7 @@ const Quiz = ({ params }) => {
 
       if (action.type === "focus_option") {
         e.preventDefault();
+        setPendingClick(null);
         // Bỏ focus DOM cũ trên nút nếu đang có để tránh hiển thị song song hai viền tiêu điểm
         if (activeEl?.tagName === "BUTTON") {
           activeEl.blur();
@@ -5523,12 +5533,17 @@ const Quiz = ({ params }) => {
                 </div>
               )}
 
-              <div className="mt-2.5 space-y-2">
+              <div
+                key={`${currentQuestionIndex}:${questions[currentQuestionIndex]?.id}`}
+                ref={markOptionsShown}
+                className="mt-2.5 space-y-2"
+              >
                 {questions[currentQuestionIndex]?.options?.map((option, index) => {
                   const isCorrect = option === questions[currentQuestionIndex].answer;
                   const parsedHintData = parseHint(questions[currentQuestionIndex]?.hint_text, questions[currentQuestionIndex]);
                   const showReveal = (studyMode === "practice" && isAnswered) || (studyMode === "flashcard" && flashcardRevealed);
                   const isExamPicked = studyMode === "exam" && (quizProgress[currentQuestionIndex]?.selectedOption === option || selectedOption === option);
+                  const isPending = pendingClick?.index === index && !showReveal;
                   const isKeyboardFocused =
                     focusedOptionIndex === index &&
                     (studyMode === "exam" || (studyMode === "practice" && !isAnswered));
@@ -5556,12 +5571,18 @@ const Quiz = ({ params }) => {
                       <button
                         type="button"
                         data-keyboard-focused={isKeyboardFocused ? "true" : undefined}
-                        aria-pressed={selectedOption === option || isExamPicked}
+                        aria-pressed={isPending || selectedOption === option || isExamPicked}
                         aria-expanded={canExpandHint ? isHintOpen : undefined}
                         onClick={(e) => {
                           if (canExpandHint) {
                             toggleOptionHint(e);
                           } else if (studyMode === "exam" || (studyMode === "practice" && !isAnswered)) {
+                            const now = performance.now();
+                            if (!canSubmitOptionClick(optionsShownAt.current, pendingClick, index, now)) {
+                              setFocusedOptionIndex(null);
+                              setPendingClick({ index, at: now });
+                              return;
+                            }
                             handleAnswer(option);
                           }
                         }}
@@ -5571,7 +5592,7 @@ const Quiz = ({ params }) => {
                               ? "bg-red-600 text-white border-red-600 shadow-red-100"
                               : isExamPicked
                                 ? `bg-purple-600 text-white border-purple-600 shadow-purple-100${isKeyboardFocused ? " ring-2 ring-blue-500 ring-offset-2" : ""}`
-                                : isKeyboardFocused
+                                : isKeyboardFocused || isPending
                                   ? "bg-blue-50 border-blue-500 ring-2 ring-blue-500 ring-offset-1 text-slate-900 shadow-sm"
                                   : "bg-slate-50 hover:bg-blue-50 hover:border-blue-300 focus:bg-blue-50 text-slate-800 border-slate-200 hover:shadow-sm"
                           }`}
@@ -5582,7 +5603,7 @@ const Quiz = ({ params }) => {
                               ? "bg-white text-red-600 border-white font-extrabold"
                               : isExamPicked
                                 ? "bg-white text-purple-600 border-white font-extrabold"
-                                : isKeyboardFocused
+                                : isKeyboardFocused || isPending
                                   ? "bg-blue-600 text-white border-blue-600 font-extrabold"
                                   : "bg-white text-blue-600 border-blue-100"
                           }`}>
@@ -5595,6 +5616,9 @@ const Quiz = ({ params }) => {
                             <RichContent content={option} hideHighlights={true} />
                           )}
                         </span>
+                        {isPending && (
+                          <span className="sr-only" role="status">Đang chọn, chưa ghi nhận câu trả lời.</span>
+                        )}
                         {isKeyboardFocused && !canExpandHint && (
                           <span className="hidden sm:inline-flex shrink-0 items-center rounded-md border border-blue-200 bg-white/90 px-2 py-0.5 text-[11px] font-bold text-blue-700">
                             Enter / Space

@@ -5,6 +5,19 @@
  */
 
 /**
+ * Chặn cú bấm vào vùng giải thích khi câu vừa đổi. Các mốc cùng dùng performance.now().
+ * @param {number} shownAt Thời điểm hiển thị đáp án, tính bằng mili giây.
+ * @param {{index:number, at:number}|null} pending Lần bấm tạm của riêng câu hiện tại.
+ * @param {number} index Vị trí đáp án vừa bấm.
+ * @param {number} now Thời điểm bấm.
+ * @returns {boolean} Có thể chuyển sang luồng ghi nhận câu trả lời.
+ */
+export function canSubmitOptionClick(shownAt, pending, index, now) {
+  return now - shownAt >= 3000 ||
+    (pending?.index === index && now - pending.at <= 500);
+}
+
+/**
  * Đánh dấu câu hiện tại là bỏ qua nếu và chỉ nếu người dùng chưa chọn đáp án và chưa bỏ qua trước đó.
  * @param {object} params
  * @param {Record<number, object>} params.quizProgress - Bản đồ tiến trình hiện tại theo chỉ số câu hỏi.
