@@ -11,6 +11,14 @@
  * - Thanh tiến trình số hóa hiện số x/N ở trung tâm phần màu xanh đã làm.
  */
 
+import StudyModeTabs from "@/components/quiz/StudyModeTabs";
+import ReviewOverview from "@/components/quiz/ReviewOverview";
+import { useHintSelection } from "@/hooks/useHintSelection";
+import { useQuestionBank } from "@/hooks/useQuestionBank";
+import { useTheoryProgress } from "@/hooks/useTheoryProgress";
+import { useQuizScoring } from "@/hooks/useQuizScoring";
+import { useHintEditor } from "@/hooks/useHintEditor";
+import { usePracticeStart } from "@/hooks/usePracticeStart";
 import ModePicker from "@/components/quiz/ModePicker";
 import { useQuizShortcuts } from "@/hooks/useQuizShortcuts";
 import { useRoadmapProgress } from "@/hooks/useRoadmapProgress";
@@ -57,24 +65,13 @@ import Sm2TimingSettingsModal from "@/components/Sm2TimingSettingsModal";
 import { computeSm2Update, evaluateAutoSm2Quality, SM2_RATING_META } from "@/lib/spacedRepetition";
 import {
   applyAdaptiveSm2Feedback,
-  DEFAULT_SM2_TIMING_CONFIG,
-  getEffectiveTimingMultipliers,
-  loadSm2TimingConfig,
-  normalizeSm2TimingConfig,
-  resetAdaptiveCalibration,
-  saveSm2TimingConfig,
 } from "@/lib/sm2AdaptiveTiming";
 import { parseHint } from "@/lib/hintUtils";
-import { serializeAttemptQuestions } from "@/lib/historyUtils";
-import { clampChatPanelWidth } from "@/lib/aiChatStorage";
-import { getCurriculumForSubject } from "@/data/mmt-curriculum";
-import { buildBalancedExamQuestions, buildHierarchicalBreakdown, buildStudySessionQuestions, computeTopicRepCoverage, filterQuestionsByCriteria, makeTopicPracticedKey, makeTopicReadKey, resolveQuickStartCumulativeReview, resolveSessionScopeAndNextStep, resolveTopicPracticeTargetCount } from "@/lib/learningPath";
-import {
-  applyTheoryOverrides,
-  mergeQuickChecksMaps,
-  mergeReadTopicsMaps,
-  reconcileTheoryProgressFromChecks,
-} from "@/lib/theorySync";
+
+import { useChatWidth } from "@/hooks/useChatWidth";
+
+import { buildHierarchicalBreakdown, makeTopicReadKey, resolveSessionScopeAndNextStep } from "@/lib/learningPath";
+
 import { quizSessionStorageKey, removeQuizSession, restoreSessionQuestions } from "@/lib/quizSessionStorage";
 import { queueQuizStats } from "@/lib/quizOutbox";
 import { useQuizSession } from "@/hooks/useQuizSession";
@@ -83,11 +80,7 @@ import { useAnswerGuard } from "@/hooks/useAnswerGuard";
 
 import { applySkipIfUnanswered, computeProgressSegments } from "@/lib/quizProgressUtils";
 
-import {
-  DEFAULT_QUIZ_UI_PREFS,
-  loadQuizUiPrefs,
-  saveQuizUiPrefs,
-} from "@/lib/quizUiPrefs";
+import { useQuizPreferences } from "@/hooks/useQuizPreferences";
 
 import { FaSlidersH, FaPlay, FaBookOpen, FaEye, FaEyeSlash, FaChartBar, FaTimes } from "react-icons/fa";
 
@@ -120,17 +113,17 @@ const Quiz = ({ params }) => {
   const [isConfigured, setIsConfigured] = useState(false);
   const [hubMode, setHubMode] = useState("review"); // "learn" | "review" (tự chọn "learn" nếu môn có giáo trình)
   const [selectedQuestionCount, setSelectedQuestionCount] = useState(10);
-  const [rawQuestions, setRawQuestions] = useState([]);
   
   // Các state mới hỗ trợ Thống kê câu hỏi & Bộ lọc + Chế độ ôn tập
-  const [questionStatsMap, setQuestionStatsMap] = useState({});
   const [practiceMode, setPracticeMode] = useState("normal"); // "normal" | "unseen" | "wrong" | "deep_dive" | "due_today"
   const [studyMode, setStudyMode] = useState("practice"); // "practice" | "exam" | "flashcard"
-  const [autoNextEnabled, setAutoNextEnabled] = useState(DEFAULT_QUIZ_UI_PREFS.autoNextEnabled); // Bật/tắt tự chuyển câu sau 3s (mặc định tắt, lưu theo tài khoản)
-  const [shortcutHintVisible, setShortcutHintVisible] = useState(DEFAULT_QUIZ_UI_PREFS.shortcutHintVisible); // Hiện/ẩn dải hướng dẫn phím tắt ở chân trang Quiz (lưu theo tài khoản)
-  const [topicPracticeSizePref, setTopicPracticeSizePref] = useState(
-    DEFAULT_QUIZ_UI_PREFS.topicPracticeSizePref
-  ); // Số câu mặc định khi luyện chuyên đề: smart | 15 | 20 | 30 | all
+  const {
+    autoNextEnabled, setAutoNextEnabled, shortcutHintVisible, topicPracticeSizePref,
+    handleToggleAutoNext, handleSetShortcutHintVisible, handleChangeTopicPracticeSizePref,
+    shortcutHelpOpen, setShortcutHelpOpen, shortcutHelpRef, sm2TimingConfig, sm2TimingConfigRef,
+    updateSm2TimingConfig, handleResetAdaptiveTiming, handleResetAllTiming,
+    handleSm2ConfigChange, effectiveSm2Multipliers
+  } = useQuizPreferences(user);
   const [selectedChapters, setSelectedChapters] = useState([]); // Rỗng = tất cả chương
   const [selectedTopics, setSelectedTopics] = useState([]); // Rỗng = tất cả chuyên đề con
   // Ghi nhận ngữ cảnh Chương/Chuyên đề của phiên đang chạy hoặc vừa kết thúc để hiển thị rõ ở Results
@@ -147,76 +140,22 @@ const Quiz = ({ params }) => {
   const [difficultyFilter, setDifficultyFilter] = useState("all"); // "all" | "easy" | "medium" | "hard"
   const [orderMode, setOrderMode] = useState("progressive"); // "progressive" | "random"
   const [cumulativeReview, setCumulativeReview] = useState(true); // Pha 20% câu ôn kế thừa khi học từ Chặng 2 trở đi
-  const [readTopicsMap, setReadTopicsMap] = useState({}); // Đánh dấu các chuyên đề đã đọc Lý thuyết Bước 1
-  const [quickChecksMap, setQuickChecksMap] = useState({}); // Lựa chọn câu hỏi kiểm tra nhanh đồng bộ đa thiết bị
-  const [theoryOverrides, setTheoryOverrides] = useState([]); // Bản chỉnh sửa Lý thuyết lâu dài từ Turso DB
   const [theoryModalState, setTheoryModalState] = useState({ open: false, chapter: "", topic: "", anchor: "", guidedMode: false });
   const [theoryQuickOpen, setTheoryQuickOpen] = useState(false);
   const [isAiTutorOpen, setIsAiTutorOpen] = useState(false);
-  const [aiDrawerWidth, setAiDrawerWidth] = useState(420);
+  const [aiDrawerWidth, setAiDrawerWidth, handleStartAiDrawerResize] = useChatWidth("quiz_ai_drawer_width_v1", 420);
   const [variantPanelOpen, setVariantPanelOpen] = useState(false);
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
   const [aiGeneratingHint, setAiGeneratingHint] = useState(false);
   const [aiHintError, setAiHintError] = useState("");
   const [sessionWriter] = useState(()=>createSessionWriter(sendSession));
 
-  // Khôi phục độ rộng khung chat AI đã kéo trước đó trên màn hình lớn
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      const saved = Number(window.localStorage.getItem("quiz_ai_drawer_width_v1"));
-      if (Number.isFinite(saved) && saved >= 340) {
-        setAiDrawerWidth(clampChatPanelWidth(saved, window.innerWidth));
-      }
-    } catch {
-      // Bỏ qua nếu trình duyệt chặn localStorage
-    }
-  }, []);
-
-  const handleStartAiDrawerResize = useCallback(
-    (e) => {
-      if (typeof window === "undefined" || window.innerWidth < 1024) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const startX = e.clientX;
-      const startWidth = aiDrawerWidth;
-      document.body.style.cursor = "col-resize";
-      document.body.style.userSelect = "none";
-
-      let latestWidth = startWidth;
-      const onPointerMove = (moveEvent) => {
-        const delta = startX - moveEvent.clientX;
-        latestWidth = clampChatPanelWidth(startWidth + delta, window.innerWidth);
-        setAiDrawerWidth(latestWidth);
-      };
-      const onPointerUp = () => {
-        window.removeEventListener("pointermove", onPointerMove);
-        window.removeEventListener("pointerup", onPointerUp);
-        document.body.style.cursor = "";
-        document.body.style.userSelect = "";
-        try {
-          window.localStorage.setItem("quiz_ai_drawer_width_v1", String(latestWidth));
-        } catch {
-          // Bỏ qua lỗi lưu trữ
-        }
-      };
-
-      window.addEventListener("pointermove", onPointerMove);
-      window.addEventListener("pointerup", onPointerUp);
-    },
-    [aiDrawerWidth]
-  );
-  const readTopicsRef = useRef({});
-  const quickChecksRef = useRef({});
-  const theorySyncTimerRef = useRef(null);
-  const [statsLoading, setStatsLoading] = useState(false); // Trạng thái tải thống kê từ database
   const [flaggedQuestions, setFlaggedQuestions] = useState({}); // Đánh dấu câu nghi ngờ khi thi thử
   const [examTimeLeft, setExamTimeLeft] = useState(0); // Số giây còn lại của phiên thi thử
   const [examTotalDuration, setExamTotalDuration] = useState(0); // Tổng thời lượng ban đầu của phiên thi thử
   const [flashcardRevealed, setFlashcardRevealed] = useState(false); // Lật thẻ ở chế độ Flashcard
   const [flashcardRatedQuality, setFlashcardRatedQuality] = useState(null); // Lưu mức SM-2 vừa chọn để highlight trong 1.2s chờ chuyển thẻ
   const [showAssessmentModal, setShowAssessmentModal] = useState(false); // Modal xuất báo cáo đánh giá cho AI Tutor
-  const [deepDiveMap, setDeepDiveMap] = useState({}); // Danh sách ID câu hỏi được gắn nhãn "Cần tìm hiểu thêm"
   const [metadataExpanded, setMetadataExpanded] = useState(false);
   const [roadmapExpanded, setRoadmapExpanded] = useState(false);
   const [filtersExpanded, setFiltersExpanded] = useState(false);
@@ -262,12 +201,9 @@ const Quiz = ({ params }) => {
   const [timePerQuestion, setTimePerQuestion] = useState(0);
   const [isTimerPaused, setIsTimerPaused] = useState(false);
   const [questionSm2Map, setQuestionSm2Map] = useState({}); // { [qIdx]: { quality, label, shortLabel, tone, reason, isManualOverride, syncedQuality, autoQuality, thresholds, adaptiveNote } }
-  const [sm2TimingConfig, setSm2TimingConfig] = useState(DEFAULT_SM2_TIMING_CONFIG);
   const [showSm2TimingModal, setShowSm2TimingModal] = useState(false);
   // attempt_ui-ux: chỉ phát khi chọn đáp án mới, tránh phát lại khi xem câu cũ.
   const [sm2Burst, setSm2Burst] = useState(null);
-  const sm2TimingConfigRef = useRef(DEFAULT_SM2_TIMING_CONFIG);
-  sm2TimingConfigRef.current = sm2TimingConfig;
   const calibratedQuestionsRef = useRef(new Set());
   const [unlockedNextTopicInSession, setUnlockedNextTopicInSession] = useState(false);
   const [autoNextCountdown, setAutoNextCountdown] = useState(null);
@@ -275,44 +211,6 @@ const Quiz = ({ params }) => {
   const questionSm2MapRef = useRef({});
   questionSm2MapRef.current = questionSm2Map;
 
-  // Nạp cấu hình thời gian đánh giá SM-2 theo tài khoản người dùng
-  useEffect(() => {
-    const loaded = loadSm2TimingConfig(user?.username || "");
-    sm2TimingConfigRef.current = loaded;
-    setSm2TimingConfig(loaded);
-  }, [user?.username]);
-
-  const updateSm2TimingConfig = useCallback(
-    (nextRaw) => {
-      const prev = sm2TimingConfigRef.current;
-      const candidate = typeof nextRaw === "function" ? nextRaw(prev) : nextRaw;
-      const normalized = saveSm2TimingConfig(user?.username || "", candidate);
-      sm2TimingConfigRef.current = normalized;
-      setSm2TimingConfig(normalized);
-      return normalized;
-    },
-    [user?.username]
-  );
-
-  const handleResetAdaptiveTiming = useCallback(() => {
-    updateSm2TimingConfig((prev) => resetAdaptiveCalibration(prev));
-  }, [updateSm2TimingConfig]);
-
-  const handleResetAllTiming = useCallback(() => {
-    updateSm2TimingConfig(normalizeSm2TimingConfig(DEFAULT_SM2_TIMING_CONFIG));
-  }, [updateSm2TimingConfig]);
-
-  const handleSm2ConfigChange = useCallback(
-    (nextConfig) => {
-      updateSm2TimingConfig(nextConfig);
-    },
-    [updateSm2TimingConfig]
-  );
-
-  const effectiveSm2Multipliers = useMemo(
-    () => getEffectiveTimingMultipliers(sm2TimingConfig),
-    [sm2TimingConfig]
-  );
 
   // Lưu trữ trạng thái từng câu hỏi để hỗ trợ Quay lại (Back)
   const [quizProgress, setQuizProgress] = useState({});
@@ -320,55 +218,7 @@ const Quiz = ({ params }) => {
   const [restoredNotice, setRestoredNotice] = useState(false);
   const [focusMode, setFocusMode] = useState(true); // Tự động ẩn Header/Footer khi đang tập trung làm bài
   const [expandedOptionHints, setExpandedOptionHints] = useState({}); // Trạng thái mở rộng giải thích từng đáp án
-  const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false); // Popover hướng dẫn phím tắt PC
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false); // Menu công cụ phụ
-  const shortcutHelpRef = useRef(null);
-
-  // Nạp cài đặt giao diện làm bài (tự chuyển câu, hiện dải phím tắt, số câu luyện chuyên đề) riêng cho từng tài khoản
-  useEffect(() => {
-    const prefs = loadQuizUiPrefs(user?.username || "");
-    setAutoNextEnabled(prefs.autoNextEnabled);
-    setShortcutHintVisible(prefs.shortcutHintVisible);
-    setTopicPracticeSizePref(prefs.topicPracticeSizePref || "smart");
-  }, [user?.username]);
-
-  const handleToggleAutoNext = useCallback(() => {
-    setAutoNextEnabled((prev) => {
-      const next = !prev;
-      saveQuizUiPrefs(user?.username || "", {
-        autoNextEnabled: next,
-        shortcutHintVisible,
-        topicPracticeSizePref,
-      });
-      return next;
-    });
-  }, [user?.username, shortcutHintVisible, topicPracticeSizePref]);
-
-  const handleSetShortcutHintVisible = useCallback(
-    (nextVisible) => {
-      const safeVisible = Boolean(nextVisible);
-      setShortcutHintVisible(safeVisible);
-      if (safeVisible) setShortcutHelpOpen(false);
-      saveQuizUiPrefs(user?.username || "", {
-        autoNextEnabled,
-        shortcutHintVisible: safeVisible,
-        topicPracticeSizePref,
-      });
-    },
-    [user?.username, autoNextEnabled, topicPracticeSizePref]
-  );
-
-  const handleChangeTopicPracticeSizePref = useCallback(
-    (nextPref) => {
-      setTopicPracticeSizePref(nextPref);
-      saveQuizUiPrefs(user?.username || "", {
-        autoNextEnabled,
-        shortcutHintVisible,
-        topicPracticeSizePref: nextPref,
-      });
-    },
-    [user?.username, autoNextEnabled, shortcutHintVisible]
-  );
   const sessionHydratedRef = useRef(false);
   const activeSessionKeyRef = useRef("");
   const activeSessionIdRef = useRef("");
@@ -408,26 +258,6 @@ const Quiz = ({ params }) => {
     return () => clearTimeout(timer);
   }, [restoredNotice]);
 
-  // Đóng popover hướng dẫn phím tắt khi click ra ngoài hoặc nhấn phím Escape
-  useEffect(() => {
-    if (!shortcutHelpOpen) return;
-    const handleClickOutside = (e) => {
-      if (shortcutHelpRef.current && !shortcutHelpRef.current.contains(e.target)) {
-        setShortcutHelpOpen(false);
-      }
-    };
-    const handleEsc = (e) => {
-      if (e.key === "Escape") {
-        setShortcutHelpOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleEsc);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleEsc);
-    };
-  }, [shortcutHelpOpen]);
   const autoNextTimerRef = useRef(null);
   const handleNextRef = useRef(null);
   const handleFlashcardRateRef = useRef(null);
@@ -436,328 +266,19 @@ const Quiz = ({ params }) => {
   // Helper xử lý highlight và phân tách hint đã được đưa về src/lib/hintUtils.js để dùng chung.
 
   // Áp dụng bôi đen Highlight tạm thời trên các thẻ contentEditable của V3
-  const applyHighlight = useCallback((styleType) => {
-    const selection = window.getSelection();
-    if (!selection || selection.isCollapsed || selection.rangeCount === 0) return;
-
-    const range = selection.getRangeAt(0);
-    
-    let wrapper = document.createElement("span");
-    if (styleType === "strong") {
-      wrapper = document.createElement("strong");
-    } else if (styleType === "red") {
-      wrapper.className = "text-red-500 font-bold";
-      wrapper.style.color = "#ef4444";
-      wrapper.style.fontWeight = "bold";
-    } else if (styleType === "u") {
-      wrapper = document.createElement("u");
-    } else if (styleType === "s") {
-      wrapper = document.createElement("s");
-    } else if (styleType === "clear") {
-      // Xóa định dạng bằng cách tách lấy text node thuần túy
-      const div = document.createElement("div");
-      div.appendChild(range.extractContents());
-      const textContent = div.innerText || div.textContent;
-      const textNode = document.createTextNode(textContent);
-      range.insertNode(textNode);
-      selection.removeAllRanges();
-      setToolbarState(prev => ({ ...prev, show: false }));
-      return;
-    }
-
-    try {
-      range.surroundContents(wrapper);
-    } catch (e) {
-      // Trường hợp bôi đen mixed nodes phức tạp (ví dụ bôi đen trúng thẻ có sẵn)
-      const div = document.createElement("div");
-      div.appendChild(range.extractContents());
-      if (styleType === "strong") {
-        wrapper.innerHTML = `<strong>${div.innerHTML}</strong>`;
-      } else if (styleType === "red") {
-        wrapper.innerHTML = `<span class="text-red-500 font-bold" style="color:#ef4444; font-weight:bold">${div.innerHTML}</span>`;
-      } else if (styleType === "u") {
-        wrapper.innerHTML = `<u>${div.innerHTML}</u>`;
-      } else if (styleType === "s") {
-        wrapper.innerHTML = `<s>${div.innerHTML}</s>`;
-      }
-      range.insertNode(wrapper);
-    }
-
-    selection.removeAllRanges();
-    setToolbarState(prev => ({ ...prev, show: false }));
-  }, []);
-
-  const clearHighlight = () => {
-    applyHighlight("clear");
-  };
-
-  useEffect(() => {
-    setShowHint(false);
-    setShowHintForm(false);
-    setHintInput("");
-    setIsEditingHint(false); // Reset chế độ sửa gợi ý khi đổi câu hỏi
-    setSelectedOptionForEdit(null);
-    setToolbarState({ show: false, top: 0, left: 0, targetType: "", optionIndex: -1 });
-  }, [currentQuestionIndex]);
-
-  // Lắng nghe sự kiện kết thúc bôi đen (mouseup/keyup) trong chế độ Chỉnh sửa Gợi ý & Highlight V3
-  // Giúp tối ưu hóa hiệu năng, triệt tiêu hoàn toàn re-render liên tục gây mất selection và nhảy con trỏ chuột
-  useEffect(() => {
-    if (!isConfigured || showResults || !isEditingHint) {
-      setToolbarState(prev => prev.show ? { ...prev, show: false } : prev);
-      return;
-    }
-
-    const handleSelectionCheck = () => {
-      const selection = window.getSelection();
-      if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
-        setToolbarState(prev => prev.show ? { ...prev, show: false } : prev);
-        return;
-      }
-
-      const range = selection.getRangeAt(0);
-      const questionEl = document.getElementById("question-text-content-edit");
-      let validContainer = null;
-      let targetType = "";
-      let optionIndex = -1;
-
-      if (questionEl && questionEl.contains(range.commonAncestorContainer)) {
-        validContainer = questionEl;
-        targetType = "question";
-      } else {
-        const optionsCount = questions[currentQuestionIndex]?.options?.length || 0;
-        for (let i = 0; i < optionsCount; i++) {
-          const optEl = document.getElementById(`option-text-edit-${i}`);
-          if (optEl && optEl.contains(range.commonAncestorContainer)) {
-            validContainer = optEl;
-            targetType = "option";
-            optionIndex = i;
-            break;
-          }
-        }
-      }
-
-      if (!validContainer) {
-        setToolbarState(prev => prev.show ? { ...prev, show: false } : prev);
-        return;
-      }
-
-      const rect = range.getBoundingClientRect();
-      // Sử dụng Fixed Position (tọa độ Viewport) để tối ưu Mobile
-      setToolbarState({
-        show: true,
-        top: Math.max(10, rect.top - 50), // Tránh bị tràn lên trên cùng
-        left: rect.left + (rect.width / 2),
-        targetType: targetType,
-        optionIndex: optionIndex
-      });
-    };
-
-    // Lắng nghe khi người dùng nhả chuột hoặc thả phím để kết thúc quá trình bôi đen
-    document.addEventListener("mouseup", handleSelectionCheck);
-    document.addEventListener("keyup", handleSelectionCheck);
-    return () => {
-      document.removeEventListener("mouseup", handleSelectionCheck);
-      document.removeEventListener("keyup", handleSelectionCheck);
-    };
-  }, [isConfigured, showResults, isEditingHint, currentQuestionIndex, questions]);
+  const { applyHighlight, clearHighlight } = useHintSelection({
+    setToolbarState, setShowHint, setShowHintForm, setHintInput, setIsEditingHint, setSelectedOptionForEdit,
+    currentQuestionIndex, isConfigured, showResults, isEditingHint, questions
+  });
 
   // 1. Hàm tải thống kê câu hỏi từ API Turso Database (bảo mật Server-side)
-  const fetchQuestionStats = useCallback(async () => {
-    if (!user || !subject) return;
-    setStatsLoading(true);
-    try {
-      const decodedSubject = decodeURIComponent(subject || "");
-      const res = await fetch(
-        `/api/question-stats?username=${encodeURIComponent(user.username)}&subject=${encodeURIComponent(decodedSubject)}`
-      );
-      if (res.ok) {
-        const data = await res.json();
-        // Chuyển danh sách dữ liệu từ DB thành Map Object để tra cứu cực nhanh O(1)
-        const statsMap = {};
-        data.forEach((item) => {
-          const statPayload = {
-            ...item,
-            appears_count: item.countMeet ?? item.appears_count ?? 0,
-            wrong_count: item.wrong_count ?? 0,
-            countMeet: item.countMeet ?? item.appears_count ?? 0,
-            countCorrect: item.countCorrect ?? 0,
-            correctAttempts: item.correctAttempts,
-            wrongAttempts: item.wrongAttempts,
-            nextReviewAt: item.nextReviewAt || null,
-            intervalDays: Number.isFinite(Number(item.intervalDays)) ? Number(item.intervalDays) : 0,
-            easeFactor: Number.isFinite(Number(item.easeFactor)) ? Number(item.easeFactor) : 2.5,
-            repetitions: Number.isFinite(Number(item.repetitions)) ? Number(item.repetitions) : 0,
-            lastReviewedAt: item.lastReviewedAt || null,
-          };
-          // Hỗ trợ tra cứu kép theo UUID câu hỏi và nội dung gốc
-          if (item.id) {
-            statsMap[item.id] = statPayload;
-          }
-          if (item.question_text) {
-            statsMap[item.question_text] = statPayload;
-          }
-        });
-        setQuestionStatsMap(statsMap);
-      } else {
-        console.error("[Turso Database]: Lỗi khi gọi API tải thống kê câu hỏi.");
-      }
-    } catch (err) {
-      console.error("[Turso Database Error]: Lỗi mạng khi tải thống kê câu hỏi:", err);
-    } finally {
-      setStatsLoading(false);
-    }
-  }, [user, subject]);
-
-  // 2. Tải ngân hàng câu hỏi gốc của đúng môn học hiện tại khi mount
-  useEffect(() => {
-    const fetchQuestions = async () => {
-      try {
-        const decodedSubjectName = decodeURIComponent(subject || "").trim();
-        const res = await fetch(`/api/questions?subject=${encodeURIComponent(decodedSubjectName)}`);
-        if (!res.ok) throw new Error("Lỗi mạng khi lấy câu hỏi");
-        const data = await res.json();
-
-        const subjectData = data.subjects?.find(
-          (s) => s.name.toLowerCase() === decodedSubjectName.toLowerCase()
-        ) || data.subjects?.[0];
-
-        if (subjectData) {
-          setRawQuestions(subjectData.questions || []);
-          const count = subjectData.questions.length;
-          setSelectedQuestionCount(count > 20 ? 20 : count);
-        }
-      } catch (err) {
-        console.error("Lỗi tải trang cấu hình:", err);
-      }
-    };
-    fetchQuestions();
-  }, [subject]);
-
-  useEffect(() => {
-    if (user && !isConfigured) {
-      fetchQuestionStats();
-    }
-  }, [user, isConfigured, fetchQuestionStats]);
-
-  // Tải danh sách câu hỏi gắn nhãn "Cần tìm hiểu thêm" của học viên
-  const fetchDeepDiveList = useCallback(async () => {
-    if (!user?.username) return;
-    try {
-      const decodedSubjectName = decodeURIComponent(subject || "").trim();
-      const res = await fetch(
-        `/api/deep-dive?username=${encodeURIComponent(user.username)}&subject=${encodeURIComponent(decodedSubjectName)}`
-      );
-      if (!res.ok) return;
-      const data = await res.json();
-      const map = {};
-      (data.ids || []).forEach((id) => {
-        map[id] = true;
-      });
-      setDeepDiveMap(map);
-    } catch (err) {
-      console.error("Lỗi khi tải danh sách Cần tìm hiểu thêm:", err);
-    }
-  }, [user, subject]);
-
-  useEffect(() => {
-    if (user?.username) {
-      fetchDeepDiveList();
-    }
-  }, [user, fetchDeepDiveList]);
-
-  // Bật/tắt nhãn "Cần tìm hiểu thêm" cho một câu hỏi
-  const handleToggleDeepDive = async (e, questionId) => {
-    e.stopPropagation();
-    if (!user?.username || !questionId) return;
-    const prevVal = Boolean(deepDiveMap[questionId]);
-    setDeepDiveMap((prev) => ({ ...prev, [questionId]: !prevVal }));
-    try {
-      const res = await fetch("/api/deep-dive", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username: user.username,
-          questionId,
-          action: "toggle",
-        }),
-      });
-      if (!res.ok) {
-        throw new Error("Không thể lưu nhãn Cần tìm hiểu thêm");
-      }
-    } catch (err) {
-      console.error(err);
-      setDeepDiveMap((prev) => ({ ...prev, [questionId]: prevVal }));
-    }
-  };
-
-
-
-  // --- Admin Handlers ---
-  const handleDeleteQuestion = async (id) => {
-    if (!window.confirm("Bạn có chắc chắn muốn xóa câu hỏi này không?")) return;
-    let errorMessage = "";
-    try {
-      await withLoading(
-        async () => {
-          const res = await fetch(`/api/questions/${id}?role=Admin`, { method: "DELETE" });
-          if (res.ok) {
-            setQuestions((prev) => prev.filter((q) => q.id !== id));
-            setRawQuestions((prev) => prev.filter((q) => q.id !== id));
-          } else {
-            errorMessage = "Xóa thất bại!";
-          }
-        },
-        {
-          message: "Đang xóa câu hỏi...",
-          description: "Đang cập nhật ngân hàng câu hỏi trên máy chủ",
-        }
-      );
-    } catch (e) {
-      console.error(e);
-      errorMessage = "Lỗi khi xóa câu hỏi.";
-    }
-    if (errorMessage) {
-      alert(errorMessage);
-    }
-  };
-
-  const handleSaveEdit = async () => {
-    if (!editingQuestion) return;
-    let errorMessage = "";
-    try {
-      await withLoading(
-        async () => {
-          const res = await fetch(`/api/questions/${editingQuestion.id}`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ role: "Admin", data: editingQuestion }),
-          });
-          if (res.ok) {
-            setQuestions((prev) =>
-              prev.map((q) => (q.id === editingQuestion.id ? { ...q, ...editingQuestion } : q))
-            );
-            setRawQuestions((prev) =>
-              prev.map((q) => (q.id === editingQuestion.id ? { ...q, ...editingQuestion } : q))
-            );
-            setEditingQuestion(null);
-          } else {
-            errorMessage = "Cập nhật thất bại!";
-          }
-        },
-        {
-          message: "Đang lưu chỉnh sửa câu hỏi...",
-          description: "Đang đồng bộ nội dung câu hỏi lên cơ sở dữ liệu",
-        }
-      );
-    } catch (e) {
-      console.error(e);
-      errorMessage = "Lỗi khi cập nhật câu hỏi.";
-    }
-    if (errorMessage) {
-      alert(errorMessage);
-    }
-  };
+  const {
+    rawQuestions, setRawQuestions, questionStatsMap, setQuestionStatsMap, statsLoading, deepDiveMap,
+    fetchQuestionStats, handleToggleDeepDive, handleDeleteQuestion, handleSaveEdit
+  } = useQuestionBank({
+    user, subject, setSelectedQuestionCount, isConfigured, withLoading, setQuestions,
+    editingQuestion, setEditingQuestion
+  });
 
   const cancelAutoNext = useCallback(() => {
     if (autoNextTimerRef.current) {
@@ -771,218 +292,12 @@ const Quiz = ({ params }) => {
     setAutoNextCountdown(null);
   }, []);
 
-  const decodedSubject = decodeURIComponent(subject || "");
-  const baseCurriculum = useMemo(() => getCurriculumForSubject(decodedSubject), [decodedSubject]);
-  const [dbCurriculum, setDbCurriculum] = useState(null);
-  const hubModeInitializedRef = useRef(false);
-  // Với môn có giáo trình đề cương chính thức (Mạng Máy tính), mặc định mở chế độ Học tập từng bước và lọc lớp 1–3
-  useEffect(() => {
-    if (baseCurriculum && !sessionHydratedRef.current) {
-      setSourceFilter("core");
-    }
-    if (baseCurriculum && !hubModeInitializedRef.current) {
-      hubModeInitializedRef.current = true;
-      setHubMode("learn");
-    }
-  }, [baseCurriculum]);
-  const subjectCurriculum = useMemo(
-    () => (Array.isArray(dbCurriculum) && dbCurriculum.length > 0
-      ? dbCurriculum
-      : applyTheoryOverrides(baseCurriculum, theoryOverrides)),
-    [dbCurriculum, baseCurriculum, theoryOverrides]
-  );
-  const theoryStorageKey = useMemo(
-    () => `quiz-theory-read-v1:${encodeURIComponent(user?.username || "guest")}:${encodeURIComponent(decodedSubject.trim().toLowerCase())}`,
-    [user?.username, decodedSubject]
-  );
-  const quickChecksStorageKey = useMemo(
-    () => `quiz-theory-checks-v1:${encodeURIComponent(user?.username || "guest")}:${encodeURIComponent(decodedSubject.trim().toLowerCase())}`,
-    [user?.username, decodedSubject]
-  );
-
-  // Tải giáo trình chuẩn hóa từ Turso DB (SSOT duy nhất theo Phương án 3), fallback về overrides tĩnh nếu chưa seed
-  useEffect(() => {
-    if (!baseCurriculum || !decodedSubject) return;
-    let cancelled = false;
-    fetch(`/api/theory/curriculum?subject=${encodeURIComponent(decodedSubject)}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (cancelled || !data) return;
-        if (data.source === "db" && Array.isArray(data.curriculum) && data.curriculum.length > 0) {
-          setDbCurriculum(data.curriculum);
-          return;
-        }
-        return fetch(`/api/theory/overrides?subject=${encodeURIComponent(decodedSubject)}`)
-          .then((r) => (r.ok ? r.json() : { overrides: [] }))
-          .then((ovData) => {
-            if (!cancelled && Array.isArray(ovData?.overrides)) {
-              setTheoryOverrides(ovData.overrides);
-            }
-          });
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [baseCurriculum, decodedSubject]);
-
-  // Nạp & đồng bộ 2 chiều tiến độ Lý thuyết (readTopicsMap + quickChecksMap) giữa localStorage và Turso DB
-  useEffect(() => {
-    if (typeof window === "undefined" || !user?.username || !decodedSubject) return;
-    let cancelled = false;
-
-    let localRead = {};
-    let localChecks = {};
-    try {
-      const rawRead = window.localStorage.getItem(theoryStorageKey);
-      const parsedRead = rawRead ? JSON.parse(rawRead) : {};
-      localRead = parsedRead && typeof parsedRead === "object" ? parsedRead : {};
-    } catch {}
-    try {
-      const rawChecks = window.localStorage.getItem(quickChecksStorageKey);
-      const parsedChecks = rawChecks ? JSON.parse(rawChecks) : {};
-      localChecks = parsedChecks && typeof parsedChecks === "object" ? parsedChecks : {};
-    } catch {}
-
-    readTopicsRef.current = localRead;
-    quickChecksRef.current = localChecks;
-    setReadTopicsMap(localRead);
-    setQuickChecksMap(localChecks);
-
-    fetch(
-      `/api/theory/progress?username=${encodeURIComponent(user.username)}&subject=${encodeURIComponent(decodedSubject)}`
-    )
-      .then((res) => (res.ok ? res.json() : null))
-      .then((remote) => {
-        if (cancelled || !remote) return;
-        const rawMergedRead = mergeReadTopicsMaps(localRead, remote.readTopicsMap || {});
-        const mergedChecks = mergeQuickChecksMaps(localChecks, remote.quickChecksMap || {});
-        const { readTopicsMap: reconciledRead, repairedCount } = reconcileTheoryProgressFromChecks(
-          baseCurriculum,
-          rawMergedRead,
-          mergedChecks
-        );
-        readTopicsRef.current = reconciledRead;
-        quickChecksRef.current = mergedChecks;
-        setReadTopicsMap(reconciledRead);
-        setQuickChecksMap(mergedChecks);
-        try {
-          window.localStorage.setItem(theoryStorageKey, JSON.stringify(reconciledRead));
-          window.localStorage.setItem(quickChecksStorageKey, JSON.stringify(mergedChecks));
-        } catch {}
-
-        // Nếu thiết bị hiện tại có dữ liệu cũ hoặc vừa tự đối soát thiếu dấu tích thì đẩy lên đồng bộ
-        const hasNewLocalRead = Object.keys(reconciledRead).some((k) => !remote.readTopicsMap?.[k]);
-        const hasNewLocalCheck = Object.keys(mergedChecks).some((k) => !remote.quickChecksMap?.[k]);
-        if (repairedCount > 0 || hasNewLocalRead || hasNewLocalCheck) {
-          fetch("/api/theory/progress", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              username: user.username,
-              subject: decodedSubject,
-              readTopicsMap: reconciledRead,
-              quickChecksMap: mergedChecks,
-            }),
-          }).catch(() => {});
-        }
-      })
-      .catch(() => {});
-
-    return () => {
-      cancelled = true;
-    };
-  }, [theoryStorageKey, quickChecksStorageKey, user?.username, decodedSubject, baseCurriculum]);
-
-  // Đặt mặc định phạm vi Lớp 1+2 và thứ tự Dễ -> Khó cho môn Mạng Máy tính để tránh ngợp kiến thức ngoài giáo trình
-  const defaultFilterAppliedRef = useRef(false);
-  useEffect(() => {
-    if (defaultFilterAppliedRef.current || !subjectCurriculum) return;
-    defaultFilterAppliedRef.current = true;
-    setSourceFilter("tier1_2");
-    setOrderMode("progressive");
-  }, [subjectCurriculum]);
-
-  // Gom mọi cập nhật readTopicsMap và quickChecksMap vào duy nhất 1 request PUT (tránh race condition ghi đè nhau)
-  const syncTheoryProgressRemote = useCallback((completedTopic = null) => {
-    if (!user?.username || !decodedSubject) return;
-    if (theorySyncTimerRef.current) clearTimeout(theorySyncTimerRef.current);
-    theorySyncTimerRef.current = setTimeout(() => {
-      fetch("/api/theory/progress", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username: user.username,
-          subject: decodedSubject,
-          completedTopic,
-          readTopicsMap: readTopicsRef.current,
-          quickChecksMap: quickChecksRef.current,
-        }),
-      }).catch(() => {});
-    }, 150);
-  }, [user?.username, decodedSubject]);
-
-  const handleToggleReadTopic = useCallback(
-    (chapterName, topicName, forceValue = null) => {
-      const key = makeTopicReadKey(chapterName, topicName);
-      const prev = readTopicsRef.current || {};
-      const nextVal = forceValue !== null ? Boolean(forceValue) : !prev[key];
-      const updated = { ...prev, [key]: nextVal };
-      if (!nextVal) delete updated[key];
-      readTopicsRef.current = updated;
-      setReadTopicsMap(updated);
-      try {
-        window.localStorage.setItem(theoryStorageKey, JSON.stringify(updated));
-      } catch {}
-      syncTheoryProgressRemote(nextVal ? {chapter:chapterName,topic:topicName} : null);
-    },
-    [theoryStorageKey, syncTheoryProgressRemote]
-  );
-
-  const handleQuickChecksChange = useCallback(
-    (nextChecksMap, autoCompletedTopic = null) => {
-      quickChecksRef.current = nextChecksMap;
-      setQuickChecksMap(nextChecksMap);
-      try {
-        window.localStorage.setItem(quickChecksStorageKey, JSON.stringify(nextChecksMap));
-      } catch {}
-
-      if (autoCompletedTopic?.chapter && autoCompletedTopic?.topic) {
-        const key = makeTopicReadKey(autoCompletedTopic.chapter, autoCompletedTopic.topic);
-        const prevRead = readTopicsRef.current || {};
-        if (!prevRead[key]) {
-          const updatedRead = { ...prevRead, [key]: true };
-          readTopicsRef.current = updatedRead;
-          setReadTopicsMap(updatedRead);
-          try {
-            window.localStorage.setItem(theoryStorageKey, JSON.stringify(updatedRead));
-          } catch {}
-        }
-      }
-
-      syncTheoryProgressRemote(autoCompletedTopic);
-    },
-    [quickChecksStorageKey, theoryStorageKey, syncTheoryProgressRemote]
-  );
-
-  // Ghi nhận đã hoàn thành Bước 3 (1 phiên luyện tập câu hỏi của chuyên đề) để mở khóa chuyên đề kế tiếp
-  const markTopicPracticeCompleted = useCallback(
-    (chapterName, topicName) => {
-      if (!chapterName || !topicName) return false;
-      const pKey = makeTopicPracticedKey(chapterName, topicName);
-      const prev = readTopicsRef.current || {};
-      if (prev[pKey]) return false;
-      const updated = { ...prev, [pKey]: true };
-      readTopicsRef.current = updated;
-      setReadTopicsMap(updated);
-      try {
-        window.localStorage.setItem(theoryStorageKey, JSON.stringify(updated));
-      } catch {}
-      syncTheoryProgressRemote();
-      return true;
-    },
-    [theoryStorageKey, syncTheoryProgressRemote]
-  );
+  const {
+    readTopicsMap, quickChecksMap, handleSaveTheoryOverride, handleResetTheoryOverride,
+    decodedSubject, subjectCurriculum, handleToggleReadTopic, handleQuickChecksChange, markTopicPracticeCompleted
+  } = useTheoryProgress({
+    subject, sessionHydratedRef, setSourceFilter, setHubMode, user, setOrderMode
+  });
 
   // Quản lý tín hiệu hành vi phục vụ Auto-SM-2 cho từng câu hỏi trong phiên
   const getQuestionSignals = useCallback((idx) => {
@@ -1013,59 +328,6 @@ const Quiz = ({ params }) => {
   const handleTimerPauseChange = useCallback(({ isPaused }) => {
     setIsTimerPaused(Boolean(isPaused));
   }, []);
-
-  const handleSaveTheoryOverride = useCallback(
-    async ({ chapter, topic, inheritsFrom, contextIntro, corePrinciples, quickFormulas, examTraps }) => {
-      const res = await fetch("/api/theory/overrides", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          actorUsername: user?.username || "",
-          actorRole: user?.isAdmin ? "Admin" : user?.role || "User",
-          subject: decodedSubject,
-          chapter,
-          topic,
-          inheritsFrom,
-          contextIntro,
-          corePrinciples,
-          quickFormulas,
-          examTraps,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || "Không thể lưu nội dung lý thuyết.");
-      }
-      if (data.override) {
-        setTheoryOverrides((prev) => [
-          ...prev.filter((ov) => ov.id !== data.override.id),
-          data.override,
-        ]);
-      }
-    },
-    [user?.username, user?.isAdmin, user?.role, decodedSubject]
-  );
-
-  const handleResetTheoryOverride = useCallback(
-    async (chapter, topic) => {
-      const qs = new URLSearchParams({
-        actorUsername: user?.username || "",
-        actorRole: user?.isAdmin ? "Admin" : user?.role || "User",
-        subject: decodedSubject,
-        chapter,
-        topic,
-      });
-      const res = await fetch(`/api/theory/overrides?${qs.toString()}`, {
-        method: "DELETE",
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || "Không thể khôi phục nội dung gốc.");
-      }
-      setTheoryOverrides((prev) => prev.filter((ov) => ov.id !== data.id));
-    },
-    [user?.username, user?.isAdmin, user?.role, decodedSubject]
-  );
 
   const openTheoryModal = useCallback((chapterName = "", topicName = "", anchor = "", options = {}) => {
     const useGuided =
@@ -1154,7 +416,7 @@ const Quiz = ({ params }) => {
     setIsConfigured(true);
     setRestoredNotice(true);
     return true;
-  }, [rawQuestions, setPoints]);
+  }, [rawQuestions, setPoints, setAutoNextEnabled]);
 
   // Ghi tiến trình tức thì vào localStorage và đồng bộ debounce lên Turso DB (1.5s) để tránh spam API.
   useSessionSync({
@@ -1181,144 +443,11 @@ const Quiz = ({ params }) => {
     setIsEditingHint(true);
   }, [questions, currentQuestionIndex, cancelAutoNext]);
 
-  const saveResultToHistory = useCallback(async (overrideUnattempted, overrideTimeSpent, overrideSummary = null, overrideProgress = null, overrideId = null) => {
-    if (!user) return; // Bảo vệ nếu user chưa được tải
-
-    const effectiveProgress = overrideProgress || quizProgress;
-    // Lưu kèm selectedText để xem lại lịch sử đối chiếu chính xác với mảng options gốc trên DB
-    const graded = scoredRound(questions,effectiveProgress);
-    const list_questions = serializeAttemptQuestions(graded.questions, graded.answers);
-
-    const record = {
-      id: overrideId || Date.now().toString(),
-      username: user.username,
-      subject: decodeURIComponent(subject || ""),
-      date: new Date().toISOString(),
-      score: overrideSummary ? overrideSummary.score : points,
-      totalQuestions: list_questions.length,
-      correctAnswers: overrideSummary ? overrideSummary.correct : correctAnswers,
-      wrongAnswers: overrideSummary ? overrideSummary.wrong : wrongAnswers,
-      unattemptedQuestions: overrideUnattempted !== undefined ? overrideUnattempted : unattemptedQuestions,
-      timeSpent: overrideTimeSpent !== undefined ? overrideTimeSpent : totalTimeSpent,
-      averageTime: ((overrideTimeSpent !== undefined ? overrideTimeSpent : totalTimeSpent) / list_questions.length).toFixed(1),
-      list_questions: list_questions
-    };
-
-    try {
-      // Gửi yêu cầu chèn kết quả thi lên Turso Database qua API Route
-      const res = await fetch("/api/history", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(record),
-      });
-
-      if (!res.ok) {
-        console.error("[Turso Database]: Gặp lỗi khi lưu kết quả thi lên Server.");
-      }
-    } catch (err) {
-      console.error("[Turso Database Error]: Lỗi mạng khi cố gắng lưu lịch sử thi:", err);
-    }
-  }, [user, subject, points, questions, quizProgress, correctAnswers, wrongAnswers, unattemptedQuestions, totalTimeSpent]);
-
-  // 4. Hàm đồng bộ thống kê tần suất xuất hiện, diễn biến đúng/sai và số lần làm sai của từng câu hỏi lên Turso Database
-  const saveQuestionStats = useCallback(async (overrideProgress = null, meta = {}) => {
-    if (!user || !subject || questions.length === 0) return;
-
-    const effectiveProgress = overrideProgress || quizProgress;
-    // Tổng hợp tiến trình từng câu, bỏ qua các câu đã đồng bộ tức thì trong phiên practice để tránh cộng trùng
-    const stats = [];
-    questions.forEach((q, idx) => {
-      if (syncedAnswersRef.current.has(idx)) return;
-      const progress = effectiveProgress[idx];
-      let quality = undefined;
-      let thinkingSeconds = undefined;
-      if (progress?.isAnswered) {
-        const sig = questionSignalsRef.current[idx] || {};
-        thinkingSeconds = Number(sig.thinkingSeconds || progress.timeSpent || 0);
-        const existingSm2 = questionSm2MapRef.current[idx];
-        if (existingSm2?.isManualOverride) {
-          quality = existingSm2.quality;
-        } else {
-          const oldStat = questionStatsMap[q.id] || questionStatsMap[q.question] || {};
-          const recent = Array.isArray(oldStat.recentOutcomes) ? oldStat.recentOutcomes : [];
-          const wasRegressed = !progress.isCorrect && recent[recent.length - 1] === "C";
-          const evalRes = evaluateAutoSm2Quality({
-            isCorrect: Boolean(progress.isCorrect),
-            thinkingSeconds,
-            question: q,
-            studyMode: meta?.sourceMode || studyMode || "practice",
-            openedExplanation: Boolean(sig.openedExplanation),
-            openedTheory: Boolean(sig.openedTheory),
-            openedAiTutor: Boolean(sig.openedAiTutor),
-            canceledAutoNext: Boolean(sig.canceledAutoNext),
-            autoNextEnabled,
-            answerChangeCount: Number(sig.answerChangeCount || 0),
-            flagged: Boolean(flaggedQuestions[idx]),
-            markedDeepDive: Boolean(sig.markedDeepDive || deepDiveMap[q.id]),
-            wasRegressed,
-            timingConfig: sm2TimingConfig,
-          });
-          quality = evalRes.quality;
-        }
-      }
-      stats.push({
-        id: q.id, // Gửi kèm UUID câu hỏi trực tiếp lên API để đối chiếu an toàn tuyệt đối
-        question_text: q.question,
-        isCorrect: progress ? progress.isCorrect : null, // true nếu đúng, false nếu sai, null nếu chưa làm/bỏ qua
-        isAnswered: progress ? progress.isAnswered : false, // true nếu đã chọn đáp án, false nếu bỏ qua
-        isEncountered: progress !== undefined, // Đánh dấu đã gặp nếu người dùng đã thực sự đi qua câu hỏi này (làm hoặc bỏ qua)
-        selectedText: progress?.selectedOption ?? null,
-        assisted: Boolean(questionSignalsRef.current[idx]?.openedTheory || questionSignalsRef.current[idx]?.openedAiTutor),
-        instantRepeat: Boolean(q.instantRepeat),
-        attemptIndex: idx,
-        ...(quality !== undefined ? { quality } : {}),
-        ...(thinkingSeconds !== undefined ? { thinkingSeconds } : {}),
-      });
-    });
-
-    if (stats.length === 0) return;
-
-    try {
-      const decodedSubject = decodeURIComponent(subject || "");
-      const res = await queueQuizStats({
-          username: user.username,
-          subject: decodedSubject,
-          sourceMode: meta?.sourceMode || studyMode || "quiz",
-          sourceRef: meta?.sourceRef || "",
-          stats: stats,
-        });
-
-      if (!res) {
-        console.error("[Turso Database]: Gặp lỗi khi lưu thống kê câu hỏi lên Server.");
-      }
-    } catch (err) {
-      console.error("[Turso Database Error]: Lỗi mạng khi cố gắng lưu thống kê câu hỏi:", err);
-    }
-  }, [user, subject, questions, quizProgress, studyMode, questionStatsMap, autoNextEnabled, flaggedQuestions, deepDiveMap, sm2TimingConfig]);
-
-  // Tính toán nhất quán số câu Đúng / Sai / Bỏ qua và Điểm trực tiếp từ quizProgress
-  const computeSessionStats = useCallback(
-    (progressObj) => {
-      let correct = 0;
-      let wrong = 0;
-      let unattempted = 0;
-      questions.forEach((q, idx) => {
-        if (q.instantRepeat) return;
-        const p = progressObj?.[idx];
-        if (!p || !p.isAnswered || !p.selectedOption) {
-          unattempted += 1;
-        } else if (p.selectedOption === q.answer) {
-          correct += 1;
-        } else {
-          wrong += 1;
-        }
-      });
-      return { correct, wrong, unattempted, score: correct * 4 };
-    },
-    [questions]
-  );
+  const { saveResultToHistory, saveQuestionStats, computeSessionStats } = useQuizScoring({
+    user, quizProgress, questions, subject, points, correctAnswers, wrongAnswers, unattemptedQuestions,
+    totalTimeSpent, syncedAnswersRef, questionSignalsRef, questionSm2MapRef, questionStatsMap,
+    studyMode, autoNextEnabled, flaggedQuestions, deepDiveMap, sm2TimingConfig
+  });
 
   // Chấm điểm và nộp bài toàn bộ phiên Thi thử bấm giờ (khóa chống nộp lặp)
   const submitExamSession = useCallback(async () => {
@@ -1752,7 +881,7 @@ const Quiz = ({ params }) => {
         setAutoNextCountdown(prev => (prev > 0 ? prev - 1 : 0));
       }, 1000);
     }
-  }, [setPendingClick, studyMode, autoNextEnabled, showResults, isAnswered, selectedOption, totalTimeSpent, timePerQuestion, questions, currentQuestionIndex, quizProgress, computeSessionStats, setPoints, user?.username, decodedSubject, getQuestionSignals, questionStatsMap, flaggedQuestions, deepDiveMap, sm2TimingConfig]);
+  }, [setPendingClick, studyMode, autoNextEnabled, showResults, isAnswered, selectedOption, totalTimeSpent, timePerQuestion, questions, currentQuestionIndex, quizProgress, computeSessionStats, setPoints, user?.username, decodedSubject, getQuestionSignals, questionStatsMap, flaggedQuestions, deepDiveMap, sm2TimingConfig, setQuestionStatsMap]);
 
   const handlePrevious = useCallback(() => {
     if (currentQuestionIndex > 0) {
@@ -1792,148 +921,11 @@ const Quiz = ({ params }) => {
   }, [currentQuestionIndex, cancelAutoNext, quizProgress, studyMode, isAnswered, finalizeQuestionSm2, getQuestionSignals, timePerQuestion]);
 
   // Nhờ AI tự tạo và chuẩn hóa gợi ý Hint v3 cho đủ các phương án đang chỉnh sửa
-  const handleGenerateAiHintV3 = useCallback(async () => {
-    const currentQ = questions[currentQuestionIndex];
-    if (!currentQ || aiGeneratingHint) return;
-    setAiGeneratingHint(true);
-    setAiHintError("");
-    try {
-      await withLoading(
-        async () => {
-          const res = await fetch("/api/ai/hint-v3", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              subject: decodeURIComponent(subject || ""),
-              question: currentQ.question_text || currentQ.question || "",
-              options: currentQ.options || [],
-              correctAnswer: currentQ.answer || "",
-              username: user?.username || "",
-            }),
-          });
-          if (!res.ok || !res.body) {
-            const errJson = await res.json().catch(() => ({}));
-            throw new Error(errJson.error || "Không thể gọi AI tạo gợi ý Hint v3.");
-          }
-          const reader = res.body.getReader();
-          const decoder = new TextDecoder();
-          let buffer = "";
-          let generatedHints = null;
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split(/\r?\n/);
-            buffer = lines.pop() || "";
-            for (const line of lines) {
-              const trimmed = line.trim();
-              if (!trimmed.startsWith("data:")) continue;
-              const raw = trimmed.slice(5).trim();
-              if (!raw) continue;
-              try {
-                const evt = JSON.parse(raw);
-                if (evt.type === "hints" && Array.isArray(evt.data?.optionHints)) {
-                  generatedHints = evt.data.optionHints;
-                } else if (evt.type === "error") {
-                  throw new Error(evt.message || "AI không thể tạo gợi ý Hint v3.");
-                }
-              } catch (innerErr) {
-                if (innerErr?.message && innerErr.message.includes("AI")) throw innerErr;
-              }
-            }
-          }
-          if (!generatedHints) {
-            throw new Error("Không nhận được dữ liệu gợi ý từ AI.");
-          }
-          setHintInputs(generatedHints);
-        },
-        {
-          message: "AI đang biên soạn gợi ý...",
-          description: "Đang tạo giải thích chi tiết cho 4 phương án",
-        }
-      );
-    } catch (err) {
-      setAiHintError(err?.message || "Lỗi khi gọi AI tạo Hint v3.");
-    } finally {
-      setAiGeneratingHint(false);
-    }
-  }, [questions, currentQuestionIndex, aiGeneratingHint, subject, user?.username, withLoading]);
-
-  // 3. Xử lý nộp gợi ý giải thích và highlight v3 tổng hợp
-  const handleSubmitHint = useCallback(async () => {
-    const currentQ = questions[currentQuestionIndex];
-    if (!currentQ) return;
-
-    setIsSubmittingHint(true);
-    let errorMessage = "";
-
-    try {
-      await withLoading(
-        async () => {
-          // 1. Thu thập Highlight từ DOM các thẻ contentEditable
-          const questionEl = document.getElementById("question-text-content-edit");
-          const questionHighlight = questionEl ? questionEl.innerHTML.trim() : (currentQ.question || "");
-
-          const updatedOptions = currentQ.options.map((opt, index) => {
-            const optEl = document.getElementById(`option-text-edit-${index}`);
-            const optHighlight = optEl ? optEl.innerHTML.trim() : opt;
-            return {
-              text: optHighlight,
-              hint: (hintInputs[index] || "").trim()
-            };
-          });
-
-          // 2. Đóng gói JSON v3 chuẩn
-          const updatedHintObj = {
-            question_highlight: questionHighlight,
-            options: updatedOptions
-          };
-          const updatedHintString = JSON.stringify(updatedHintObj);
-
-          // 3. Gọi API lưu trữ vào DB
-          const res = await fetch(`/api/questions/${currentQ.id}/hint`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              role: user?.isAdmin ? "Admin" : "User",
-              new_hint: updatedHintString,
-              username: user?.username || "Guest"
-            })
-          });
-
-          const data = await res.json();
-          if (!res.ok) {
-            throw new Error(data.error || "Gặp lỗi khi gửi gợi ý giải thích.");
-          }
-
-          // Admin hoặc người dùng đóng góp tự động phê duyệt -> cập nhật ngay React states
-          if (user?.isAdmin || !parseHint(currentQ.hint_text, currentQ).options.some(o => o.hint)) {
-            setQuestions(prev => prev.map((q, idx) =>
-              idx === currentQuestionIndex ? { ...q, hint_text: updatedHintString } : q
-            ));
-            setRawQuestions(prev => prev.map(q =>
-              q.id === currentQ.id ? { ...q, hint_text: updatedHintString } : q
-            ));
-          }
-
-          // Tự động tắt chế độ chỉnh sửa gợi ý và quay trở lại màn hình câu hỏi ngay lập tức mà không hiển thị popup thông báo (giúp UX mượt mà hơn)
-          setIsEditingHint(false);
-        },
-        {
-          message: "Đang lưu gợi ý & Highlight...",
-          description: "Đang cập nhật dữ liệu lên cơ sở dữ liệu",
-        }
-      );
-    } catch (err) {
-      console.error("Lỗi khi submit hint v3:", err);
-      errorMessage = err.message || "Gặp lỗi mạng khi lưu gợi ý.";
-    } finally {
-      setIsSubmittingHint(false);
-    }
-    if (errorMessage) {
-      alert(errorMessage);
-    }
-  }, [questions, currentQuestionIndex, hintInputs, user, withLoading]);
+  const { handleGenerateAiHintV3, handleSubmitHint } = useHintEditor({
+    questions, currentQuestionIndex, aiGeneratingHint, setAiGeneratingHint, setAiHintError,
+    withLoading, subject, user, setHintInputs, setIsSubmittingHint, hintInputs, setQuestions,
+    setRawQuestions, setIsEditingHint
+  });
 
 
   const handleForceFinish = async () => {
@@ -2295,180 +1287,13 @@ const Quiz = ({ params }) => {
     [studyMode, practiceMode, selectedChapters, selectedTopics, subjectCurriculum, user?.username, decodedSubject, setPoints]
   );
 
-  const handleStartQuiz = () => {
-    if (filteredQuestions.length === 0) {
-      alert("Không có câu hỏi nào khớp với bộ lọc hiện tại.");
-      return;
-    }
-
-    const useBalancedExam =
-      studyMode === "exam" &&
-      Boolean(subjectCurriculum) &&
-      practiceMode === "normal" &&
-      selectedTopics.length === 0 &&
-      sourceFilter !== "tier4" &&
-      qTypeFilter === "all" &&
-      difficultyFilter === "all";
-
-    const examRoleFilter =
-      practiceStage === "representative" || practiceStage === "variant" ? practiceStage : "all";
-
-    const selectedQuestions = useBalancedExam
-      ? buildBalancedExamQuestions({
-          rawQuestions: filteredQuestions,
-          curriculum: subjectCurriculum,
-          selectedChapters,
-          questionCount: selectedQuestionCount,
-          questionStatsMap,
-          roleFilter: examRoleFilter,
-        })
-      : buildStudySessionQuestions({
-          filteredPool: filteredQuestions,
-          allQuestions: rawQuestions,
-          selectedChapters,
-          selectedTopics,
-          practiceMode,
-          orderMode: studyMode === "exam" ? "random" : orderMode,
-          cumulativeReview: studyMode === "exam" ? false : cumulativeReview,
-          selectedQuestionCount,
-          questionStatsMap,
-          deepDiveMap,
-          curriculum: subjectCurriculum,
-          groupRandomVariant: practiceStage === "auto" && practiceMode === "normal",
-          unseenRepresentativeOnly: practiceStage !== "variant",
-        });
-
-    startConfiguredSession(selectedQuestions, {
-      studyMode,
-      practiceMode,
-      selectedChapters,
-      selectedTopics,
-    });
-  };
-
-  // Bắt đầu ngay một phiên học theo bộ lọc truyền vào (1-Click từ Lý thuyết / Lộ trình) hoặc danh sách câu chỉ định
-  const handleQuickStartQuiz = useCallback(
-    (overrides = {}) => {
-      if (Array.isArray(overrides.customQuestions) && overrides.customQuestions.length > 0) {
-        const nextStudyMode = overrides.studyMode || "practice";
-        const nextPracticeMode = overrides.practiceMode || "wrong";
-        setStudyMode(nextStudyMode);
-        setPracticeMode(nextPracticeMode);
-        // Giữ nguyên ngữ cảnh Chương/Chuyên đề của phiên trước khi ôn lại các câu sai trong lượt đó
-        startConfiguredSession(overrides.customQuestions, {
-          studyMode: nextStudyMode,
-          practiceMode: nextPracticeMode,
-          selectedChapters: activeSessionMeta.selectedChapters,
-          selectedTopics: activeSessionMeta.selectedTopics,
-        });
-        return;
-      }
-
-      const nextChapters = Array.isArray(overrides.chapters) ? overrides.chapters : selectedChapters;
-      const nextTopics = Array.isArray(overrides.topics) ? overrides.topics : selectedTopics;
-      const nextPracticeMode = overrides.practiceMode || "normal";
-      const nextStudyMode = overrides.studyMode || "practice";
-      const nextOrderMode = overrides.orderMode || "progressive";
-      const nextSourceFilter =
-        overrides.sourceFilter || (sourceFilter === "tier4" ? "tier1_2" : sourceFilter);
-
-      setSelectedChapters(nextChapters);
-      setSelectedTopics(nextTopics);
-      setPracticeMode(nextPracticeMode);
-      setStudyMode(nextStudyMode);
-      setOrderMode(nextOrderMode);
-      setSourceFilter(nextSourceFilter);
-
-      let pool = filterQuestionsByCriteria(rawQuestions, {
-        selectedChapters: nextChapters,
-        selectedTopics: nextTopics,
-        sourceFilter: nextSourceFilter,
-        qTypeFilter: "all",
-        difficultyFilter: "all",
-      });
-      // Fallback sang toàn bộ lớp học liệu nếu chuyên đề không có câu ở lớp đang chọn
-      if (pool.length === 0) {
-        pool = filterQuestionsByCriteria(rawQuestions, {
-          selectedChapters: nextChapters,
-          selectedTopics: nextTopics,
-          sourceFilter: "all",
-          qTypeFilter: "all",
-          difficultyFilter: "all",
-        });
-        setSourceFilter("all");
-      }
-
-      // Tính số câu mục tiêu thông minh theo Phương án A khi luyện tập trung chuyên đề
-      let targetCount;
-      let preferUnseenGroups = Boolean(overrides.preferUnseenGroups);
-      if (typeof overrides.questionCount === "number" && overrides.questionCount > 0) {
-        targetCount = Math.min(overrides.questionCount, pool.length);
-      } else if (nextTopics.length > 0) {
-        const cov = computeTopicRepCoverage(
-          pool,
-          nextChapters.length === 1 ? nextChapters[0] : "",
-          nextTopics.length === 1 ? nextTopics[0] : "",
-          questionStatsMap
-        );
-        targetCount = resolveTopicPracticeTargetCount({
-          totalReps: cov.totalReps,
-          unseenReps: cov.unseenReps,
-          poolLength: pool.length,
-          sizePref: overrides.topicSizePref ?? topicPracticeSizePref,
-        });
-        preferUnseenGroups = true;
-      } else {
-        targetCount = Math.min(20, pool.length);
-      }
-      setSelectedQuestionCount(targetCount);
-
-      const selectedQuestions = buildStudySessionQuestions({
-        filteredPool: pool,
-        allQuestions: rawQuestions,
-        selectedChapters: nextChapters,
-        selectedTopics: nextTopics,
-        practiceMode: nextPracticeMode,
-        orderMode: nextStudyMode === "exam" ? "random" : nextOrderMode,
-        cumulativeReview: resolveQuickStartCumulativeReview({
-          studyMode: nextStudyMode,
-          isGuidedSession: overrides.isGuidedSession,
-          selectedTopics: nextTopics,
-          cumulativeReview,
-          explicitCumulativeReview: overrides.cumulativeReview,
-        }),
-        selectedQuestionCount: targetCount,
-        questionStatsMap,
-        deepDiveMap,
-        curriculum: subjectCurriculum,
-        groupRandomVariant: practiceStage === "auto" && nextPracticeMode === "normal",
-        unseenRepresentativeOnly: practiceStage !== "variant",
-        preferUnseenGroups,
-      });
-
-      startConfiguredSession(selectedQuestions, {
-        studyMode: nextStudyMode,
-        practiceMode: nextPracticeMode,
-        selectedChapters: nextChapters,
-        selectedTopics: nextTopics,
-        isGuidedSession: Boolean(overrides.isGuidedSession),
-      });
-    },
-    [
-      activeSessionMeta.selectedChapters,
-      activeSessionMeta.selectedTopics,
-      selectedChapters,
-      selectedTopics,
-      sourceFilter,
-      rawQuestions,
-      cumulativeReview,
-      questionStatsMap,
-      topicPracticeSizePref,
-      deepDiveMap,
-      subjectCurriculum,
-      practiceStage,
-      startConfiguredSession,
-    ]
-  );
+  const { handleStartQuiz, handleQuickStartQuiz } = usePracticeStart({
+    filteredQuestions, studyMode, subjectCurriculum, practiceMode, selectedTopics, sourceFilter,
+    qTypeFilter, difficultyFilter, practiceStage, selectedChapters, selectedQuestionCount,
+    questionStatsMap, rawQuestions, orderMode, cumulativeReview, deepDiveMap, startConfiguredSession,
+    setStudyMode, setPracticeMode, activeSessionMeta, setSelectedChapters, setSelectedTopics,
+    setOrderMode, setSourceFilter, topicPracticeSizePref, setSelectedQuestionCount
+  });
 
   // Tự chấm 4 mức SM-2 ngay trên thẻ Flashcard (Quên=1, Khó=3, Ổn=4, Dễ=5), chờ 1.2s rồi tự chuyển thẻ
   const handleFlashcardRate = useCallback(
@@ -2591,7 +1416,7 @@ const Quiz = ({ params }) => {
         handleNextRef.current?.({ fromAutoNext: true });
       }, 1200);
     },
-    [questions, currentQuestionIndex, user?.username, decodedSubject, handleNext, timePerQuestion, cancelAutoNext, deepDiveMap, updateSm2TimingConfig]
+    [questions, currentQuestionIndex, user?.username, decodedSubject, handleNext, timePerQuestion, cancelAutoNext, deepDiveMap, updateSm2TimingConfig, sm2TimingConfigRef, setQuestionStatsMap]
   );
 
   // Luôn giữ tham chiếu tới phiên bản handleFlashcardRate mới nhất cho listener phím tắt 1–4
@@ -2714,67 +1539,9 @@ const Quiz = ({ params }) => {
           }}/>
           {/* Bộ chuyển đổi 2 chế độ rõ ràng sau khi chọn môn (khi môn có giáo trình) */}
           {subjectCurriculum && guidedPath && (
-            <div
-              role="tablist"
-              aria-label="Chọn chế độ học môn này"
-              className="mb-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 rounded-2xl bg-slate-100 p-1.5 border border-slate-200"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={hubMode === "learn"}
-                onClick={() => setHubMode("learn")}
-                className={`rounded-xl px-4 py-3 text-left transition flex items-start gap-3 ${
-                  hubMode === "learn"
-                    ? "bg-white text-blue-700 shadow-sm ring-1 ring-blue-200"
-                    : "text-slate-600 hover:bg-white/60"
-                }`}
-              >
-                <span
-                  className={`mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm ${
-                    hubMode === "learn" ? "bg-blue-600 text-white" : "bg-slate-200 text-slate-600"
-                  }`}
-                >
-                  <FaBookOpen />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm sm:text-base font-black leading-tight">
-                    Học tập từng bước
-                  </span>
-                  <span className="block mt-0.5 text-[11px] sm:text-xs font-medium text-slate-500">
-                    Lý thuyết → Kiểm tra nhanh → Luyện chuyên đề ({guidedPath.completedTopicsCount}/{guidedPath.totalTopicsCount})
-                  </span>
-                </span>
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                aria-selected={hubMode === "review"}
-                onClick={() => setHubMode("review")}
-                className={`rounded-xl px-4 py-3 text-left transition flex items-start gap-3 ${
-                  hubMode === "review"
-                    ? "bg-white text-indigo-700 shadow-sm ring-1 ring-indigo-200"
-                    : "text-slate-600 hover:bg-white/60"
-                }`}
-              >
-                <span
-                  className={`mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm ${
-                    hubMode === "review" ? "bg-indigo-600 text-white" : "bg-slate-200 text-slate-600"
-                  }`}
-                >
-                  <FaSlidersH />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm sm:text-base font-black leading-tight">
-                    Ôn tập tự do
-                  </span>
-                  <span className="block mt-0.5 text-[11px] sm:text-xs font-medium text-slate-500">
-                    Bộ lọc, Ôn thông minh, SM-2 ({dueTodayQuestionsList.length}), Cần củng cố ({wrongQuestionsList.length}), Thi thử
-                  </span>
-                </span>
-              </button>
-            </div>
+            <StudyModeTabs {...{
+              hubMode, setHubMode, guidedPath, dueTodayQuestionsList, wrongQuestionsList
+            }} />
           )}
 
           {/* CHẾ ĐỘ HỌC TẬP: Đề xuất bước tiếp theo, vẫn cho phép chọn chuyên đề khác */}
@@ -2788,74 +1555,10 @@ const Quiz = ({ params }) => {
 
           {/* Thanh Tổng quan tiến độ gọn & công cụ Ôn tập tự do */}
           {(!subjectCurriculum || hubMode === "review") && (
-          <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5">
-            <div className="flex min-w-[180px] flex-1 items-center gap-2.5">
-              <span className="shrink-0 text-[11px] font-black uppercase tracking-wider text-indigo-700">
-                Độ phủ
-              </span>
-              <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
-                <div
-                  className="h-full rounded-full bg-indigo-600 transition-all"
-                  style={{ width: `${progressPercentage}%` }}
-                />
-              </div>
-              <span className="shrink-0 text-xs font-black tabular-nums text-slate-800">
-                {answeredQuestionsCount}/{totalInFilter}{" "}
-                <span className="text-indigo-600">({progressPercentage}%)</span>
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                disabled={wrongQuestionsList.length === 0}
-                onClick={() => {
-                  if (studyMode === "exam") setStudyMode("practice");
-                  handleModeChange("wrong");
-                }}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                  studyMode !== "exam" && practiceMode === "wrong"
-                    ? "border-rose-500 bg-rose-600 text-white"
-                    : "border-rose-200 bg-white text-rose-700 hover:bg-rose-50"
-                }`}
-              >
-                <span>Cần củng cố</span>
-                <span className="tabular-nums font-black">{wrongQuestionsList.length}</span>
-              </button>
-              <button
-                type="button"
-                disabled={dueTodayQuestionsList.length === 0}
-                onClick={() => {
-                  if (studyMode === "exam") setStudyMode("practice");
-                  handleModeChange("due_today");
-                }}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                  studyMode !== "exam" && practiceMode === "due_today"
-                    ? "border-indigo-600 bg-indigo-600 text-white"
-                    : "border-indigo-200 bg-white text-indigo-700 hover:bg-indigo-50"
-                }`}
-              >
-                <span>SM-2</span>
-                <span className="tabular-nums font-black">{dueTodayQuestionsList.length}</span>
-              </button>
-              <button
-                type="button"
-                disabled={deepDiveQuestionsList.length === 0}
-                onClick={() => {
-                  if (studyMode === "exam") setStudyMode("practice");
-                  handleModeChange("deep_dive");
-                }}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                  studyMode !== "exam" && practiceMode === "deep_dive"
-                    ? "border-amber-500 bg-amber-500 text-white"
-                    : "border-amber-200 bg-white text-amber-800 hover:bg-amber-50"
-                }`}
-              >
-                <span>Đánh dấu</span>
-                <span className="tabular-nums font-black">{deepDiveQuestionsList.length}</span>
-              </button>
-            </div>
-          </div>
+          <ReviewOverview {...{
+            progressPercentage, answeredQuestionsCount, totalInFilter, wrongQuestionsList, studyMode,
+            setStudyMode, handleModeChange, practiceMode, dueTodayQuestionsList, deepDiveQuestionsList
+          }} />
           )}
 
           {(!subjectCurriculum || hubMode === "review") && (

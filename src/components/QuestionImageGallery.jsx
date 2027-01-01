@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { FaExpandAlt, FaSearchMinus, FaSearchPlus, FaTimes } from 'react-icons/fa';
 
@@ -62,11 +63,11 @@ export default function QuestionImageGallery({
             title="Bấm để phóng to hình ảnh"
           >
             <div className="relative flex items-center justify-center p-2 bg-white">
-              <img
+              <Image unoptimized width={672} height={420}
                 src={img.url}
                 alt={img.alt || img.caption || `Hình minh họa ${idx + 1}`}
                 loading="lazy"
-                className="max-h-[42dvh] sm:max-h-[360px] w-auto max-w-full object-contain rounded select-none"
+                className="h-auto max-h-[42dvh] sm:max-h-[360px] w-auto max-w-full object-contain rounded select-none"
               />
               <span className="absolute bottom-2 right-2 px-2 py-1 rounded-md bg-slate-900/75 text-white text-[11px] font-bold flex items-center gap-1 opacity-85 group-hover:opacity-100 transition">
                 <FaExpandAlt size={10} /> Phóng to
@@ -136,16 +137,16 @@ export default function QuestionImageGallery({
           {/* Khung ảnh cuộn được khi zoom lớn */}
           <div
             onClick={(e) => e.stopPropagation()}
-            className="max-w-[95vw] max-h-[82vh] overflow-auto bg-white rounded-2xl p-3 shadow-2xl border border-slate-700"
+            className="w-full max-w-[min(95vw,1440px)] max-h-[82vh] overflow-auto bg-white rounded-2xl p-3 shadow-2xl border border-slate-700"
           >
-            <img
+            <Image unoptimized loading="eager" width={1440} height={900}
               src={lightboxImg.url}
               alt={lightboxImg.alt || lightboxImg.caption || 'Hình phóng to'}
               style={{
                 transform: `scale(${zoomScale})`,
                 transformOrigin: 'top center',
               }}
-              className="max-w-full max-h-[75vh] object-contain mx-auto transition-transform duration-150"
+              className="h-auto w-auto max-w-full max-h-[75vh] object-contain mx-auto transition-transform duration-150"
             />
           </div>
 

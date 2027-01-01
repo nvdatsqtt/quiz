@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import Image from 'next/image';
+import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useLoading } from '@/context/LoadingContext';
 import { useRouter } from 'next/navigation';
@@ -22,6 +23,7 @@ export default function AdminQuestionsManagement() {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(25);
   const [search, setSearch] = useState('');
+  const [submittedSearch, setSubmittedSearch] = useState('');
   const [selectedSubject, setSelectedSubject] = useState('');
 
   // Bulk select
@@ -49,27 +51,17 @@ export default function AdminQuestionsManagement() {
     }
   }, [user, authLoading, router]);
 
-  // Load danh sách câu hỏi khi filter/phân trang thay đổi
-  useEffect(() => {
-    if (user?.isAdmin) {
-      fetchQuestions();
-    }
-    // Reset selectedIds khi đổi trang hoặc lọc
-    setSelectedIds([]);
-  }, [user, page, limit, selectedSubject]);
-
-  // Tách biệt việc fetch dữ liệu
-  const fetchQuestions = async () => {
+  const fetchQuestions = useCallback(async (signal) => {
     setLoading(true);
     try {
       const queryParams = new URLSearchParams({
         role: 'Admin',
         page: page.toString(),
         limit: limit.toString(),
-        search,
+        search: submittedSearch,
         subject_id: selectedSubject
       });
-      const res = await fetch(`/api/admin/questions?${queryParams.toString()}`);
+      const res = await fetch(`/api/admin/questions?${queryParams.toString()}`, {signal});
       if (res.ok) {
         const data = await res.json();
         setQuestions(data.questions || []);
@@ -77,16 +69,29 @@ export default function AdminQuestionsManagement() {
         setTotal(data.total || 0);
       }
     } catch (e) {
-      console.error("Lỗi khi tải câu hỏi:", e);
+      if (!signal?.aborted) console.error("Lỗi khi tải câu hỏi:", e);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  };
+  }, [page, limit, submittedSearch, selectedSubject]);
+
+  // Hủy kết quả cũ khi đổi trang hoặc bộ lọc trước khi máy chủ phản hồi.
+  useEffect(() => {
+    if (!user?.isAdmin) return;
+    const controller = new AbortController();
+    fetchQuestions(controller.signal);
+    setSelectedIds([]);
+    return () => controller.abort();
+  }, [user?.isAdmin, fetchQuestions]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
+    if (page === 1 && submittedSearch === search) {
+      fetchQuestions();
+      return;
+    }
+    setSubmittedSearch(search);
     setPage(1);
-    fetchQuestions();
   };
 
   // Checkbox handlers
@@ -753,7 +758,7 @@ export default function AdminQuestionsManagement() {
                       </button>
                     </div>
                     {img.url && (
-                      <img src={img.url} alt={img.alt || 'Preview'} className="max-h-24 rounded border border-slate-700 bg-white p-1" />
+                      <Image unoptimized width={96} height={96} src={img.url} alt={img.alt || 'Xem trước hình minh họa'} className="h-auto w-auto max-h-24 rounded border border-slate-700 bg-white p-1" />
                     )}
                   </div>
                 ))}
