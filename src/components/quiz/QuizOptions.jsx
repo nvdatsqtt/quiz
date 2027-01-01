@@ -8,7 +8,7 @@ export default function QuizOptions({question,parsedHintData,
     <div
       key={`${currentQuestionIndex}:${question?.id}`}
       ref={markOptionsShown}
-      className="mt-2.5 space-y-2 [&_button]:min-h-11"
+      className="mt-3 space-y-3 [&_button]:min-h-11"
     >
       {question?.options?.map((option, index) => {
         const isCorrect = option === question.answer;
@@ -50,7 +50,7 @@ export default function QuizOptions({question,parsedHintData,
                   handleAnswer(option);
                 }
               }}
-              className={`relative flex min-h-[46px] w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-[14px] font-normal leading-snug transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 sm:min-h-[50px] sm:gap-3 sm:px-4 sm:py-2.5 sm:text-base ${showReveal && isCorrect
+              className={`relative flex min-h-[52px] w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-[15px] font-normal leading-snug transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 sm:min-h-[50px] sm:gap-3 sm:px-4 sm:py-2.5 sm:text-base ${showReveal && isCorrect
                   ? "bg-green-600 text-white border-green-600 shadow-green-100"
                   : showReveal && option === selectedOption
                     ? "bg-red-600 text-white border-red-600 shadow-red-100"
@@ -73,7 +73,7 @@ export default function QuizOptions({question,parsedHintData,
                 }`}>
                 {optionPrefixes[index]}
               </span>
-              <span id={`option-text-${index}`} className={`flex-1 min-w-0 leading-snug ${isPending ? "pb-3" : ""}`}>
+              <span id={`option-text-${index}`} className="flex-1 min-w-0 leading-relaxed">
                 {showReveal ? (
                   <RichContent content={parsedHintData.options[index]?.text || option} />
                 ) : (
@@ -81,7 +81,7 @@ export default function QuizOptions({question,parsedHintData,
                 )}
               </span>
               {isPending && (
-                <span className="absolute inset-x-0 bottom-0 text-center text-[11px] font-semibold text-blue-800" role="status">Chạm lại để xác nhận</span>
+                <span className="absolute right-2 -top-2.5 rounded-full bg-blue-700 px-2 py-0.5 text-center text-[11px] font-bold text-white" role="status">Chạm lại để xác nhận</span>
               )}
               {isKeyboardFocused && !canExpandHint && (
                 <span className="hidden sm:inline-flex shrink-0 items-center rounded-md border border-blue-200 bg-white/90 px-2 py-0.5 text-[11px] font-bold text-blue-700">

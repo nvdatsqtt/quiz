@@ -104,7 +104,7 @@ const QuestionTimer = ({
   return (
     <div
       className={`flex shrink-0 items-center tabular-nums rounded-full border transition-colors duration-300 ${
-        compact ? "h-8 sm:h-9 gap-1 px-2 text-xs" : "h-11 gap-1.5 px-2.5 text-sm"
+        compact ? "h-11 gap-1 pl-2 pr-0.5 text-xs" : "h-11 gap-1.5 px-2.5 text-sm"
       } ${timerColorClass}`}
       title={pauseReason}
       data-timer-paused={showPausedStyle ? "true" : "false"}
@@ -123,9 +123,7 @@ const QuestionTimer = ({
           aria-pressed={manualPaused}
           aria-label={manualPaused ? "Tiếp tục tính giờ" : "Tạm dừng tính giờ"}
           title={manualPaused ? "Tiếp tục tính giờ" : "Tạm dừng tính giờ"}
-          className={`ml-0.5 flex items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-            "h-11 w-11"
-          } ${
+          className={`flex h-11 w-11 items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
             manualPaused
               ? "bg-amber-500 text-white hover:bg-amber-600"
               : "bg-white/80 text-blue-700 hover:bg-white"

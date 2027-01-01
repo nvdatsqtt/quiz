@@ -143,7 +143,72 @@ body[data-quiz-focus="true"] header[data-site-header="true"],
 body[data-quiz-focus="true"] footer[data-site-footer="true"] {
   display: none;
 }
-body[data-quiz-focus="true"] main {
+body[data-quiz-focus="true"] main:not(.theory-reader main) {
   min-height: 100dvh;
 }
 @media (prefers-reduced-motion: reduce){ *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:80ms!important;scroll-behavior:auto!important;} }
+
+/* Đo theo vùng học thực tế vì trên PC cột gia sư có thể thu hẹp khung câu hỏi. */
+.quiz-sheet { container: quiz-sheet / inline-size; }
+.quiz-sheet :is(button,summary), .quiz-setup :is(button,select,summary),
+.theory-reader :is(button,select) { scroll-margin-block: 5rem 9rem; }
+.quiz-setup :is(button,select,summary), .theory-reader :is(button,select),
+.quiz-toolbar button, .quiz-actionbar button { min-height:44px; min-width:44px; }
+.quiz-sheet :focus-visible, .quiz-setup :focus-visible, .theory-reader :focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 3px;
+}
+.quiz-toolbar { font-variant-numeric: tabular-nums; }
+.quiz-toolbar button { justify-content:center; }
+.quiz-toolbar .quiz-tools { min-width:0; }
+.quiz-actionbar { box-shadow:0 -8px 14px -15px #334155; }
+@container quiz-sheet (max-width: 590px) {
+  .quiz-toolbar .quiz-tools { display:contents; }
+  .quiz-toolbar [data-timer-paused] { order: -1; margin-left:auto; }
+  .quiz-toolbar > span:first-child { order:-2; }
+  .quiz-toolbar button[aria-controls="quiz-question-metadata"] { display:none; }
+  .quiz-toolbar { justify-content:space-between; gap: .375rem .25rem; }
+  .quiz-actionbar [data-shortcut-popover] { display:none; }
+}
+@container quiz-sheet (max-width: 430px) {
+  .quiz-toolbar:has(button[aria-label="Lý thuyết liên quan"])::before {
+    content:""; order:-1; flex-basis:100%; height:0; margin-block:-3px;
+  }
+  .quiz-toolbar:has(button[aria-label="Lý thuyết liên quan"]) > span:first-child,
+  .quiz-toolbar:has(button[aria-label="Lý thuyết liên quan"]) [data-timer-paused] { order:-2; }
+}
+@container quiz-sheet (max-width: 360px) {
+  .quiz-toolbar button[aria-label="Hỏi AI"] span { display:none; }
+}
+.theory-reader > div { container: theory-reader / inline-size; }
+.theory-toolbar button { justify-content:center; }
+@container theory-reader (max-width: 700px) {
+  .theory-toolbar .theory-stage { flex:1 1 calc(100% - 110px); max-width:none; }
+  .theory-toolbar > button:not(:first-child):not(:last-child) { flex:1; padding-inline:.25rem; }
+  .theory-toolbar > button:not(:first-child):not(:last-child) span { display:inline; }
+  .theory-toolbar > div:not(.theory-stage) { display:none; }
+  .theory-toolbar button[aria-label="Đóng cửa sổ lý thuyết"] { order:-1; margin-left:auto; }
+  .theory-toolbar > button:first-child, .theory-toolbar .theory-stage { order:-2; }
+  .theory-toolbar { justify-content:space-between; }
+  .theory-toolbar select { font-size:16px; }
+}
+@media (max-height: 520px) {
+  .quiz-actionbar [data-shortcut-popover] { display:none; }
+  .quiz-actionbar { padding-block:.25rem; }
+}
+
+.quiz-tutor-pane {
+  position:fixed; inset:auto .5rem .5rem; margin:0 auto;
+  width:calc(100% - 1rem); max-width:42rem; height:min(82dvh,48rem);
+  max-height:calc(100dvh - 1rem); border:0; overflow:visible;
+}
+[data-ai-tutor-drawer] button, [data-theory-ai-fullscreen] button { min-width:44px; min-height:44px; }
+@media (max-width:1023px) {
+  body:has(.quiz-tutor-pane[open]) { overflow:hidden; }
+}
+@media (min-width:1024px) {
+  .quiz-tutor-pane {
+    position:sticky; inset:1rem auto auto; margin:0;
+    width:min(var(--ai-drawer-w),48%); height:calc(100dvh - 6.25rem);
+  }
+}

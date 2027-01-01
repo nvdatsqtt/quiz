@@ -1,14 +1,13 @@
 "use client";
 
+import ChatComposer from "@/components/ChatComposer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  FaArrowRight,
   FaCompress,
   FaExclamationCircle,
   FaExpandAlt,
   FaLightbulb,
   FaRobot,
-  FaStopCircle,
   FaTimes,
   FaTrash,
 } from "react-icons/fa";
@@ -464,13 +463,6 @@ export default function AiTutorDrawer({
     }
   };
 
-  const handleFormKeyDown = (e) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      sendMessage(inputText);
-    }
-  };
-
   const panelBody = (
     <div
       className={
@@ -635,41 +627,8 @@ export default function AiTutorDrawer({
         <div ref={bottomRef} />
       </div>
 
-      {/* Ô nhập câu hỏi tự do gọn gàng luôn ghim đáy khung chat */}
-      <div className="border-t border-slate-200 bg-white p-2.5 shrink-0">
-        <div className="flex items-end gap-2">
-          <textarea
-            rows={isFullscreen ? 2 : 1}
-            value={inputText}
-            onChange={(e) => setInputText(e.target.value)}
-            onKeyDown={handleFormKeyDown}
-            placeholder="Hỏi thêm về câu này (Enter gửi, Shift+Enter xuống dòng)..."
-            className="flex-1 resize-none rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-          />
-          {isStreaming ? (
-            <button
-              type="button"
-              onClick={stopStreaming}
-              className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-rose-600 px-3 text-xs font-bold text-white transition hover:bg-rose-700"
-              title="Dừng phản hồi"
-            >
-              <FaStopCircle aria-hidden="true" />
-              <span>Dừng</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={!inputText.trim()}
-              onClick={() => sendMessage(inputText)}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-sm text-white transition hover:bg-indigo-700 disabled:opacity-40"
-              title="Gửi câu hỏi"
-              aria-label="Gửi câu hỏi"
-            >
-              <FaArrowRight aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      </div>
+      <ChatComposer value={inputText} onChange={setInputText} onSend={sendMessage}
+        onStop={stopStreaming} streaming={isStreaming} expanded={isFullscreen} label="Hỏi về câu này…"/>
     </div>
   );
 

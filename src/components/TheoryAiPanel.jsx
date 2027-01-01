@@ -1,15 +1,14 @@
 "use client";
 
+import ChatComposer from "@/components/ChatComposer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  FaArrowRight,
   FaBolt,
   FaCheck,
   FaCompress,
   FaExclamationCircle,
   FaExpandAlt,
   FaRobot,
-  FaStopCircle,
   FaTimes,
   FaTrash,
 } from "react-icons/fa";
@@ -768,43 +767,8 @@ export default function TheoryAiPanel({
         <div ref={bottomRef} />
       </div>
 
-      {/* Ô nhập câu hỏi gọn gàng luôn ghim đáy khung chat */}
-      <div className="border-t border-slate-200 bg-white p-2.5 shrink-0">
-        <div className="flex items-end gap-1.5">
-          <textarea
-            rows={isFullscreen ? 2 : 1}
-            value={inputText}
-            onChange={(e) => setInputText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                sendMessage(inputText);
-              }
-            }}
-            placeholder="Hỏi thêm về chuyên đề này..."
-            className="flex-1 resize-none rounded-xl border border-slate-300 px-2.5 py-2 text-xs sm:text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-          />
-          {isStreaming ? (
-            <button
-              type="button"
-              onClick={stopChat}
-              className="flex h-9 shrink-0 items-center gap-1 rounded-xl bg-rose-600 px-3 text-xs font-bold text-white hover:bg-rose-700"
-            >
-              <FaStopCircle /> Dừng
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={!inputText.trim()}
-              onClick={() => sendMessage(inputText)}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-40"
-              aria-label="Gửi câu hỏi"
-            >
-              <FaArrowRight />
-            </button>
-          )}
-        </div>
-      </div>
+      <ChatComposer value={inputText} onChange={setInputText} onSend={sendMessage}
+        onStop={stopChat} streaming={isStreaming} expanded={isFullscreen} label="Hỏi về chuyên đề…"/>
     </div>
   );
 
