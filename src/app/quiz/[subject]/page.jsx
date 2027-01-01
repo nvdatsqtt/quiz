@@ -368,10 +368,13 @@ const Quiz = ({ params }) => {
     const keyToRemove = activeSessionKeyRef.current;
     const sessionIdToRemove = activeSessionIdRef.current;
     const sessionVersion = activeSessionVersionRef.current;
+    const historyIdToRemove = sessionHistoryIdRef.current;
+    // Phản hồi đến trễ chỉ cảnh báo màn hình kết quả của phiên vừa kết thúc.
+    const stillClosing = () => !activeSessionIdRef.current && completedSession.current === historyIdToRemove;
     const removeLocal = (version) => {
       if (typeof window !== "undefined" && keyToRemove) {
         if (!removeQuizSession(window.localStorage, keyToRemove, sessionIdToRemove || undefined, version)) {
-          alert("Bản lưu cục bộ đã thay đổi, giữ lại để đối chiếu.");
+          if (!user?.username || stillClosing()) alert("Bản lưu cục bộ đã thay đổi, giữ lại để đối chiếu.");
           return;
         }
       }
@@ -383,10 +386,10 @@ const Quiz = ({ params }) => {
         if (sessionIdToRemove) params.set("sessionId", sessionIdToRemove);
         const response = await deleteSession(params);
         if (response.ok) removeLocal(version);
-        else alert(response.reason || "Đã giữ tiến trình cục bộ vì chưa xác nhận xóa bản phiên trên máy chủ.");
+        else if (stillClosing()) alert(response.reason || "Đã giữ tiến trình cục bộ vì chưa xác nhận xóa bản phiên trên máy chủ.");
         return response.ok;
       }, {key:keyToRemove, sessionId:sessionIdToRemove, sessionVersion}).then(result => {
-        if (!result) setSessionSyncWarning("Chưa xác nhận kết thúc phiên trên máy chủ. Tiến trình cục bộ vẫn được giữ lại.");
+        if (!result && stillClosing()) setSessionSyncWarning("Chưa xác nhận kết thúc phiên trên máy chủ. Tiến trình cục bộ vẫn được giữ lại.");
       });
     } else if (keyToRemove) {
       removeLocal(sessionVersion);
@@ -1308,7 +1311,8 @@ const Quiz = ({ params }) => {
         subject: decodedSubject,
         studyMode: nextStudyMode,
         practiceMode: nextPracticeMode,
-      }) + (meta.planId ? ":plan:" + meta.planId : "");
+        planId: meta.planId,
+      });
       // Không thay thế âm thầm một phiên cùng khóa, kể cả phiên chưa thể phục hồi.
       const storedSession = typeof window !== "undefined"
         ? parseQuizSession(window.localStorage.getItem(nextSessionKey)) : null;

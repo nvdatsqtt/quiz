@@ -207,3 +207,22 @@ test("Journal giới hạn một payload, không ghi đè khi tab khác chưa x�
  assert.equal(removeQuizSession(storage,key,"s1",0),true);
  assert.equal(readSessionWriteJournal(storage,key,"s1"),null);
 });
+
+test("Journal phục hồi phiên có kế hoạch, không đọc nhầm kế hoạch khác/cơ chế mặc định",async()=>{
+ const {rememberSessionWrite,readSessionWriteJournal}=await import("../src/lib/quizSessionStorage.js");
+ const storage=memoryStorage(),pending=snapshot({planId:"plan-42"});
+ const key=quizSessionStorageKey(pending),base=quizSessionStorageKey({...pending,planId:""});
+ assert.equal(key,base+":plan:plan-42");
+ const journal={key,username:"dat",subject:"mmt",session:pending};
+ assert.equal(rememberSessionWrite(storage,journal),true);
+ assert.deepEqual(readSessionWriteJournal(storage,key,"s1"),journal);
+ const wrong=quizSessionStorageKey({...pending,planId:"plan-43"});
+ assert.equal(rememberSessionWrite(storage,{...journal,key:wrong}),true);
+ assert.equal(readSessionWriteJournal(storage,wrong,"s1"),null);
+ assert.equal(rememberSessionWrite(storage,{...journal,key:base}),true);
+ assert.equal(readSessionWriteJournal(storage,base,"s1"),null);
+ const local={...pending,updatedAt:pending.updatedAt+20},remote={...pending,sessionVersion:1};
+ const restored=mergeRetainedQuizSessions([{key,session:local}],[{key,session:remote}],[],storage);
+ assert.equal(restored.length,1);
+ assert.equal(restored[0].session.sessionVersion,1);
+});

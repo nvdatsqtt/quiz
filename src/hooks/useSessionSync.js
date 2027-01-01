@@ -31,6 +31,7 @@ export function useSessionSync({
       subject: decodedSubject,
       studyMode,
       practiceMode,
+      planId: activeSessionMeta.planId,
     });
     activeSessionKeyRef.current = key;
     if (!activeSessionIdRef.current) activeSessionIdRef.current = `${Date.now()}`;

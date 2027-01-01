@@ -44,14 +44,14 @@ export function questionKey(question) {
   return typeof question?.id === "string" && question.id ? `id:${question.id}` : "";
 }
 
-export function quizSessionStorageKey({ username, subject, studyMode, practiceMode }) {
+export function quizSessionStorageKey({ username, subject, studyMode, practiceMode, planId }) {
   return [
     QUIZ_SESSION_PREFIX,
     encodeURIComponent(asString(username, "guest")),
     encodeURIComponent(asString(subject).trim().toLowerCase()),
     STUDY_MODES.has(studyMode) ? studyMode : "practice",
     PRACTICE_MODES.has(practiceMode) ? practiceMode : "normal",
-  ].join(":");
+  ].join(":") + (typeof planId === "string" && planId ? ":plan:" + planId : "");
 }
 
 export function quizSessionPrefix({ username, subject }) {
