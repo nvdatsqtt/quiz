@@ -44,6 +44,55 @@ export function questionKey(question) {
   return typeof question?.id === "string" && question.id ? `id:${question.id}` : "";
 }
 
+export function singleQuizSessionKey({ username, subject }) {
+  return [
+    "quiz-active-v2",
+    encodeURIComponent(asString(username, "guest").trim().toLowerCase()),
+    encodeURIComponent(asString(subject).trim().toLowerCase()),
+  ].join(":");
+}
+
+/**
+ * Dọn các bản lưu cục bộ từ cơ chế đồng bộ cũ của đúng cặp (username, subject)
+ * để tránh hiển thị lại hai bản xung đột sau khi chuyển sang Single Active Session.
+ * @param {Storage|null} storage Bộ nhớ localStorage của trình duyệt.
+ * @param {{username:string,subject:string}} scope Phạm vi tài khoản và môn học.
+ * @returns {number} Số khóa cục bộ đã dọn.
+ */
+export function clearLegacyLocalQuizSessions(storage, { username, subject }) {
+  if (!storage || !username || !subject) return 0;
+  const userEnc = encodeURIComponent(asString(username).trim().toLowerCase());
+  const rawUserEnc = encodeURIComponent(asString(username).trim());
+  const subjEnc = encodeURIComponent(asString(subject).trim().toLowerCase());
+  const legacyBases = [
+    `${QUIZ_SESSION_PREFIX}:${rawUserEnc}:${subjEnc}:`,
+    `${QUIZ_SESSION_PREFIX}:${userEnc}:${subjEnc}:`,
+  ];
+  const wrapperPrefixes = [
+    "quiz-session-write-v2:",
+    "quiz-session-deleted-v2:",
+    "quiz-session-conflict-backup:",
+  ];
+  const toDelete = [];
+  try {
+    for (let i = 0; i < storage.length; i += 1) {
+      const k = storage.key(i);
+      if (!k) continue;
+      const lowerK = k.toLowerCase();
+      const matched =
+        legacyBases.some((base) => k.startsWith(base) || lowerK.startsWith(base.toLowerCase())) ||
+        wrapperPrefixes.some((wp) =>
+          legacyBases.some((base) => k.startsWith(wp + base) || lowerK.startsWith((wp + base).toLowerCase()))
+        );
+      if (matched) toDelete.push(k);
+    }
+    for (const k of toDelete) storage.removeItem(k);
+  } catch {
+    // Bỏ qua khi trình duyệt khóa localStorage hoặc hết quota
+  }
+  return toDelete.length;
+}
+
 export function quizSessionStorageKey({ username, subject, studyMode, practiceMode, planId }) {
   return [
     QUIZ_SESSION_PREFIX,
@@ -125,6 +174,7 @@ export function sanitizeQuizSession(value) {
     sessionId: asString(value.sessionId),
     sessionVersion: value.sessionVersion,
     ...(typeof value.sessionGeneration==="string"&&value.sessionGeneration?{sessionGeneration:value.sessionGeneration}:{}),
+    ...(typeof value.activeToken==="string"&&value.activeToken?{activeToken:value.activeToken}:{}),
     planId: asString(value.planId),
     ratingMap: value.ratingMap && typeof value.ratingMap==="object" ? value.ratingMap : {},
     repeats: Array.isArray(value.repeats) ? value.repeats.filter(Number.isInteger) : [],
@@ -177,6 +227,7 @@ export function createQuizSessionSnapshot(state, now = Date.now()) {
     sessionId: state.sessionId,
     sessionVersion: state.sessionVersion ?? 0,
     ...(state.sessionGeneration?{sessionGeneration:state.sessionGeneration}:{}),
+    ...(typeof state.activeToken==="string"&&state.activeToken?{activeToken:state.activeToken}:{}),
     planId: state.planId,
     ratingMap: state.ratingMap,
     repeats: questions.flatMap((q,i)=>q.instantRepeat?[i]:[]),

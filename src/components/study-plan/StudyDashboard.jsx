@@ -35,9 +35,8 @@ export default function StudyDashboard({username,subjects}) {
       const data=await requestPlan("?"+new URLSearchParams({username,id}));
       sessionStorage.setItem("current-plan:"+username,id);
       setView(data);
-      const local=listQuizSessions(localStorage,{username,subject:data.subject});
-      setResume(local.some(e=>e.session.planId===id));
-      const r=await fetch("/api/quiz-sessions?"+new URLSearchParams({username,subject:data.subject}));
+      setResume(false);
+      const r=await fetch("/api/quiz-sessions?"+new URLSearchParams({username,subject:data.subject}),{cache:"no-store"});
       if(r.ok && (await r.json()).entries?.some(e=>e.session.planId===id))setResume(true);
     } catch(e){setError(e.message);}
     finally{setLoading(false);}

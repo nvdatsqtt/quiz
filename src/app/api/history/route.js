@@ -246,6 +246,28 @@ export async function POST(request) {
     tx=await client.transaction("write");
     const gate=await checkHistoryGeneration(tx,{username,subject,historyId:id,sessionId:data.sessionId,sessionGeneration:data.sessionGeneration});
     if(!gate.ok)return NextResponse.json(gate,{status:gate.status});
+    // Chặn tab cũ nộp bài nếu một tiến trình mới hơn đã chiếm quyền cùng môn học.
+    const incomingActiveToken = typeof data.activeToken === "string" ? data.activeToken.trim() : "";
+    if (incomingActiveToken) {
+      const activeRes = await tx.execute({
+        sql: `SELECT json_extract(session_json, '$.activeToken') AS active_token,
+                     json_extract(session_json, '$.sessionId') AS session_id
+              FROM user_quiz_sessions
+              WHERE LOWER(username) = LOWER(?) AND LOWER(subject) = LOWER(?)
+              LIMIT 1`,
+        args: [username, subject],
+      });
+      const activeRow = activeRes.rows?.[0];
+      if (activeRow?.active_token && String(activeRow.active_token) !== incomingActiveToken) {
+        return NextResponse.json(
+          {
+            code: "SESSION_SUPERSEDED",
+            error: "Tiến trình làm bài này đã bị dừng vì bạn đã mở phiên mới ở tab hoặc thiết bị khác.",
+          },
+          { status: 409 }
+        );
+      }
+    }
     const listQuestionsStr = list_questions ? JSON.stringify(list_questions) : null;
 
     // Lớp chống trùng lặp tại server: kiểm tra trùng id hoặc trùng toàn bộ nội dung nộp trong 60 giây gần nhất
@@ -287,6 +309,14 @@ export async function POST(request) {
         String(dupRow.list_questions??"")!==String(listQuestionsStr??""))){
         return NextResponse.json({error:"Lịch sử cùng ID đã ghi nội dung khác. Không ghi đè hoặc tính điểm lại.",code:"HISTORY_DIVERGENCE"},{status:409});
       }
+      // Tự động dọn phiên dở đã chốt lịch sử trong cùng transaction để không bao giờ còn kẹt.
+      await tx.execute({
+        sql: `DELETE FROM user_quiz_sessions
+              WHERE LOWER(username) = LOWER(?) AND LOWER(subject) = LOWER(?)
+                AND json_extract(session_json, '$.historyId') = ?`,
+        args: [username, subject, String(id)],
+      });
+      await tx.commit();
       return NextResponse.json({ success: true, deduplicated: true, record: dupRow });
     }
 
@@ -326,6 +356,14 @@ export async function POST(request) {
     } catch (insertError) {
       throw insertError;
     }
+
+    // Xóa phiên làm bài dở nguyên tử cùng lúc với lưu quiz_history để triệt tiêu deadlock.
+    await tx.execute({
+      sql: `DELETE FROM user_quiz_sessions
+            WHERE LOWER(username) = LOWER(?) AND LOWER(subject) = LOWER(?)
+              AND json_extract(session_json, '$.historyId') = ?`,
+      args: [username, subject, String(id)],
+    });
 
     await tx.commit();
     return NextResponse.json({ success: true, record: data });

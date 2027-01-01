@@ -1,6 +1,5 @@
 "use client";
-import {withSessionStorageLock} from "@/lib/quizSessionStorageLock";
-import QuizSessionConflictReview from "@/components/quiz/QuizSessionConflictReview";
+import { createSingleSessionChannel } from "@/lib/singleSessionChannel";
 
 /**
  * Tác giả: Nguyễn Văn Đạt | Email: nguyenvandatsqtt@gmail.com
@@ -77,7 +76,7 @@ import { useChatWidth } from "@/hooks/useChatWidth";
 
 import { buildHierarchicalBreakdown, makeTopicReadKey, resolveSessionScopeAndNextStep } from "@/lib/learningPath";
 
-import { inspectSessionRestore, parseQuizSession, quizSessionStorageKey, removeQuizSession } from "@/lib/quizSessionStorage";
+import { inspectSessionRestore, createQuizSessionSnapshot, singleQuizSessionKey } from "@/lib/quizSessionStorage";
 import { queueQuizStats } from "@/lib/quizOutbox";
 import { useQuizSession } from "@/hooks/useQuizSession";
 import SessionProgress from "@/components/study-plan/SessionProgress";
@@ -220,8 +219,7 @@ const Quiz = ({ params }) => {
   // Lưu trữ trạng thái từng câu hỏi để hỗ trợ Quay lại (Back)
   const [quizProgress, setQuizProgress] = useState({});
   const [savedSessions, setSavedSessions] = useState([]);
-  const [conflictReview,setConflictReview]=useState(null);
-  const [conflictNotice,setConflictNotice]=useState("");
+  const [sessionSuperseded, setSessionSuperseded] = useState({ stopped: false, reason: "" });
   const [restoredNotice, setRestoredNotice] = useState(false);
   const [sessionSyncWarning, setSessionSyncWarning] = useState("");
   const [focusMode, setFocusMode] = useState(true); // Tự động ẩn Header/Footer khi đang tập trung làm bài
@@ -230,9 +228,11 @@ const Quiz = ({ params }) => {
   const sessionHydratedRef = useRef(false);
   const activeSessionKeyRef = useRef("");
   const activeSessionIdRef = useRef("");
+  const activeSessionTokenRef = useRef("");
   const activeSessionVersionRef = useRef(0);
   const activeSessionGenerationRef=useRef("");
   const activeSessionOwnedSnapshotRef=useRef(null);
+  const sessionChannelRef = useRef(null);
   const sessionHistoryIdRef = useRef("");
   const syncedAnswersRef = useRef(new Set());
 
@@ -378,75 +378,118 @@ const Quiz = ({ params }) => {
     });
   }, [hubMode, isConfigured]);
 
+  const markSessionSuperseded = useCallback((reason) => {
+    cancelAutoNext();
+    sessionWriter.cancelPending?.();
+    setIsTimerPaused(true);
+    setSessionSuperseded({
+      stopped: true,
+      reason:
+        reason ||
+        "Tiến trình làm bài này đã bị dừng vì bạn đã mở một tiến trình mới hơn ở tab hoặc thiết bị khác.",
+    });
+  }, [cancelAutoNext, sessionWriter]);
+
+  // Lắng nghe kênh BroadcastChannel/storage để dừng ngay tab cũ khi mở tiến trình mới cùng trình duyệt.
+  useEffect(() => {
+    if (!user?.username || !decodedSubject) return;
+    const channel = createSingleSessionChannel({
+      username: user.username,
+      subject: decodedSubject,
+      onSuperseded: () => {
+        if (!isConfigured || showResults) return;
+        markSessionSuperseded(
+          "Tiến trình làm bài này đã bị dừng vì bạn đã mở một tiến trình mới hơn ở tab khác."
+        );
+      },
+    });
+    sessionChannelRef.current = channel;
+    if (activeSessionTokenRef.current) {
+      channel.setCurrentToken(activeSessionTokenRef.current);
+    }
+    return () => {
+      channel.close();
+      if (sessionChannelRef.current === channel) {
+        sessionChannelRef.current = null;
+      }
+    };
+  }, [user?.username, decodedSubject, isConfigured, showResults, markSessionSuperseded]);
+
   const completedSession = useRef("");
   const clearActiveSavedSession = useCallback(() => {
+    const tokenToRemove = activeSessionTokenRef.current;
     const keyToRemove = activeSessionKeyRef.current;
-    const sessionIdToRemove = activeSessionIdRef.current;
-    const sessionVersion = activeSessionVersionRef.current;
-    const sessionGeneration=activeSessionGenerationRef.current;
-    const historyIdToRemove = sessionHistoryIdRef.current;
-    // Chỉ tin snapshot do tab này tiếp tục/lưu, không nhận bản tab khác tại lúc đóng.
-    const observed=activeSessionOwnedSnapshotRef.current;
-    // Phản hồi đến trễ chỉ cảnh báo màn hình kết quả của phiên vừa kết thúc.
-    const stillClosing = () => !activeSessionIdRef.current && completedSession.current === historyIdToRemove;
-    const removeLocal = async (version) => {
-      if (typeof window !== "undefined" && keyToRemove) {
-        const removed=observed!==null&&await withSessionStorageLock(keyToRemove,()=>removeQuizSession(window.localStorage,keyToRemove,sessionIdToRemove||undefined,version,sessionGeneration,observed));
-        if (!removed) {
-          if (!user?.username || stillClosing()) alert("Bản lưu cục bộ đã thay đổi, giữ lại để đối chiếu.");
-          return;
-        }
-      }
-      setSavedSessions(prev => prev.filter(entry => entry.key !== keyToRemove || entry.session.sessionId !== sessionIdToRemove || entry.session.sessionVersion > version));
-    };
-    if (user?.username && keyToRemove) {
-      sessionWriter.clear(async version => {
-        const params = new URLSearchParams({ username: user.username, subject: decodedSubject, key: keyToRemove, sessionVersion: String(version) });
-        if (sessionIdToRemove) params.set("sessionId", sessionIdToRemove);
-        if(sessionGeneration)params.set("sessionGeneration",sessionGeneration);
+    const wasSuperseded = sessionSuperseded.stopped;
+
+    sessionChannelRef.current?.setCurrentToken?.("");
+    if (!wasSuperseded && user?.username && decodedSubject && tokenToRemove) {
+      sessionWriter.clear(async () => {
+        const params = new URLSearchParams({
+          username: user.username,
+          subject: decodedSubject,
+          activeToken: tokenToRemove,
+        });
         const response = await deleteSession(params);
-        if (response.ok) await removeLocal(version);
-        else if (stillClosing()) alert(response.reason || "Đã giữ tiến trình cục bộ vì chưa xác nhận xóa bản phiên trên máy chủ.");
         return response.ok;
-      }, {key:keyToRemove, sessionId:sessionIdToRemove, sessionVersion,sessionGeneration}).then(result => {
-        if (!result && stillClosing()) setSessionSyncWarning("Chưa xác nhận kết thúc phiên trên máy chủ. Tiến trình cục bộ vẫn được giữ lại.");
       });
-    } else if (keyToRemove) {
-      removeLocal(sessionVersion);
+    } else {
+      sessionWriter.cancelPending?.();
+    }
+
+    if (keyToRemove) {
+      setSavedSessions((prev) => prev.filter((entry) => entry.key !== keyToRemove));
     }
     activeSessionKeyRef.current = "";
     activeSessionIdRef.current = "";
+    activeSessionTokenRef.current = "";
     activeSessionVersionRef.current = 0;
-    activeSessionGenerationRef.current="";
-    activeSessionOwnedSnapshotRef.current=null;
-    completedSession.current=sessionHistoryIdRef.current;
+    activeSessionGenerationRef.current = "";
+    activeSessionOwnedSnapshotRef.current = null;
+    completedSession.current = sessionHistoryIdRef.current;
     sessionHistoryIdRef.current = "";
     syncedAnswersRef.current = new Set();
     setRestoredNotice(false);
     setSessionSyncWarning("");
-  }, [user?.username,decodedSubject,sessionWriter]);
+    setSessionSuperseded({ stopped: false, reason: "" });
+  }, [user?.username, decodedSubject, sessionWriter, sessionSuperseded.stopped]);
 
-  const applySavedSession = useCallback((entry) => {
+  const applySavedSession = useCallback((entry, claimedToken = "") => {
     const inspection = inspectSessionRestore(entry.session, rawQuestions);
     if (inspection.status !== "ready" || !inspection.questions) {
-      // Phiên stale vẫn được giữ nguyên trên máy và máy chủ, không tự động xóa hoặc chấm lại.
-      setSavedSessions(prev => prev.map(item => (item.entryId || item.key) === (entry.entryId || entry.key)
-        ? {...item, restoreStatus: inspection.status, restoreReason: inspection.reason} : item));
+      setSavedSessions((prev) =>
+        prev.map((item) =>
+          (item.entryId || item.key) === (entry.entryId || entry.key)
+            ? { ...item, restoreStatus: inspection.status, restoreReason: inspection.reason }
+            : item
+        )
+      );
       return false;
     }
     const restoredQuestions = inspection.questions;
     const saved = entry.session;
     const restoredProgress = inspection.quizProgress ?? saved.quizProgress;
+    const nextToken =
+      claimedToken ||
+      saved.activeToken ||
+      (typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
     questionSignalsRef.current = {};
     setQuestionSm2Map(saved.ratingMap || {});
-    activeSessionKeyRef.current = entry.key;
+    activeSessionKeyRef.current = singleQuizSessionKey({
+      username: user?.username || saved.username || "guest",
+      subject: decodedSubject,
+    });
     activeSessionIdRef.current = saved.sessionId || `${Date.now()}`;
+    activeSessionTokenRef.current = nextToken;
     activeSessionVersionRef.current = saved.sessionVersion ?? 0;
-    activeSessionGenerationRef.current=saved.sessionGeneration??"";
-    activeSessionOwnedSnapshotRef.current=saved;
+    activeSessionGenerationRef.current = saved.sessionGeneration ?? "";
+    activeSessionOwnedSnapshotRef.current = saved;
+    sessionChannelRef.current?.announce?.(nextToken, activeSessionIdRef.current);
+    setSessionSuperseded({ stopped: false, reason: "" });
     hasSubmittedSessionRef.current = false;
     sessionHistoryIdRef.current = saved.historyId || sessionHistoryIdRef.current || Date.now().toString();
-    // Các câu đã được trả lời từ phiên trước đã được gửi tức thì ở handleAnswer khi luyện tập
     syncedAnswersRef.current = new Set();
     setPracticeMode(saved.practiceMode);
     setStudyMode(saved.studyMode);
@@ -490,18 +533,19 @@ const Quiz = ({ params }) => {
     setRestoredNotice(true);
     setSessionSyncWarning("");
     return true;
-  }, [rawQuestions, setPoints, setAutoNextEnabled]);
+  }, [rawQuestions, setPoints, setAutoNextEnabled, user?.username, decodedSubject]);
 
-  // Ghi tiến trình tức thì vào localStorage và đồng bộ debounce lên Turso DB (1.5s) để tránh spam API.
+  // Đồng bộ trực tiếp tiến trình duy nhất (Single Active Session) lên máy chủ.
   useSessionSync({
-    sessionHydratedRef, isConfigured, showResults, questions, user, activeSessionKeyRef,
-    decodedSubject, studyMode, practiceMode, activeSessionIdRef, activeSessionVersionRef, activeSessionGenerationRef, activeSessionOwnedSnapshotRef, activeSessionMeta,
+    sessionHydratedRef, sessionSuperseded: sessionSuperseded.stopped, isConfigured, showResults, questions, user, activeSessionKeyRef,
+    decodedSubject, studyMode, practiceMode, activeSessionIdRef, activeSessionVersionRef, activeSessionTokenRef, activeSessionGenerationRef, activeSessionOwnedSnapshotRef, activeSessionMeta,
     questionSm2Map, sessionHistoryIdRef, selectedQuestionCount, selectedChapters, selectedTopics,
     sourceFilter, qTypeFilter, difficultyFilter, orderMode, cumulativeReview, autoNextEnabled,
     currentQuestionIndex, selectedOptionId, isAnswered, quizProgress, flaggedQuestions,
     flashcardRevealed, points, correctAnswers, wrongAnswers, unattemptedQuestions, totalTimeSpent,
     timePerQuestion, examTotalDuration, examTimeLeft, sessionWriter,
-    onSessionConflict: setSessionSyncWarning
+    onSessionConflict: setSessionSyncWarning,
+    onSessionSuperseded: markSessionSuperseded
   });
 
   // Khởi chạy chế độ chỉnh sửa gợi ý & highlight v3
@@ -524,13 +568,13 @@ const Quiz = ({ params }) => {
 
   const { saveResultToHistory, saveQuestionStats, computeSessionStats } = useQuizScoring({
     user, quizProgress, questions, subject, points, correctAnswers, wrongAnswers, unattemptedQuestions,
-    totalTimeSpent, activeSessionIdRef, activeSessionGenerationRef, syncedAnswersRef, questionSignalsRef, questionSm2MapRef, questionStatsMap,
+    totalTimeSpent, activeSessionIdRef, activeSessionTokenRef, activeSessionGenerationRef, syncedAnswersRef, questionSignalsRef, questionSm2MapRef, questionStatsMap,
     studyMode, autoNextEnabled, flaggedQuestions, deepDiveMap, sm2TimingConfig
   });
 
   // Chấm điểm và nộp bài toàn bộ phiên Thi thử bấm giờ (khóa chống nộp lặp)
   const submitExamSession = useCallback(async () => {
-    if (isSubmittingQuizRef.current || hasSubmittedSessionRef.current || showResults) return;
+    if (sessionSuperseded.stopped || isSubmittingQuizRef.current || hasSubmittedSessionRef.current || showResults) return;
     const verifiedStats = computeSessionStats(quizProgress);
     if (verifiedStats.invalid.length) {
       alert("Không thể xác minh một số phương án đã chọn. Phiên làm bài được giữ lại để đối chiếu, chưa nộp bài.");
@@ -582,21 +626,26 @@ const Quiz = ({ params }) => {
       });
       setQuestionSm2Map(nextExamSm2);
       await withLoading(
-        () =>
-          Promise.all([
-            saveResultToHistory(
-              finalUnattempted,
-              elapsed,
-              {
-                correct: finalCorrect,
-                wrong: finalWrong,
-                score: finalScore,
-              },
-              null,
-              historyId
-            ),
-            saveQuestionStats(null, { sourceRef: `history:${historyId}`, sourceMode: "exam" }),
-          ]),
+        async () => {
+          // Bước 1: Chốt lịch sử trước; server tự xóa phiên dở trong cùng transaction để triệt tiêu deadlock.
+          await saveResultToHistory(
+            finalUnattempted,
+            elapsed,
+            {
+              correct: finalCorrect,
+              wrong: finalWrong,
+              score: finalScore,
+            },
+            null,
+            historyId
+          );
+          // Bước 2: Đồng bộ thống kê câu hỏi riêng biệt; nếu lỗi mạng tạm thời vẫn giữ outbox tự gửi lại.
+          try {
+            await saveQuestionStats(null, { sourceRef: `history:${historyId}`, sourceMode: "exam" });
+          } catch (statsError) {
+            console.warn("[Quiz Stats Deferred]:", statsError);
+          }
+        },
         {
           message: "Đang nộp bài thi...",
           description: "Đang chấm điểm và lưu kết quả lên hệ thống",
@@ -619,12 +668,16 @@ const Quiz = ({ params }) => {
     } catch (error) {
       hasSubmittedSessionRef.current = false;
       console.error(error);
-      alert("Chưa xác nhận lưu kết quả. Tiến trình vẫn được giữ, vui lòng thử nộp lại.");
+      if (error?.code === "SESSION_SUPERSEDED") {
+        markSessionSuperseded(error.message);
+      } else {
+        alert("Chưa xác nhận lưu kết quả. Tiến trình vẫn được giữ, vui lòng thử nộp lại.");
+      }
     } finally {
       isSubmittingQuizRef.current = false;
       setIsSubmittingQuiz(false);
     }
-  }, [cancelAutoNext, showResults, computeSessionStats, quizProgress, questions, questionStatsMap, flaggedQuestions, deepDiveMap, sm2TimingConfig, examTotalDuration, examTimeLeft, setPoints, withLoading, saveResultToHistory, saveQuestionStats, fetchQuestionStats, clearActiveSavedSession, activeSessionMeta.selectedChapters, activeSessionMeta.selectedTopics, markTopicPracticeCompleted]);
+  }, [sessionSuperseded.stopped, cancelAutoNext, showResults, computeSessionStats, quizProgress, questions, questionStatsMap, flaggedQuestions, deepDiveMap, sm2TimingConfig, examTotalDuration, examTimeLeft, setPoints, withLoading, saveResultToHistory, saveQuestionStats, fetchQuestionStats, clearActiveSavedSession, markSessionSuperseded, activeSessionMeta.selectedChapters, activeSessionMeta.selectedTopics, markTopicPracticeCompleted]);
 
   // Hủy mọi timer tự chuyển câu ngay khi chuyển sang màn hình kết quả
   useEffect(() => {
@@ -633,7 +686,7 @@ const Quiz = ({ params }) => {
     }
   }, [showResults, cancelAutoNext]);
 
-  useExamTimer(isConfigured && !showResults && studyMode==="exam" && !isTimerPaused,
+  useExamTimer(isConfigured && !showResults && studyMode==="exam" && !isTimerPaused && !sessionSuperseded.stopped,
     examTimeLeft,setExamTimeLeft,submitExamSession,isSubmittingQuizRef);
 
   // Khai báo handleNext trước để handleAnswer có thể sử dụng (đã bọc useCallback)
@@ -756,21 +809,24 @@ const Quiz = ({ params }) => {
         const historyId = sessionHistoryIdRef.current || Date.now().toString();
         sessionHistoryIdRef.current = historyId;
         await withLoading(
-          () =>
-            Promise.all([
-              saveResultToHistory(
-                stats.unattempted,
-                nextTimeSpent,
-                {
-                  correct: stats.correct,
-                  wrong: stats.wrong,
-                  score: stats.score,
-                },
-                nextProgress,
-                historyId
-              ),
-              saveQuestionStats(nextProgress, { sourceRef: `history:${historyId}`, sourceMode: studyMode || "practice" }),
-            ]),
+          async () => {
+            await saveResultToHistory(
+              stats.unattempted,
+              nextTimeSpent,
+              {
+                correct: stats.correct,
+                wrong: stats.wrong,
+                score: stats.score,
+              },
+              nextProgress,
+              historyId
+            );
+            try {
+              await saveQuestionStats(nextProgress, { sourceRef: `history:${historyId}`, sourceMode: studyMode || "practice" });
+            } catch (statsError) {
+              console.warn("[Quiz Stats Deferred]:", statsError);
+            }
+          },
           {
             message: "Đang nộp bài & tổng hợp kết quả...",
             description: "Đang lưu lịch sử làm bài và cập nhật tiến độ",
@@ -794,13 +850,17 @@ const Quiz = ({ params }) => {
       } catch (error) {
         hasSubmittedSessionRef.current = false;
         console.error(error);
-        alert("Chưa xác nhận lưu kết quả. Tiến trình vẫn được giữ, vui lòng thử nộp lại.");
+        if (error?.code === "SESSION_SUPERSEDED") {
+          markSessionSuperseded(error.message);
+        } else {
+          alert("Chưa xác nhận lưu kết quả. Tiến trình vẫn được giữ, vui lòng thử nộp lại.");
+        }
       } finally {
         isSubmittingQuizRef.current = false;
         setIsSubmittingQuiz(false);
       }
     }
-  }, [autoNextCountdown, showResults, cancelAutoNext, studyMode, totalTimeSpent, isAnswered, quizProgress, currentQuestionIndex, timePerQuestion, questions, computeSessionStats, setPoints, withLoading, saveResultToHistory, saveQuestionStats, fetchQuestionStats, submitExamSession, clearActiveSavedSession, getQuestionSignals, recomputeAutoSm2ForIndex, finalizeQuestionSm2, activeSessionMeta.planId, activeSessionMeta.selectedChapters, activeSessionMeta.selectedTopics, markTopicPracticeCompleted]);
+  }, [autoNextCountdown, showResults, cancelAutoNext, studyMode, totalTimeSpent, isAnswered, quizProgress, currentQuestionIndex, timePerQuestion, questions, computeSessionStats, setPoints, withLoading, saveResultToHistory, saveQuestionStats, fetchQuestionStats, submitExamSession, clearActiveSavedSession, markSessionSuperseded, getQuestionSignals, recomputeAutoSm2ForIndex, finalizeQuestionSm2, activeSessionMeta.planId, activeSessionMeta.selectedChapters, activeSessionMeta.selectedTopics, markTopicPracticeCompleted]);
 
   // Luôn giữ tham chiếu tới phiên bản handleNext mới nhất cho timer Auto-Next
   handleNextRef.current = handleNext;
@@ -1039,7 +1099,7 @@ const Quiz = ({ params }) => {
       await submitExamSession();
       return;
     }
-    if (isSubmittingQuizRef.current || hasSubmittedSessionRef.current || showResults) return;
+    if (sessionSuperseded.stopped || isSubmittingQuizRef.current || hasSubmittedSessionRef.current || showResults) return;
     const stats = computeSessionStats(quizProgress);
     if (stats.invalid.length) {
       alert("Không thể xác minh một số phương án đã chọn. Phiên làm bài được giữ lại để đối chiếu, chưa nộp bài.");
@@ -1089,21 +1149,24 @@ const Quiz = ({ params }) => {
       });
       setQuestionSm2Map(nextExamSm2);
       await withLoading(
-        () =>
-          Promise.all([
-            saveResultToHistory(
-              stats.unattempted,
-              finalTime,
-              {
-                correct: stats.correct,
-                wrong: stats.wrong,
-                score: stats.score,
-              },
-              null,
-              historyId
-            ),
-            saveQuestionStats(null, { sourceRef: `history:${historyId}`, sourceMode: studyMode || "practice" }),
-          ]),
+        async () => {
+          await saveResultToHistory(
+            stats.unattempted,
+            finalTime,
+            {
+              correct: stats.correct,
+              wrong: stats.wrong,
+              score: stats.score,
+            },
+            null,
+            historyId
+          );
+          try {
+            await saveQuestionStats(null, { sourceRef: `history:${historyId}`, sourceMode: studyMode || "practice" });
+          } catch (statsError) {
+            console.warn("[Quiz Stats Deferred]:", statsError);
+          }
+        },
         {
           message: "Đang nộp bài & lưu kết quả...",
           description: "Đang đồng bộ lịch sử làm bài và thống kê học tập",
@@ -1126,7 +1189,11 @@ const Quiz = ({ params }) => {
     } catch (error) {
       hasSubmittedSessionRef.current = false;
       console.error(error);
-      alert("Chưa xác nhận lưu kết quả. Tiến trình vẫn được giữ, vui lòng thử nộp lại.");
+      if (error?.code === "SESSION_SUPERSEDED") {
+        markSessionSuperseded(error.message);
+      } else {
+        alert("Chưa xác nhận lưu kết quả. Tiến trình vẫn được giữ, vui lòng thử nộp lại.");
+      }
     } finally {
       isSubmittingQuizRef.current = false;
       setIsSubmittingQuiz(false);
@@ -1192,7 +1259,7 @@ const Quiz = ({ params }) => {
   });
 
   const handleContainerClick = (e) => {
-    if (isSubmittingQuiz || isSubmittingQuizRef.current || hasSubmittedSessionRef.current || showResults) return;
+    if (sessionSuperseded.stopped || isSubmittingQuiz || isSubmittingQuizRef.current || hasSubmittedSessionRef.current || showResults) return;
     if (!isQuizBackground(e.target)) return;
 
     // Nếu người dùng đang kéo chuột bôi đen văn bản để copy thì không tự chuyển câu
@@ -1332,20 +1399,10 @@ const Quiz = ({ params }) => {
         ? meta.selectedTopics
         : selectedTopics;
 
-      const nextSessionKey = quizSessionStorageKey({
+      const nextSessionKey = singleQuizSessionKey({
         username: user?.username || "guest",
         subject: decodedSubject,
-        studyMode: nextStudyMode,
-        practiceMode: nextPracticeMode,
-        planId: meta.planId,
       });
-      // Không thay thế âm thầm một phiên cùng khóa, kể cả phiên chưa thể phục hồi.
-      const storedSession = typeof window !== "undefined"
-        ? parseQuizSession(window.localStorage.getItem(nextSessionKey)) : null;
-      if (storedSession || savedSessions.some(entry => entry.key === nextSessionKey)) {
-        alert("Đã có tiến trình cùng chế độ. Hãy tiếp tục hoặc chủ động xóa tiến trình đó trước khi bắt đầu lượt mới.");
-        return;
-      }
       if (selectedQuestions.some(q => !readOptionIdentity(q))) {
         alert("Ngân hàng có câu hỏi chưa thể xác minh phương án. Hãy tải lại trước khi bắt đầu phiên.");
         return;
@@ -1365,18 +1422,97 @@ const Quiz = ({ params }) => {
       setFlashcardRatedQuality(null);
       setUnlockedNextTopicInSession(false);
       setIsTimerPaused(false);
+      setSessionSuperseded({ stopped: false, reason: "" });
 
       // Xáo trộn ngẫu nhiên thứ tự các đáp án cho từng câu hỏi được chọn để tránh học vẹt
       const questionsWithShuffledOptions = selectedQuestions.map(q => shuffleQuestionOptions(q, shuffleQuestions));
+      const newSessionId =
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const newActiveToken =
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const newHistoryId = Date.now().toString();
+      const totalSecs =
+        nextStudyMode === "exam"
+          ? (subjectCurriculum
+              ? Math.max(5, questionsWithShuffledOptions.length) * 60
+              : Math.max(15, Math.ceil(questionsWithShuffledOptions.length * 1.2)) * 60)
+          : 0;
 
-      activeSessionIdRef.current = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      activeSessionVersionRef.current = 0;
-      activeSessionGenerationRef.current="";
-      activeSessionOwnedSnapshotRef.current=null;
-      sessionHistoryIdRef.current = Date.now().toString();
+      activeSessionIdRef.current = newSessionId;
+      activeSessionTokenRef.current = newActiveToken;
+      activeSessionVersionRef.current = 1;
+      activeSessionGenerationRef.current = "";
+      activeSessionOwnedSnapshotRef.current = null;
+      sessionHistoryIdRef.current = newHistoryId;
       hasSubmittedSessionRef.current = false;
       syncedAnswersRef.current = new Set();
       activeSessionKeyRef.current = nextSessionKey;
+      sessionChannelRef.current?.announce?.(newActiveToken, newSessionId);
+
+      // Ghi đè ngay tiến trình cũ trên máy chủ để mọi tab/thiết bị khác dừng lập tức.
+      if (user?.username) {
+        const initialSnapshot = createQuizSessionSnapshot(
+          {
+            sessionId: newSessionId,
+            sessionVersion: 0,
+            activeToken: newActiveToken,
+            planId: meta.planId || "",
+            ratingMap: {},
+            historyId: newHistoryId,
+            username: user.username,
+            subject: decodedSubject,
+            studyMode: nextStudyMode,
+            practiceMode: nextPracticeMode,
+            selectedQuestionCount: questionsWithShuffledOptions.length,
+            selectedChapters: nextSelectedChapters,
+            selectedTopics: nextSelectedTopics,
+            sourceFilter,
+            qTypeFilter,
+            difficultyFilter,
+            orderMode,
+            cumulativeReview,
+            autoNextEnabled,
+            questions: questionsWithShuffledOptions,
+            currentQuestionIndex: 0,
+            selectedOptionId: null,
+            isAnswered: false,
+            quizProgress: {},
+            flaggedQuestions: {},
+            flashcardRevealed: false,
+            points: 0,
+            correctAnswers: 0,
+            wrongAnswers: 0,
+            unattemptedQuestions: questionsWithShuffledOptions.length,
+            totalTimeSpent: 0,
+            timePerQuestion: 0,
+            examTotalDuration: totalSecs,
+            examTimeLeft: totalSecs,
+          },
+          Date.now()
+        );
+        if (initialSnapshot) {
+          activeSessionOwnedSnapshotRef.current = initialSnapshot;
+          sendSession({
+            username: user.username,
+            subject: decodedSubject,
+            session: initialSnapshot,
+            activeToken: newActiveToken,
+            mode: "start",
+            onResult: ({ status, sessionId: srvId, sessionVersion: srvVer }) => {
+              if (activeSessionTokenRef.current !== newActiveToken) return;
+              if (status === "saved") {
+                if (srvId) activeSessionIdRef.current = srvId;
+                if (Number.isSafeInteger(srvVer)) activeSessionVersionRef.current = srvVer;
+              }
+            },
+          });
+        }
+      }
+
       setRestoredNotice(false);
       setSessionSyncWarning("");
       setQuestions(questionsWithShuffledOptions);
@@ -1394,20 +1530,11 @@ const Quiz = ({ params }) => {
       setFlaggedQuestions({});
       setFlashcardRevealed(false);
       setExamMapExpanded(false);
-      if (nextStudyMode === "exam") {
-        // Môn có giáo trình đề cương chính thức áp dụng đúng chuẩn 1 phút/câu (40 câu = 40 phút)
-        const totalSecs = subjectCurriculum
-          ? Math.max(5, questionsWithShuffledOptions.length) * 60
-          : Math.max(15, Math.ceil(questionsWithShuffledOptions.length * 1.2)) * 60;
-        setExamTotalDuration(totalSecs);
-        setExamTimeLeft(totalSecs);
-      } else {
-        setExamTotalDuration(0);
-        setExamTimeLeft(0);
-      }
+      setExamTotalDuration(totalSecs);
+      setExamTimeLeft(totalSecs);
       setIsConfigured(true);
     },
-    [studyMode, practiceMode, selectedChapters, selectedTopics, subjectCurriculum, user?.username, decodedSubject, setPoints, savedSessions]
+    [studyMode, practiceMode, selectedChapters, selectedTopics, sourceFilter, qTypeFilter, difficultyFilter, orderMode, cumulativeReview, autoNextEnabled, subjectCurriculum, user?.username, decodedSubject, setPoints]
   );
 
   const { handleStartQuiz, handleQuickStartQuiz } = usePracticeStart({
@@ -1631,57 +1758,37 @@ const Quiz = ({ params }) => {
             </span>
           </header>
 
-          {launch.error && !conflictNotice && <p role="alert" className="p-3 text-amber-800">{launch.error}</p>}
-          {conflictNotice&&<p role="status" className="rounded-lg bg-green-50 p-3 text-green-900">{conflictNotice}</p>}
-          {conflictReview&&<QuizSessionConflictReview localEntry={conflictReview.local} remoteEntry={conflictReview.remote}
-            sessionWriter={sessionWriter} onClose={()=>setConflictReview(null)} onResolved={result=>{
-              const key=conflictReview.local.key;
-              setSavedSessions(prev=>[...prev.filter(e=>e.key!==key),{key,session:result.session,origin:"remote",restoreStatus:"ready"}]);
-              setConflictReview(null);
-              setConflictNotice("Đã chọn phiên và sao lưu cả hai bản. Có thể tiếp tục phiên đã xác nhận.");
-            }}/>}
+          {launch.error && <p role="alert" className="p-3 text-amber-800">{launch.error}</p>}
           <SessionProgress view={launch.view} />
           {savedSessions.length > 0 && (
             <section aria-label="Tiến trình đang làm dở" className="mb-5 border-y border-blue-100 py-4">
               <h2 className="text-base font-black text-slate-800">Tiến trình đang làm dở</h2>
               <div className="mt-3 space-y-2">
-                {savedSessions.map((entry) => {
-                  if(entry.conflict){
-                    if(entry.origin!=="local")return null;
-                    const remote=savedSessions.find(e=>e.key===entry.key&&e.origin==="remote");
-                    if(remote)return <div key={entry.entryId||entry.key} className="rounded-xl border border-amber-200 bg-amber-50 p-3">
-                      <p className="font-bold text-amber-900">Hai bản tiến trình cần đối chiếu</p>
-                      <p className="text-sm text-amber-900">Không xóa phiên cũ trực tiếp. Chọn bản muốn giữ sau khi so sánh.</p>
-                      <button type="button" onClick={()=>setConflictReview({local:entry,remote})}
-                        className="mt-2 min-h-11 rounded-lg bg-blue-700 px-4 font-bold text-white">Đối chiếu hai bản</button>
-                    </div>;
-                  }
-                  return <div key={entry.entryId || entry.key} className="flex flex-wrap items-center gap-2 rounded-xl bg-blue-50 px-3 py-2.5">
+                {savedSessions.slice(0, 1).map((entry) => (
+                  <div key={entry.entryId || entry.key} className="flex flex-wrap items-center gap-2 rounded-xl bg-blue-50 px-3 py-2.5">
                     <p className="min-w-0 flex-1 text-sm font-semibold text-slate-700">
                       {entry.session.studyMode === "exam" ? "Thi thử" : entry.session.studyMode === "flashcard" ? "Flashcard" : "Ôn luyện"} · Câu {entry.session.currentQuestionIndex + 1}/{entry.session.questionKeys.length} · Đã chọn {Object.values(entry.session.quizProgress||{}).filter((item) => item.isAnswered).length} câu
                     </p>
                     {entry.restoreStatus && entry.restoreStatus !== "ready" && (
                       <p role="alert" className="w-full text-sm font-semibold text-amber-800">
-                        {entry.restoreReason || "Chưa xác minh được phiên bản câu hỏi. Tiến trình vẫn được giữ lại."}
+                        {entry.restoreReason || "Chưa xác minh được phiên bản câu hỏi."}
                       </p>
                     )}
                     <button type="button" disabled={Boolean(entry.restoreStatus && entry.restoreStatus !== "ready")} onClick={() => applySavedSession(entry)} className="min-h-11 rounded-lg bg-blue-600 px-4 text-sm font-black text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">Tiếp tục</button>
                     <button
                       type="button"
-                      disabled={entry.conflict}
                       onClick={async () => {
-                        if (!window.confirm("Xóa tiến trình này? Thao tác không thể hoàn tác.")) return;
-                        let observed;
-                        try{observed=parseQuizSession(window.localStorage.getItem(entry.key));}catch{return;}
-                        // Khi hai thiết bị giữ hai sessionId khác nhau, chỉ xóa đúng bản người dùng chọn.
-                        if (user?.username && (!entry.conflict || entry.origin === "remote")) {
-                          const params = new URLSearchParams({ username: user.username, subject: decodedSubject, key: entry.key, sessionVersion: String(entry.session.sessionVersion ?? 0) });
-                          if (entry.session.sessionId) params.set("sessionId", entry.session.sessionId);
-                          if(entry.session.sessionGeneration)params.set("sessionGeneration",entry.session.sessionGeneration);
+                        if (!window.confirm("Xóa tiến trình đang làm dở trên máy chủ? Thao tác không thể hoàn tác.")) return;
+                        if (user?.username) {
+                          const params = new URLSearchParams({
+                            username: user.username,
+                            subject: decodedSubject,
+                            force: "1",
+                          });
                           try {
                             const response = await deleteSession(params);
                             if (!response.ok) {
-                              alert(response.reason || "Chưa xóa được tiến trình trên máy chủ. Có thể phiên đã được cập nhật ở thiết bị khác; hãy tải lại.");
+                              alert(response.reason || "Chưa xóa được tiến trình trên máy chủ.");
                               return;
                             }
                           } catch {
@@ -1689,20 +1796,14 @@ const Quiz = ({ params }) => {
                             return;
                           }
                         }
-                        if (!entry.conflict || entry.origin === "local") {
-                          if (!await withSessionStorageLock(entry.key,()=>removeQuizSession(window.localStorage, entry.key, entry.session.sessionId || undefined, entry.session.sessionVersion,entry.session.sessionGeneration??"",observed))) {
-                            alert("Bản lưu cục bộ đã thay đổi. Hãy tải lại để đối chiếu.");
-                            return;
-                          }
-                        }
-                        setSavedSessions(prev => prev.filter(item => (item.entryId || item.key) !== (entry.entryId || entry.key)));
+                        setSavedSessions([]);
                       }}
                       className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
                     >
                       Xóa tiến trình
                     </button>
-                  </div>;
-                })}
+                  </div>
+                ))}
               </div>
             </section>
           )}
@@ -2428,6 +2529,40 @@ const Quiz = ({ params }) => {
         onResetAdaptive={handleResetAdaptiveTiming}
         onResetAll={handleResetAllTiming}
       />
+      {sessionSuperseded.stopped && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Tiến trình đã bị dừng"
+          className="fixed inset-0 z-[1300] flex items-center justify-center bg-slate-900/65 p-4 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-amber-200 bg-white p-6 shadow-2xl">
+            <h2 className="text-lg font-black text-slate-900">
+              Tiến trình này đã được dừng
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600">
+              {sessionSuperseded.reason ||
+                "Bạn đang mở một tiến trình làm bài mới hơn ở tab hoặc thiết bị khác. Hệ thống chỉ chấp nhận tiến trình cuối cùng để tránh lệch đồng bộ."}
+            </p>
+            <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="min-h-11 flex-1 rounded-xl bg-blue-600 px-4 text-sm font-bold text-white hover:bg-blue-700"
+              >
+                Tải lại để làm tiếp
+              </button>
+              <button
+                type="button"
+                onClick={() => handleRestartSetup()}
+                className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 hover:bg-slate-50"
+              >
+                Về chọn bài
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
