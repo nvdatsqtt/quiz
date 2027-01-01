@@ -9,7 +9,7 @@ export default function AnswerResources({
     studyMode, isAnswered, flashcardRevealed, isEditingHint, questions, currentQuestionIndex,
     selectedOptionId, subjectCurriculum, rawQuestions, questionStatsMap, cancelAutoNext,
     setTheoryQuickOpen, theoryQuickOpen, setVariantPanelOpen, variantPanelOpen, openTheoryModal,
-    decodedSubject, recall, user, setQuestionStatsMap, sessionHistoryIdRef, setRawQuestions
+    decodedSubject, recall, user, setQuestionStatsMap, sessionHistoryIdRef, activeSessionIdRef, activeSessionGenerationRef,setRawQuestions
 }) {
   return (
     <>
@@ -165,6 +165,7 @@ export default function AnswerResources({
                       sourceMode: "variant_panel",
                       // Đặt UUID của lượt làm trước metadata để không va chạm khi source_ref bị giới hạn độ dài.
                       sourceRef: `variant:${crypto.randomUUID()}:${sessionHistoryIdRef.current}:${currQ.id}`,
+                      sessionId:activeSessionIdRef.current,sessionGeneration:activeSessionGenerationRef.current,
                       answeredAt: new Date().toISOString(),
                       stats: [
                         {

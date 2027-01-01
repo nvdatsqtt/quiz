@@ -1,3 +1,4 @@
+import {checkHistoryGeneration} from "@/lib/quizSessionConflictServer";
 /**
  * Tác giả: Nguyễn Văn Đạt | Email: nguyenvandatsqtt@gmail.com
  * Mô tả: Next.js API Route Handler (App Router) để quản lý lịch sử ôn tập.
@@ -217,6 +218,7 @@ export async function GET(request) {
  * API POST: Lưu một kết quả thi mới từ học viên vào cơ sở dữ liệu.
  */
 export async function POST(request) {
+  let tx;
   try {
     await ensureDb();
     const data = await request.json();
@@ -241,10 +243,13 @@ export async function POST(request) {
       return NextResponse.json({ error: "Thiếu dữ liệu bắt buộc (id, username, subject)" }, { status: 400 });
     }
 
+    tx=await client.transaction("write");
+    const gate=await checkHistoryGeneration(tx,{username,subject,historyId:id,sessionId:data.sessionId,sessionGeneration:data.sessionGeneration});
+    if(!gate.ok)return NextResponse.json(gate,{status:gate.status});
     const listQuestionsStr = list_questions ? JSON.stringify(list_questions) : null;
 
     // Lớp chống trùng lặp tại server: kiểm tra trùng id hoặc trùng toàn bộ nội dung nộp trong 60 giây gần nhất
-    const recentRes = await client.execute({
+    const recentRes = await tx.execute({
       sql: `
         SELECT id, username, subject, date, score, totalQuestions,
                correctAnswers, wrongAnswers, unattemptedQuestions, timeSpent, averageTime, list_questions
@@ -273,6 +278,15 @@ export async function POST(request) {
     );
 
     if (dupRow) {
+      // Cùng historyId không phải bằng chứng cùng đáp án. Không báo thành công cho bản nộp mâu thuẫn.
+      if(String(dupRow.id)===String(id)&&(
+        String(dupRow.username).toLowerCase()!==String(username).toLowerCase()||
+        String(dupRow.subject).toLowerCase()!==String(subject).toLowerCase()||
+        Number(dupRow.score)!==Number(score)||Number(dupRow.totalQuestions)!==Number(totalQuestions)||
+        Number(dupRow.correctAnswers)!==Number(correctAnswers)||Number(dupRow.wrongAnswers)!==Number(wrongAnswers)||
+        String(dupRow.list_questions??"")!==String(listQuestionsStr??""))){
+        return NextResponse.json({error:"Lịch sử cùng ID đã ghi nội dung khác. Không ghi đè hoặc tính điểm lại.",code:"HISTORY_DIVERGENCE"},{status:409});
+      }
       return NextResponse.json({ success: true, deduplicated: true, record: dupRow });
     }
 
@@ -280,14 +294,14 @@ export async function POST(request) {
     if (!Array.isArray(list_questions) || list_questions.length === 0) {
       return NextResponse.json({ error:"Thiếu danh sách câu hỏi có định danh." }, { status:400 });
     }
-    const submittedRevisions = await loadHistoryRevisionMap(client,list_questions);
+    const submittedRevisions = await loadHistoryRevisionMap(tx,list_questions);
     if (list_questions.some(item => !validateNewHistoryItem(item,submittedRevisions.get(historyRevisionKey(item))))) {
       return NextResponse.json({ error:"Không xác minh được định danh hoặc kết quả câu hỏi; hãy tải phiên mới." }, { status:409 });
     }
 
     // Thực hiện truy vấn chèn dữ liệu
     try {
-      await client.execute({
+      await tx.execute({
         sql: `
           INSERT INTO quiz_history (
             id, username, subject, date, score, totalQuestions, 
@@ -310,29 +324,15 @@ export async function POST(request) {
         ]
       });
     } catch (insertError) {
-      // Hai request song song cùng id trong 1 mili-giây có thể chạm ràng buộc UNIQUE -> trả về bản ghi cũ
-      const msg = String(insertError?.message || "");
-      if (msg.toLowerCase().includes("unique constraint failed")) {
-        const existingRes = await client.execute({
-          sql: "SELECT * FROM quiz_history WHERE id = ? LIMIT 1",
-          args: [id],
-        });
-        if (existingRes.rows[0]) {
-          return NextResponse.json({
-            success: true,
-            deduplicated: true,
-            record: existingRes.rows[0],
-          });
-        }
-      }
       throw insertError;
     }
 
+    await tx.commit();
     return NextResponse.json({ success: true, record: data });
   } catch (error) {
     console.error("[API POST History Error]:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+  } finally { if(tx&&!tx.closed)await tx.rollback().catch(()=>{}); }
 }
 
 /**

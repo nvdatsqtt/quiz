@@ -1,6 +1,10 @@
+import {withSessionStorageLock} from "@/lib/quizSessionStorageLock";
+import {safeSessionPreference,strictlyDominatesSession} from "@/lib/quizSessionConflict";
+import {resolveSessionConflictClient} from "@/lib/quizSessionConflictClient";
+import {pendingSessionOutbox} from "@/lib/quizOutbox";
 import { useEffect, useRef, useState } from "react";
 import {migrateLegacyQuizSession} from "@/lib/legacyQuizSessionMigration";
-import { listQuizSessions, mergeRetainedQuizSessions, saveQuizSession, tombstoneKey, sameSessionPayload, parseQuizSession } from "@/lib/quizSessionStorage";
+import { listQuizSessions, mergeRetainedQuizSessions, saveQuizSession, tombstoneKey, sameSessionPayload, parseQuizSession, readSessionWriteJournal } from "@/lib/quizSessionStorage";
 
 /**
  * Hợp nhất các bản lưu nhưng không xóa/ghi đè phiên đang thiếu snapshot hoặc có xung đột.
@@ -49,11 +53,29 @@ export function useQuizSession({ username,subject,rawQuestions,sessionHydratedRe
         const converted=migrateLegacyQuizSession(entry.session,originals);
         if(converted.status!=="migrated"||!sameSessionPayload(converted.session,server.session))continue;
         try{
-          const current=parseQuizSession(localStorage.getItem(entry.key));
-          if(JSON.stringify(current)!==JSON.stringify(entry.session))continue;
-          localStorage.setItem(entry.key,JSON.stringify(server.session));
-          entry.session=server.session;
+          await withSessionStorageLock(entry.key,()=>{
+            const current=parseQuizSession(localStorage.getItem(entry.key));
+            if(JSON.stringify(current)!==JSON.stringify(entry.session))return;
+            localStorage.setItem(entry.key,JSON.stringify(server.session));
+            entry.session=server.session;
+          });
         }catch{/* giữ cả hai bản gốc */}
+      }
+      // Không chỉ dựa vào số câu hoặc timestamp. Với strict superset, server
+      // kiểm tra lượt đã ghi, lịch sử hoàn tất, tombstone và CAS đúng bản vừa đọc.
+      for(const entry of local){
+        const server=saved?.entries?.find(r=>r.key===entry.key);
+        if(!server||sameSessionPayload(entry.session,server.session))continue;
+        if(stopped.has(JSON.stringify([entry.key,entry.session.sessionId])))continue;
+        const choice=safeSessionPreference(entry.session,server.session);
+        if(!choice||pendingSessionOutbox(username,[entry.session.historyId,server.session.historyId]).length)continue;
+        const winner=choice==="local"?entry.session:server.session;
+        const journal=readSessionWriteJournal(localStorage,entry.key,entry.session.sessionId,entry.session.sessionGeneration);
+        if(journal&&!sameSessionPayload(journal.session,winner)&&!strictlyDominatesSession(journal.session,winner,{allowStaleWatermark:true,journalCausal:true}))continue;
+        const result=await resolveSessionConflictClient({storage:localStorage,key:entry.key,local:entry.session,remote:server.session,
+          choice,resolutionId:crypto.randomUUID(),action:"auto"});
+        if(canceled)return;
+        if(result.ok){entry.session=result.session;server.session=result.session;}
       }
       const entries=mergeRetainedQuizSessions(local,saved?.entries||[],actions.current.rawQuestions,localStorage).map(entry=>
         stopped.has(JSON.stringify([entry.key,entry.session.sessionId]))?{
@@ -84,7 +106,8 @@ export function useQuizSession({ username,subject,rawQuestions,sessionHydratedRe
       // Không tự thay lượt dở bằng lượt mới từ URL phút/chuyên đề.
       // Khi plan chưa tải được nhưng snapshot cũ đầy đủ, vẫn có thể mở để tiếp tục.
       if(current&&!theory){
-        saveQuizSession(localStorage,current.key,current.session);
+        const cached=await withSessionStorageLock(current.key,()=>saveQuizSession(localStorage,current.key,current.session));
+        if(!cached){warn("Bản lưu thiết bị vừa thay đổi, tải lại để đối chiếu.");return;}
         if(actions.current.applySavedSession(current)){
           autoStarted.current=scope;
           return;

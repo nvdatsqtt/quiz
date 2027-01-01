@@ -9,7 +9,7 @@ export function useSm2Rating({
     questions, questionSm2MapRef, quizProgress, currentQuestionIndex, getQuestionSignals,
     timePerQuestion, questionStatsMap, studyMode, autoNextEnabled, flaggedQuestions,
     deepDiveMap, sm2TimingConfig, setQuestionSm2Map, showSm2TimingModal, isConfigured,
-    showResults, isAnswered, user, decodedSubject, sessionHistoryIdRef, setQuestionStatsMap,
+    showResults, isAnswered, user, decodedSubject, sessionHistoryIdRef, activeSessionIdRef, activeSessionGenerationRef, setQuestionStatsMap,
     setSm2Burst, cancelAutoNext, calibratedQuestionsRef, sm2TimingConfigRef, updateSm2TimingConfig,
     isSubmittingQuizRef, hasSubmittedSessionRef, setAutoNextCountdown, autoNextTimerRef,
     handleNextRef
@@ -114,6 +114,7 @@ export function useSm2Rating({
           subject: decodedSubject,
           sourceMode: studyMode || "practice",
           sourceRef: historyRef,
+          sessionId:activeSessionIdRef.current,sessionGeneration:activeSessionGenerationRef.current,
           stats: [
             {
               id: currQ.id,
@@ -143,7 +144,7 @@ export function useSm2Rating({
         };
       });
     },
-    [questionSm2MapRef, sessionHistoryIdRef, setQuestionSm2Map, setQuestionStatsMap, user?.username, decodedSubject, questions, quizProgress, getQuestionSignals, studyMode]
+    [questionSm2MapRef, sessionHistoryIdRef,activeSessionIdRef,activeSessionGenerationRef,setQuestionSm2Map, setQuestionStatsMap, user?.username, decodedSubject, questions, quizProgress, getQuestionSignals, studyMode]
   );
 
   const handleManualSm2Override = useCallback(
@@ -219,6 +220,7 @@ export function useSm2Rating({
             subject: decodedSubject,
             sourceMode: studyMode || "practice",
             sourceRef: historyRef,
+          sessionId:activeSessionIdRef.current,sessionGeneration:activeSessionGenerationRef.current,
             stats: [
               {
                 id: currQ.id,
@@ -262,7 +264,7 @@ export function useSm2Rating({
     },
     [
       autoNextTimerRef, calibratedQuestionsRef, handleNextRef, hasSubmittedSessionRef,
-      isSubmittingQuizRef, questionSm2MapRef, sessionHistoryIdRef, setAutoNextCountdown,
+      isSubmittingQuizRef, questionSm2MapRef, sessionHistoryIdRef,activeSessionIdRef,activeSessionGenerationRef,setAutoNextCountdown,
       setQuestionSm2Map, setQuestionStatsMap, setSm2Burst, sm2TimingConfigRef,
       currentQuestionIndex,
       questions,

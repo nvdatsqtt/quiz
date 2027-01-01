@@ -1,6 +1,7 @@
 // Gửi tuần tự để đánh giá sửa tay không vượt trước lượt trả lời gốc.
 const inFlight = new Map();
 const memory = new Map();
+const quarantinePrefix=user=>"quiz:quarantined:"+encodeURIComponent(user.toLowerCase())+":";
 const prefix = user => "quiz:pending:" + encodeURIComponent(user.toLowerCase()) + ":";
 
 function pending(user) {
@@ -11,9 +12,29 @@ function pending(user) {
   return [...keys].filter(k => k?.startsWith(prefix(user))).sort();
 }
 
+/** Phiên conflict không được chọn khi còn lượt ghi chưa thể xác minh. */
+export function pendingSessionOutbox(user,historyIds){
+  if(!user)return [];
+  const refs=new Set(historyIds.map(id=>"history:"+id));
+  return pending(user).flatMap(key=>{
+    try{
+      const body=memory.get(key)||localStorage.getItem(key);
+      if(!body)return [];
+      const parsed=JSON.parse(body);
+      const ref=typeof parsed.sourceRef==="string"&&parsed.sourceRef.startsWith("variant:")?"history:"+parsed.sourceRef.split(":")[2]:parsed.sourceRef;
+      return refs.has(ref)?[{key,sourceRef:parsed.sourceRef}]:[];
+    }catch{return [{key,sourceRef:"unknown"}]}
+  });
+}
+export function quarantinedQuizOutbox(user){
+  if(!user)return [];
+  try{
+    return Array.from({length:localStorage.length},(_,i)=>localStorage.key(i)).filter(k=>k?.startsWith(quarantinePrefix(user)));
+  }catch{return [];}
+}
 function notify(user) {
   if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("quiz-sync", { detail: { user, count: pending(user).length } }));
+    window.dispatchEvent(new CustomEvent("quiz-sync", { detail: { user, count: pending(user).length,quarantined:quarantinedQuizOutbox(user).length } }));
   }
 }
 
@@ -30,7 +51,22 @@ export async function flushQuizOutbox(user, send = fetch) {
         method: "POST", headers: { "Content-Type": "application/json" }, body,
         signal: AbortSignal.timeout(15000),
       });
-      if (!res.ok || !(await res.json()).success) return false;
+      const response=await res.json();
+      if(res.status===409&&response.code==="SESSION_GENERATION_RETIRED"){
+        // Giữ nguyên payload cũ trong vùng đối chiếu, không thử lại lên generation mới.
+        // Nếu không thể xác nhận đã lưu backup thì tuyệt đối không xóa pending.
+        try{
+          const backupKey=quarantinePrefix(user)+key.slice(prefix(user).length);
+          const previous=localStorage.getItem(backupKey);
+          if(previous!==null&&JSON.parse(previous).body!==body)return false;
+          if(previous===null)localStorage.setItem(backupKey,JSON.stringify({body,reason:response.error,quarantinedAt:new Date().toISOString()}));
+          if(JSON.parse(localStorage.getItem(backupKey)).body!==body)return false;
+          localStorage.removeItem(key);
+          memory.delete(key);
+          continue;
+        }catch{return false;}
+      }
+      if (!res.ok || !response.success) return false;
       try { localStorage.removeItem(key); } catch {}
       memory.delete(key);
     }
@@ -58,5 +94,6 @@ export async function queueQuizStats(payload, send = fetch) {
   memory.set(key, body);
   try { localStorage.setItem(key, body); } catch {}
   if (await flushQuizOutbox(username, send) && memory.has(key)) await flushQuizOutbox(username, send);
-  return !memory.has(key);
+  // Bản bị fence đã chuyển sang quarantine, không được báo "đã ghi" cho caller.
+  return !memory.has(key)&&!quarantinedQuizOutbox(username).includes(quarantinePrefix(username)+requestId);
 }

@@ -1,3 +1,4 @@
+import {checkHistoryGeneration} from "@/lib/quizSessionConflictServer";
 import { randomUUID } from "node:crypto";
 import {sessionInsights} from "@/lib/sessionInsights";
 import { readEvidence } from "@/lib/studyEvidence";
@@ -153,6 +154,14 @@ export async function POST(request) {
     }
 
     const canonicalUsername = String(userRow.username || username);
+    // Cùng transaction với receipt, attempt và SM-2; thế hệ cũ không thể ghi sau khi chọn phiên.
+    const sourceHistory=cleanSourceRef.startsWith("history:")?cleanSourceRef.slice("history:".length):
+      cleanSourceRef.startsWith("variant:")?cleanSourceRef.split(":")[2]:"";
+    if(sourceHistory){
+      const gate=await checkHistoryGeneration(tx,{username:canonicalUsername,subject:cleanSubject,
+        historyId:sourceHistory,sessionId:data.sessionId,sessionGeneration:data.sessionGeneration});
+      if(!gate.ok)return NextResponse.json(gate,{status:gate.status});
+    }
     if (data.requestId) {
       const receipt = await tx.execute({
         sql: "INSERT OR IGNORE INTO study_receipts(username,request_id,created_at) VALUES(?,?,?)",
@@ -167,14 +176,15 @@ export async function POST(request) {
     if (!Array.isArray(stats)) throw new Error("Thống kê không đúng định dạng");
     // Nếu có sourceRef và có phần tử ghi nhận lượt mới, đọc sẵn các attemptId đã tồn tại để chặn cộng trùng vào question_stats
     const existingAttemptIds = new Set();
+    const existingAttemptRows=new Map();
     const hasNonFinalizeItem = clientStats.some((item) => !normalizeStatInput(item).finalizeOnly);
     if (cleanSourceRef && hasNonFinalizeItem) {
       const existingAttRes = await tx.execute({
-        sql: "SELECT id FROM user_question_attempts WHERE LOWER(username) = LOWER(?) AND source_ref = ?",
+        sql: "SELECT id,question_id,is_correct,selected_option_id,question_revision FROM user_question_attempts WHERE LOWER(username) = LOWER(?) AND source_ref = ?",
         args: [canonicalUsername, cleanSourceRef],
       });
       for (const row of existingAttRes.rows) {
-        if (row?.id) existingAttemptIds.add(String(row.id));
+        if(row?.id){existingAttemptIds.add(String(row.id));existingAttemptRows.set(String(row.id),row);}
       }
     }
 
@@ -219,7 +229,16 @@ export async function POST(request) {
       if (!normalized.finalizeOnly && cleanSourceRef) {
         const checkIdx = normalized.attemptIndex !== null ? normalized.attemptIndex : idx;
         const candidateAttemptId = `${cleanSourceRef}:${checkIdx}:${qId}`;
-        if (existingAttemptIds.has(candidateAttemptId)) continue;
+        if (existingAttemptIds.has(candidateAttemptId)){
+          const prior=existingAttemptRows.get(candidateAttemptId);
+          if(!prior||!normalized.isAnswered||normalized.identityMalformed||prior.question_id!==qId||
+             Number(prior.question_revision)!==normalized.questionRevision||
+             (prior.selected_option_id??null)!==normalized.selectedOptionId||
+             (Number(prior.is_correct)===1)!==normalized.isCorrect){
+            return NextResponse.json({error:"Lượt làm cùng ID đã ghi với lựa chọn/kết quả khác. Giữ lại để đối chiếu.",code:"ATTEMPT_DIVERGENCE",conflict:true},{status:409});
+          }
+          continue;
+        }
       }
 
       const attemptIdentity = validateStatOptionIdentity({
@@ -325,7 +344,11 @@ export async function POST(request) {
             : `live:${randomUUID()}:${itemIdx}:${qId}`;
           entry.lastAttemptId = attemptId;
           // Chặn cả bản ghi trùng ngay trong cùng payload, không chỉ bản ghi đã có trong DB.
-          if (cleanSourceRef) existingAttemptIds.add(attemptId);
+          if(cleanSourceRef){
+            existingAttemptIds.add(attemptId);
+            existingAttemptRows.set(attemptId,{question_id:qId,question_revision:attemptIdentity.questionRevision,
+              selected_option_id:attemptIdentity.selectedOptionId,is_correct:normalized.isCorrect?1:0});
+          }
           attemptStatements.push({
             sql: `INSERT INTO user_question_attempts
                   (id, username, subject, question_id, is_correct, source_mode, source_ref, answered_at,

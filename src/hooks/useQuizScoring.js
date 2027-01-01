@@ -8,7 +8,7 @@ import { calculateQuizSessionStats, quizAttemptIdentity, resolveQuizProgressCorr
 /** Tính điểm phiên và lưu lịch sử cùng nhật ký từng câu. */
 export function useQuizScoring({
     user, quizProgress, questions, subject, points, correctAnswers, wrongAnswers, unattemptedQuestions,
-    totalTimeSpent, syncedAnswersRef, questionSignalsRef, questionSm2MapRef, questionStatsMap,
+    totalTimeSpent, activeSessionIdRef, activeSessionGenerationRef, syncedAnswersRef, questionSignalsRef, questionSm2MapRef, questionStatsMap,
     studyMode, autoNextEnabled, flaggedQuestions, deepDiveMap, sm2TimingConfig
 }) {
   const saveResultToHistory = useCallback(async (overrideUnattempted, overrideTimeSpent, overrideSummary = null, overrideProgress = null, overrideId = null) => {
@@ -24,6 +24,8 @@ export function useQuizScoring({
 
     const record = {
       id: overrideId || Date.now().toString(),
+      sessionId: activeSessionIdRef.current,
+      sessionGeneration:activeSessionGenerationRef.current,
       username: user.username,
       subject: decodeURIComponent(subject || ""),
       date: new Date().toISOString(),
@@ -54,7 +56,7 @@ export function useQuizScoring({
       console.error("[Turso Database Error]: Lỗi mạng khi cố gắng lưu lịch sử thi:", err);
       throw err;
     }
-  }, [user, subject, points, questions, quizProgress, correctAnswers, wrongAnswers, unattemptedQuestions, totalTimeSpent]);
+  }, [user, subject, activeSessionIdRef, activeSessionGenerationRef, points, questions, quizProgress, correctAnswers, wrongAnswers, unattemptedQuestions, totalTimeSpent]);
 
   // 4. Hàm đồng bộ thống kê tần suất xuất hiện, diễn biến đúng/sai và số lần làm sai của từng câu hỏi lên Turso Database
   const saveQuestionStats = useCallback(async (overrideProgress = null, meta = {}) => {
@@ -128,6 +130,8 @@ export function useQuizScoring({
           subject: decodedSubject,
           sourceMode: meta?.sourceMode || studyMode || "quiz",
           sourceRef: meta?.sourceRef || "",
+          sessionId: activeSessionIdRef.current,
+      sessionGeneration:activeSessionGenerationRef.current,
           stats: stats,
         });
 
@@ -138,7 +142,7 @@ export function useQuizScoring({
       console.error("[Turso Database Error]: Lỗi mạng khi cố gắng lưu thống kê câu hỏi:", err);
       throw err;
     }
-  }, [user, subject, questions, quizProgress, studyMode, questionStatsMap, autoNextEnabled, flaggedQuestions, deepDiveMap, sm2TimingConfig, syncedAnswersRef, questionSignalsRef, questionSm2MapRef]);
+  }, [user, subject, activeSessionIdRef, activeSessionGenerationRef, questions, quizProgress, studyMode, questionStatsMap, autoNextEnabled, flaggedQuestions, deepDiveMap, sm2TimingConfig, syncedAnswersRef, questionSignalsRef, questionSm2MapRef]);
 
   // Tính toán nhất quán số câu Đúng / Sai / Bỏ qua và Điểm trực tiếp từ quizProgress
   const computeSessionStats = useCallback(

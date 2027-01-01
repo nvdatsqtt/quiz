@@ -1,10 +1,11 @@
+import {withSessionStorageLock} from "@/lib/quizSessionStorageLock";
 import { useEffect, useRef } from "react";
 import { createQuizSessionSnapshot, parseQuizSession, quizSessionStorageKey, saveQuizSessionDetailed } from "@/lib/quizSessionStorage";
 
 /** Đồng bộ ảnh chụp phiên khi tiến độ thay đổi. Hủy bộ hẹn khi rời phiên. */
 export function useSessionSync({
     sessionHydratedRef, isConfigured, showResults, questions, user, activeSessionKeyRef,
-    decodedSubject, studyMode, practiceMode, activeSessionIdRef, activeSessionVersionRef, activeSessionMeta,
+    decodedSubject, studyMode, practiceMode, activeSessionIdRef, activeSessionVersionRef, activeSessionGenerationRef, activeSessionMeta,
     questionSm2Map, sessionHistoryIdRef, selectedQuestionCount, selectedChapters, selectedTopics,
     sourceFilter, qTypeFilter, difficultyFilter, orderMode, cumulativeReview, autoNextEnabled,
     currentQuestionIndex, selectedOptionId, isAnswered, quizProgress, flaggedQuestions,
@@ -34,8 +35,12 @@ export function useSessionSync({
       planId: activeSessionMeta.planId,
     });
     activeSessionKeyRef.current = key;
+    let canceled=false;
+    withSessionStorageLock(key,()=>{
+    if(canceled)return;
     if (!activeSessionIdRef.current) activeSessionIdRef.current = `${Date.now()}`;
     const sessionId=activeSessionIdRef.current;
+    const generation=activeSessionGenerationRef.current;
     const versionRef=activeSessionVersionRef;
     const old=previous.current;
     let storage, stored;
@@ -45,7 +50,7 @@ export function useSessionSync({
     } catch {
       // Khi bộ nhớ thiết bị không truy cập được vẫn thử lưu máy chủ.
     }
-    const sameLocal=old.key===key&&old.sessionId===sessionId;
+    const sameLocal=old.key===key&&old.sessionId===sessionId&&old.generation===generation;
     if(sameLocal&&stored&&stored.sessionId===sessionId&&stored.updatedAt>old.updatedAt){
       sessionWriter.cancelPending?.();
       onSessionConflict?.("Phiên cục bộ đã được thay đổi ở cửa sổ khác. Bản lưu trước được giữ để đối chiếu.");
@@ -58,6 +63,7 @@ export function useSessionSync({
     const snapshot = createQuizSessionSnapshot({
       sessionId,
       sessionVersion: versionRef.current,
+      sessionGeneration:activeSessionGenerationRef.current,
       planId: activeSessionMeta.planId,
       ratingMap: questionSm2Map,
       historyId: sessionHistoryIdRef.current,
@@ -105,28 +111,30 @@ export function useSessionSync({
     if(!localSaved)onSessionConflict?.("Chưa lưu được phiên trên thiết bị; đang thử lưu máy chủ.");
     const priority=old.key!==key || old.sessionId!==sessionId || old.index!==currentQuestionIndex ||
       old.progress!==quizProgress || old.rating!==questionSm2Map || old.flags!==flaggedQuestions;
-    previous.current={key,sessionId,updatedAt:stamp,index:currentQuestionIndex,progress:quizProgress,rating:questionSm2Map,flags:flaggedQuestions};
+    previous.current={key,sessionId,generation,updatedAt:stamp,index:currentQuestionIndex,progress:quizProgress,rating:questionSm2Map,flags:flaggedQuestions};
     sessionWriter.schedule({key,username:user.username,subject:decodedSubject,session:snapshot,
       getExpectedVersion:()=>versionRef.current,
       onResult:({status,sessionVersion,reason})=>{
-        if(status==="saved"&&Number.isSafeInteger(sessionVersion)&&activeSessionIdRef.current===sessionId&&activeSessionKeyRef.current===key){
+        if(status==="saved"&&Number.isSafeInteger(sessionVersion)&&activeSessionIdRef.current===sessionId&&activeSessionGenerationRef.current===generation&&activeSessionKeyRef.current===key){
           versionRef.current=sessionVersion;
-          try{
+          withSessionStorageLock(key,()=>{
             const latest=parseQuizSession(storage.getItem(key));
-            if(latest?.sessionId===sessionId&&latest.updatedAt===previous.current.updatedAt&&latest.sessionVersion<sessionVersion){
+            if(latest?.sessionId===sessionId&&(latest.sessionGeneration??"")===generation&&latest.updatedAt===previous.current.updatedAt&&latest.sessionVersion<sessionVersion){
               storage.setItem(key,JSON.stringify({...latest,sessionVersion}));
             }
-          }catch{/* giữ bản cục bộ nếu ghi thất bại */}
+          }).catch(()=>{/* giữ bản cục bộ nếu ghi thất bại */});
         }
         // Một phản hồi đến trễ của phiên trước không được sửa cảnh báo phiên mới.
-        if(activeSessionIdRef.current!==sessionId||activeSessionKeyRef.current!==key||
+        if(activeSessionIdRef.current!==sessionId||activeSessionGenerationRef.current!==generation||activeSessionKeyRef.current!==key||
             previous.current.updatedAt!==stamp)return;
         if(status==="conflict")onSessionConflict?.(reason || "Máy chủ từ chối đồng bộ. Bản cục bộ chưa bị xóa; hãy tải lại để đối chiếu.");
         else if(status==="saved")onSessionConflict?.(localSaved?"":"Đã lưu trên máy chủ, nhưng chưa lưu được bản offline trên thiết bị.");
         else onSessionConflict?.(localSaved?"Đã lưu trên thiết bị, chưa đồng bộ được máy chủ.":"Chưa lưu được phiên trên thiết bị hoặc máy chủ.");
       }},priority);
+    }).catch(()=>onSessionConflict?.("Không xác nhận được khóa lưu phiên; giữ tiến trình để đối chiếu."));
+    return ()=>{canceled=true};
   }, [
-    sessionHydratedRef, activeSessionKeyRef, activeSessionIdRef, activeSessionVersionRef, sessionHistoryIdRef, sessionWriter, onSessionConflict,
+    sessionHydratedRef, activeSessionKeyRef, activeSessionIdRef, activeSessionVersionRef, activeSessionGenerationRef, sessionHistoryIdRef, sessionWriter, onSessionConflict,
     activeSessionMeta.planId, questionSm2Map, isConfigured, showResults, questions, user?.username, decodedSubject, studyMode,
     practiceMode, selectedQuestionCount, selectedChapters, selectedTopics, sourceFilter, qTypeFilter,
     difficultyFilter, orderMode, cumulativeReview, autoNextEnabled, currentQuestionIndex, selectedOptionId, isAnswered, quizProgress,

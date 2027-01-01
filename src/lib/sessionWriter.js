@@ -10,14 +10,14 @@ import { readSessionWriteJournal, rememberSessionWrite, forgetSessionWrite, tomb
 export function createSessionWriter(send,later=setTimeout,cancel=clearTimeout) {
   let timer=null, latest=null, urgent=false, chain=Promise.resolve();
   const versions=new Map();
-  const token=(key,id)=>JSON.stringify([key,id]);
+  const token=(key,id,generation="")=>JSON.stringify([key,id,generation]);
   // Chỉ nâng watermark sau ACK của chính payload. Nếu mất phản hồi, giữ
   // payload nguyên vẹn để API phân biệt retry idempotent với ghi từ thiết bị khác.
   const pending=new Map();
   const getStorage=()=>{try{return globalThis.localStorage}catch{return null}};
-  const getPending=(key,id)=>pending.get(token(key,id))??readSessionWriteJournal(getStorage(),key,id);
+  const getPending=(key,id,generation)=>pending.get(token(key,id,generation))??readSessionWriteJournal(getStorage(),key,id,generation);
   async function attempt(data,base) {
-    const k=token(data.key,data.session.sessionId);
+    const k=token(data.key,data.session.sessionId,data.session.sessionGeneration);
     const journal={key:data.key,username:data.username,subject:data.subject,
       session:{...data.session,sessionVersion:base}};
     const storage=getStorage();
@@ -47,8 +47,8 @@ export function createSessionWriter(send,later=setTimeout,cancel=clearTimeout) {
     try{data.onResult?.(result)}catch{/* không làm mất ACK đã xác minh */}
     return result;
   }
-  async function settlePending(key,id,notify) {
-    const prior=getPending(key,id);
+  async function settlePending(key,id,generation,notify) {
+    const prior=getPending(key,id,generation);
     if(!prior)return true;
     const result=await attempt({...prior,onResult:notify},prior.session.sessionVersion);
     return result.status==="saved";
@@ -56,8 +56,8 @@ export function createSessionWriter(send,later=setTimeout,cancel=clearTimeout) {
   async function sendOrdered(data){
     if(!data?.session)return send(data);
     const {key,session}=data;
-    const k=token(key,session.sessionId);
-    if(!await settlePending(key,session.sessionId,data.onResult))return false;
+    const k=token(key,session.sessionId,session.sessionGeneration);
+    if(!await settlePending(key,session.sessionId,session.sessionGeneration,data.onResult))return false;
     const base=Math.max(session.sessionVersion??0,versions.get(k)??0);
     const result=await attempt(data,base);
     return result.status==="saved";
@@ -89,13 +89,13 @@ export function createSessionWriter(send,later=setTimeout,cancel=clearTimeout) {
     discard();
     chain=chain.then(async()=>{
       if(!identity)return remove();
-      const {key,sessionId,sessionVersion}=identity;
-      if(!await settlePending(key,sessionId))return false;
-      return remove(Math.max(sessionVersion??0,versions.get(token(key,sessionId))??0));
+      const {key,sessionId,sessionVersion,sessionGeneration}=identity;
+      if(!await settlePending(key,sessionId,sessionGeneration))return false;
+      return remove(Math.max(sessionVersion??0,versions.get(token(key,sessionId,sessionGeneration))??0));
     }).catch(()=>false);
     return chain;
   }
-  return {schedule,flush,clear,cancelPending:discard};
+  return {schedule,flush,clear,cancelPending:discard,waitForIdle:()=>chain};
 }
 
 /** Gửi bản lưu có giới hạn chờ để sự cố mạng không chặn lượt tiếp theo. */

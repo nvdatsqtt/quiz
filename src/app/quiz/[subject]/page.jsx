@@ -1,4 +1,6 @@
 "use client";
+import {withSessionStorageLock} from "@/lib/quizSessionStorageLock";
+import QuizSessionConflictReview from "@/components/quiz/QuizSessionConflictReview";
 
 /**
  * Tác giả: Nguyễn Văn Đạt | Email: nguyenvandatsqtt@gmail.com
@@ -218,6 +220,8 @@ const Quiz = ({ params }) => {
   // Lưu trữ trạng thái từng câu hỏi để hỗ trợ Quay lại (Back)
   const [quizProgress, setQuizProgress] = useState({});
   const [savedSessions, setSavedSessions] = useState([]);
+  const [conflictReview,setConflictReview]=useState(null);
+  const [conflictNotice,setConflictNotice]=useState("");
   const [restoredNotice, setRestoredNotice] = useState(false);
   const [sessionSyncWarning, setSessionSyncWarning] = useState("");
   const [focusMode, setFocusMode] = useState(true); // Tự động ẩn Header/Footer khi đang tập trung làm bài
@@ -227,6 +231,7 @@ const Quiz = ({ params }) => {
   const activeSessionKeyRef = useRef("");
   const activeSessionIdRef = useRef("");
   const activeSessionVersionRef = useRef(0);
+  const activeSessionGenerationRef=useRef("");
   const sessionHistoryIdRef = useRef("");
   const syncedAnswersRef = useRef(new Set());
 
@@ -339,7 +344,7 @@ const Quiz = ({ params }) => {
     questions, questionSm2MapRef, quizProgress, currentQuestionIndex, getQuestionSignals,
     timePerQuestion, questionStatsMap, studyMode, autoNextEnabled, flaggedQuestions,
     deepDiveMap, sm2TimingConfig, setQuestionSm2Map, showSm2TimingModal, isConfigured,
-    showResults, isAnswered, user, decodedSubject, sessionHistoryIdRef, setQuestionStatsMap,
+    showResults, isAnswered, user, decodedSubject, sessionHistoryIdRef, activeSessionIdRef,activeSessionGenerationRef,setQuestionStatsMap,
     setSm2Burst, cancelAutoNext, calibratedQuestionsRef, sm2TimingConfigRef, updateSm2TimingConfig,
     isSubmittingQuizRef, hasSubmittedSessionRef, setAutoNextCountdown, autoNextTimerRef,
     handleNextRef
@@ -368,12 +373,16 @@ const Quiz = ({ params }) => {
     const keyToRemove = activeSessionKeyRef.current;
     const sessionIdToRemove = activeSessionIdRef.current;
     const sessionVersion = activeSessionVersionRef.current;
+    const sessionGeneration=activeSessionGenerationRef.current;
     const historyIdToRemove = sessionHistoryIdRef.current;
+    let observed;
+    try{observed=parseQuizSession(window.localStorage.getItem(keyToRemove));}catch{observed=undefined;}
     // Phản hồi đến trễ chỉ cảnh báo màn hình kết quả của phiên vừa kết thúc.
     const stillClosing = () => !activeSessionIdRef.current && completedSession.current === historyIdToRemove;
-    const removeLocal = (version) => {
+    const removeLocal = async (version) => {
       if (typeof window !== "undefined" && keyToRemove) {
-        if (!removeQuizSession(window.localStorage, keyToRemove, sessionIdToRemove || undefined, version)) {
+        const removed=observed!==undefined&&await withSessionStorageLock(keyToRemove,()=>removeQuizSession(window.localStorage,keyToRemove,sessionIdToRemove||undefined,version,sessionGeneration,observed));
+        if (!removed) {
           if (!user?.username || stillClosing()) alert("Bản lưu cục bộ đã thay đổi, giữ lại để đối chiếu.");
           return;
         }
@@ -384,8 +393,9 @@ const Quiz = ({ params }) => {
       sessionWriter.clear(async version => {
         const params = new URLSearchParams({ username: user.username, subject: decodedSubject, key: keyToRemove, sessionVersion: String(version) });
         if (sessionIdToRemove) params.set("sessionId", sessionIdToRemove);
+        if(sessionGeneration)params.set("sessionGeneration",sessionGeneration);
         const response = await deleteSession(params);
-        if (response.ok) removeLocal(version);
+        if (response.ok) await removeLocal(version);
         else if (stillClosing()) alert(response.reason || "Đã giữ tiến trình cục bộ vì chưa xác nhận xóa bản phiên trên máy chủ.");
         return response.ok;
       }, {key:keyToRemove, sessionId:sessionIdToRemove, sessionVersion}).then(result => {
@@ -397,6 +407,7 @@ const Quiz = ({ params }) => {
     activeSessionKeyRef.current = "";
     activeSessionIdRef.current = "";
     activeSessionVersionRef.current = 0;
+    activeSessionGenerationRef.current="";
     completedSession.current=sessionHistoryIdRef.current;
     sessionHistoryIdRef.current = "";
     syncedAnswersRef.current = new Set();
@@ -420,6 +431,7 @@ const Quiz = ({ params }) => {
     activeSessionKeyRef.current = entry.key;
     activeSessionIdRef.current = saved.sessionId || `${Date.now()}`;
     activeSessionVersionRef.current = saved.sessionVersion ?? 0;
+    activeSessionGenerationRef.current=saved.sessionGeneration??"";
     hasSubmittedSessionRef.current = false;
     sessionHistoryIdRef.current = saved.historyId || sessionHistoryIdRef.current || Date.now().toString();
     // Các câu đã được trả lời từ phiên trước đã được gửi tức thì ở handleAnswer khi luyện tập
@@ -471,7 +483,7 @@ const Quiz = ({ params }) => {
   // Ghi tiến trình tức thì vào localStorage và đồng bộ debounce lên Turso DB (1.5s) để tránh spam API.
   useSessionSync({
     sessionHydratedRef, isConfigured, showResults, questions, user, activeSessionKeyRef,
-    decodedSubject, studyMode, practiceMode, activeSessionIdRef, activeSessionVersionRef, activeSessionMeta,
+    decodedSubject, studyMode, practiceMode, activeSessionIdRef, activeSessionVersionRef, activeSessionGenerationRef, activeSessionMeta,
     questionSm2Map, sessionHistoryIdRef, selectedQuestionCount, selectedChapters, selectedTopics,
     sourceFilter, qTypeFilter, difficultyFilter, orderMode, cumulativeReview, autoNextEnabled,
     currentQuestionIndex, selectedOptionId, isAnswered, quizProgress, flaggedQuestions,
@@ -500,7 +512,7 @@ const Quiz = ({ params }) => {
 
   const { saveResultToHistory, saveQuestionStats, computeSessionStats } = useQuizScoring({
     user, quizProgress, questions, subject, points, correctAnswers, wrongAnswers, unattemptedQuestions,
-    totalTimeSpent, syncedAnswersRef, questionSignalsRef, questionSm2MapRef, questionStatsMap,
+    totalTimeSpent, activeSessionIdRef, activeSessionGenerationRef, syncedAnswersRef, questionSignalsRef, questionSm2MapRef, questionStatsMap,
     studyMode, autoNextEnabled, flaggedQuestions, deepDiveMap, sm2TimingConfig
   });
 
@@ -883,6 +895,8 @@ const Quiz = ({ params }) => {
           subject: decodedSubject,
           sourceMode: studyMode || "practice",
           sourceRef: historyRef,
+          sessionId: activeSessionIdRef.current,
+          sessionGeneration:activeSessionGenerationRef.current,
           stats: [
             {
               id: currQ.id,
@@ -1345,6 +1359,7 @@ const Quiz = ({ params }) => {
 
       activeSessionIdRef.current = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       activeSessionVersionRef.current = 0;
+    activeSessionGenerationRef.current="";
       sessionHistoryIdRef.current = Date.now().toString();
       hasSubmittedSessionRef.current = false;
       syncedAnswersRef.current = new Set();
@@ -1465,6 +1480,8 @@ const Quiz = ({ params }) => {
             subject: decodedSubject,
             sourceMode: "flashcard",
             sourceRef: `history:${historyId}`,
+            sessionId: activeSessionIdRef.current,
+          sessionGeneration:activeSessionGenerationRef.current,
             stats: [
               {
                 id: currQ.id,
@@ -1601,16 +1618,34 @@ const Quiz = ({ params }) => {
             </span>
           </header>
 
-          {launch.error && <p role="alert" className="p-3 text-amber-800">{launch.error}</p>}
+          {launch.error && !conflictNotice && <p role="alert" className="p-3 text-amber-800">{launch.error}</p>}
+          {conflictNotice&&<p role="status" className="rounded-lg bg-green-50 p-3 text-green-900">{conflictNotice}</p>}
+          {conflictReview&&<QuizSessionConflictReview localEntry={conflictReview.local} remoteEntry={conflictReview.remote}
+            sessionWriter={sessionWriter} onClose={()=>setConflictReview(null)} onResolved={result=>{
+              const key=conflictReview.local.key;
+              setSavedSessions(prev=>[...prev.filter(e=>e.key!==key),{key,session:result.session,origin:"remote",restoreStatus:"ready"}]);
+              setConflictReview(null);
+              setConflictNotice("Đã chọn phiên và sao lưu cả hai bản. Có thể tiếp tục phiên đã xác nhận.");
+            }}/>}
           <SessionProgress view={launch.view} />
           {savedSessions.length > 0 && (
             <section aria-label="Tiến trình đang làm dở" className="mb-5 border-y border-blue-100 py-4">
               <h2 className="text-base font-black text-slate-800">Tiến trình đang làm dở</h2>
               <div className="mt-3 space-y-2">
-                {savedSessions.map((entry) => (
-                  <div key={entry.entryId || entry.key} className="flex flex-wrap items-center gap-2 rounded-xl bg-blue-50 px-3 py-2.5">
+                {savedSessions.map((entry) => {
+                  if(entry.conflict){
+                    if(entry.origin!=="local")return null;
+                    const remote=savedSessions.find(e=>e.key===entry.key&&e.origin==="remote");
+                    if(remote)return <div key={entry.entryId||entry.key} className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+                      <p className="font-bold text-amber-900">Hai bản tiến trình cần đối chiếu</p>
+                      <p className="text-sm text-amber-900">Không xóa phiên cũ trực tiếp. Chọn bản muốn giữ sau khi so sánh.</p>
+                      <button type="button" onClick={()=>setConflictReview({local:entry,remote})}
+                        className="mt-2 min-h-11 rounded-lg bg-blue-700 px-4 font-bold text-white">Đối chiếu hai bản</button>
+                    </div>;
+                  }
+                  return <div key={entry.entryId || entry.key} className="flex flex-wrap items-center gap-2 rounded-xl bg-blue-50 px-3 py-2.5">
                     <p className="min-w-0 flex-1 text-sm font-semibold text-slate-700">
-                      {entry.session.studyMode === "exam" ? "Thi thử" : entry.session.studyMode === "flashcard" ? "Flashcard" : "Ôn luyện"} · Câu {entry.session.currentQuestionIndex + 1}/{entry.session.questionKeys.length} · Đã chọn {Object.values(entry.session.quizProgress).filter((item) => item.isAnswered).length} câu
+                      {entry.session.studyMode === "exam" ? "Thi thử" : entry.session.studyMode === "flashcard" ? "Flashcard" : "Ôn luyện"} · Câu {entry.session.currentQuestionIndex + 1}/{entry.session.questionKeys.length} · Đã chọn {Object.values(entry.session.quizProgress||{}).filter((item) => item.isAnswered).length} câu
                     </p>
                     {entry.restoreStatus && entry.restoreStatus !== "ready" && (
                       <p role="alert" className="w-full text-sm font-semibold text-amber-800">
@@ -1620,12 +1655,16 @@ const Quiz = ({ params }) => {
                     <button type="button" disabled={Boolean(entry.restoreStatus && entry.restoreStatus !== "ready")} onClick={() => applySavedSession(entry)} className="min-h-11 rounded-lg bg-blue-600 px-4 text-sm font-black text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">Tiếp tục</button>
                     <button
                       type="button"
+                      disabled={entry.conflict}
                       onClick={async () => {
                         if (!window.confirm("Xóa tiến trình này? Thao tác không thể hoàn tác.")) return;
+                        let observed;
+                        try{observed=parseQuizSession(window.localStorage.getItem(entry.key));}catch{return;}
                         // Khi hai thiết bị giữ hai sessionId khác nhau, chỉ xóa đúng bản người dùng chọn.
                         if (user?.username && (!entry.conflict || entry.origin === "remote")) {
                           const params = new URLSearchParams({ username: user.username, subject: decodedSubject, key: entry.key, sessionVersion: String(entry.session.sessionVersion ?? 0) });
                           if (entry.session.sessionId) params.set("sessionId", entry.session.sessionId);
+                          if(entry.session.sessionGeneration)params.set("sessionGeneration",entry.session.sessionGeneration);
                           try {
                             const response = await deleteSession(params);
                             if (!response.ok) {
@@ -1638,7 +1677,7 @@ const Quiz = ({ params }) => {
                           }
                         }
                         if (!entry.conflict || entry.origin === "local") {
-                          if (!removeQuizSession(window.localStorage, entry.key, entry.session.sessionId || undefined, entry.session.sessionVersion)) {
+                          if (!await withSessionStorageLock(entry.key,()=>removeQuizSession(window.localStorage, entry.key, entry.session.sessionId || undefined, entry.session.sessionVersion,entry.session.sessionGeneration??"",observed))) {
                             alert("Bản lưu cục bộ đã thay đổi. Hãy tải lại để đối chiếu.");
                             return;
                           }
@@ -1649,8 +1688,8 @@ const Quiz = ({ params }) => {
                     >
                       Xóa tiến trình
                     </button>
-                  </div>
-                ))}
+                  </div>;
+                })}
               </div>
             </section>
           )}
@@ -2193,14 +2232,14 @@ const Quiz = ({ params }) => {
                   getQuestionSignals(currentQuestionIndex).reason=reason;
                   setQuestionStatsMap(prev=>({...prev,[id]:{...prev[id],reason}}));
                   queueQuizStats({username:user.username,subject:decodedSubject,sourceMode:"practice",
-                    sourceRef:"history:"+sessionHistoryIdRef.current,stats:[{id,attemptIndex:currentQuestionIndex,reason,finalizeOnly:true}]});
+                    sourceRef:"history:"+sessionHistoryIdRef.current,sessionId:activeSessionIdRef.current,sessionGeneration:activeSessionGenerationRef.current,stats:[{id,attemptIndex:currentQuestionIndex,reason,finalizeOnly:true}]});
                 }}/>}
               {/* Nút & Panel Lý thuyết liên quan + AI Sinh câu hỏi biến thể tức thì */}
               <AnswerResources {...{
                 studyMode, isAnswered, flashcardRevealed, isEditingHint, questions, currentQuestionIndex,
                 selectedOptionId, subjectCurriculum, rawQuestions, questionStatsMap, cancelAutoNext,
                 setTheoryQuickOpen, theoryQuickOpen, setVariantPanelOpen, variantPanelOpen, openTheoryModal,
-                decodedSubject, recall, user, setQuestionStatsMap, sessionHistoryIdRef, setRawQuestions
+                decodedSubject, recall, user, setQuestionStatsMap, sessionHistoryIdRef,activeSessionIdRef,activeSessionGenerationRef,setRawQuestions
               }} />
             </>
           )}

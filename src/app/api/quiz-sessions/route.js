@@ -1,3 +1,4 @@
+import {checkHistoryGeneration} from "@/lib/quizSessionConflictServer";
 import { NextResponse } from "next/server";
 import client, { initDb } from "@/lib/turso";
 import { reconcileSessionWrite, sanitizeQuizSession } from "@/lib/quizSessionStorage";
@@ -78,6 +79,8 @@ export async function PUT(request) {
     if(!Number.isSafeInteger(base)||base<0||body?.session?.sessionVersion!==base||
        body?.session?.version!==2||!body?.session?.sessionId) return NextResponse.json({error:"Client cần tải lại phiên bản mới."},{status:400});
     tx=await client.transaction("write");
+    const historyGate=await checkHistoryGeneration(tx,{username,subject,historyId:body.session.historyId,sessionId:body.session.sessionId,sessionGeneration:body.session.sessionGeneration});
+    if(!historyGate.ok)return NextResponse.json(historyGate,{status:historyGate.status});
     const tombstone=await tx.execute({sql:"SELECT 1 FROM quiz_session_tombstones WHERE session_key=? AND session_id=? LIMIT 1",args:[key,body.session.sessionId]});
     if(tombstone.rows.length) return NextResponse.json({error:"Phiên đã kết thúc. Không khôi phục bản cũ."},{status:409});
     // Không tin key do client gửi để ghi đè phiên của người khác.
@@ -167,6 +170,7 @@ export async function DELETE(request) {
     }
 
     const expectedSessionId = searchParams.get("sessionId");
+    const expectedGeneration=searchParams.get("sessionGeneration")??"";
     const versionParam=searchParams.get("sessionVersion");
     const expectedVersion=versionParam===null?null:Number(versionParam);
     const subject=String(searchParams.get("subject")||"").trim().toLowerCase();
@@ -185,7 +189,7 @@ export async function DELETE(request) {
       if(String(row.username)!==username||String(row.subject).toLowerCase()!==subject) return NextResponse.json({error:"Khóa thuộc phiên khác."},{status:409});
       let before;
       try{before=sanitizeQuizSession(JSON.parse(String(row.session_json)));}catch{before=null;}
-      if(!before||before.sessionId!==expectedSessionId||(before.sessionVersion??0)!==expectedVersion) return NextResponse.json({error:"ID/phiên bản không khớp; giữ bản đã lưu."},{status:409});
+      if(!before||before.sessionId!==expectedSessionId||(before.sessionGeneration??"")!==expectedGeneration||(before.sessionVersion??0)!==expectedVersion) return NextResponse.json({error:"ID/phiên bản không khớp; giữ bản đã lưu."},{status:409});
       const deleted=await tx.execute({sql:`DELETE FROM user_quiz_sessions WHERE session_key=? AND username=? AND session_json IS ? AND updated_at IS ?`,args:[key,username,row.session_json,row.updated_at]});
       if(deleted.rowsAffected!==1) return NextResponse.json({error:"Phiên vừa thay đổi."},{status:409});
     }else if(expectedVersion!==0){

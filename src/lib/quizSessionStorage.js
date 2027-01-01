@@ -72,6 +72,7 @@ function sanitizeProgress(progress, questionCount) {
     if (!rawState || typeof rawState !== "object" || Array.isArray(rawState)) continue;
     clean[index] = {
       selectedOptionId: rawState.selectedOptionId ?? null,
+      ...(rawState.questionRevision!==undefined?{questionRevision:rawState.questionRevision}:{}),
       isAnswered: rawState.isAnswered === true,
       isCorrect:
         typeof rawState.isCorrect === "boolean" ? rawState.isCorrect : null,
@@ -123,6 +124,7 @@ export function sanitizeQuizSession(value) {
     version: QUIZ_SESSION_VERSION,
     sessionId: asString(value.sessionId),
     sessionVersion: value.sessionVersion,
+    ...(typeof value.sessionGeneration==="string"&&value.sessionGeneration?{sessionGeneration:value.sessionGeneration}:{}),
     planId: asString(value.planId),
     ratingMap: value.ratingMap && typeof value.ratingMap==="object" ? value.ratingMap : {},
     repeats: Array.isArray(value.repeats) ? value.repeats.filter(Number.isInteger) : [],
@@ -174,6 +176,7 @@ export function createQuizSessionSnapshot(state, now = Date.now()) {
     version: QUIZ_SESSION_VERSION,
     sessionId: state.sessionId,
     sessionVersion: state.sessionVersion ?? 0,
+    ...(state.sessionGeneration?{sessionGeneration:state.sessionGeneration}:{}),
     planId: state.planId,
     ratingMap: state.ratingMap,
     repeats: questions.flatMap((q,i)=>q.instantRepeat?[i]:[]),
@@ -256,6 +259,7 @@ export function inspectSessionRestore(session) {
   for (const [i,p] of Object.entries(clean.quizProgress)) {
     const identity = readOptionIdentity(restored[Number(i)]);
     const selected = p.selectedOptionId;
+    if(p.questionRevision!=null&&p.questionRevision!==identity.revision)return unresolved(`Revision lựa chọn câu ${Number(i)+1} không khớp snapshot.`);
     if ((selected !== null && !identity.optionIds.includes(selected)) ||
         (selected === null && p.isCorrect === true) ||
         (selected !== null && p.isCorrect !== null && p.isCorrect !== (selected === identity.correctOptionId))) {
@@ -264,7 +268,8 @@ export function inspectSessionRestore(session) {
   }
   const current = readOptionIdentity(restored[clean.currentQuestionIndex]);
   if (clean.selectedOptionId !== null && !current.optionIds.includes(clean.selectedOptionId)) return unresolved("Lựa chọn hiện tại không thuộc snapshot.");
-  return {status:"ready",questions:restored,reason:"",quizProgress:clean.quizProgress,selectedOptionId:clean.selectedOptionId};
+  const quizProgress=Object.fromEntries(Object.entries(clean.quizProgress).map(([i,p])=>[i,{...p,questionRevision:readOptionIdentity(restored[Number(i)]).revision}]));
+  return {status:"ready",questions:restored,reason:"",quizProgress,selectedOptionId:clean.selectedOptionId};
 }
 
 /** Giữ kiểu trả về cũ cho nơi gọi chưa chuyển sang phân loại chi tiết. */
@@ -353,6 +358,7 @@ export function reconcileSessionWrite(existing, incoming, options = {}) {
   if (canonicalJson(before) === canonicalJson(clean)) {
     return { status: "idempotent", reason: "", session: before };
   }
+  if((clean.sessionGeneration??"")!==(before.sessionGeneration??""))return refuse("conflict","Thế hệ phiên đã được thay thế; tải lại.");
   if (clean.sessionVersion < before.sessionVersion) return refuse("conflict", "Bản phiên máy chủ đã mới hơn.");
   if (clean.sessionVersion>before.sessionVersion&&sameSessionPayload(before,clean)) return {status:"write",reason:"",session:clean};
   if (clean.updatedAt <= before.updatedAt) {
@@ -390,13 +396,13 @@ export function reconcileSessionWrite(existing, incoming, options = {}) {
   return { status: "write", reason: "", session: clean };
 }
 
-const writeJournalKey=(key,id)=>`quiz-session-write-v2:${key}:${encodeURIComponent(id??"")}`;
+const writeJournalKey=(key,id,generation="")=>`quiz-session-write-v2:${key}:${encodeURIComponent(id??"")}`+(generation?":generation:"+encodeURIComponent(generation):"");
 
 /** Lưu bằng chứng PUT chưa có ACK, riêng với snapshot tiến độ mới nhất. */
-export function readSessionWriteJournal(storage,key,id){
+export function readSessionWriteJournal(storage,key,id,generation=""){
   try{
-    const data=JSON.parse(storage?.getItem(writeJournalKey(key,id))??"null");
-    if(data?.key!==key||data?.session?.sessionId!==id||!sanitizeQuizSession(data.session)||
+    const data=JSON.parse(storage?.getItem(writeJournalKey(key,id,generation))??"null");
+    if(data?.key!==key||data?.session?.sessionId!==id||(data.session.sessionGeneration??"")!==generation||!sanitizeQuizSession(data.session)||
        data.username!==data.session.username||String(data.subject).trim().toLowerCase()!==data.session.subject.trim().toLowerCase()||
        quizSessionStorageKey(data.session)!==key)return null;
     return data;
@@ -405,7 +411,7 @@ export function readSessionWriteJournal(storage,key,id){
 export function rememberSessionWrite(storage,data){
   try{
     if(!storage)return false;
-    const key=writeJournalKey(data.key,data.session.sessionId);
+    const key=writeJournalKey(data.key,data.session.sessionId,data.session.sessionGeneration);
     const prior=storage.getItem(key);
     // Không ghi đè bằng chứng của tab khác khi chưa có ACK; phiên chỉ có
     // một journal dung lượng tối đa một snapshot, tách khỏi cache tiến độ.
@@ -416,8 +422,8 @@ export function rememberSessionWrite(storage,data){
 }
 export function forgetSessionWrite(storage,data){
   try{
-    const current=readSessionWriteJournal(storage,data.key,data.session.sessionId);
-    if(current&&canonicalJson(current)===canonicalJson(data))storage.removeItem(writeJournalKey(data.key,data.session.sessionId));
+    const current=readSessionWriteJournal(storage,data.key,data.session.sessionId,data.session.sessionGeneration);
+    if(current&&canonicalJson(current)===canonicalJson(data))storage.removeItem(writeJournalKey(data.key,data.session.sessionId,data.session.sessionGeneration));
   }catch{/* retry vẫn idempotent */}
 }
 
@@ -460,18 +466,14 @@ export function mergeRetainedQuizSessions(localEntries = [], remoteEntries = [],
     const local=sorted.find(item=>item.origin==="local");
     const remote=sorted.find(item=>item.origin==="remote");
     const recovered=local&&remote&&recoverAcknowledgedSession(local.session,remote.session,
-      readSessionWriteJournal(storage,local.key,local.session.sessionId));
-    if(recovered){
+      readSessionWriteJournal(storage,local.key,local.session.sessionId,local.session.sessionGeneration));
+    if(recovered&&sameSessionPayload(remote.session,recovered)){
       result.push({...local,session:recovered});
       continue;
     }
-    const newest = sorted[sorted.length - 1];
-    const compatible = sorted.slice(0, -1).every((item) => {
-      const decision = reconcileSessionWrite(item.session, newest.session);
-      return decision.status === "write" || decision.status === "idempotent";
-    });
-    if (compatible) result.push(newest);
-    else for (const item of sorted) result.push({
+    // Bản có tiến độ khác nhau cần CAS ở máy chủ; hook có thể đề cử tự động
+    // nhưng không chọn offline chỉ vì timestamp/counter mới hơn.
+    for (const item of sorted) result.push({
       ...item, conflict: true, restoreStatus: "unresolved",
       restoreReason: "Có các bản phiên cục bộ và máy chủ cùng khóa nhưng không khớp. Cả hai được giữ để đối chiếu.",
     });
@@ -505,17 +507,20 @@ export function saveQuizSession(storage, key, session, options = {}) {
 export const tombstoneKey = (key, id) => `quiz-session-deleted-v2:${key}:${encodeURIComponent(id ?? "")}`;
 
 /** Chỉ xóa phiên khớp ID khi hoàn tất/hủy, không xóa nhầm một phiên thay thế mới hơn. */
-export function removeQuizSession(storage, key, expectedSessionId, expectedSessionVersion) {
+export function removeQuizSession(storage, key, expectedSessionId, expectedSessionVersion, expectedGeneration="", observedSession=undefined) {
   if (!storage || !key) return false;
   try {
     if (expectedSessionId !== undefined) {
       const raw = storage.getItem(key);
       const stored=raw===null?null:parseQuizSession(raw);
-      if (raw!==null&&(!stored||stored.sessionId!==expectedSessionId||
+      // ACK chỉ có thể nâng version; payload khác là bản cục bộ mới chưa xác minh.
+      if(observedSession!==undefined&&((stored===null)!==(observedSession===null)||
+         stored&&observedSession&&!sameSessionPayload(stored,observedSession)))return false;
+      if (raw!==null&&(!stored||stored.sessionId!==expectedSessionId||(stored.sessionGeneration??"")!==expectedGeneration||
          (expectedSessionVersion!==undefined&&(stored.sessionVersion??0)>expectedSessionVersion))) return false;
       storage.setItem(tombstoneKey(key,expectedSessionId),"1");
       // Người dùng đã xác nhận xóa phiên này; không giữ request PUT hồi sinh.
-      storage.removeItem(writeJournalKey(key,expectedSessionId));
+      storage.removeItem(writeJournalKey(key,expectedSessionId,expectedGeneration));
       if(raw===null)return true;
     }
     storage.removeItem(key);

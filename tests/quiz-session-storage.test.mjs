@@ -178,7 +178,7 @@ test("migration server dry-run và apply từ archive revision gốc, giữ nguy
  }finally{db.close();}
 });
 
-test("Khôi phục sau reload chỉ nâng watermark khi journal khớp chính xác bản máy chủ",async()=>{
+test("Reload giữ hai bản khác tiến độ timer; journal chính xác chỉ hòa bản payload giống nhau",async()=>{
  const {rememberSessionWrite}=await import("../src/lib/quizSessionStorage.js");
  const storage=memoryStorage();
  const pending=snapshot(),key=quizSessionStorageKey(pending),remote={...pending,sessionVersion:1};
@@ -186,9 +186,9 @@ test("Khôi phục sau reload chỉ nâng watermark khi journal khớp chính x�
  rememberSessionWrite(storage,{key,username:"dat",subject:"mmt",session:pending});
  const entry=(session)=>({key,session});
  const restored=mergeRetainedQuizSessions([entry(local)],[entry(remote)],[],storage);
- assert.equal(restored.length,1);
- assert.equal(restored[0].session.sessionVersion,1);
- assert.equal(restored[0].session.timePerQuestion,9);
+ assert.equal(restored.length,2);
+ assert.ok(restored.every(e=>e.conflict));
+ assert.equal(restored.find(e=>e.origin==="local").session.timePerQuestion,9);
  assert.equal(mergeRetainedQuizSessions([entry(local)],[entry({...remote,timePerQuestion:15})],[],storage).length,2);
  assert.equal(mergeRetainedQuizSessions([entry(local)],[entry(remote)],[],memoryStorage()).length,2);
  assert.equal(mergeRetainedQuizSessions([entry(pending)],[entry(remote)]).length,1);
@@ -223,6 +223,6 @@ test("Journal phục hồi phiên có kế hoạch, không đọc nhầm kế ho
  assert.equal(readSessionWriteJournal(storage,base,"s1"),null);
  const local={...pending,updatedAt:pending.updatedAt+20},remote={...pending,sessionVersion:1};
  const restored=mergeRetainedQuizSessions([{key,session:local}],[{key,session:remote}],[],storage);
- assert.equal(restored.length,1);
- assert.equal(restored[0].session.sessionVersion,1);
+ assert.equal(restored.length,2);
+ assert.ok(restored.every(e=>e.conflict));
 });
