@@ -13,13 +13,30 @@ import { buildEditedOptionIdMapping, canPreserveEditedOptionId, createOptionEdit
 const questionToForm = (q) => ({
   subject_id: q.subject_id,
   question: q.question,
-  options: [...q.options],
-  answer: q.answer,
+  // Input chữ và chỉ số chọn chỉ tồn tại trong form biên tập, không lưu/chấm bằng text.
+  options: q.options.map((option) => option.text),
+  correctIndex: typeof q.correct_option_id === 'string'
+    ? q.options.findIndex((option) => option.id === q.correct_option_id) : -1,
   hint_text: q.hint_text || '',
   images: Array.isArray(q.images) ? q.images.map(img => ({ ...img })) : [],
   content_revision: q.content_revision ?? null,
   content_hash: q.content_hash,
 });
+
+/** Chuyển form tạm thành hợp đồng API ID-only, ID null dành cho phương án mới. */
+const formChoicePayload = (form, basis, flags) => {
+  const mapping = buildEditedOptionIdMapping(basis, form.options, flags) ?? form.options.map(() => null);
+  return {
+    options: form.options.map((text, index) => ({ id: mapping[index], text })),
+    correct_option_id: mapping[form.correctIndex] ?? null,
+    correct_option_index: form.correctIndex,
+  };
+};
+
+const formQuestionPayload = (form, basis, flags) => {
+  const { correctIndex, ...data } = form;
+  return { ...data, ...formChoicePayload({ ...form, correctIndex }, basis, flags) };
+};
 
 export default function AdminQuestionsManagement() {
   const { user, loading: authLoading } = useAuth();
@@ -54,7 +71,7 @@ export default function AdminQuestionsManagement() {
     subject_id: '',
     question: '',
     options: ['', '', '', ''],
-    answer: '',
+    correctIndex: -1,
     hint_text: '',
     images: []
   });
@@ -223,7 +240,7 @@ export default function AdminQuestionsManagement() {
       subject_id: subjects[0]?.id || '',
       question: '',
       options: ['', '', '', ''],
-      answer: '',
+      correctIndex: -1,
       hint_text: '',
       images: []
     });
@@ -241,10 +258,11 @@ export default function AdminQuestionsManagement() {
 
   const handleGenerateAiHintV3 = async () => {
     if (aiGeneratingHint) return;
-    if (!formData.question.trim() || formData.options.some((opt) => !opt.trim())) {
-      setAiHintStatus('Cần điền đủ câu hỏi và 4 phương án trước khi tạo Hint v3.');
+    if (!formData.question.trim() || formData.options.some((opt) => !opt.trim()) || formData.correctIndex < 0) {
+      setAiHintStatus('Cần điền đủ câu hỏi, các phương án và chọn đáp án đúng trước khi tạo Hint v3.');
       return;
     }
+    const choices = formChoicePayload(formData, optionEditBasis, preserveEditedOptionIds);
     setAiGeneratingHint(true);
     setAiHintStatus('Đang nhờ AI biên soạn Hint v3 cho 4 phương án...');
     try {
@@ -257,8 +275,7 @@ export default function AdminQuestionsManagement() {
             body: JSON.stringify({
               subject: subjectName,
               question: formData.question,
-              options: formData.options,
-              correctAnswer: formData.answer || '',
+              ...choices,
             }),
           });
           if (!res.ok || !res.body) {
@@ -295,8 +312,9 @@ export default function AdminQuestionsManagement() {
           if (!optionHints) throw new Error('Không nhận được dữ liệu gợi ý từ AI.');
           const v3Json = JSON.stringify({
             question_highlight: formData.question,
-            options: formData.options.map((text, idx) => ({
-              text,
+            options: choices.options.map((option, idx) => ({
+              option_id: option.id,
+              text: option.text,
               hint: optionHints[idx] || '',
             })),
           });
@@ -324,7 +342,7 @@ export default function AdminQuestionsManagement() {
 
   const handleFormSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.subject_id || !formData.question || !formData.answer) {
+    if (!formData.subject_id || !formData.question || !Number.isInteger(formData.correctIndex) || formData.correctIndex < 0 || formData.correctIndex >= formData.options.length) {
       alert("Vui lòng điền đầy đủ thông tin bắt buộc.");
       return;
     }
@@ -341,7 +359,7 @@ export default function AdminQuestionsManagement() {
             const res = await fetch('/api/admin/questions', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ role: 'Admin', data: formData })
+              body: JSON.stringify({ role: 'Admin', data: formQuestionPayload(formData, null, []) })
             });
             const data = await res.json().catch(() => ({}));
             if (res.ok) {
@@ -358,10 +376,9 @@ export default function AdminQuestionsManagement() {
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 role: 'Admin',
-                data: formData,
+                data: formQuestionPayload(formData, optionEditBasis, preserveEditedOptionIds),
                 expectedRevision: formData.content_revision,
                 expectedContentHash: formData.content_hash,
-                optionIdMapping: buildEditedOptionIdMapping(optionEditBasis, formData.options, preserveEditedOptionIds),
               })
             });
             const data = await res.json().catch(() => ({}));
@@ -551,11 +568,11 @@ export default function AdminQuestionsManagement() {
                         {/* Hàng 3: Danh sách 4 phương án lựa chọn được sắp xếp dưới dạng lưới 2 cột trên Desktop để siêu gọn */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2 border-t border-slate-750/55 pt-2">
                           {q.options && q.options.map((opt, idx) => {
-                            // Kiểm tra xem phương án này có trùng khớp với đáp án đúng hay không
-                            const isCorrect = opt === q.answer;
+                            // Đáp án đúng được nhận diện bằng ID, không so khớp nội dung chữ.
+                            const isCorrect = typeof opt.id === 'string' && opt.id === q.correct_option_id;
                             return (
                               <div 
-                                key={idx} 
+                                key={opt.id ?? idx}
                                 className={`flex items-start gap-2 p-1.5 rounded transition-colors text-xs ${
                                   isCorrect 
                                     ? 'bg-emerald-500/10 text-emerald-300 font-medium border border-emerald-500/20 shadow-sm shadow-emerald-950/20' 
@@ -567,7 +584,7 @@ export default function AdminQuestionsManagement() {
                                   {String.fromCharCode(65 + idx)}.
                                 </span>
                                 {/* Nội dung phương án */}
-                                <span className="break-words line-clamp-2" title={opt}>{opt}</span>
+                                <span className="break-words line-clamp-2" title={opt.text}>{opt.text}</span>
                                 {/* Đánh dấu kiểm trực quan cho đáp án đúng */}
                                 {isCorrect && (
                                   <span className="ml-auto text-emerald-400 font-black text-xs shrink-0 select-none px-1" title="Đáp án đúng">
@@ -677,14 +694,14 @@ export default function AdminQuestionsManagement() {
                 <div>
                   <label className="block text-xs font-black uppercase text-slate-400 mb-1">Phương án đúng <span className="text-rose-500">*</span></label>
                   <select 
-                    value={formData.answer}
-                    onChange={(e) => setFormData({ ...formData, answer: e.target.value })}
+                    value={formData.correctIndex < 0 ? '' : String(formData.correctIndex)}
+                    onChange={(e) => setFormData({ ...formData, correctIndex: e.target.value === '' ? -1 : Number(e.target.value) })}
                     className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500"
                     required
                   >
                     <option value="">-- Chọn đáp án --</option>
                     {formData.options.map((opt, i) => (
-                      <option key={i} value={opt} disabled={!opt.trim()}>
+                      <option key={i} value={String(i)} disabled={!opt.trim()}>
                         {opt.trim() ? `Lựa chọn ${String.fromCharCode(65 + i)}: ${opt.substring(0, 30)}...` : `Điền lựa chọn ${String.fromCharCode(65 + i)} trước...`}
                       </option>
                     ))}

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { questionReadRelation } from "./guard-legacy-question-writes.mjs";
 /**
  * Tác giả: Nguyễn Văn Đạt | Email: nguyenvandatsqtt@gmail.com
  * Mô tả: Script CLI sinh sẵn ~720–800 câu hỏi biến thể lưu kho Turso DB cho môn Mạng Máy tính
@@ -309,7 +310,7 @@ async function runStage(client, subjectId, opts) {
   const qRes = await client.execute({
     sql: `SELECT id, external_key, question, options, answer, hint_text, chapter, topic,
                  difficulty, source_tier, q_type, concept_tag, theory_refs
-          FROM questions
+          FROM ${await questionReadRelation(client)}
           WHERE subject_id = ?
             AND source_tier != 'tier4'
             AND COALESCE(question_role, 'representative') = 'representative'
@@ -319,7 +320,7 @@ async function runStage(client, subjectId, opts) {
 
   // Loại trừ các câu đã có sẵn biến thể trong DB
   const existingVarRes = await client.execute({
-    sql: `SELECT DISTINCT parent_question_id FROM questions WHERE subject_id = ? AND question_role = 'variant' AND parent_question_id IS NOT NULL`,
+    sql: `SELECT DISTINCT parent_question_id FROM ${await questionReadRelation(client)} WHERE subject_id = ? AND question_role = 'variant' AND parent_question_id IS NOT NULL`,
     args: [subjectId],
   });
   const hasVarInDb = new Set(existingVarRes.rows.map((r) => String(r.parent_question_id)));
@@ -445,7 +446,7 @@ async function runApply(client, subjectId) {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const backupFile = path.join(BACKUP_DIR, `db_backup_variants_${stamp}.json`);
   const allQsRes = await client.execute({
-    sql: "SELECT * FROM questions WHERE subject_id = ?",
+    sql: `SELECT * FROM ${await questionReadRelation(client)} WHERE subject_id = ?`,
     args: [subjectId],
   });
   const backupPayload = JSON.stringify(
@@ -464,7 +465,7 @@ async function runApply(client, subjectId) {
   console.log(`[Backup] Đã sao lưu ${allQsRes.rows.length} câu hỏi -> ${backupFile}`);
 
   const existingExtRes = await client.execute({
-    sql: "SELECT id, external_key FROM questions WHERE subject_id = ? AND external_key IS NOT NULL",
+    sql: `SELECT id, external_key FROM ${await questionReadRelation(client)} WHERE subject_id = ? AND external_key IS NOT NULL`,
     args: [subjectId],
   });
   const idByExt = new Map(existingExtRes.rows.map((r) => [String(r.external_key), String(r.id)]));

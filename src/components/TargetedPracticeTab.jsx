@@ -54,7 +54,10 @@ export default function TargetedPracticeTab({
   // State phiên luyện tập trực tiếp 1 bộ đề cá nhân
   const [activeQuiz, setActiveQuiz] = useState(null);
   const [qIdx, setQIdx] = useState(0);
-  const [answersMap, setAnswersMap] = useState({}); // { idx: selectedOption }
+  const [answersMap, setAnswersMap] = useState({}); // {questionId: selectedOptionId}
+  const attemptRequestId = useRef(null);
+  const [submitError, setSubmitError] = useState("");
+  const [submittingQuiz, setSubmittingQuiz] = useState(false);
   const [finished, setFinished] = useState(false);
 
   useEffect(() => {
@@ -111,6 +114,12 @@ export default function TargetedPracticeTab({
   };
 
   const startQuiz = (quizObj) => {
+    if (quizObj.identityStatus !== "ready" || !Array.isArray(quizObj.questions) || !quizObj.questions.length) {
+      alert("Bộ đề này cần chuyển đổi ID ngoại tuyến trước khi có thể chấm điểm.");
+      return;
+    }
+    attemptRequestId.current = crypto.randomUUID();
+    setSubmitError("");
     setActiveQuiz(quizObj);
     setQIdx(0);
     setAnswersMap({});
@@ -230,38 +239,34 @@ export default function TargetedPracticeTab({
   };
 
   const handleFinishQuiz = async () => {
-    if (!activeQuiz) return;
-    const total = activeQuiz.questions.length;
-    const correct = activeQuiz.questions.reduce(
-      (acc, q, i) => acc + (answersMap[i] === q.answer ? 1 : 0),
-      0
-    );
+    if (!activeQuiz || submittingQuiz) return;
+    setSubmittingQuiz(true);
+    setSubmitError("");
     try {
-      await withLoading(
-        async () => {
-          const res = await fetch("/api/custom-quizzes", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              id: activeQuiz.id,
-              username: user?.username,
-              correctCount: correct,
-              totalCount: total,
-            }),
-          });
-          if (res.ok) {
-            await loadSavedQuizzes();
-          }
-        },
-        {
-          message: "Đang nộp bài & lưu điểm...",
-          description: "Đang cập nhật kết quả bộ đề cá nhân",
-        }
-      );
-    } catch {
-      // Không chặn hiển thị kết quả
+      await withLoading(async () => {
+        const res = await fetch("/api/custom-quizzes", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: activeQuiz.id,
+            username: user?.username,
+            requestId: attemptRequestId.current,
+            answers: activeQuiz.questions.map(q=>({
+              questionId:q.id,
+              questionRevision:q.revision,
+              selectedOptionId:answersMap[q.id] ?? null,
+            })),
+          }),
+        });
+        const result = await res.json().catch(()=>({}));
+        if (!res.ok || result.ok !== true) throw new Error(result.error || "Chưa xác nhận lưu điểm.");
+        setFinished(true);
+        await loadSavedQuizzes();
+      }, { message:"Đang nộp bài & lưu điểm...", description:"Máy chủ chấm theo ID phương án và phiên bản câu hỏi" });
+    } catch (error) {
+      setSubmitError(error.message || "Chưa nộp được bộ đề, vui lòng thử lại.");
     } finally {
-      setFinished(true);
+      setSubmittingQuiz(false);
     }
   };
 
@@ -269,7 +274,7 @@ export default function TargetedPracticeTab({
   if (activeQuiz && Array.isArray(activeQuiz.questions) && activeQuiz.questions.length > 0) {
     const total = activeQuiz.questions.length;
     const correctCount = activeQuiz.questions.reduce(
-      (acc, q, i) => acc + (answersMap[i] === q.answer ? 1 : 0),
+      (acc, q) => acc + (answersMap[q.id] === q.correct_option_id ? 1 : 0),
       0
     );
 
@@ -310,7 +315,7 @@ export default function TargetedPracticeTab({
     }
 
     const q = activeQuiz.questions[qIdx];
-    const selectedOpt = answersMap[qIdx];
+    const selectedOpt = answersMap[q.id];
     const isAnswered = selectedOpt !== undefined;
 
     return (
@@ -342,8 +347,8 @@ export default function TargetedPracticeTab({
 
         <div className="grid grid-cols-1 gap-2.5">
           {q.options.map((opt, idx) => {
-            const isChosen = selectedOpt === opt;
-            const isRight = opt === q.answer;
+            const isChosen = selectedOpt === opt.id;
+            const isRight = opt.id === q.correct_option_id;
             let cls = "border-slate-200 bg-white hover:border-blue-400 hover:bg-blue-50/40 text-slate-800";
             if (isAnswered) {
               if (isRight) cls = "border-emerald-500 bg-emerald-50 text-emerald-950 font-bold";
@@ -352,16 +357,16 @@ export default function TargetedPracticeTab({
             }
             return (
               <button
-                key={`${idx}-${opt}`}
+                key={opt.id}
                 type="button"
                 disabled={isAnswered}
-                onClick={() => setAnswersMap((prev) => ({ ...prev, [qIdx]: opt }))}
+                onClick={() => setAnswersMap((prev) => ({ ...prev, [q.id]: opt.id }))}
                 className={`flex items-start gap-2.5 rounded-xl border p-3 text-left text-xs sm:text-sm transition ${cls}`}
               >
                 <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-black text-slate-700">
                   {OPTION_LABELS[idx] || idx + 1}
                 </span>
-                <RichContent content={opt} hideHighlights={!isAnswered} className="flex-1" />
+                <RichContent content={opt.text} hideHighlights={!isAnswered} className="flex-1" />
                 {isAnswered && isRight && <FaCheckCircle className="text-emerald-600 shrink-0 mt-0.5" />}
                 {isAnswered && isChosen && !isRight && <FaTimesCircle className="text-rose-500 shrink-0 mt-0.5" />}
               </button>
@@ -376,6 +381,7 @@ export default function TargetedPracticeTab({
           </div>
         )}
 
+        {submitError && <p role="alert" className="text-sm text-red-700">{submitError}</p>}
         <div className="flex items-center justify-between pt-2 border-t border-slate-100">
           <button
             type="button"
@@ -397,6 +403,7 @@ export default function TargetedPracticeTab({
             <button
               type="button"
               onClick={handleFinishQuiz}
+              disabled={submittingQuiz}
               className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white hover:bg-emerald-700"
             >
               Hoàn thành &amp; Lưu điểm

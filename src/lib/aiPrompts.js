@@ -844,7 +844,7 @@ export function buildTargetedPracticeMessages({
     styleDesc,
     "Yêu cầu quan trọng:",
     "- KHÔNG chép nguyên văn câu hỏi mẫu; hãy đổi tình huống, đổi số liệu hoặc đổi góc hỏi để chống học vẹt.",
-    "- Mỗi câu có đúng 4 phương án hợp lý, 1 đáp án đúng duy nhất (`answer` phải khớp 100% nội dung một phần tử trong `options`).",
+    "- Mỗi câu có đúng 4 phương án hợp lý, 1 đáp án đúng duy nhất (`answerIndex` là số nguyên từ 0 đến 3 theo thứ tự mảng `options`). Không gửi lại text đáp án hoặc chữ cái.",
     "- Giải thích (`explanation`) ngắn gọn, chỉ thẳng bản chất và bẫy thường gặp.",
     "- Hỗ trợ LaTeX ($...$) cho công thức toán/kỹ thuật.",
     "CHỈ trả về DUY NHẤT một đối tượng JSON hợp lệ (không thêm văn bản ngoài JSON) theo cấu trúc:",
@@ -855,7 +855,7 @@ export function buildTargetedPracticeMessages({
     {
       "question": "Nội dung câu hỏi",
       "options": ["Phương án 1", "Phương án 2", "Phương án 3", "Phương án 4"],
-      "answer": "Phương án 1",
+      "answerIndex": 0,
       "explanation": "Giải thích vì sao đúng và bẫy cần tránh",
       "chapter": "Tên chương",
       "topic": "Tên chuyên đề",
@@ -922,34 +922,20 @@ export function parseTargetedPracticeJson(rawText) {
     const normalizedQuestions = [];
     for (let i = 0; i < parsed.questions.length; i += 1) {
       const q = parsed.questions[i];
-      if (!q || typeof q !== "object") continue;
+      if (!q || typeof q !== "object") return null;
       const questionText = String(q.question || "").trim();
-      const options = Array.isArray(q.options)
-        ? q.options.map((o) => String(o ?? "").trim()).filter(Boolean)
-        : [];
-      if (!questionText || options.length < 2) continue;
-
-      let answerText = String(q.answer || "").trim();
-      if (!options.includes(answerText)) {
-        // Hỗ trợ trường hợp mô hình trả về chữ cái "A"/"B"/"C"/"D" thay vì nội dung
-        const letterIdx = OPTION_LABELS.indexOf(answerText.toUpperCase());
-        if (letterIdx >= 0 && options[letterIdx]) {
-          answerText = options[letterIdx];
-        } else {
-          const stripped = stripHtmlForPrompt(answerText).toLowerCase();
-          const matchedOpt = options.find(
-            (opt) => stripHtmlForPrompt(opt).toLowerCase() === stripped
-          );
-          if (matchedOpt) answerText = matchedOpt;
-          else continue;
-        }
-      }
+      const options = Array.isArray(q.options) && q.options.length === 4 &&
+        q.options.every((option) => typeof option === "string" && option.trim())
+        ? q.options.map((option) => option.trim()) : [];
+      // Đây là bản nháp ra đề từ AI, chưa phải lượt chọn đáp án của học viên.
+      // Chỉ nhận chỉ số đúng tường minh trong đúng 4 phương án; không tự đoán từ text/chữ cái.
+      if (!questionText || options.length !== 4 || new Set(options).size !== 4 ||
+        !Number.isInteger(q.answerIndex) || q.answerIndex < 0 || q.answerIndex >= 4) return null;
 
       normalizedQuestions.push({
-        id: `ai-q-${i + 1}`,
         question: questionText,
         options,
-        answer: answerText,
+        answerIndex: q.answerIndex,
         explanation: String(q.explanation || "").trim(),
         chapter: String(q.chapter || "").trim(),
         topic: String(q.topic || "").trim(),

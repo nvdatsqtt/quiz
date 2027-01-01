@@ -1,12 +1,10 @@
 import RichContent from "@/components/RichContent";
 import {FaChevronDown,FaPen,FaBookOpen} from "react-icons/fa";
 import QuestionImageGallery from "@/components/QuestionImageGallery";
-import { readOptionIdentity, isOptionCorrect } from "@/lib/questionOptionIds";
 import { resolveQuizChoice } from "@/lib/quizChoiceIdentity";
 
 export default function QuizOptions({question,parsedHintData,
-  currentQuestionIndex, markOptionsShown, studyMode, isAnswered, flashcardRevealed, quizProgress, selectedOption, pendingClick, focusedOptionIndex, expandedOptionHints, cancelAutoNext, setExpandedOptionHints, confirmOption, setFocusedOptionIndex, handleAnswer, optionPrefixes, handleStartEditHint, user}) {
-  const identity = readOptionIdentity(question);
+  currentQuestionIndex, markOptionsShown, studyMode, isAnswered, flashcardRevealed, quizProgress, selectedOptionId, pendingClick, focusedOptionIndex, expandedOptionHints, cancelAutoNext, setExpandedOptionHints, confirmOption, setFocusedOptionIndex, handleAnswer, optionPrefixes, handleStartEditHint, user}) {
   const selectedProgress = quizProgress[currentQuestionIndex];
   return (
     <div
@@ -15,13 +13,10 @@ export default function QuizOptions({question,parsedHintData,
       className="mt-3 space-y-3 [&_button]:min-h-11"
     >
       {question?.options?.map((option, index) => {
-        const optionId = identity?.optionIds[index] ?? null;
-        const choice = resolveQuizChoice(question, option, index);
-        const isCorrect = isOptionCorrect(question, option, optionId);
-        // Dữ liệu đã có ID chỉ hiển thị đã chọn khi cả ID và nội dung khớp, không fallback index.
-        const isPicked = identity
-          ? selectedProgress?.selectedOptionId === optionId && selectedProgress?.selectedOption === option
-          : selectedOption === option && Boolean(choice);
+        const optionId = option.id;
+        const choice = resolveQuizChoice(question, optionId);
+        const isCorrect = choice?.isCorrect === true;
+        const isPicked = Boolean(choice) && (selectedProgress?.selectedOptionId ?? selectedOptionId) === optionId;
 
         const showReveal = (studyMode === "practice" && isAnswered) || (studyMode === "flashcard" && flashcardRevealed);
         const isExamPicked = studyMode === "exam" && isPicked;
@@ -43,7 +38,7 @@ export default function QuizOptions({question,parsedHintData,
         };
 
         return (
-          <div key={optionId ?? option} className="flex flex-col gap-1.5">
+          <div key={optionId} className="flex flex-col gap-1.5">
             <button
               type="button"
               data-keyboard-focused={isKeyboardFocused ? "true" : undefined}
@@ -58,7 +53,7 @@ export default function QuizOptions({question,parsedHintData,
                     setFocusedOptionIndex(null);
                     return;
                   }
-                  handleAnswer(option, index);
+                  handleAnswer(optionId);
                 }
               }}
               className={`relative flex min-h-[52px] w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-[15px] font-normal leading-snug transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 sm:min-h-[50px] sm:gap-3 sm:px-4 sm:py-2.5 sm:text-base ${showReveal && isCorrect
@@ -86,9 +81,9 @@ export default function QuizOptions({question,parsedHintData,
               </span>
               <span id={`option-text-${index}`} className="flex-1 min-w-0 leading-relaxed">
                 {showReveal ? (
-                  <RichContent content={parsedHintData.options[index]?.text || option} />
+                  <RichContent content={parsedHintData.options[index]?.text || option.text} />
                 ) : (
-                  <RichContent content={option} hideHighlights={true} />
+                  <RichContent content={option.text} hideHighlights={true} />
                 )}
               </span>
               {isPending && (

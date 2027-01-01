@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import client, { initDb } from "@/lib/turso";
+import { gradeCustomQuizAnswers, validateCustomQuizQuestions } from "@/lib/customQuizIdentity";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,7 @@ function mapQuizRow(row, includeQuestions = false) {
     sourceCriteria = {};
   }
 
+  const ready = validateCustomQuizQuestions(questions);
   return {
     id: String(row.id),
     username: String(row.username),
@@ -26,7 +28,8 @@ function mapQuizRow(row, includeQuestions = false) {
     focusSummary: String(row.focus_summary || ""),
     sourceCriteria,
     questionCount: questions.length,
-    ...(includeQuestions ? { questions } : {}),
+    identityStatus: ready ? "ready" : "legacy_unresolved",
+    ...(includeQuestions ? { questions: ready ? questions : [] } : {}),
     attemptsCount: Number(row.attempts_count || 0),
     bestScorePct: Number(row.best_score_pct || 0),
     lastScorePct: Number(row.last_score_pct || 0),
@@ -90,48 +93,61 @@ export async function GET(request) {
  * Cập nhật thành tích sau khi học viên luyện xong 1 bộ đề cá nhân.
  */
 export async function PUT(request) {
+  let tx;
   try {
     await initDb();
     const body = await request.json();
     const id = String(body?.id || "").trim();
     const username = String(body?.username || "").trim();
-    const correctCount = Math.max(0, Number(body?.correctCount || 0));
-    const totalCount = Math.max(1, Number(body?.totalCount || 1));
-
-    if (!id || !username) {
-      return NextResponse.json({ error: "Thiếu id hoặc username." }, { status: 400 });
+    const requestId = String(body?.requestId || "").trim();
+    if (!id || !username || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) {
+      return NextResponse.json({ error: "Thiếu id, username hoặc requestId hợp lệ." }, { status: 400 });
     }
-
-    const existing = await client.execute({
-      sql: `SELECT attempts_count, best_score_pct FROM user_custom_quizzes WHERE id = ? AND lower(username) = ? LIMIT 1;`,
+    tx = await client.transaction("write");
+    const existing = await tx.execute({
+      sql: `SELECT * FROM user_custom_quizzes WHERE id = ? AND lower(username) = ? LIMIT 1;`,
       args: [id, username.toLowerCase()],
     });
-    if (existing.rows.length === 0) {
+    if (!existing.rows.length) {
       return NextResponse.json({ error: "Không tìm thấy bộ đề." }, { status: 404 });
     }
+    const row = existing.rows[0];
+    let questions;
+    try { questions = JSON.parse(String(row.questions_json)); } catch { questions = null; }
+    const grade = gradeCustomQuizAnswers(questions, body.answers);
+    if (!grade.ok) {
+      return NextResponse.json({ error: "Bộ đề hoặc lựa chọn chưa có định danh hợp lệ.", reason: grade.reason }, { status: 409 });
+    }
 
-    const scorePct = Math.min(100, Math.max(0, Math.round((correctCount / totalCount) * 100)));
-    const nextAttempts = Number(existing.rows[0].attempts_count || 0) + 1;
-    const nextBest = Math.max(Number(existing.rows[0].best_score_pct || 0), scorePct);
+    // Receipt và điểm được ghi cùng giao dịch để retry không tính thêm một lượt.
     const nowIso = new Date().toISOString();
-
-    await client.execute({
-      sql: `UPDATE user_custom_quizzes
-            SET attempts_count = ?, best_score_pct = ?, last_score_pct = ?, last_practiced_at = ?, updated_at = ?
-            WHERE id = ? AND lower(username) = ?;`,
+    const receipt = await tx.execute({
+      sql: "INSERT OR IGNORE INTO study_receipts(username,request_id,created_at) VALUES(?,?,?)",
+      args: [String(row.username).toLowerCase(), `custom-quiz:${id}:${requestId.toLowerCase()}`, nowIso],
+    });
+    const duplicate = receipt.rowsAffected === 0;
+    const scorePct = Math.round((grade.correctCount / grade.totalCount) * 100);
+    const nextAttempts = Number(row.attempts_count || 0) + (duplicate ? 0 : 1);
+    const nextBest = duplicate ? Number(row.best_score_pct || 0) : Math.max(Number(row.best_score_pct || 0), scorePct);
+    if (!duplicate) await tx.execute({
+      sql: `UPDATE user_custom_quizzes SET attempts_count=?, best_score_pct=?, last_score_pct=?, last_practiced_at=?, updated_at=? WHERE id=? AND lower(username)=?`,
       args: [nextAttempts, nextBest, scorePct, nowIso, nowIso, id, username.toLowerCase()],
     });
-
+    await tx.commit();
     return NextResponse.json({
-      ok: true,
+      ...grade,
+      duplicate,
       attemptsCount: nextAttempts,
       bestScorePct: nextBest,
-      lastScorePct: scorePct,
-      lastPracticedAt: nowIso,
+      lastScorePct: duplicate ? Number(row.last_score_pct || 0) : scorePct,
+      lastPracticedAt: duplicate ? String(row.last_practiced_at || "") : nowIso,
     });
   } catch (error) {
     console.error("[API PUT /api/custom-quizzes Error]:", error?.message || error);
     return NextResponse.json({ error: "Không thể cập nhật kết quả luyện tập." }, { status: 500 });
+  } finally {
+    if (tx && !tx.closed) await tx.rollback();
+    tx?.close();
   }
 }
 

@@ -178,7 +178,8 @@ async function compare() {
   console.log("2. Đang kết nối và lấy dữ liệu câu hỏi từ Turso Database...");
   let dbQuestions = [];
   try {
-    const result = await client.execute("SELECT id, question, options, answer, hint_text FROM questions");
+    const {questionReadRelation}=await import("./guard-legacy-question-writes.mjs");
+    const result = await client.execute(`SELECT id, question, options, answer, hint_text FROM ${await questionReadRelation(client)}`);
     dbQuestions = result.rows;
     console.log(`👉 Lấy thành công ${dbQuestions.length} câu hỏi từ database.`);
   } catch (err) {

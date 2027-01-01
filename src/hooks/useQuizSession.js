@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { listQuizSessions, mergeRetainedQuizSessions, saveQuizSession } from "@/lib/quizSessionStorage";
+import {migrateLegacyQuizSession} from "@/lib/legacyQuizSessionMigration";
+import { listQuizSessions, mergeRetainedQuizSessions, saveQuizSession, tombstoneKey, sameSessionPayload, parseQuizSession } from "@/lib/quizSessionStorage";
 
 /**
  * Hợp nhất các bản lưu nhưng không xóa/ghi đè phiên đang thiếu snapshot hoặc có xung đột.
@@ -34,7 +35,30 @@ export function useQuizSession({ username,subject,rawQuestions,sessionHydratedRe
         .then(r=>r.json()).catch(()=>({error:"Chưa tải được kế hoạch học."})):null;
       const [saved,view]=await Promise.all([remote,plan]);
       if(canceled)return;
-      const entries=mergeRetainedQuizSessions(local,saved?.entries||[],actions.current.rawQuestions);
+      const stopped=new Set((saved?.tombstones||[]).map(t=>JSON.stringify([t.key,t.sessionId])));
+      for(const t of saved?.tombstones||[]){
+        try{localStorage.setItem(tombstoneKey(t.key,t.sessionId),"1");}catch{/* giữ cache */}
+      }
+      // Chuyển cache legacy duy nhất khi bản đã chuyển đổi trên máy chủ chứng minh
+      // cùng phiên, thứ tự, lựa chọn và tiến độ. Divergent/offline giữ nguyên.
+      for(const entry of local){
+        if(entry.session.version!==1)continue;
+        const server=saved?.entries?.find(r=>r.key===entry.key&&r.session.version===2&&r.session.sessionId===entry.session.sessionId);
+        if(!server)continue;
+        const originals=[...new Map((server.session.questionSnapshots||[]).map(q=>[q.id,q])).values()];
+        const converted=migrateLegacyQuizSession(entry.session,originals);
+        if(converted.status!=="migrated"||!sameSessionPayload(converted.session,server.session))continue;
+        try{
+          const current=parseQuizSession(localStorage.getItem(entry.key));
+          if(JSON.stringify(current)!==JSON.stringify(entry.session))continue;
+          localStorage.setItem(entry.key,JSON.stringify(server.session));
+          entry.session=server.session;
+        }catch{/* giữ cả hai bản gốc */}
+      }
+      const entries=mergeRetainedQuizSessions(local,saved?.entries||[],actions.current.rawQuestions).map(entry=>
+        stopped.has(JSON.stringify([entry.key,entry.session.sessionId]))?{
+          ...entry,restoreStatus:"unresolved",restoreReason:"Phiên này đã kết thúc trên máy chủ. Bản cục bộ được giữ để đối chiếu."
+        }:entry);
       setSavedSessions(entries);
       const current=entries.find(e=>(e.session.planId||"")===(planId||""));
       sessionHydratedRef.current=true;

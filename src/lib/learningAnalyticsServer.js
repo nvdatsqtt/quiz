@@ -1,20 +1,10 @@
 /**
  * Module Server-side hỗ trợ:
- *  1. Tự động trích xuất ngược (backfill) lịch sử Đúng/Sai từ `quiz_history.list_questions`
- *     sang bảng `user_question_attempts` (idempotent, chống trùng lặp bằng `source_ref = "history:<id>"`).
- *  2. Tải dữ liệu tổng hợp từ Turso DB và gọi `buildLearningAnalyticsReport`.
+ * Tải dữ liệu tổng hợp từ Turso DB và gọi `buildLearningAnalyticsReport`.
  */
 
 import client, { initDb } from "@/lib/turso";
-import { backfillHistoryAttempts } from "@/lib/historyRevisionServer";
 import { buildLearningAnalyticsReport } from "@/lib/learningAnalytics";
-
-/** Đảm bảo schema rồi backfill bằng cùng bộ xử lý revision của API lịch sử. */
-export async function ensureUserAttemptsBackfilled(username) {
-  if (!String(username || "").trim()) return 0;
-  await initDb();
-  return backfillHistoryAttempts(client, username);
-}
 
 /**
  * Tải toàn bộ dữ liệu học tập của một người dùng và trả về báo cáo đã phân tích.
@@ -34,8 +24,6 @@ export async function loadUserLearningReport({ username, subject = "all" }) {
   }
 
   await initDb();
-  // Đảm bảo dữ liệu cũ từ quiz_history đã được backfill vào user_question_attempts
-  await ensureUserAttemptsBackfilled(cleanUser);
 
   const [subjectsRes, userRes, attemptsRes, aiChatsRes, historyRes] = await Promise.all([
     client.execute("SELECT id, name FROM subjects WHERE COALESCE(is_hidden, 0) = 0 ORDER BY name ASC;"),
@@ -46,14 +34,14 @@ export async function loadUserLearningReport({ username, subject = "all" }) {
     client.execute(
       isAll
         ? {
-            sql: `SELECT question_id, is_correct, selected_text, source_mode, source_ref, answered_at, f.assisted, f.guessed, f.instant_repeat
+            sql: `SELECT question_id, is_correct, selected_option_id, question_revision, provenance, source_mode, source_ref, answered_at, f.assisted, f.guessed, f.instant_repeat
                   FROM user_question_attempts a LEFT JOIN study_feedback f ON a.id = f.attempt_id
                   WHERE lower(username) = ?
                   ORDER BY answered_at ASC;`,
             args: [cleanUser.toLowerCase()],
           }
         : {
-            sql: `SELECT question_id, is_correct, selected_text, source_mode, source_ref, answered_at, f.assisted, f.guessed, f.instant_repeat
+            sql: `SELECT question_id, is_correct, selected_option_id, question_revision, provenance, source_mode, source_ref, answered_at, f.assisted, f.guessed, f.instant_repeat
                   FROM user_question_attempts a LEFT JOIN study_feedback f ON a.id = f.attempt_id
                   WHERE lower(username) = ? AND lower(subject) = lower(?)
                   ORDER BY answered_at ASC;`,
@@ -97,13 +85,13 @@ export async function loadUserLearningReport({ username, subject = "all" }) {
     isAll
       ? `SELECT q.id, q.external_key, q.chapter, q.topic, q.difficulty, q.source_tier, q.q_type,
                 q.question_role, q.parent_question_id, q.concept_tag, q.question, q.answer, s.name AS subject_name
-         FROM questions q
+         FROM question_current q
          JOIN subjects s ON q.subject_id = s.id
          WHERE COALESCE(s.is_hidden, 0) = 0;`
       : {
           sql: `SELECT q.id, q.external_key, q.chapter, q.topic, q.difficulty, q.source_tier, q.q_type,
                        q.question_role, q.parent_question_id, q.concept_tag, q.question, q.answer, s.name AS subject_name
-                FROM questions q
+                FROM question_current q
                 JOIN subjects s ON q.subject_id = s.id
                 WHERE lower(s.name) = lower(?);`,
           args: [cleanSubject],

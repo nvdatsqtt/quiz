@@ -4,10 +4,10 @@ import { createQuizSessionSnapshot, parseQuizSession, quizSessionStorageKey, sav
 /** Đồng bộ ảnh chụp phiên khi tiến độ thay đổi. Hủy bộ hẹn khi rời phiên. */
 export function useSessionSync({
     sessionHydratedRef, isConfigured, showResults, questions, user, activeSessionKeyRef,
-    decodedSubject, studyMode, practiceMode, activeSessionIdRef, activeSessionMeta,
+    decodedSubject, studyMode, practiceMode, activeSessionIdRef, activeSessionVersionRef, activeSessionMeta,
     questionSm2Map, sessionHistoryIdRef, selectedQuestionCount, selectedChapters, selectedTopics,
     sourceFilter, qTypeFilter, difficultyFilter, orderMode, cumulativeReview, autoNextEnabled,
-    currentQuestionIndex, selectedOption, isAnswered, quizProgress, flaggedQuestions,
+    currentQuestionIndex, selectedOptionId, isAnswered, quizProgress, flaggedQuestions,
     flashcardRevealed, points, correctAnswers, wrongAnswers, unattemptedQuestions, totalTimeSpent,
     timePerQuestion, examTotalDuration, examTimeLeft, sessionWriter, onSessionConflict
 }) {
@@ -35,6 +35,7 @@ export function useSessionSync({
     activeSessionKeyRef.current = key;
     if (!activeSessionIdRef.current) activeSessionIdRef.current = `${Date.now()}`;
     const sessionId=activeSessionIdRef.current;
+    const versionRef=activeSessionVersionRef;
     const old=previous.current;
     let storage, stored;
     try {
@@ -55,6 +56,7 @@ export function useSessionSync({
       stored&&(!stored.sessionId||stored.sessionId===sessionId)?stored.updatedAt+1:0);
     const snapshot = createQuizSessionSnapshot({
       sessionId,
+      sessionVersion: versionRef.current,
       planId: activeSessionMeta.planId,
       ratingMap: questionSm2Map,
       historyId: sessionHistoryIdRef.current,
@@ -73,7 +75,7 @@ export function useSessionSync({
       autoNextEnabled,
       questions,
       currentQuestionIndex,
-      selectedOption,
+      selectedOptionId,
       isAnswered,
       quizProgress,
       flaggedQuestions,
@@ -104,7 +106,17 @@ export function useSessionSync({
       old.progress!==quizProgress || old.rating!==questionSm2Map || old.flags!==flaggedQuestions;
     previous.current={key,sessionId,updatedAt:stamp,index:currentQuestionIndex,progress:quizProgress,rating:questionSm2Map,flags:flaggedQuestions};
     sessionWriter.schedule({key,username:user.username,subject:decodedSubject,session:snapshot,
-      onResult:({status})=>{
+      getExpectedVersion:()=>versionRef.current,
+      onResult:({status,sessionVersion})=>{
+        if(status==="saved"&&Number.isSafeInteger(sessionVersion)&&activeSessionIdRef.current===sessionId&&activeSessionKeyRef.current===key){
+          versionRef.current=sessionVersion;
+          try{
+            const latest=parseQuizSession(storage.getItem(key));
+            if(latest?.sessionId===sessionId&&latest.updatedAt===previous.current.updatedAt&&latest.sessionVersion<sessionVersion){
+              storage.setItem(key,JSON.stringify({...latest,sessionVersion}));
+            }
+          }catch{/* giữ bản cục bộ nếu ghi thất bại */}
+        }
         // Một phản hồi đến trễ của phiên trước không được sửa cảnh báo phiên mới.
         if(activeSessionIdRef.current!==sessionId||activeSessionKeyRef.current!==key||
             previous.current.updatedAt!==stamp)return;
@@ -113,10 +125,10 @@ export function useSessionSync({
         else onSessionConflict?.(localSaved?"Đã lưu trên thiết bị, chưa đồng bộ được máy chủ.":"Chưa lưu được phiên trên thiết bị hoặc máy chủ.");
       }},priority);
   }, [
-    sessionHydratedRef, activeSessionKeyRef, activeSessionIdRef, sessionHistoryIdRef, sessionWriter, onSessionConflict,
+    sessionHydratedRef, activeSessionKeyRef, activeSessionIdRef, activeSessionVersionRef, sessionHistoryIdRef, sessionWriter, onSessionConflict,
     activeSessionMeta.planId, questionSm2Map, isConfigured, showResults, questions, user?.username, decodedSubject, studyMode,
     practiceMode, selectedQuestionCount, selectedChapters, selectedTopics, sourceFilter, qTypeFilter,
-    difficultyFilter, orderMode, cumulativeReview, autoNextEnabled, currentQuestionIndex, selectedOption, isAnswered, quizProgress,
+    difficultyFilter, orderMode, cumulativeReview, autoNextEnabled, currentQuestionIndex, selectedOptionId, isAnswered, quizProgress,
     flaggedQuestions, flashcardRevealed, points, correctAnswers, wrongAnswers,
     unattemptedQuestions, totalTimeSpent, timePerQuestion, examTotalDuration, examTimeLeft,
   ]);

@@ -9,7 +9,7 @@ export function useQuizShortcuts({
     focusedOptionIndex, studyMode, isAnswered, flashcardRevealed, autoNextCountdown,
     handleManualSm2Override, handleFlashcardRateRef, setPendingClick, setFocusedOptionIndex,
     handleAnswer, cancelAutoNext, getQuestionSignals, recomputeAutoSm2ForIndex, handleNext,
-    handlePrevious, selectedOption
+    handlePrevious, selectedOptionId
 }) {
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -95,7 +95,7 @@ export function useQuizShortcuts({
       if (action.type === "answer_option") {
         e.preventDefault();
         if (options[action.index]) {
-          handleAnswer(options[action.index], action.index);
+          handleAnswer(options[action.index].id);
           setFocusedOptionIndex(null);
         }
         return;
@@ -141,7 +141,7 @@ export function useQuizShortcuts({
   }, [
     mobileToolsOpen, setMobileToolsOpen, handleFlashcardRateRef, hasSubmittedSessionRef, isSubmittingQuizRef, setFocusedOptionIndex, setVariantPanelOpen,
     hideChoices, setPendingClick, isSubmittingQuiz, isConfigured, showResults, currentQuestionIndex, questions,
-    autoNextCountdown, isAnswered, flashcardRevealed, selectedOption, focusedOptionIndex, studyMode,
+    autoNextCountdown, isAnswered, flashcardRevealed, selectedOptionId, focusedOptionIndex, studyMode,
     variantPanelOpen, cheatSheetOpen,
     handleAnswer, handleNext, handlePrevious, cancelAutoNext, handleManualSm2Override,
     getQuestionSignals, recomputeAutoSm2ForIndex,

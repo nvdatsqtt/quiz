@@ -4,7 +4,9 @@ import {
   expectedQuestionRevision,
   expectedQuestionContentHash,
   questionApiError,
-  questionIdentityFields,
+  formatQuestionApiRow,
+  requireQuestionRevision,
+  QUESTION_OPTION_SCHEMA_VERSION,
   questionJson,
   savedQuestionResponse,
 } from "@/lib/questionApiUtils";
@@ -21,10 +23,9 @@ export async function GET(request) {
     const res = await client.execute(`SELECT id, subject_id, question, options, answer,
       hint_text, hint_status, hint_pending_text, hint_updated_by,
       images, option_ids, correct_option_id, content_revision
-      FROM questions WHERE hint_status = 'pending' OR hint_status = 'auto_accepted'`);
-    // Màn duyệt cũ tự parse options JSON; chỉ bổ sung identity và revision.
-    const pendingHints = res.rows.map((row) => ({ ...row, ...questionIdentityFields(row) }));
-    return questionJson({ pendingHints });
+      FROM question_current WHERE hint_status = 'pending' OR hint_status = 'auto_accepted'`);
+    const pendingHints = res.rows.map(formatQuestionApiRow);
+    return questionJson({ pendingHints, option_schema_version: QUESTION_OPTION_SCHEMA_VERSION });
   } catch (error) {
     return questionApiError(error, "Lỗi lấy danh sách duyệt hint:");
   }
@@ -41,7 +42,10 @@ export async function POST(request) {
       || !["pending", "auto_accepted"].includes(hintStatus)) {
       return questionJson({ error: "Yêu cầu duyệt gợi ý không hợp lệ." }, 400);
     }
-    const requestedRevision = expectedQuestionRevision(body);
+    const requestedRevision = requireQuestionRevision(expectedQuestionRevision(body));
+    if (!Object.hasOwn(body, "expectedPendingHintText") || !Object.hasOwn(body, "expectedHintStatus")) {
+      return questionJson({ error: "Ứng dụng cũ chưa gửi bản gợi ý đã quan sát. Hãy tải lại trước khi duyệt.", code: "QUESTION_API_VERSION_REQUIRED" }, 409);
+    }
     const requestedHash = expectedQuestionContentHash(body);
     const proposedHint = typeof updatedHintText === "object" && updatedHintText !== null
       ? JSON.stringify(updatedHintText) : updatedHintText;
@@ -50,7 +54,7 @@ export async function POST(request) {
     }
     await initDb();
     const current = (await client.execute({
-      sql: "SELECT * FROM questions WHERE id = ?",
+      sql: "SELECT * FROM question_current WHERE id = ?",
       args: [questionId],
     })).rows[0];
     if (!current) return questionJson({ error: "Không tìm thấy câu hỏi." }, 404);
@@ -81,7 +85,7 @@ export async function POST(request) {
     const updated = await writeQuestionRevision(client, {
       id: questionId,
       patch,
-      expectedRevision: requestedRevision !== undefined ? requestedRevision : current.content_revision ?? null,
+      expectedRevision: requestedRevision,
       expectedContentHash: requestedHash !== undefined ? requestedHash : questionContentHash(current),
       expectedPendingHintText: pending,
       expectedHintStatus: hintStatus,

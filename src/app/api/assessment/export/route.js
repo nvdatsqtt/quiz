@@ -112,8 +112,8 @@ export async function GET(request) {
     const subRow = subRes.rows[0];
 
     const qRes = await client.execute({
-      sql: `SELECT id, external_key, chapter, topic, difficulty, source_tier, q_type, question, answer
-            FROM questions
+      sql: `SELECT id, external_key, chapter, topic, difficulty, source_tier, q_type, question, answer AS answer_display
+            FROM question_current
             WHERE subject_id = ?`,
       args: [subRow.id],
     });
@@ -201,7 +201,7 @@ export async function GET(request) {
           countMeet: meet,
           countCorrect: corr,
           question_plain: toReportPlainText(q.question),
-          answer_plain: toReportPlainText(q.answer),
+          answer_plain: toReportPlainText(q.answer_display),
         });
       }
 
@@ -223,7 +223,7 @@ export async function GET(request) {
           note: ddItem.note || "",
           markedAt: ddItem.markedAt || null,
           question_plain: toReportPlainText(q.question),
-          answer_plain: toReportPlainText(q.answer),
+          answer_plain: toReportPlainText(q.answer_display),
         });
       }
     }

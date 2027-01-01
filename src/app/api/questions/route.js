@@ -1,5 +1,5 @@
 import client, { initDb } from "@/lib/turso";
-import { questionIdentityFields } from "@/lib/questionApiUtils";
+import { formatQuestionApiRow, QUESTION_OPTION_SCHEMA_VERSION } from "@/lib/questionApiUtils";
 
 export const dynamic = 'force-dynamic'; // Luôn lấy dữ liệu mới nhất từ Turso DB
 
@@ -7,52 +7,7 @@ export const dynamic = 'force-dynamic'; // Luôn lấy dữ liệu mới nhất 
  * Chuẩn hóa bản ghi câu hỏi từ CSDL sang JSON trả cho client, kèm đầy đủ metadata mới.
  */
 function formatQuestionRow(q) {
-  let parsedOptions = [];
-  try {
-    parsedOptions = JSON.parse(q.options);
-    if (!Array.isArray(parsedOptions)) parsedOptions = [];
-  } catch (e) {
-    parsedOptions = [];
-  }
-
-  let parsedImages = [];
-  try {
-    parsedImages = q.images ? JSON.parse(q.images) : [];
-    if (!Array.isArray(parsedImages)) parsedImages = [];
-  } catch (e) {
-    parsedImages = [];
-  }
-
-  let parsedTheoryRefs = [];
-  try {
-    parsedTheoryRefs = q.theory_refs ? JSON.parse(q.theory_refs) : [];
-    if (!Array.isArray(parsedTheoryRefs)) parsedTheoryRefs = [];
-  } catch (e) {
-    parsedTheoryRefs = [];
-  }
-
-  return {
-    id: q.id,
-    question: q.question,
-    options: parsedOptions,
-    answer: q.answer,
-    hint_text: q.hint_text,
-    hint_status: q.hint_status,
-    hint_pending_text: q.hint_pending_text,
-    hint_updated_by: q.hint_updated_by,
-    chapter: q.chapter || '',
-    topic: q.topic || '',
-    difficulty: q.difficulty || 'medium',
-    source_tier: q.source_tier || 'tier1',
-    q_type: q.q_type || 'theory',
-    external_key: q.external_key || null,
-    images: parsedImages,
-    theory_refs: parsedTheoryRefs,
-    question_role: q.question_role || 'representative',
-    parent_question_id: q.parent_question_id || null,
-    concept_tag: q.concept_tag || '',
-    ...questionIdentityFields(q),
-  };
+  return formatQuestionApiRow(q);
 }
 
 export async function GET(request) {
@@ -72,7 +27,7 @@ export async function GET(request) {
       const subjectsResult = await client.execute(subjectsSql);
       const statsResult = await client.execute(
         `SELECT subject_id, COALESCE(chapter, '') AS chapter, COUNT(*) AS count
-         FROM questions
+         FROM question_current
          GROUP BY subject_id, COALESCE(chapter, '')`
       );
 
@@ -102,7 +57,7 @@ export async function GET(request) {
         };
       });
 
-      return new Response(JSON.stringify({ subjects }), {
+      return new Response(JSON.stringify({ subjects, option_schema_version: QUESTION_OPTION_SCHEMA_VERSION }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       });
@@ -116,7 +71,7 @@ export async function GET(request) {
       });
 
       if (subjectResult.rows.length === 0) {
-        return new Response(JSON.stringify({ subjects: [] }), {
+        return new Response(JSON.stringify({ subjects: [], option_schema_version: QUESTION_OPTION_SCHEMA_VERSION }), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
         });
@@ -124,7 +79,7 @@ export async function GET(request) {
 
       const sub = subjectResult.rows[0];
       const questionsResult = await client.execute({
-        sql: 'SELECT * FROM questions WHERE subject_id = ?',
+        sql: 'SELECT * FROM question_current WHERE subject_id = ?',
         args: [sub.id],
       });
 
@@ -137,7 +92,7 @@ export async function GET(request) {
         },
       ];
 
-      return new Response(JSON.stringify({ subjects }), {
+      return new Response(JSON.stringify({ subjects, option_schema_version: QUESTION_OPTION_SCHEMA_VERSION }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       });
@@ -145,7 +100,7 @@ export async function GET(request) {
 
     // 3. Fallback mặc định (tương thích ngược cho các script/client gọi không tham số)
     const subjectsResult = await client.execute('SELECT * FROM subjects');
-    const questionsResult = await client.execute('SELECT * FROM questions');
+    const questionsResult = await client.execute('SELECT * FROM question_current');
 
     const subjects = subjectsResult.rows.map((sub) => {
       const qs = questionsResult.rows
@@ -160,7 +115,7 @@ export async function GET(request) {
       };
     });
 
-    return new Response(JSON.stringify({ subjects }), {
+    return new Response(JSON.stringify({ subjects, option_schema_version: QUESTION_OPTION_SCHEMA_VERSION }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
     });

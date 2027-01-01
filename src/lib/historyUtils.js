@@ -4,80 +4,30 @@
  * đã bị xáo trộn ở client khi làm bài.
  */
 
-import { stripHTMLTags } from "./hintUtils.js";
-import { makeQuestionSnapshot, readOptionIdentity, parseQuestionArray } from "./questionOptionIds.js";
+import { makeQuestionSnapshot, readOptionIdentity } from "./questionOptionIds.js";
 
-/**
- * Lưu đúng lựa chọn theo thứ tự hiển thị và bản nội dung học viên thực sự đã thấy.
- * Trường legacy được giữ nguyên; phiên có định danh sử dụng ID và revision.
- * @param {Array<Object>} questions Danh sách câu hỏi của phiên.
- * @param {Record<number, Object>} progressObj Tiến trình theo vị trí câu hỏi.
- * @returns {Array<Object>} Các mục lịch sử có snapshot nếu đủ dữ liệu.
- */
+/** Lưu định danh phương án và revision, không suy từ text. */
 export function serializeAttemptQuestions(questions, progressObj) {
   if (!Array.isArray(questions)) return [];
   return questions.map((q, idx) => {
     const progress = progressObj?.[idx];
     const identity = readOptionIdentity(q);
-    const options = identity?.options ?? parseQuestionArray(q?.options) ?? [];
-    const rawText = progress?.selectedOption;
-    const hasText = rawText !== null && rawText !== undefined && rawText !== "";
-    const rawId = progress?.selectedOptionId ?? progress?.selected_option_id;
-    const hasAnswer = Boolean(progress?.isAnswered && (hasText || rawId));
-    let selectedIndex = -1;
-    if (hasAnswer) {
-      if (rawId && identity) {
-        selectedIndex = identity.optionIds.indexOf(rawId);
-        // Nếu ID và văn bản cùng có nhưng mâu thuẫn, giữ bằng chứng cũ, không đoán vị trí.
-        if (selectedIndex >= 0 && hasText && options[selectedIndex] !== rawText) {
-          selectedIndex = -1;
-        }
-      } else if (hasText) {
-        selectedIndex = uniqueTextIndex(options, String(rawText), false);
-      }
-    }
-    const item = {
-      id: q?.id,
-      selected: hasAnswer ? selectedIndex : -1,
-      selectedText: hasAnswer
-        ? (hasText ? String(rawText) : options[selectedIndex] ?? null)
-        : null,
+    const id = progress?.selectedOptionId ?? progress?.selected_option_id ?? null;
+    const answered = Boolean(progress?.isAnswered);
+    const valid = Boolean(identity && (!answered || identity.optionIds.includes(id)));
+    return {
+      id:q?.id, selectedOptionId:valid && answered ? id : null,
+      correctOptionId:valid ? identity.correctOptionId : null,
+      questionRevision:valid ? identity.revision : null,
+      optionOrderIds:valid ? identity.optionIds : undefined,
+      provenance:!answered ? "explicit_skip" : valid ? "exact_revision" : "legacy_unresolved",
+      isCorrect:answered && typeof progress?.isCorrect === "boolean" ? progress.isCorrect : null,
+      ...(!valid && answered ? {legacyEvidence:{reason:"missing_identity",questionSnapshot:makeQuestionSnapshot(q)}} : {}),
     };
-    const snapshot = makeQuestionSnapshot(q);
-    if (snapshot) {
-      item.questionSnapshot = snapshot;
-      if (hasAnswer && typeof progress.isCorrect === "boolean") {
-        item.isCorrect = progress.isCorrect;
-      }
-    }
-    // Không dùng -1 để đánh đồng lựa chọn không đối chiếu được với câu thực sự bỏ qua.
-    if (hasAnswer && selectedIndex < 0) item.provenance = "unresolved";
-    if (identity) {
-      item.selectedOptionId = hasAnswer && selectedIndex >= 0
-        ? identity.optionIds[selectedIndex]
-        : (hasAnswer && typeof rawId === "string" ? rawId : null);
-      item.correctOptionId = identity.correctOptionId;
-      item.contentRevision = identity.revision;
-      item.questionRevision = identity.revision;
-      item.optionOrderIds = [...identity.optionIds];
-    }
-    return item;
   });
 }
 
-/** Khớp văn bản duy nhất, không suy vị trí khi nội dung cũ đã thay đổi. */
-function uniqueTextIndex(options, text, allowNormalization) {
-  if (!Array.isArray(options) || typeof text !== "string" || !text) return -1;
-  const matches = options.flatMap((option, idx) => option === text ? [idx] : []);
-  if (matches.length) return matches.length === 1 ? matches[0] : -1;
-  if (!allowNormalization) return -1;
-  const cleaned = stripHTMLTags(text);
-  if (!cleaned) return -1;
-  const normalized = options.flatMap((option, idx) => stripHTMLTags(option) === cleaned ? [idx] : []);
-  return normalized.length === 1 ? normalized[0] : -1;
-}
-
-/** Đọc revision lịch sử; giá trị không hợp lệ hoặc mâu thuẫn không được coi là một phiên bản. */
+/** Đọc revision lịch sử, không tự mặc định revision 1. */
 export function readHistoryRevision(item) {
   if (!item || typeof item !== "object") return null;
   const raw = item.questionRevision ?? item.contentRevision ?? item.question_revision;
@@ -89,157 +39,78 @@ export function readHistoryRevision(item) {
   return revision;
 }
 
-/** Bỏ qua thực sự phải có bằng chứng rõ; bản ghi không khớp thuộc nhóm không xác định. */
-function isExplicitSkip(item) {
-  if (!item || item.provenance === "unresolved" || item.provenance === "legacy_unresolved" ||
-      item.selectedOptionId || typeof item.isCorrect === "boolean") return false;
-  if (item.selectedText != null && item.selectedText !== "") return false;
-  return item.selected === -1;
+/** Chỉ đối chiếu theo ID; không dùng text hoặc vị trí cũ. */
+export function resolveHistoryChoiceIndex(dbOptions,item,{optionIds=null}={}) {
+  if (!Array.isArray(dbOptions) || !Array.isArray(optionIds) || optionIds.length !== dbOptions.length || !item?.selectedOptionId) return -1;
+  const idx = optionIds.indexOf(item.selectedOptionId);
+  return idx>=0 && optionIds.lastIndexOf(item.selectedOptionId)===idx ? idx : -1;
 }
 
-/**
- * Chỉ khớp theo ID hoặc văn bản duy nhất; index legacy chỉ hợp lệ khi có thứ tự phiên thi.
- * @param {string[]} dbOptions Mảng phương án.
- * @param {Object} item Mục lịch sử.
- * @param {Object} [settings] ID song song và tùy chọn xác minh thứ tự phiên.
- * @returns {number} Chỉ số phương án hoặc -1 nếu chưa xác minh được.
- */
-export function resolveHistoryChoiceIndex(dbOptions, item, {
-  optionIds = null, allowIndex = false, allowNormalization = true,
-} = {}) {
-  if (!Array.isArray(dbOptions) || dbOptions.length === 0 || !item || isExplicitSkip(item)) return -1;
-  if (item.selectedOptionId) {
-    if (!Array.isArray(optionIds)) return -1;
-    const idx = optionIds.indexOf(item.selectedOptionId);
-    if (idx < 0 || optionIds.lastIndexOf(item.selectedOptionId) !== idx) return -1;
-    if (typeof item.selectedText === "string" && item.selectedText &&
-        dbOptions[idx] !== item.selectedText) return -1;
-    return idx;
-  }
-  if (typeof item.selectedText === "string" && item.selectedText) {
-    return uniqueTextIndex(dbOptions, item.selectedText, allowNormalization);
-  }
-  if (Object.prototype.hasOwnProperty.call(item, "selectedText") && item.selectedText == null) {
-    return -1;
-  }
-  // optionOrderIds là thứ tự hiển thị thật đã lưu, không phải thứ tự DB hiện tại.
-  if (Array.isArray(item.optionOrderIds) && Array.isArray(optionIds) &&
-      Number.isInteger(item.selected) && item.selected >= 0 && item.selected < item.optionOrderIds.length) {
-    const id = item.optionOrderIds[item.selected];
-    const index = optionIds.indexOf(id);
-    return id && index >= 0 && optionIds.lastIndexOf(id) === index ? index : -1;
-  }
-  if (allowIndex && Number.isInteger(item.selected) && item.selected >= 0 &&
-      item.selected < dbOptions.length) return item.selected;
-  return -1;
+/** Kiểm tra lượt mới dựa trên revision thực tế; không nhận lịch sử dạng text/index. */
+export function validateNewHistoryItem(item,revisionSnapshot) {
+  const revision=readHistoryRevision(item);
+  const identity=readOptionIdentity(revisionSnapshot);
+  if (!item?.id || !revision || !identity || identity.revision!==revision || revisionSnapshot.id!==item.id ||
+      item.correctOptionId!==identity.correctOptionId || !Array.isArray(item.optionOrderIds) ||
+      item.optionOrderIds.length!==identity.optionIds.length || new Set(item.optionOrderIds).size!==identity.optionIds.length ||
+      !item.optionOrderIds.every(id=>identity.optionIds.includes(id)) ||
+      Object.hasOwn(item,"selectedText") || Object.hasOwn(item,"selected") || Object.hasOwn(item,"legacyEvidence") || Object.hasOwn(item,"referenceQuestionRevision") || Object.hasOwn(item,"referenceSelectedOptionId")) return false;
+  if (item.provenance==="explicit_skip") return item.selectedOptionId===null && item.isCorrect===null;
+  return item.provenance==="exact_revision" && identity.optionIds.includes(item.selectedOptionId) &&
+    typeof item.isCorrect==="boolean" && item.isCorrect===(item.selectedOptionId===identity.correctOptionId);
 }
 
-/**
- * Đối chiếu nhật ký đã được lưu đúng mục, không tính lại điểm đã chấm.
- * Khi text đã cắt hoặc không cùng revision/ID thì không suy luận từ khớp tiền tố.
- */
-function verifiedStoredOutcome(item, attempt) {
-  if (!item || !attempt || String(attempt.question_id) !== String(item.id)) return null;
-  const value = Number(attempt.is_correct);
-  if (attempt.is_correct == null || (value !== 0 && value !== 1)) return null;
+/** Nội dung chỉ đọc revision đã lưu; outcome có sẵn không chấm lại. */
+export function resolveHistoryDetail(item,current=null,revisionSnapshot=null,storedAttempt=null) {
   const revision = readHistoryRevision(item);
-  const byId = item.selectedOptionId && attempt.selected_option_id === item.selectedOptionId &&
-    revision && Number(attempt.question_revision) === revision;
-  const byText = typeof item.selectedText === "string" && item.selectedText.length > 0 &&
-    item.selectedText === attempt.selected_text && item.selectedText.length < 400;
-  return byId || byText ? Boolean(value) : null;
-}
-
-/**
- * Dựng câu lịch sử từ revision bất biến (ưu tiên) hoặc snapshot của phiên.
- * Revision 1 chỉ là bản tham chiếu đối với lịch sử legacy; không chấm lại bằng nội dung hiện hành.
- * @param {Object} item Mục lịch sử.
- * @param {Object|null} current Câu hỏi hiện hành, dùng làm tham chiếu khi không có phiên bản.
- * @param {Object|null} revisionSnapshot Revision cần đọc (baseline 1 cho legacy).
- * @param {Object|null} storedAttempt Nhật ký đáp án đã lưu đúng mục.
- * @returns {Object} Nội dung, trạng thái và nguồn bằng chứng cho API/UI.
- */
-export function resolveHistoryDetail(item, current = null, revisionSnapshot = null, storedAttempt = null) {
-  const revision = readHistoryRevision(item);
-  const declaresRevision = item?.questionRevision != null || item?.contentRevision != null ||
-    item?.question_revision != null;
-  const safeSnapshot = (value) => {
-    if (!value || String(value.id) !== String(item?.id)) return null;
-    return makeQuestionSnapshot(value);
-  };
-  const saved = safeSnapshot(item?.questionSnapshot);
-  const archived = safeSnapshot(revisionSnapshot);
-  const archiveIdentity = readOptionIdentity(archived);
-  const savedIdentity = readOptionIdentity(saved);
-  let question = null;
-  let provenance = "unresolved";
-  let allowIndex = false;
-  let authoritative = false;
-  if (revision && archiveIdentity?.revision === revision) {
-    question = archived;
-    // Tái dựng đúng thứ tự từng phương án đã hiển thị nếu phiên lưu đủ bộ ID.
-    if (Array.isArray(item.optionOrderIds) &&
-        item.optionOrderIds.length === archiveIdentity.optionIds.length &&
-        new Set(item.optionOrderIds).size === archiveIdentity.optionIds.length &&
-        item.optionOrderIds.every(id => archiveIdentity.optionIds.includes(id))) {
-      question = {
-        ...archived,
-        options: item.optionOrderIds.map(id => archiveIdentity.options[archiveIdentity.optionIds.indexOf(id)]),
-        option_ids: [...item.optionOrderIds],
-      };
-    }
-    provenance = "exact_revision";
-    authoritative = true;
-  } else if (saved && (!declaresRevision || savedIdentity?.revision === revision) &&
-      (!declaresRevision || revision !== null)) {
-    question = saved;
-    provenance = "session_snapshot";
-    allowIndex = true;
-    authoritative = true;
-  } else if (!declaresRevision && archived && archiveIdentity?.revision === 1) {
-    question = archived;
-    provenance = "pre_migration_baseline";
-  } else if (!declaresRevision && current && (current.content_revision == null ||
-      Number(current.content_revision) === 1)) {
-    question = safeSnapshot(current);
-    if (question) provenance = "pre_migration_baseline";
+  const archived = revisionSnapshot && String(revisionSnapshot.id)===String(item?.id) ? makeQuestionSnapshot(revisionSnapshot) : null;
+  const identity = readOptionIdentity(archived);
+  const exact = !!(revision && identity?.revision===revision &&
+    (!item?.correctOptionId || item.correctOptionId===identity.correctOptionId));
+  const reference = !exact && item?.provenance==="legacy_baseline_reference" && item.referenceQuestionRevision===1 &&
+    identity?.revision===1 && identity.optionIds.includes(item.referenceSelectedOptionId);
+  let question = exact || reference ? archived : null;
+  if (exact && Array.isArray(item.optionOrderIds) && item.optionOrderIds.length===identity.optionIds.length &&
+      new Set(item.optionOrderIds).size===identity.optionIds.length &&
+      item.optionOrderIds.every(id=>identity.optionIds.includes(id))) {
+    question={...archived,options:item.optionOrderIds.map(id=>identity.options[identity.optionIds.indexOf(id)]),option_ids:[...item.optionOrderIds]};
   }
-  const identity = readOptionIdentity(question);
-  // Không khớp mờ hoặc đoán text: bản ghi cũ phải khớp chính xác với nội dung đã lưu.
-  const index = resolveHistoryChoiceIndex(question?.options, item, {
-    optionIds: identity?.optionIds ?? null,
-    allowIndex,
-    allowNormalization: false,
-  });
-  const correctIndex = question
-    ? (identity ? identity.optionIds.indexOf(identity.correctOptionId)
-      : uniqueTextIndex(question.options, question.answer, false))
-    : -1;
-  const savedOutcome = verifiedStoredOutcome(item, storedAttempt);
+  const displayedIdentity = readOptionIdentity(question);
+  const index=resolveHistoryChoiceIndex(question?.options,reference?{selectedOptionId:item.referenceSelectedOptionId}:item,{optionIds:displayedIdentity?.optionIds});
+  const correctIndex=displayedIdentity?.optionIds.indexOf(displayedIdentity.correctOptionId)??-1;
+  const storedMatch=exact && item?.selectedOptionId && storedAttempt?.question_id===item.id &&
+    storedAttempt.selected_option_id===item.selectedOptionId && Number(storedAttempt.question_revision)===revision;
   let status = "unknown";
-  if (isExplicitSkip(item)) status = "skipped";
-  else if (savedOutcome !== null) status = savedOutcome ? "correct" : "wrong";
-  else if (authoritative && index >= 0 && correctIndex >= 0 &&
-      (!item?.correctOptionId || item.correctOptionId === identity?.correctOptionId)) {
-    status = typeof item?.isCorrect === "boolean"
-      ? (item.isCorrect ? "correct" : "wrong")
-      : (index === correctIndex ? "correct" : "wrong");
-  }
-  // Khi không có nội dung đúng phiên, không tô xanh key hiện tại như thể đó là key ngày thi.
+  if (item?.provenance==="explicit_skip") status="skipped";
+  else if (typeof item?.isCorrect==="boolean") status=item.isCorrect?"correct":"wrong";
+  else if (storedMatch && [0,1].includes(Number(storedAttempt.is_correct)) && storedAttempt.is_correct!=null)
+    status=Number(storedAttempt.is_correct)?"correct":"wrong";
+  const legacySnapshot=makeQuestionSnapshot(item?.legacyEvidence?.questionSnapshot);
+  const displaySnapshot=legacySnapshot && legacySnapshot.id===item?.id ? legacySnapshot : null;
   return {
-    ...(question || {
-      id: item?.id,
-      question: "Không tìm thấy nội dung câu hỏi đúng phiên bản tại thời điểm làm bài.",
-      options: [], answer: "", images: [],
-    }),
-    user_selected: index,
-    user_selected_text: item?.selectedText ?? null,
-    user_selected_option_id: item?.selectedOptionId ?? identity?.optionIds[index] ?? null,
-    answer_status: status,
-    history_provenance: provenance,
-    historical_correct_index: authoritative ? correctIndex : -1,
-    is_deleted: !question && !current,
-    has_historical_content: authoritative,
+    ...(question||displaySnapshot||{id:item?.id,question:"Không tìm thấy nội dung câu hỏi đúng phiên bản tại thời điểm làm bài.",options:[],answer:"",images:[]}),
+    user_selected:index,user_selected_text:item?.legacyEvidence?.selectedText??null,user_selected_option_id:item?.selectedOptionId??null,
+    answer_status:status,history_provenance:exact?"exact_revision":item?.provenance??"legacy_unresolved",
+    historical_correct_index:exact?correctIndex:-1,reference_correct_index:reference?correctIndex:-1,
+    has_reference_content:!!reference,is_deleted:!question&&!current,has_historical_content:exact,
+  };
+}
+
+/**
+ * Chính sách hiển thị lịch sử: tách rõ đề gốc, bản tham chiếu và thiếu nội dung.
+ * Không dùng nhãn đáp án đúng của baseline cho kết quả lịch sử.
+ */
+export function historyDisplayPolicy(detail) {
+  if (detail?.has_historical_content) return {
+    notice:null,showExplanation:true,referenceKeyIndex:-1,explanationLabel:"giải thích chi tiết",
+  };
+  if (detail?.has_reference_content) return {
+    notice:"Bản tham chiếu lúc chuyển đổi, không xác minh phiên bản gốc. Kết quả cũ được giữ nguyên.",
+    showExplanation:true,referenceKeyIndex:detail.reference_correct_index??-1,explanationLabel:"giải thích tham chiếu",
+  };
+  return {
+    notice:detail?.is_deleted?"Câu hỏi đã bị xóa; không còn bản nội dung của lượt này.":"Chưa xác minh được bản nội dung của lượt này.",
+    showExplanation:false,referenceKeyIndex:-1,explanationLabel:null,
   };
 }
 

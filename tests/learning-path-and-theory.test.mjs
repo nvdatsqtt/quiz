@@ -500,16 +500,16 @@ test("buildHierarchicalBreakdown gom đúng 2 cấp Chương -> Chuyên đề v�
   const t2b = ch2.topics[1].topic;
 
   const sessionQuestions = [
-    { id: "rev1", chapter: ch1.chapter, topic: t1a, options: ["A", "X"], answer: "A", _isCumulativeReview: true },
-    { id: "q1", chapter: ch2.chapter, topic: t2a, options: ["B", "X"], answer: "B" },
-    { id: "q2", chapter: ch2.chapter, topic: t2a, options: ["C", "X"], answer: "C" },
-    { id: "q3", chapter: ch2.chapter, topic: t2b, options: ["D", "X"], answer: "D" },
+    { id: "rev1", chapter: ch1.chapter, topic: t1a, options: [{id:"A-id",text:"A"}, {id:"A-x-id",text:"X"}], correct_option_id:"A-id",content_revision:1, _isCumulativeReview: true },
+    { id: "q1", chapter: ch2.chapter, topic: t2a, options: [{id:"B-id",text:"B"}, {id:"B-x-id",text:"X"}], correct_option_id:"B-id",content_revision:1 },
+    { id: "q2", chapter: ch2.chapter, topic: t2a, options: [{id:"C-id",text:"C"}, {id:"C-x-id",text:"X"}], correct_option_id:"C-id",content_revision:1 },
+    { id: "q3", chapter: ch2.chapter, topic: t2b, options: [{id:"D-id",text:"D"}, {id:"D-x-id",text:"X"}], correct_option_id:"D-id",content_revision:1 },
   ];
   const progress = {
-    0: { isAnswered: true, selectedOption: "A" },
-    1: { isAnswered: true, selectedOption: "B" },
-    2: { isAnswered: true, selectedOption: "X" },
-    3: { isAnswered: false, selectedOption: null },
+    0: { isAnswered: true, selectedOptionId:"A-id",questionRevision:1 },
+    1: { isAnswered: true, selectedOptionId:"B-id",questionRevision:1 },
+    2: { isAnswered: true, selectedOptionId:"C-x-id",questionRevision:1 },
+    3: { isAnswered: false, selectedOptionId:null },
   };
 
   const breakdown = buildHierarchicalBreakdown(sessionQuestions, progress, MMT_CURRICULUM);

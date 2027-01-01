@@ -20,29 +20,27 @@ export default function QuestionEditor({
         {editingQuestion.options.map((opt, i) => {
           const basis = editingQuestion._optionEditBasis;
           const originalText = basis?.options[i];
-          const canRetain = canPreserveEditedOptionId(basis, editingQuestion.options, i);
+          const canRetain = canPreserveEditedOptionId(basis, editingQuestion.options.map(option => option.text), i);
           return (
-          <div key={i} className="space-y-1">
+          <div key={opt.id} className="space-y-1">
             <div className="flex gap-3 items-center">
             <input
               type="radio"
               name="correct_answer"
-              checked={editingQuestion.answer === opt}
-              onChange={() => setEditingQuestion({...editingQuestion, answer: opt})}
+              checked={editingQuestion.correct_option_id === opt.id}
+              onChange={() => setEditingQuestion({...editingQuestion, correct_option_id: opt.id})}
               className="w-5 h-5 cursor-pointer accent-blue-600"
             />
             <input
               type="text"
               className="flex-1 p-2 border rounded-lg bg-slate-50 focus:ring-2 focus:ring-blue-400 outline-none"
-              value={opt}
+              value={opt.text}
               onChange={(e) => {
                 const newOpts = [...editingQuestion.options];
-                newOpts[i] = e.target.value;
-                let newAnswer = editingQuestion.answer;
-                if (editingQuestion.answer === opt) newAnswer = e.target.value;
+                newOpts[i] = {...opt, text:e.target.value};
                 // Cần xác nhận lại khi sửa tiếp, hoặc khi ID đã được phương án khớp nguyên văn sử dụng.
-                const flags = resetEditedOptionPreservations(basis, newOpts, editingQuestion._preserveEditedOptionIds || [], i);
-                setEditingQuestion({...editingQuestion, options: newOpts, answer: newAnswer, _preserveEditedOptionIds: flags});
+                const flags = resetEditedOptionPreservations(basis, newOpts.map(option=>option.text), editingQuestion._preserveEditedOptionIds || [], i);
+                setEditingQuestion({...editingQuestion, options: newOpts, _preserveEditedOptionIds: flags});
               }}
             />
             </div>

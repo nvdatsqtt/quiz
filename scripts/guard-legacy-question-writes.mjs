@@ -19,3 +19,10 @@ export async function guardLegacyQuestionWrites(client, { scriptName = "script l
     throw error;
   }
 }
+
+
+/** Quan hệ chỉ đọc để tương thích dữ liệu legacy trước cutover và projection sau cutover. */
+export async function questionReadRelation(client) {
+  const view=await client.execute("SELECT 1 FROM sqlite_master WHERE type='view' AND name='question_current'");
+  return view.rows.length ? "question_current" : "questions";
+}

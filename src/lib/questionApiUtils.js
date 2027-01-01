@@ -17,6 +17,7 @@ export function questionApiError(error, context) {
     QUESTION_REVISION_CONFLICT: 409,
     QUESTION_HINT_PENDING: 409,
     QUESTION_IDENTITY_INVALID: 422,
+    QUESTION_API_VERSION_REQUIRED: 409,
   };
   const status = statuses[error?.code];
   if (status) return questionJson({ error: error.message, code: error.code }, status);
@@ -78,11 +79,88 @@ export function expectedQuestionContentHash(body, data) {
   return values[0];
 }
 
-/** Giữ nguyên dữ liệu cũ nhưng đánh dấu identity lỗi; tuyệt đối không phát UUID khi đọc. */
+/** Phiên bản hợp đồng API: chỉ trả phương án {id,text}, không trả khóa đáp án chữ. */
+export const QUESTION_OPTION_SCHEMA_VERSION = 2;
+
+/** Buộc client ghi theo revision đã nhìn thấy, tránh phiên ứng dụng cũ ghi đè sau cutover. */
+export function requireQuestionRevision(revision) {
+  if (!Number.isSafeInteger(revision) || revision < 1) {
+    throw invalidQuestionRequest(
+      "Phiên bản ứng dụng/câu hỏi đã cũ. Hãy tải lại dữ liệu trước khi lưu.",
+      "QUESTION_API_VERSION_REQUIRED",
+    );
+  }
+  return revision;
+}
+
+/** Không nhận mảng text/đáp án text từ API runtime sau migration. */
+export function rejectLegacyChoiceFields(data) {
+  if (["answer", "correctAnswer", "option_ids", "optionIdMapping", "option_id_mapping"].some((key) => Object.hasOwn(data || {}, key))) {
+    throw invalidQuestionRequest(
+      "Định dạng phương án cũ không còn được hỗ trợ. Hãy tải lại ứng dụng.",
+      "QUESTION_API_VERSION_REQUIRED",
+    );
+  }
+}
+
+/**
+ * Adapter duy nhất cho request biên tập/prompt AI: lựa chọn được xác định bằng ID,
+ * hoặc chỉ số canon chỉ trong bản nháp khi phương án đúng chưa được cấp UUID.
+ * Text/answer dẫn xuất ngay tại đây chỉ dùng cho writer/prompt nội bộ, không chấm điểm.
+ */
+export function normalizeQuestionWriteChoices(data, { allowEmpty = false, allowMissingCorrect = false, allowNewIds = true } = {}) {
+  rejectLegacyChoiceFields(data);
+  const rows = data?.options ?? (allowEmpty ? [] : undefined);
+  if (!Array.isArray(rows) || (!allowEmpty && rows.length < 2) || (rows.length > 0 && rows.length < 2)) {
+    throw invalidQuestionRequest("Danh sách phương án ID không hợp lệ.");
+  }
+  if (rows.some((row) => !row || typeof row !== "object" || Array.isArray(row) ||
+      typeof row.text !== "string" || !row.text.trim() ||
+      !(row.id === null || typeof row.id === "string" && row.id.trim() === row.id && Boolean(row.id)))) {
+    throw invalidQuestionRequest(
+      "Phương án phải có cấu trúc {id,text}; tải lại ứng dụng nếu đang dùng định dạng cũ.",
+      "QUESTION_API_VERSION_REQUIRED",
+    );
+  }
+  const optionIdMapping = rows.map((row) => row.id);
+  const retainedIds = optionIdMapping.filter((id) => id !== null);
+  if (new Set(retainedIds).size !== retainedIds.length || (!allowNewIds && retainedIds.length !== rows.length)) {
+    throw invalidQuestionRequest("ID phương án phải hợp lệ và không được trùng.");
+  }
+  const requestedId = data?.correct_option_id;
+  const requestedIndex = data?.correct_option_index;
+  if (requestedId !== undefined && requestedId !== null && (typeof requestedId !== "string" || !requestedId)) {
+    throw invalidQuestionRequest("ID đáp án đúng không hợp lệ.");
+  }
+  let correctIndex = -1;
+  if (typeof requestedId === "string") {
+    correctIndex = optionIdMapping.indexOf(requestedId);
+    if (correctIndex < 0 || (requestedIndex !== undefined && requestedIndex !== correctIndex)) {
+      throw invalidQuestionRequest("ID đáp án đúng không khớp phương án đã gửi.");
+    }
+  } else if (requestedIndex !== undefined && requestedIndex !== null) {
+    if (!Number.isSafeInteger(requestedIndex) || requestedIndex < 0 || requestedIndex >= rows.length ||
+        optionIdMapping[requestedIndex] !== null || !allowNewIds) {
+      throw invalidQuestionRequest("Chỉ số đáp án chỉ dùng cho phương án đúng mới chưa có ID.");
+    }
+    correctIndex = requestedIndex;
+  } else if (!allowMissingCorrect && !(allowEmpty && rows.length === 0)) {
+    throw invalidQuestionRequest("Cần xác định đáp án đúng bằng ID.");
+  }
+  return {
+    options: rows.map((row) => row.text),
+    answer: correctIndex >= 0 ? rows[correctIndex].text : "",
+    optionIdMapping,
+    correctIndex,
+  };
+}
+
+/** Metadata bản ghi đã migrate; dữ liệu lỗi phải được đánh dấu, không phát UUID khi đọc. */
 export function questionIdentityFields(row) {
   const identity = readQuestionIdentity(row);
   return {
-    ...identity,
+    correct_option_id: identity.correct_option_id,
+    content_revision: identity.content_revision,
     content_hash: questionContentHash(row),
     identity_status: identity.content_revision != null
       ? "ready"
@@ -90,19 +168,32 @@ export function questionIdentityFields(row) {
   };
 }
 
-/** Chuẩn hóa câu hỏi canon trả từ DB, các mảng JSON cũ vẫn giữ hình thức mảng. */
+/** Chuyển view nội bộ có mảng text/ID song song thành danh sách đối tượng API duy nhất. */
+export function formatQuestionApiOptions(row) {
+  const texts = parseQuestionArray(row.options) || [];
+  const identity = readQuestionIdentity(row);
+  const ids = identity.option_ids;
+  return texts.map((text, index) => ({ id: ids?.[index] ?? null, text }));
+}
+
+/** Từ view canon trả JSON mới, loại các cột text/array dẫn xuất khỏi payload. */
 export function formatQuestionApiRow(row) {
+  const metadata = { ...row };
+  delete metadata.options;
+  delete metadata.option_ids;
+  delete metadata.answer;
   return {
-    ...row,
-    options: parseQuestionArray(row.options) || [],
+    ...metadata,
+    options: formatQuestionApiOptions(row),
     images: parseQuestionArray(row.images) || [],
     theory_refs: parseQuestionArray(row.theory_refs) || [],
     ...questionIdentityFields(row),
+    option_schema_version: QUESTION_OPTION_SCHEMA_VERSION,
   };
 }
 
 /** Mọi thao tác ghi trả chính bản ghi đã lưu, để editor không tự trộn ID cũ với chữ mới. */
 export function savedQuestionResponse(row, extra = {}) {
   const question = formatQuestionApiRow(row);
-  return questionJson({ success: true, ...extra, question, ...questionIdentityFields(row) });
+  return questionJson({ success: true, ...extra, question, ...questionIdentityFields(row), option_schema_version: QUESTION_OPTION_SCHEMA_VERSION });
 }

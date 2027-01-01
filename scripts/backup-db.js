@@ -47,7 +47,8 @@ async function backup() {
     }
     
     if (tableNames.includes('questions')) {
-      const res = await client.execute("SELECT * FROM questions");
+      const {questionReadRelation}=await import("./guard-legacy-question-writes.mjs");
+      const res = await client.execute(`SELECT * FROM ${await questionReadRelation(client)}`);
       questions = res.rows;
     }
     
@@ -56,6 +57,12 @@ async function backup() {
       subjects,
       questions
     };
+    if (tableNames.includes("question_revision_options")) {
+      backupData.normalized = {};
+      for (const table of ["questions","question_identity_registry","question_identity_tombstones","question_options","question_revisions","question_revision_options","question_theory_links"]) {
+        if (tableNames.includes(table)) backupData.normalized[table]=(await client.execute(`SELECT * FROM ${table}`)).rows;
+      }
+    }
     
     const backupDir = path.resolve(__dirname, '../backups');
     if (!fs.existsSync(backupDir)) {

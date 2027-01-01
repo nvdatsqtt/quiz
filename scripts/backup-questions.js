@@ -24,7 +24,10 @@ const { default: client } = await import('../src/lib/turso.js');
 async function backup() {
     console.log("🚀 Đang thực hiện sao lưu bảng questions...");
     try {
-        const res = await client.execute("SELECT * FROM questions");
+        const {questionReadRelation}=await import("./guard-legacy-question-writes.mjs");
+        const relation=await questionReadRelation(client);
+        if(relation==="question_current")throw new Error("Dùng backup-db.js để sao lưu đầy đủ bảng ID/revision normalized.");
+        const res = await client.execute(`SELECT * FROM ${relation}`);
         const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
         const backupDir = path.join(process.cwd(), 'backups');
         

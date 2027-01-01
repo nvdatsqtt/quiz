@@ -22,81 +22,9 @@ test("serializeAttemptQuestions: trả về mảng rỗng khi đầu vào không
   assert.deepEqual(serializeAttemptQuestions(undefined, {}), []);
 });
 
-test("serializeAttemptQuestions: lưu đúng selected index và selectedText theo options đã xáo trộn", () => {
-  const questions = [
-    { id: "q1", options: ["C", "A", "D", "B"] },
-    { id: "q2", options: ["Đáp án 1", "Đáp án 2"] },
-    { id: "q3", options: ["X", "Y"] },
-  ];
-  const progress = {
-    0: { isAnswered: true, selectedOption: "A" },
-    1: { isAnswered: false, selectedOption: null },
-    2: { isAnswered: true, selectedOption: "" },
-  };
-
-  const result = serializeAttemptQuestions(questions, progress);
-  assert.deepEqual(result, [
-    { id: "q1", selected: 1, selectedText: "A" },
-    { id: "q2", selected: -1, selectedText: null },
-    { id: "q3", selected: -1, selectedText: null },
-  ]);
-});
-
-test("resolveHistoryChoiceIndex: khớp chính xác selectedText bất kể thứ tự xáo trộn", () => {
-  const dbOptions = ["A", "B", "C", "D"];
-  // Khi thi, "A" nằm ở vị trí 1 sau khi shuffle nên selected = 1,
-  // nhưng đối chiếu lại dbOptions gốc phải trả về index 0.
-  assert.equal(
-    resolveHistoryChoiceIndex(dbOptions, { selected: 1, selectedText: "A" }),
-    0
-  );
-  assert.equal(
-    resolveHistoryChoiceIndex(dbOptions, { selected: 0, selectedText: "D" }),
-    3
-  );
-});
-
-test("resolveHistoryChoiceIndex: ưu tiên selectedText null (bỏ qua) ngay cả khi selected hợp lệ", () => {
-  const dbOptions = ["A", "B", "C", "D"];
-  assert.equal(
-    resolveHistoryChoiceIndex(dbOptions, { selected: 2, selectedText: null }),
-    -1
-  );
-  assert.equal(
-    resolveHistoryChoiceIndex(dbOptions, { selected: 2, selectedText: "" }),
-    -1
-  );
-});
-
-test("resolveHistoryChoiceIndex: fallback stripHTMLTags khi khác biệt thẻ HTML hoặc &nbsp;", () => {
-  const dbOptions = [
-    "<p>Tầng&nbsp;<b>Transport</b></p>",
-    "<span>Tầng Network</span>",
-  ];
-  assert.equal(
-    resolveHistoryChoiceIndex(dbOptions, {
-      selected: 1,
-      selectedText: "  Tầng Transport  ",
-    }),
-    0
-  );
-  assert.equal(
-    resolveHistoryChoiceIndex(dbOptions, {
-      selected: 0,
-      selectedText: "Không tồn tại",
-    }),
-    -1
-  );
-});
-
-test("resolveHistoryChoiceIndex: index legacy chỉ dùng nếu biết thứ tự phiên", () => {
-  const dbOptions = ["Opt 0", "Opt 1", "Opt 2"];
-  assert.equal(resolveHistoryChoiceIndex(dbOptions, { selected: 2 }), -1);
-  assert.equal(resolveHistoryChoiceIndex(dbOptions, { selected: 2 }, { allowIndex: true }), 2);
-  assert.equal(resolveHistoryChoiceIndex(dbOptions, { selected: -1 }), -1);
-  assert.equal(resolveHistoryChoiceIndex(dbOptions, { selected: 5 }), -1);
-  assert.equal(resolveHistoryChoiceIndex([], { selected: 0 }), -1);
-  assert.equal(resolveHistoryChoiceIndex(dbOptions, null), -1);
+test("ID-only: không ánh xạ văn bản hoặc index legacy", () => {
+  assert.equal(resolveHistoryChoiceIndex(["A","B"],{selected:1,selectedText:"B"},{optionIds:["a","b"]}),-1);
+  assert.equal(resolveHistoryChoiceIndex(["A","B"],{selectedOptionId:"b"},{optionIds:["a","b"]}),1);
 });
 
 // Hai revision dùng chung ID câu nhưng đã thay distractor và đổi đáp án đúng.
@@ -122,88 +50,36 @@ const q2 = {
   hint_text: "hint 2",
 };
 
-test("serializeAttemptQuestions: lưu ID/revision/snapshot theo thứ tự hiển thị thực tế", () => {
-  const shown = { ...q1, options: ["C", "A cũ", "B"], option_ids: ["id-c", "id-a", "id-b"] };
-  const [item] = serializeAttemptQuestions([shown], {
-    0: { isAnswered: true, selectedOption: "B", selectedOptionId: "id-b", isCorrect: true },
-  });
-  assert.equal(item.selected, 2);
-  assert.equal(item.selectedText, "B");
-  assert.equal(item.selectedOptionId, "id-b");
-  assert.equal(item.correctOptionId, "id-b");
-  assert.equal(item.contentRevision, 1);
-  assert.equal(item.questionRevision, 1);
-  assert.equal(item.isCorrect, true);
-  assert.deepEqual(item.optionOrderIds, shown.option_ids);
-  assert.deepEqual(item.questionSnapshot.options, shown.options);
-  assert.equal(item.questionSnapshot.hint_text, "hint 1");
+test("serializeAttemptQuestions giữ ID/revision/thứ tự, không lưu text",()=>{
+  const shown={...q1,options:["C","A cũ","B"],option_ids:["id-c","id-a","id-b"]};
+  const [item]=serializeAttemptQuestions([shown],{0:{isAnswered:true,selectedOptionId:"id-b",isCorrect:true}});
+  assert.equal(item.selectedOptionId,"id-b");
+  assert.equal(item.questionRevision,1);
+  assert.equal(item.isCorrect,true);
+  assert.equal(item.selectedText,undefined);
+  assert.equal(item.selected,undefined);
+  assert.deepEqual(item.optionOrderIds,shown.option_ids);
+  const detail=resolveHistoryDetail(item,q2,q1);
+  assert.deepEqual(detail.options,shown.options);
+  assert.equal(detail.user_selected,2);
+  assert.equal(detail.answer_status,"correct");
 });
-
-test("resolveHistoryDetail: dùng revision 1 và thứ tự phiên dù ngân hàng đã sang revision 2", () => {
-  const item = {
-    id: q1.id, selected: 2, selectedText: "B", selectedOptionId: "id-b",
-    correctOptionId: "id-b", questionRevision: 1,
-    optionOrderIds: ["id-c", "id-a", "id-b"],
-  };
-  const detail = resolveHistoryDetail(item, q2, q1);
-  assert.equal(detail.question, "Phiên bản 1");
-  assert.deepEqual(detail.options, ["C", "A cũ", "B"]);
-  assert.equal(detail.user_selected, 2);
-  assert.equal(detail.historical_correct_index, 2);
-  assert.equal(detail.answer_status, "correct");
-  assert.equal(detail.history_provenance, "exact_revision");
-  assert.equal(detail.hint_text, "hint 1");
+test("legacy unresolved giữ outcome mà không dùng baseline",()=>{
+  const item={id:q1.id,provenance:"legacy_unresolved",isCorrect:false,legacyEvidence:{selectedText:"B"}};
+  const detail=resolveHistoryDetail(item,q2,q1);
+  assert.equal(detail.answer_status,"wrong");
+  assert.equal(detail.user_selected,-1);
+  assert.equal(detail.user_selected_text,"B");
+  assert.deepEqual(detail.options,[]);
+  assert.equal(resolveHistoryDetail({...item,isCorrect:null},q2,q1).answer_status,"unknown");
+  assert.equal(resolveHistoryDetail({id:q1.id,provenance:"explicit_skip"},q2,q1).answer_status,"skipped");
+  assert.equal(readHistoryRevision({questionRevision:1,contentRevision:2}),null);
 });
-
-test("resolveHistoryDetail: dùng snapshot khi câu đã xóa hoặc không tìm thấy revision", () => {
-  const [item] = serializeAttemptQuestions([q1], {
-    0: { isAnswered: true, selectedOption: "A cũ", selectedOptionId: "id-a", isCorrect: false },
-  });
-  const detail = resolveHistoryDetail(item, null, null);
-  assert.equal(detail.is_deleted, false);
-  assert.equal(detail.answer_status, "wrong");
-  assert.equal(detail.history_provenance, "session_snapshot");
-  assert.equal(detail.user_selected_text, "A cũ");
-  assert.equal(detail.user_selected_option_id, "id-a");
-});
-
-test("resolveHistoryDetail: legacy text cũ hoặc chỉ số không rõ không được biến thành câu bỏ qua", () => {
-  const stale = resolveHistoryDetail({ id: q1.id, selected: 0, selectedText: "D đã mất" }, q2, q1);
-  assert.equal(stale.answer_status, "unknown");
-  assert.equal(stale.user_selected, -1);
-  assert.equal(stale.user_selected_text, "D đã mất");
-  assert.equal(stale.history_provenance, "pre_migration_baseline");
-  assert.equal(stale.historical_correct_index, -1);
-  const indexOnly = resolveHistoryDetail({ id: q1.id, selected: 1 }, q2, q1);
-  assert.equal(indexOnly.answer_status, "unknown");
-  const matched = resolveHistoryDetail({ id: q1.id, selected: 0, selectedText: "B" }, q2, q1);
-  assert.equal(matched.user_selected, 1);
-  assert.equal(matched.answer_status, "unknown");
-  const skipped = resolveHistoryDetail({ id: q1.id, selected: -1, selectedText: null }, q2, q1);
-  assert.equal(skipped.answer_status, "skipped");
-});
-
-test("resolveHistoryDetail: chấp nhận is_correct từ nhật ký khớp chính xác, không lấy key mới", () => {
-  const item = { id: q1.id, selected: 1, selectedText: "B" };
-  const attempt = { question_id: q1.id, selected_text: "B", is_correct: 1 };
-  const detail = resolveHistoryDetail(item, q2, null, attempt);
-  assert.equal(detail.answer_status, "correct");
-  assert.equal(detail.user_selected_text, "B");
-  assert.equal(detail.historical_correct_index, -1);
-  assert.equal(detail.has_historical_content, false);
-  assert.equal(resolveHistoryDetail(item, q2, null, { ...attempt, selected_text: "B khác" }).answer_status, "unknown");
-});
-
-test("resolveHistoryDetail: ID/text mâu thuẫn hoặc revision thiếu không fallback sang câu hiện tại", () => {
-  assert.equal(resolveHistoryDetail({
-    id: q1.id, selected: 1, selectedText: "B", selectedOptionId: "id-a", questionRevision: 1,
-  }, q2, q1).answer_status, "unknown");
-  const missing = resolveHistoryDetail({
-    id: q1.id, selected: 1, selectedText: "B", questionRevision: 3,
-  }, q2, q1);
-  assert.equal(missing.answer_status, "unknown");
-  assert.deepEqual(missing.options, []);
-  assert.equal(readHistoryRevision({ questionRevision: 1, contentRevision: 2 }), null);
+test("revision thiếu không chấm lại từ dữ liệu hiện tại",()=>{
+  const detail=resolveHistoryDetail({id:q1.id,selectedOptionId:"id-b",questionRevision:3,isCorrect:true},q2,q1);
+  assert.equal(detail.answer_status,"correct");
+  assert.equal(detail.has_historical_content,false);
+  assert.equal(detail.user_selected,-1);
 });
 
 test("isVerifiedAdminRow: chỉ chấp nhận tài khoản Admin đang hoạt động", () => {

@@ -12,7 +12,7 @@ export async function studyFacts(db,username,subject) {
   const query=async(sql,...args)=>(await db.execute({sql,args})).rows;
   const [bank, topics, checks, history, users, evidence]=await Promise.all([
     query(`SELECT q.id,q.chapter,q.topic,q.question_role,q.parent_question_id,q.q_type,q.question,q.options,q.answer
-           FROM questions q JOIN subjects s ON q.subject_id=s.id WHERE lower(s.name)=lower(?) ORDER BY q.id`,subject),
+           FROM question_current q JOIN subjects s ON q.subject_id=s.id WHERE lower(s.name)=lower(?) ORDER BY q.id`,subject),
     query(`SELECT t.id,t.topic,c.chapter,t.quick_checks_json,k.completed_at,
            (SELECT group_concat(content) FROM (SELECT content FROM theory_blocks WHERE topic_id=t.id AND is_archived=0 ORDER BY sort_order,id)) content
            FROM theory_topics t JOIN theory_chapters c ON c.id=t.chapter_id

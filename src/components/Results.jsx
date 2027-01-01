@@ -25,7 +25,7 @@ import HistorySection from "@/components/HistorySection";
 import AssessmentExportModal from "@/components/AssessmentExportModal";
 import RichContent from "@/components/RichContent";
 import { parseHint } from "@/lib/hintUtils";
-import { resolveQuizProgressCorrectness } from "@/lib/quizChoiceIdentity";
+import { resolveQuizProgressCorrectness, optionDisplayText, correctOptionText } from "@/lib/quizChoiceIdentity";
 import { useAuth } from "@/context/AuthContext";
 import SessionProgress from "./study-plan/SessionProgress";
 
@@ -74,7 +74,7 @@ const Results = ({
     const list = [];
     questions.forEach((q, idx) => {
       const p = quizProgress?.[idx];
-      const isAnswered = Boolean(p && p.isAnswered && p.selectedOption);
+      const isAnswered = Boolean(p && p.isAnswered && p.selectedOptionId);
       const outcome = resolveQuizProgressCorrectness(q, p);
       if (isAnswered && outcome === null) return; // Không đánh dấu sai khi thiếu bằng chứng về lựa chọn.
       const isCorrect = isAnswered && outcome === true;
@@ -82,7 +82,7 @@ const Results = ({
         list.push({
           idx,
           question: q,
-          selectedOption: isAnswered ? p.selectedOption : null,
+          selectedOption: isAnswered ? optionDisplayText(q,p.selectedOptionId) : null,
           isSkipped: !isAnswered,
         });
       }
@@ -186,7 +186,7 @@ const Results = ({
             <div className="space-y-3 pt-2 border-t border-rose-200 max-h-[55vh] overflow-y-auto pr-1">
               {missedItems.map((item) => {
                 const parsed = parseHint(item.question?.hint_text, item.question);
-                const rightIdx = (item.question?.options || []).indexOf(item.question?.answer);
+                const rightIdx = (item.question?.options || []).findIndex(option=>option.id===item.question?.correct_option_id);
                 const rightHint = rightIdx >= 0 ? parsed.options[rightIdx]?.hint : "";
                 return (
                   <div key={item.question?.id || item.idx} className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2 text-xs sm:text-sm">
@@ -206,7 +206,7 @@ const Results = ({
                       </p>
                     )}
                     <p className="text-emerald-800 font-bold">
-                      Đáp án đúng: <RichContent content={item.question?.answer || ""} />
+                      Đáp án đúng: <RichContent content={correctOptionText(item.question)} />
                     </p>
                     {rightHint && (
                       <div className="rounded-lg bg-emerald-50 border border-emerald-100 p-2.5 text-slate-700 text-xs leading-relaxed">

@@ -9,20 +9,8 @@ import AdminNavTabs from '@/components/AdminNavTabs';
 import { FaCheckCircle } from 'react-icons/fa';
 import { parseHint as sharedParseHint } from '@/lib/hintUtils';
 
-// Hàm helper chuẩn hóa options chuỗi JSON từ API admin trước khi gọi parseHint dùng chung
-const parseHint = (hintStr, questionData) => {
-  let opts = [];
-  if (Array.isArray(questionData?.options)) {
-    opts = questionData.options;
-  } else if (typeof questionData?.options === 'string') {
-    try {
-      opts = JSON.parse(questionData.options);
-    } catch (e) {
-      opts = [];
-    }
-  }
-  return sharedParseHint(hintStr, { ...questionData, options: opts });
-};
+// API cung cấp trực tiếp phương án {id,text}; helper chung ánh xạ hint theo ID.
+const parseHint = sharedParseHint;
 
 // Component xem chi tiết gợi ý dạng cũ (nếu cần)
 const HintV3View = ({ hintData }) => {

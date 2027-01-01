@@ -7,7 +7,7 @@ import { FaBookOpen, FaBolt, FaExpandAlt } from "react-icons/fa";
 
 export default function AnswerResources({
     studyMode, isAnswered, flashcardRevealed, isEditingHint, questions, currentQuestionIndex,
-    selectedOption, subjectCurriculum, rawQuestions, questionStatsMap, cancelAutoNext,
+    selectedOptionId, subjectCurriculum, rawQuestions, questionStatsMap, cancelAutoNext,
     setTheoryQuickOpen, theoryQuickOpen, setVariantPanelOpen, variantPanelOpen, openTheoryModal,
     decodedSubject, recall, user, setQuestionStatsMap, sessionHistoryIdRef, setRawQuestions
 }) {
@@ -16,7 +16,7 @@ export default function AnswerResources({
     {((studyMode === "practice" && isAnswered) || (studyMode === "flashcard" && flashcardRevealed)) && !isEditingHint && questions[currentQuestionIndex] && (() => {
       const currQ = questions[currentQuestionIndex];
       const isCalc = currQ.q_type === "calculation";
-      const isWrong = selectedOption && selectedOption !== currQ.answer;
+      const isWrong = selectedOptionId && selectedOptionId !== currQ.correct_option_id;
       const highlightVariant = isCalc || isWrong;
       const linkedTheoryRefs = subjectCurriculum ? resolveQuestionTheoryRefs(currQ, subjectCurriculum) : [];
       const refBadges = linkedTheoryRefs.map((r) => r.badge).join(", ");
@@ -134,7 +134,7 @@ export default function AnswerResources({
               isOpen={variantPanelOpen}
               isAdmin={user?.role === "Admin"}
               onClose={() => setVariantPanelOpen(false)}
-              onRecordVariantAttempt={(variantQ, isCorrect, selectedText, attempt) => {
+              onRecordVariantAttempt={(variantQ, isCorrect, selectedOptionId, attempt) => {
                 // Cập nhật lạc quan thống kê ngay trên client để huy hiệu Đúng/Sai đổi tức thì
                 setQuestionStatsMap((prev) => {
                   const existing = prev[variantQ.id] || {
@@ -169,15 +169,11 @@ export default function AnswerResources({
                       stats: [
                         {
                           id: variantQ.id,
-                          question_text: variantQ.question,
                           isAnswered: true,
                           isEncountered: true,
                           isCorrect,
-                          selectedText,
-                          selectedOptionId: attempt?.selectedOptionId ?? null,
+                          selectedOptionId: attempt?.selectedOptionId ?? selectedOptionId,
                           questionRevision: attempt?.questionRevision ?? null,
-                          correctOptionId: attempt?.correctOptionId ?? null,
-                          questionSnapshot: attempt?.questionSnapshot ?? null,
                         },
                       ],
                   });

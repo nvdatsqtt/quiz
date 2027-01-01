@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { questionReadRelation } from "./guard-legacy-question-writes.mjs";
 /**
  * Công cụ CLI liên kết từng câu hỏi Core môn Mạng Máy tính (666 câu) với đúng 1–2 đoạn
  * Lý thuyết đã đánh mã neo (`p1..pN`, `f1`, `t1..tM`) thông qua Muse2API.
@@ -198,7 +199,7 @@ async function fetchTargetQuestions(client, scope, limit) {
 
   const qRes = await client.execute({
     sql: `SELECT id, question, options, answer, hint_text, chapter, topic, source_tier
-          FROM questions
+          FROM ${await questionReadRelation(client)}
           WHERE subject_id = ?
           ORDER BY chapter, topic, id`,
     args: [mmt.id],
@@ -400,7 +401,7 @@ async function runApply(opts) {
 
   // Auto-Backup bảng questions (+ .sha256)
   console.log("[LINK-APPLY] Đang Auto-Backup bảng questions...");
-  const qRes = await client.execute("SELECT * FROM questions");
+  const qRes = await client.execute(`SELECT * FROM ${await questionReadRelation(client)}`);
   const ts = new Date().toISOString().replace(/[:.]/g, "-");
   const backupFile = path.join(BACKUP_DIR, `db_backup_theory_links_${ts}.json`);
   const payload = JSON.stringify({

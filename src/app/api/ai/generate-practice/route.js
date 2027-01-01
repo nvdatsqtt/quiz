@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { createCustomQuizQuestions } from "@/lib/customQuizIdentity";
 import { NextResponse } from "next/server";
 import client, { initDb } from "@/lib/turso";
 import { buildAiUserIdentity, streamChatCompletion } from "@/lib/aiClient";
@@ -32,7 +34,7 @@ export async function POST(request) {
     const selectedTopics = Array.isArray(body?.selectedTopics)
       ? body.selectedTopics.map((t) => String(t || "").trim()).filter(Boolean)
       : [];
-    const questionCount = Math.min(12, Math.max(3, Number(body?.questionCount) || 5));
+    const questionCount = Math.min(12, Math.max(3, Math.round(Number(body?.questionCount) || 5)));
     const style = ["mixed", "calculation", "theory"].includes(body?.style)
       ? body.style
       : "mixed";
@@ -150,7 +152,8 @@ export async function POST(request) {
           }
 
           const parsedQuiz = parseTargetedPracticeJson(fullText);
-          if (!parsedQuiz) {
+          const questions = parsedQuiz && createCustomQuizQuestions(parsedQuiz.questions, randomUUID);
+          if (!questions || questions.length !== questionCount) {
             sendEvent({
               type: "error",
               message: "AI chưa trả về bộ câu hỏi hợp lệ. Bạn hãy thử bấm Tạo bộ đề lại nhé.",
@@ -158,13 +161,13 @@ export async function POST(request) {
             return;
           }
 
-          const quizId = `cq-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+          const quizId = `cq-${randomUUID()}`;
           const nowIso = new Date().toISOString();
           const criteria = {
             focusMode,
             focusLabel,
             selectedTopics: targetTopics,
-            questionCount: parsedQuiz.questions.length,
+            questionCount: questions.length,
             style,
           };
 
@@ -179,7 +182,7 @@ export async function POST(request) {
               parsedQuiz.title,
               parsedQuiz.focusSummary || focusLabel,
               JSON.stringify(criteria),
-              JSON.stringify(parsedQuiz.questions),
+              JSON.stringify(questions),
               nowIso,
               nowIso,
             ],
@@ -194,8 +197,9 @@ export async function POST(request) {
               title: parsedQuiz.title,
               focusSummary: parsedQuiz.focusSummary || focusLabel,
               sourceCriteria: criteria,
-              questionCount: parsedQuiz.questions.length,
-              questions: parsedQuiz.questions,
+              questionCount: questions.length,
+              questions,
+              identityStatus: "ready",
               attemptsCount: 0,
               bestScorePct: 0,
               lastScorePct: 0,

@@ -72,7 +72,7 @@ export async function GET(request) {
     if (subjectName && items.length > 0) {
       const qRes = await client.execute({
         sql: `SELECT q.id
-              FROM questions q
+              FROM question_current q
               JOIN subjects s ON q.subject_id = s.id
               WHERE LOWER(s.name) = LOWER(?)`,
         args: [subjectName],

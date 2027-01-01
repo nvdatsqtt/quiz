@@ -16,8 +16,8 @@ function archived(id, revision) {
   };
 }
 
-test("historyRevisionKey: legacy đọc baseline; revision mâu thuẫn không được mặc định", () => {
-  assert.equal(historyRevisionKey({ id: "q1" }), '["q1",1]');
+test("historyRevisionKey: legacy không đọc baseline; revision mâu thuẫn không được mặc định", () => {
+  assert.equal(historyRevisionKey({ id: "q1" }), null);
   assert.equal(historyRevisionKey({ id: "q1", contentRevision: 2 }), '["q1",2]');
   assert.equal(historyRevisionKey({ id: "q1", contentRevision: 2, questionRevision: 1 }), null);
   assert.equal(historyRevisionKey({ id: "q1", contentRevision: -1 }), null);

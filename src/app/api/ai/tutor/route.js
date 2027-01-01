@@ -3,6 +3,7 @@ import { buildAiUserIdentity, streamChatCompletion } from "@/lib/aiClient";
 import { buildTutorMessages, summarizeTheoryForPrompt } from "@/lib/aiPrompts";
 import { getTopicTheory } from "@/data/mmt-curriculum";
 import { loadCurriculumFromDb } from "@/lib/theoryServer";
+import { normalizeQuestionWriteChoices, invalidQuestionRequest, questionApiError } from "@/lib/questionApiUtils";
 
 export const dynamic = "force-dynamic";
 
@@ -18,10 +19,17 @@ export async function POST(request) {
     const chapter = String(body?.chapter || "").trim();
     const topic = String(body?.topic || "").trim();
     const question = String(body?.question || "").trim();
-    const options = Array.isArray(body?.options) ? body.options : [];
-    const correctAnswer = String(body?.correctAnswer || "").trim();
-    const selectedOption = String(body?.selectedOption || "").trim();
     const isAnswered = Boolean(body?.isAnswered);
+    const { options, answer: correctAnswer, optionIdMapping } = normalizeQuestionWriteChoices(body, {
+      allowEmpty: true, allowMissingCorrect: !isAnswered, allowNewIds: false,
+    });
+    if (Object.hasOwn(body || {}, "selectedOption")) {
+      throw invalidQuestionRequest("Ứng dụng cũ chưa gửi ID lựa chọn. Hãy tải lại.", "QUESTION_API_VERSION_REQUIRED");
+    }
+    const selectedId = body?.selected_option_id;
+    const selectedIndex = selectedId == null ? -1 : optionIdMapping.indexOf(selectedId);
+    if (selectedId != null && selectedIndex < 0) throw invalidQuestionRequest("ID lựa chọn không tồn tại trong câu hỏi.");
+    const selectedOption = isAnswered && selectedIndex >= 0 ? options[selectedIndex] : "";
     const hintText = String(body?.hintText || "").trim();
     const history = Array.isArray(body?.history) ? body.history : [];
     const userMessage = String(body?.userMessage || "").trim();
@@ -77,6 +85,7 @@ export async function POST(request) {
       },
     });
   } catch (error) {
+    if (error?.code?.startsWith("QUESTION_")) return questionApiError(error, "Lỗi định dạng phương án AI Gia sư:");
     const status = Number(error?.statusCode) || 500;
     console.error("[API POST /api/ai/tutor Error]:", error?.message || error);
     return NextResponse.json(

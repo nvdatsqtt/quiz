@@ -104,9 +104,13 @@ export function formatInlineMarkdown(html) {
  */
 export function parseHint(hintString, q) {
   const safeOptions = Array.isArray(q?.options) ? q.options : [];
+  // V3 lịch sử có text trang trí; chỉ đối chiếu để hiển thị lời giải, không chấm điểm.
+  const idField = option => typeof option === "object" && option?.id ? {option_id:option.id} : {};
+  const textOf = option => typeof option === "object" ? option?.text || "" : option;
+  const isCorrectOption = option => typeof option === "object" ? option?.id === q?.correct_option_id : option === q?.answer;
   const defaultStructure = {
     question_highlight: q?.question || '',
-    options: safeOptions.map((opt) => ({ text: opt, hint: '' })),
+    options: safeOptions.map((opt) => ({ ...idField(opt), text: textOf(opt), hint: '' })),
   };
 
   if (!hintString) return defaultStructure;
@@ -122,12 +126,12 @@ export function parseHint(hintString, q) {
             : parsed.question_highlight;
 
         const mappedOptions = safeOptions.map((opt) => {
-          const optClean = stripHTMLTags(opt);
-          const foundSavedOpt = parsed.options?.find(
-            (o) => stripHTMLTags(o.text || '') === optClean
-          );
+          const optClean = stripHTMLTags(textOf(opt));
+          const foundSavedOpt = (typeof opt === "object" ? parsed.options?.find(o => (o.option_id ?? o.id) === opt.id) : null) ??
+            parsed.options?.find(o => !(o.option_id ?? o.id) && stripHTMLTags(o.text || "") === optClean);
           return {
-            text: foundSavedOpt ? foundSavedOpt.text : opt,
+            ...idField(opt),
+            text: foundSavedOpt ? foundSavedOpt.text : textOf(opt),
             hint: foundSavedOpt ? foundSavedOpt.hint : '',
           };
         });
@@ -141,15 +145,16 @@ export function parseHint(hintString, q) {
       // Định dạng v2: chứa text giải thích chung và mảng highlightedOptions
       if ('text' in parsed) {
         const options = safeOptions.map((opt) => {
-          const isCorrect = opt === q?.answer;
-          const optClean = stripHTMLTags(opt);
+          const isCorrect = isCorrectOption(opt);
+          const optClean = stripHTMLTags(textOf(opt));
           const highlightedText =
             parsed.highlightedOptions?.find(
               (hOpt) => stripHTMLTags(hOpt || '') === optClean
-            ) || opt;
+            ) || textOf(opt);
           const optText =
-            !highlightedText || isEmptyHTML(highlightedText) ? opt : highlightedText;
+            !highlightedText || isEmptyHTML(highlightedText) ? textOf(opt) : highlightedText;
           return {
+            ...idField(opt),
             text: optText,
             hint: isCorrect ? parsed.text : '',
           };
@@ -174,8 +179,9 @@ export function parseHint(hintString, q) {
   return {
     question_highlight: q?.question || '',
     options: safeOptions.map((opt) => ({
-      text: opt,
-      hint: opt === q?.answer ? hintString : '',
+      ...idField(opt),
+      text: textOf(opt),
+      hint: isCorrectOption(opt) ? hintString : '',
     })),
   };
 }

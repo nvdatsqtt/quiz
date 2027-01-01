@@ -2,6 +2,7 @@ import client, { initDb } from "@/lib/turso";
 import { questionContentHash, writeQuestionRevision } from "@/lib/questionRevisionStore";
 import {
   expectedQuestionRevision,
+  requireQuestionRevision,
   expectedQuestionContentHash,
   questionApiError,
   questionJson,
@@ -18,14 +19,14 @@ export async function POST(request, { params }) {
     if (typeof newHint !== "string" || newHint.trim() === "") {
       return questionJson({ error: "Nội dung gợi ý không được để trống." }, 400);
     }
-    const requestedRevision = expectedQuestionRevision(body);
+    const requestedRevision = requireQuestionRevision(expectedQuestionRevision(body));
     const requestedHash = expectedQuestionContentHash(body);
     await initDb();
-    const res = await client.execute({ sql: "SELECT * FROM questions WHERE id = ?", args: [id] });
+    const res = await client.execute({ sql: "SELECT * FROM question_current WHERE id = ?", args: [id] });
     const question = res.rows[0];
     if (!question) return questionJson({ error: "Không tìm thấy câu hỏi." }, 404);
 
-    const expectedRevision = requestedRevision !== undefined ? requestedRevision : question.content_revision ?? null;
+    const expectedRevision = requestedRevision;
     const pendingHint = question.hint_pending_text ?? null;
     if (pendingHint && role !== "Admin") {
       if (pendingHint === newHint && expectedRevision === (question.content_revision ?? null) &&

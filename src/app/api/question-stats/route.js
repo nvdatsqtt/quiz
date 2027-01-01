@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {sessionInsights} from "@/lib/sessionInsights";
 import { readEvidence } from "@/lib/studyEvidence";
 import { NextResponse } from "next/server";
@@ -28,7 +29,6 @@ async function ensureDb() {
   }
 }
 
-const stripHtml = (html) => html ? html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim() : '';
 
 /**
  * API GET: Lấy thống kê câu hỏi của user từ question_stats.
@@ -69,7 +69,7 @@ export async function GET(request) {
 
     const qResult = await client.execute({
       sql: `SELECT q.id, q.question
-            FROM questions q
+            FROM question_current q
             JOIN subjects s ON q.subject_id = s.id
             WHERE LOWER(s.name) = LOWER(?)`,
       args: [subjectName]
@@ -141,14 +141,6 @@ export async function POST(request) {
     const nowIso = data.answeredAt && Number.isFinite(Date.parse(data.answeredAt))
       ? new Date(data.answeredAt).toISOString() : new Date().toISOString();
     const attemptStatements = [];
-    const qMap = {};
-    if (clientStats.some(x => !x.id)) {
-      const all = await client.execute("SELECT id, question FROM questions");
-      for (const q of all.rows) {
-        qMap[stripHtml(q.question)] = q.id;
-        qMap[q.question.trim()] = q.id;
-      }
-    }
     tx = await client.transaction("write");
     const userResult = await tx.execute({
       sql: "SELECT username, question_stats FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1",
@@ -193,7 +185,7 @@ export async function POST(request) {
     const normalizedStats = clientStats.map((item) => normalizeStatInput(item));
     clientStats.forEach((item, idx) => {
       const normalized = normalizedStats[idx];
-      if (normalized.finalizeOnly || !normalized.questionRevision || !item.id) return;
+      if (normalized.finalizeOnly || !normalized.isEncountered || !normalized.questionRevision || !item?.id) return;
       const attemptId = `${cleanSourceRef}:${normalized.attemptIndex ?? idx}:${item.id}`;
       if (cleanSourceRef && existingAttemptIds.has(attemptId)) return;
       revisionTargets.set(revisionKey(item.id, normalized.questionRevision),
@@ -204,7 +196,7 @@ export async function POST(request) {
     for (let i = 0; i < targets.length; i += 100) {
       const chunk = targets.slice(i, i + 100);
       const result = await tx.execute({
-        sql: `SELECT question_id, revision, content_json, content_sha256 FROM question_revisions
+        sql: `SELECT question_id, revision, content_json, content_sha256 FROM question_revision_projection
               WHERE ${chunk.map(() => "(question_id = ? AND revision = ?)").join(" OR ")}`,
         args: chunk.flat(),
       });
@@ -216,15 +208,11 @@ export async function POST(request) {
 
     for (const [idx, s] of clientStats.entries()) {
       const normalized = normalizedStats[idx];
-      const cleanStatText = stripHtml(s.question_text || "");
-      const qId = s.id || qMap[cleanStatText] || qMap[(s.question_text || "").trim()];
-
+      // Không tạo thống kê cho câu chưa thực sự gặp. Lượt học cũ thiếu ID phải giữ ở outbox.
+      if (!normalized.finalizeOnly && !normalized.isEncountered) continue;
+      const qId = typeof s?.id === "string" ? s.id : "";
       if (!qId) {
-        if (!normalized.finalizeOnly && normalized.identityProvided) {
-          return NextResponse.json({ error: "Thiếu ID câu hỏi cho lượt làm có phiên bản." }, { status: 409 });
-        }
-        console.warn(`[Stats Sync Warning]: Không tìm thấy ID cho câu: "${(s.question_text || "").substring(0, 30)}..."`);
-        continue;
+        return NextResponse.json({ error: "Thiếu ID câu hỏi cho lượt làm có phiên bản.", conflict: true }, { status: 409 });
       }
 
       // Chặn cộng dồn lặp lại nếu attemptId của lượt làm này đã được ghi nhận trước đó trong user_question_attempts.
@@ -260,6 +248,14 @@ export async function POST(request) {
       // tuyệt đối không cộng trùng countMeet/countCorrect hay ghi trùng user_question_attempts.
       if (normalized.finalizeOnly) {
         const target = `${cleanSourceRef}:${normalized.attemptIndex ?? idx}:${qId}`;
+        const original = await tx.execute({
+          sql: "SELECT is_correct FROM user_question_attempts WHERE id=? AND username=?",
+          args: [target, canonicalUsername],
+        });
+        const recordedOutcome = original.rows[0]?.is_correct;
+        if (recordedOutcome !== 0 && recordedOutcome !== 1) {
+          return NextResponse.json({ error: "Chưa có lượt làm gốc để lưu đánh giá bổ sung.", conflict: true }, { status: 409 });
+        }
         attemptStatements.push({
           sql: `UPDATE study_feedback SET guessed=COALESCE(?,guessed), reason=COALESCE(?,reason),
                 quality=COALESCE(?,quality) WHERE attempt_id=? AND EXISTS
@@ -270,10 +266,7 @@ export async function POST(request) {
         if (normalized.quality !== null) {
           const baseForSm2 = entry._sm2Base || entry;
           const sm2 = computeSm2Update(baseForSm2, {
-            isCorrect:
-              normalized.isCorrect !== null
-                ? normalized.isCorrect
-                : normalized.quality >= 3,
+            isCorrect: recordedOutcome === 1,
             quality: normalized.quality,
             guardSameDay: true, now: nowIso,
           });
@@ -282,6 +275,13 @@ export async function POST(request) {
         continue;
       }
 
+      if (!normalized.isAnswered && normalized.isEncountered && cleanSourceRef) {
+        const skipReceipt = await tx.execute({
+          sql: "INSERT OR IGNORE INTO study_receipts(username,request_id,created_at) VALUES(?,?,?)",
+          args: [canonicalUsername, `skip:${cleanSourceRef}:${normalized.attemptIndex ?? idx}:${qId}`, nowIso],
+        });
+        if (!skipReceipt.rowsAffected) continue;
+      }
       if (normalized.isAnswered || normalized.isEncountered) {
         entry.countMeet += 1;
       }
@@ -322,14 +322,14 @@ export async function POST(request) {
           const itemIdx = normalized.attemptIndex !== null ? normalized.attemptIndex : idx;
           const attemptId = cleanSourceRef
             ? `${cleanSourceRef}:${itemIdx}:${qId}`
-            : `live:${Date.now()}:${itemIdx}:${qId}`;
+            : `live:${randomUUID()}:${itemIdx}:${qId}`;
           entry.lastAttemptId = attemptId;
           // Chặn cả bản ghi trùng ngay trong cùng payload, không chỉ bản ghi đã có trong DB.
           if (cleanSourceRef) existingAttemptIds.add(attemptId);
           attemptStatements.push({
-            sql: `INSERT OR IGNORE INTO user_question_attempts
-                  (id, username, subject, question_id, is_correct, selected_text, source_mode, source_ref, answered_at,
-                   selected_option_id, question_revision)
+            sql: `INSERT INTO user_question_attempts
+                  (id, username, subject, question_id, is_correct, source_mode, source_ref, answered_at,
+                   selected_option_id, question_revision, provenance)
                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
             args: [
               attemptId,
@@ -337,12 +337,12 @@ export async function POST(request) {
               cleanSubject,
               qId,
               normalized.isCorrect ? 1 : 0,
-              attemptIdentity.selectedText,
               cleanSourceMode,
               cleanSourceRef,
               nowIso,
               attemptIdentity.selectedOptionId,
               attemptIdentity.questionRevision,
+              attemptIdentity.provenance,
             ],
           });
           attemptStatements.push({
@@ -373,12 +373,13 @@ export async function POST(request) {
     return NextResponse.json({
       success: true,
       count: clientStats.length,
-      attemptsLogged: attemptStatements.filter(x => x.sql.includes("INSERT OR IGNORE INTO user_question_attempts")).length,
+      attemptsLogged: attemptStatements.filter(x => x.sql.includes("INSERT INTO user_question_attempts")).length,
     });
   } catch (error) {
     console.error("[API POST Question Stats Error]:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
    } finally {
     if (tx && !tx.closed) await tx.rollback();
+    tx?.close();
   }
 }

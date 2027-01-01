@@ -276,7 +276,7 @@ export function buildLearningAnalyticsReport({
       guessed: Boolean(att.guessed),
       instantRepeat: Boolean(att.instant_repeat || att.instantRepeat),
       answeredAt: String(att.answered_at || att.answeredAt || ""),
-      selectedText: String(att.selected_text || att.selectedText || ""),
+      selectedOptionId: att.selected_option_id ?? att.selectedOptionId ?? null,
     });
     totalAttempts += 1;
   }

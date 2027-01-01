@@ -3,6 +3,9 @@ import crypto from "node:crypto";
 import { createQuestionRevision, deleteQuestionsWithRevisions } from "@/lib/questionRevisionStore";
 import {
   formatQuestionApiRow,
+  normalizeQuestionWriteChoices,
+  rejectLegacyChoiceFields,
+  requireQuestionRevision,
   parseExpectedQuestionRevision,
   parseExpectedQuestionContentHash,
   questionApiError,
@@ -33,8 +36,8 @@ export async function GET(request) {
     const subjectsResult = await client.execute("SELECT * FROM subjects");
     const subjects = subjectsResult.rows;
 
-    let query = "SELECT q.*, s.name as subject_name FROM questions q JOIN subjects s ON q.subject_id = s.id WHERE 1=1";
-    let countQuery = "SELECT COUNT(*) as count FROM questions q JOIN subjects s ON q.subject_id = s.id WHERE 1=1";
+    let query = "SELECT q.*, s.name as subject_name FROM question_current q JOIN subjects s ON q.subject_id = s.id WHERE 1=1";
+    let countQuery = "SELECT COUNT(*) as count FROM question_current q JOIN subjects s ON q.subject_id = s.id WHERE 1=1";
     const args = [];
     const countArgs = [];
 
@@ -65,8 +68,7 @@ export async function GET(request) {
     const questionsResult = await client.execute({ sql: query, args });
     const questions = questionsResult.rows.map((q) => {
       const formatted = formatQuestionApiRow(q);
-      // GET quản trị cũ giữ theory_refs dạng JSON trong khi metadata ID là mảng.
-      return { ...formatted, theory_refs: q.theory_refs };
+      return formatted;
     });
 
     return new Response(JSON.stringify({ 
@@ -99,7 +101,6 @@ export async function POST(request) {
       subject_id,
       question,
       options,
-      answer,
       hint_text,
       chapter,
       topic,
@@ -110,8 +111,13 @@ export async function POST(request) {
       images,
     } = body.data || {};
 
-    if (!subject_id || !question || !Array.isArray(options) || !answer) {
+    if (!subject_id || !question || !Array.isArray(options)) {
       return questionJson({ error: "Thiếu dữ liệu bắt buộc hoặc danh sách phương án không hợp lệ." }, 400);
+    }
+    rejectLegacyChoiceFields(body);
+    const choices = normalizeQuestionWriteChoices(body.data);
+    if (choices.optionIdMapping.some((id) => id !== null)) {
+      return questionJson({ error: "Câu mới phải để server cấp toàn bộ ID phương án." }, 400);
     }
     await initDb();
     const newId = crypto.randomUUID();
@@ -121,8 +127,8 @@ export async function POST(request) {
       patch: {
         subject_id,
         question,
-        options,
-        answer,
+        options: choices.options,
+        answer: choices.answer,
         hint_text: hint_text || "",
         hint_status: "approved",
         chapter: chapter || "",
@@ -151,6 +157,7 @@ export async function DELETE(request) {
       return questionJson({ error: "Danh sách ID không hợp lệ." }, 400);
     }
     let revisions;
+    if (expectedRevisions === undefined) requireQuestionRevision(undefined);
     if (expectedRevisions !== undefined) {
       if (!expectedRevisions || typeof expectedRevisions !== "object" || Array.isArray(expectedRevisions)) {
         return questionJson({ error: "Danh sách phiên bản nội dung không hợp lệ." }, 400);
@@ -159,8 +166,9 @@ export async function DELETE(request) {
       if (entries.some(([id]) => !ids.includes(id))) {
         return questionJson({ error: "Phiên bản nội dung không thuộc danh sách câu hỏi được chọn." }, 400);
       }
-      revisions = Object.fromEntries(entries.map(([id, revision]) => [id, parseExpectedQuestionRevision(revision)]));
+      revisions = Object.fromEntries(entries.map(([id, revision]) => [id, requireQuestionRevision(parseExpectedQuestionRevision(revision))]));
     }
+    if (ids.some((id) => !Object.hasOwn(revisions, id))) requireQuestionRevision(undefined);
     let hashes;
     if (expectedContentHashes !== undefined) {
       if (!expectedContentHashes || typeof expectedContentHashes !== "object" || Array.isArray(expectedContentHashes)) {

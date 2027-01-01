@@ -1,3 +1,4 @@
+import { questionReadRelation } from "./guard-legacy-question-writes.mjs";
 /**
  * Script gọi AI API (OpenAI-compatible / Muse2API) sinh câu hỏi mở rộng (biến thể)
  * cho toàn bộ các câu đại diện mới tạo từ đợt kiểm định Chương 1–5
@@ -196,7 +197,7 @@ async function runStage(client, subjectId, opts) {
   const qRes = await client.execute({
     sql: `SELECT id, external_key, question, options, answer, chapter, topic,
                  difficulty, source_tier, q_type, concept_tag, theory_refs
-          FROM questions
+          FROM ${await questionReadRelation(client)}
           WHERE subject_id = ?
             AND external_key LIKE 'mmt_ch%_audit_20261231_%'
             AND COALESCE(question_role, 'representative') = 'representative'
@@ -206,7 +207,7 @@ async function runStage(client, subjectId, opts) {
 
   const existingVarRes = await client.execute({
     sql: `SELECT DISTINCT parent_question_id
-          FROM questions
+          FROM ${await questionReadRelation(client)}
           WHERE subject_id = ? AND question_role = 'variant' AND parent_question_id IS NOT NULL`,
     args: [subjectId],
   });
@@ -329,7 +330,7 @@ async function runApply(client, subjectId) {
 
   // Auto-Backup trước khi ghi
   const allQsRes = await client.execute({
-    sql: "SELECT * FROM questions WHERE subject_id = ?",
+    sql: `SELECT * FROM ${await questionReadRelation(client)} WHERE subject_id = ?`,
     args: [subjectId],
   });
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
@@ -359,7 +360,7 @@ async function runApply(client, subjectId) {
   }
 
   const existingExtRes = await client.execute({
-    sql: "SELECT id, external_key FROM questions WHERE subject_id = ? AND external_key LIKE 'mmt_audit_var_%'",
+    sql: `SELECT id, external_key FROM ${await questionReadRelation(client)} WHERE subject_id = ? AND external_key LIKE 'mmt_audit_var_%'`,
     args: [subjectId],
   });
   const idByExt = new Map(existingExtRes.rows.map((r) => [String(r.external_key), String(r.id)]));

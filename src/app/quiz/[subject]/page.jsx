@@ -45,8 +45,8 @@ import {useExamTimer} from "@/hooks/useExamTimer";
 import Sm2Feedback from "@/components/quiz/Sm2Feedback";
 import QuizOptions from "@/components/quiz/QuizOptions";
 import {scheduleReview,scoredRound,isQuizBackground} from "@/lib/quizReview";
-import { hasQuestionIdentityMetadata, readOptionIdentity, readQuestionChoices, shuffleQuestionOptions } from "@/lib/questionOptionIds";
-import { canEditQuizQuestion, quizAttemptIdentity, resolveQuizChoice, resolveQuizProgressCorrectness } from "@/lib/quizChoiceIdentity";
+import { readOptionIdentity, shuffleQuestionOptions } from "@/lib/questionOptionIds";
+import { canEditQuizQuestion, correctOptionText, quizAttemptIdentity, resolveQuizChoice, resolveQuizProgressCorrectness } from "@/lib/quizChoiceIdentity";
 import { usePoints } from "@/context/PointsContext";
 import { useAuth } from "@/context/AuthContext";
 import { useLoading } from "@/context/LoadingContext";
@@ -168,7 +168,7 @@ const Quiz = ({ params }) => {
   const [questions, setQuestions] = useState([]);
   const [editingQuestion, setEditingQuestion] = useState(null); // Quản lý Inline-edit
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
-  const [selectedOption, setSelectedOption] = useState(null);
+  const [selectedOptionId, setSelectedOptionId] = useState(null);
   const [focusedOptionIndex, setFocusedOptionIndex] = useState(null);
   const [isAnswered, setIsAnswered] = useState(false);
   const [recall,setRecall] = useState(false);
@@ -226,6 +226,7 @@ const Quiz = ({ params }) => {
   const sessionHydratedRef = useRef(false);
   const activeSessionKeyRef = useRef("");
   const activeSessionIdRef = useRef("");
+  const activeSessionVersionRef = useRef(0);
   const sessionHistoryIdRef = useRef("");
   const syncedAnswersRef = useRef(new Set());
 
@@ -335,7 +336,7 @@ const Quiz = ({ params }) => {
   }, []);
 
   const { recomputeAutoSm2ForIndex, finalizeQuestionSm2, handleManualSm2Override } = useSm2Rating({
-    questions, questionSm2MapRef, quizProgress, selectedOption, currentQuestionIndex, getQuestionSignals,
+    questions, questionSm2MapRef, quizProgress, currentQuestionIndex, getQuestionSignals,
     timePerQuestion, questionStatsMap, studyMode, autoNextEnabled, flaggedQuestions,
     deepDiveMap, sm2TimingConfig, setQuestionSm2Map, showSm2TimingModal, isConfigured,
     showResults, isAnswered, user, decodedSubject, sessionHistoryIdRef, setQuestionStatsMap,
@@ -366,25 +367,39 @@ const Quiz = ({ params }) => {
   const clearActiveSavedSession = useCallback(() => {
     const keyToRemove = activeSessionKeyRef.current;
     const sessionIdToRemove = activeSessionIdRef.current;
-    if (typeof window !== "undefined" && keyToRemove) {
-      removeQuizSession(window.localStorage, keyToRemove, sessionIdToRemove || undefined);
-    }
-    if (keyToRemove) {
-      setSavedSessions(prev => prev.filter(entry => entry.key !== keyToRemove || entry.session.sessionId !== sessionIdToRemove));
-    }
+    const sessionVersion = activeSessionVersionRef.current;
+    const removeLocal = (version) => {
+      if (typeof window !== "undefined" && keyToRemove) {
+        if (!removeQuizSession(window.localStorage, keyToRemove, sessionIdToRemove || undefined, version)) {
+          alert("Bản lưu cục bộ đã thay đổi, giữ lại để đối chiếu.");
+          return;
+        }
+      }
+      setSavedSessions(prev => prev.filter(entry => entry.key !== keyToRemove || entry.session.sessionId !== sessionIdToRemove || entry.session.sessionVersion > version));
+    };
     if (user?.username && keyToRemove) {
-      const params = new URLSearchParams({ username: user.username, key: keyToRemove });
-      if (sessionIdToRemove) params.set("sessionId", sessionIdToRemove);
-      sessionWriter.clear(()=>fetch(`/api/quiz-sessions?${params}`, { method: "DELETE" }));
+      sessionWriter.clear(async version => {
+        const params = new URLSearchParams({ username: user.username, subject: decodedSubject, key: keyToRemove, sessionVersion: String(version) });
+        if (sessionIdToRemove) params.set("sessionId", sessionIdToRemove);
+        const response = await fetch(`/api/quiz-sessions?${params}`, { method: "DELETE" });
+        if (response.ok) removeLocal(version);
+        else alert("Đã giữ tiến trình cục bộ vì chưa xác nhận xóa bản phiên trên máy chủ.");
+        return response.ok;
+      }, {key:keyToRemove, sessionId:sessionIdToRemove, sessionVersion}).then(result => {
+        if (!result) console.warn("Chưa xác nhận xóa tiến trình.");
+      });
+    } else if (keyToRemove) {
+      removeLocal(sessionVersion);
     }
     activeSessionKeyRef.current = "";
     activeSessionIdRef.current = "";
+    activeSessionVersionRef.current = 0;
     completedSession.current=sessionHistoryIdRef.current;
     sessionHistoryIdRef.current = "";
     syncedAnswersRef.current = new Set();
     setRestoredNotice(false);
     setSessionSyncWarning("");
-  }, [user?.username,sessionWriter]);
+  }, [user?.username,decodedSubject,sessionWriter]);
 
   const applySavedSession = useCallback((entry) => {
     const inspection = inspectSessionRestore(entry.session, rawQuestions);
@@ -401,6 +416,7 @@ const Quiz = ({ params }) => {
     setQuestionSm2Map(saved.ratingMap || {});
     activeSessionKeyRef.current = entry.key;
     activeSessionIdRef.current = saved.sessionId || `${Date.now()}`;
+    activeSessionVersionRef.current = saved.sessionVersion ?? 0;
     hasSubmittedSessionRef.current = false;
     sessionHistoryIdRef.current = saved.historyId || sessionHistoryIdRef.current || Date.now().toString();
     // Các câu đã được trả lời từ phiên trước đã được gửi tức thì ở handleAnswer khi luyện tập
@@ -425,7 +441,7 @@ const Quiz = ({ params }) => {
     setAutoNextEnabled(saved.autoNextEnabled);
     setQuestions(restoredQuestions);
     setCurrentQuestionIndex(saved.currentQuestionIndex);
-    setSelectedOption(restoredProgress[saved.currentQuestionIndex]?.selectedOption ?? saved.selectedOption);
+    setSelectedOptionId(restoredProgress[saved.currentQuestionIndex]?.selectedOptionId ?? saved.selectedOptionId);
     setIsAnswered(saved.studyMode === "exam" ? false : saved.isAnswered);
     setQuizProgress(restoredProgress);
     setFlaggedQuestions(saved.flaggedQuestions);
@@ -452,10 +468,10 @@ const Quiz = ({ params }) => {
   // Ghi tiến trình tức thì vào localStorage và đồng bộ debounce lên Turso DB (1.5s) để tránh spam API.
   useSessionSync({
     sessionHydratedRef, isConfigured, showResults, questions, user, activeSessionKeyRef,
-    decodedSubject, studyMode, practiceMode, activeSessionIdRef, activeSessionMeta,
+    decodedSubject, studyMode, practiceMode, activeSessionIdRef, activeSessionVersionRef, activeSessionMeta,
     questionSm2Map, sessionHistoryIdRef, selectedQuestionCount, selectedChapters, selectedTopics,
     sourceFilter, qTypeFilter, difficultyFilter, orderMode, cumulativeReview, autoNextEnabled,
-    currentQuestionIndex, selectedOption, isAnswered, quizProgress, flaggedQuestions,
+    currentQuestionIndex, selectedOptionId, isAnswered, quizProgress, flaggedQuestions,
     flashcardRevealed, points, correctAnswers, wrongAnswers, unattemptedQuestions, totalTimeSpent,
     timePerQuestion, examTotalDuration, examTimeLeft, sessionWriter,
     onSessionConflict: setSessionSyncWarning
@@ -628,7 +644,7 @@ const Quiz = ({ params }) => {
       if (currentQuestionIndex + 1 < questions.length) {
         setCurrentQuestionIndex(currentQuestionIndex + 1);
         setFlashcardRevealed(false);
-        setSelectedOption(null);
+        setSelectedOptionId(null);
         setIsAnswered(false);
       } else {
         clearActiveSavedSession();
@@ -656,7 +672,7 @@ const Quiz = ({ params }) => {
         const nextIdx = currentQuestionIndex + 1;
         setCurrentQuestionIndex(nextIdx);
         const saved = quizProgress[nextIdx];
-        setSelectedOption(saved?.selectedOption || null);
+        setSelectedOptionId(saved?.selectedOptionId || null);
         setIsAnswered(false);
         setTimePerQuestion(Number(questionSignalsRef.current[nextIdx]?.thinkingSeconds || saved?.timeSpent || 0));
       } else {
@@ -695,10 +711,10 @@ const Quiz = ({ params }) => {
 
       const savedState = nextProgress[nextQuestion];
       if (savedState) {
-        setSelectedOption(savedState.selectedOption);
+        setSelectedOptionId(savedState.selectedOptionId);
         setIsAnswered(savedState.isAnswered);
       } else {
-        setSelectedOption(null);
+        setSelectedOptionId(null);
         setIsAnswered(false);
       }
 
@@ -762,27 +778,27 @@ const Quiz = ({ params }) => {
   // Luôn giữ tham chiếu tới phiên bản handleNext mới nhất cho timer Auto-Next
   handleNextRef.current = handleNext;
 
-  const handleAnswer = useCallback((option, optionIndex) => {
+  const handleAnswer = useCallback((optionId) => {
     if (studyMode === "flashcard") return;
     setPendingClick(null);
     setFocusedOptionIndex(null);
     const currQ = questions[currentQuestionIndex];
-    const choice = resolveQuizChoice(currQ, option, optionIndex);
+    const choice = resolveQuizChoice(currQ, optionId);
     if (!choice) {
       alert("Không thể xác minh phương án này với phiên bản câu hỏi. Tiến trình được giữ nguyên.");
       return;
     }
-    const { isCorrect, selectedOptionId } = choice;
+    const { isCorrect } = choice;
 
     // Ở chế độ Thi thử bấm giờ: cho phép chọn/đổi đáp án tự do, chưa chấm đúng/sai ngay
     if (studyMode === "exam") {
-      const prevPicked = quizProgress[currentQuestionIndex]?.selectedOption || selectedOption;
+      const prevPicked = quizProgress[currentQuestionIndex]?.selectedOptionId || selectedOptionId;
       const sig = getQuestionSignals(currentQuestionIndex);
-      if (prevPicked && prevPicked !== option) {
+      if (prevPicked && prevPicked !== optionId) {
         sig.answerChangeCount = Number(sig.answerChangeCount || 0) + 1;
       }
       sig.thinkingSeconds = Math.max(Number(sig.thinkingSeconds || 0), Number(timePerQuestion || 0));
-      setSelectedOption(option);
+      setSelectedOptionId(optionId);
       setQuizProgress((prev) => ({
         ...prev,
         [currentQuestionIndex]: {
@@ -796,7 +812,7 @@ const Quiz = ({ params }) => {
     }
 
     if (isAnswered) return;
-    setSelectedOption(option);
+    setSelectedOptionId(optionId);
     setIsAnswered(true);
     setTotalTimeSpent(totalTimeSpent + timePerQuestion);
 
@@ -871,8 +887,7 @@ const Quiz = ({ params }) => {
               isAnswered: true,
               isEncountered: true,
               isCorrect,
-              selectedText: option,
-              ...quizAttemptIdentity(currQ, selectedOptionId),
+              ...quizAttemptIdentity(currQ, optionId),
               assisted: Boolean(sig.openedTheory || sig.openedAiTutor),
               instantRepeat: Boolean(currQ.instantRepeat),
               attemptIndex: currentQuestionIndex,
@@ -925,7 +940,7 @@ const Quiz = ({ params }) => {
       });
     }
 
-  }, [setPendingClick, studyMode, autoNextEnabled, isAnswered, selectedOption, totalTimeSpent, timePerQuestion, questions, currentQuestionIndex, quizProgress, computeSessionStats, setPoints, user?.username, decodedSubject, getQuestionSignals, questionStatsMap, flaggedQuestions, deepDiveMap, sm2TimingConfig, setQuestionStatsMap]);
+  }, [setPendingClick, studyMode, autoNextEnabled, isAnswered, selectedOptionId, totalTimeSpent, timePerQuestion, questions, currentQuestionIndex, quizProgress, computeSessionStats, setPoints, user?.username, decodedSubject, getQuestionSignals, questionStatsMap, flaggedQuestions, deepDiveMap, sm2TimingConfig, setQuestionStatsMap]);
 
   function finishBurst(quality) {
     setSm2Burst(null);
@@ -955,17 +970,17 @@ const Quiz = ({ params }) => {
 
       if (studyMode === "flashcard") {
         setFlashcardRevealed(false);
-        setSelectedOption(null);
+        setSelectedOptionId(null);
         setIsAnswered(false);
         return;
       }
 
       const savedState = quizProgress[prevIndex];
       if (savedState) {
-        setSelectedOption(savedState.selectedOption);
+        setSelectedOptionId(savedState.selectedOptionId);
         setIsAnswered(studyMode === "exam" ? false : savedState.isAnswered);
       } else {
-        setSelectedOption(null);
+        setSelectedOptionId(null);
         setIsAnswered(false);
       }
 
@@ -1106,7 +1121,7 @@ const Quiz = ({ params }) => {
     setUnattemptedQuestions(0);
     setTotalTimeSpent(0);
     setPoints(0);
-    setSelectedOption(null);
+    setSelectedOptionId(null);
     setFocusedOptionIndex(null);
     setIsAnswered(false);
     setTimePerQuestion(0);
@@ -1144,7 +1159,7 @@ const Quiz = ({ params }) => {
     focusedOptionIndex, studyMode, isAnswered, flashcardRevealed, autoNextCountdown,
     handleManualSm2Override, handleFlashcardRateRef, setPendingClick, setFocusedOptionIndex,
     handleAnswer, cancelAutoNext, getQuestionSignals, recomputeAutoSm2ForIndex, handleNext,
-    handlePrevious, selectedOption
+    handlePrevious, selectedOptionId
   });
 
   const handleContainerClick = (e) => {
@@ -1301,8 +1316,7 @@ const Quiz = ({ params }) => {
         alert("Đã có tiến trình cùng chế độ. Hãy tiếp tục hoặc chủ động xóa tiến trình đó trước khi bắt đầu lượt mới.");
         return;
       }
-      if (selectedQuestions.some(q => !readQuestionChoices(q) ||
-          (hasQuestionIdentityMetadata(q) && !readOptionIdentity(q)))) {
+      if (selectedQuestions.some(q => !readOptionIdentity(q))) {
         alert("Ngân hàng có câu hỏi chưa thể xác minh phương án. Hãy tải lại trước khi bắt đầu phiên.");
         return;
       }
@@ -1326,6 +1340,7 @@ const Quiz = ({ params }) => {
       const questionsWithShuffledOptions = selectedQuestions.map(q => shuffleQuestionOptions(q, shuffleQuestions));
 
       activeSessionIdRef.current = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      activeSessionVersionRef.current = 0;
       sessionHistoryIdRef.current = Date.now().toString();
       hasSubmittedSessionRef.current = false;
       syncedAnswersRef.current = new Set();
@@ -1334,7 +1349,7 @@ const Quiz = ({ params }) => {
       setSessionSyncWarning("");
       setQuestions(questionsWithShuffledOptions);
       setCurrentQuestionIndex(0);
-      setSelectedOption(null);
+      setSelectedOptionId(null);
       setIsAnswered(false);
       setShowResults(false);
       setCorrectAnswers(0);
@@ -1453,7 +1468,6 @@ const Quiz = ({ params }) => {
                 isAnswered: true,
                 isCorrect: isRemembered,
                 isEncountered: true,
-                selectedText: meta.label,
                 ...quizAttemptIdentity(currQ),
                 quality,
                 thinkingSeconds: thinkingSecs,
@@ -1599,7 +1613,7 @@ const Quiz = ({ params }) => {
                         if (!window.confirm("Xóa tiến trình này? Thao tác không thể hoàn tác.")) return;
                         // Khi hai thiết bị giữ hai sessionId khác nhau, chỉ xóa đúng bản người dùng chọn.
                         if (user?.username && (!entry.conflict || entry.origin === "remote")) {
-                          const params = new URLSearchParams({ username: user.username, key: entry.key });
+                          const params = new URLSearchParams({ username: user.username, subject: decodedSubject, key: entry.key, sessionVersion: String(entry.session.sessionVersion ?? 0) });
                           if (entry.session.sessionId) params.set("sessionId", entry.session.sessionId);
                           try {
                             const response = await fetch(`/api/quiz-sessions?${params}`, { method: "DELETE" });
@@ -1613,7 +1627,10 @@ const Quiz = ({ params }) => {
                           }
                         }
                         if (!entry.conflict || entry.origin === "local") {
-                          removeQuizSession(window.localStorage, entry.key, entry.session.sessionId || undefined);
+                          if (!removeQuizSession(window.localStorage, entry.key, entry.session.sessionId || undefined, entry.session.sessionVersion)) {
+                            alert("Bản lưu cục bộ đã thay đổi. Hãy tải lại để đối chiếu.");
+                            return;
+                          }
                         }
                         setSavedSessions(prev => prev.filter(item => (item.entryId || item.key) !== (entry.entryId || entry.key)));
                       }}
@@ -2015,7 +2032,7 @@ const Quiz = ({ params }) => {
           {studyMode === "exam" && !isEditingHint && (
             <ExamMap {...{
               quizProgress, questions, setExamMapExpanded, examMapExpanded, flaggedQuestions, currentQuestionIndex,
-              setCurrentQuestionIndex, setSelectedOption, setIsAnswered
+              setCurrentQuestionIndex, setSelectedOptionId, setIsAnswered
             }} />
           )}
 
@@ -2133,7 +2150,7 @@ const Quiz = ({ params }) => {
                       subject={decodedSubject}
                       title={questions[currentQuestionIndex].question_text || questions[currentQuestionIndex].question || ""}
                       referenceContent={[
-                        `Đáp án đúng: ${questions[currentQuestionIndex].answer || ""}`,
+                        `Đáp án đúng: ${correctOptionText(questions[currentQuestionIndex])}`,
                         questions[currentQuestionIndex].hint_text || "",
                       ].join("\n")}
                       username={user?.username || "guest"}
@@ -2146,7 +2163,7 @@ const Quiz = ({ params }) => {
               {questions[currentQuestionIndex]?.instantRepeat && <p className="my-2 font-bold text-indigo-700">Ôn lại · Không tính điểm</p>}
               {hideChoices ? <button type="button" className="mt-4 min-h-12 w-full rounded-xl bg-blue-700 px-4 font-bold text-white" onClick={()=>setRevealedIndex(currentQuestionIndex)}>Hiện các phương án</button> :
                 <QuizOptions question={questions[currentQuestionIndex]} parsedHintData={parseHint(questions[currentQuestionIndex]?.hint_text, questions[currentQuestionIndex])}
-                  {...{currentQuestionIndex, markOptionsShown, studyMode, isAnswered, flashcardRevealed, quizProgress, selectedOption, pendingClick, focusedOptionIndex, expandedOptionHints, cancelAutoNext, setExpandedOptionHints, confirmOption, setFocusedOptionIndex, handleAnswer, optionPrefixes, handleStartEditHint, user}} />}
+                  {...{currentQuestionIndex, markOptionsShown, studyMode, isAnswered, flashcardRevealed, quizProgress, selectedOptionId, pendingClick, focusedOptionIndex, expandedOptionHints, cancelAutoNext, setExpandedOptionHints, confirmOption, setFocusedOptionIndex, handleAnswer, optionPrefixes, handleStartEditHint, user}} />}
               {studyMode === "practice" && isAnswered && sm2Burst && <Sm2Feedback {...{autoNextEnabled,sm2Burst}} onFinish={finishBurst} />}
 
               {/* Thẻ đánh giá Auto-SM-2 nổi bật & đổi nhanh bằng phím 1–4 sau khi trả lời */}
@@ -2156,8 +2173,7 @@ const Quiz = ({ params }) => {
               }} />
 
               {studyMode==="practice" && isAnswered && <Reflect key={currentQuestionIndex}
-                question={questions[currentQuestionIndex]} selected={selectedOption}
-                selectedOptionId={quizProgress[currentQuestionIndex]?.selectedOptionId} cancel={cancelAutoNext}
+                question={questions[currentQuestionIndex]} selectedOptionId={quizProgress[currentQuestionIndex]?.selectedOptionId} cancel={cancelAutoNext}
                 hints={parseHint(questions[currentQuestionIndex]?.hint_text,questions[currentQuestionIndex])}
                 subject={decodedSubject} username={user.username}
                 reason={getQuestionSignals(currentQuestionIndex).reason}
@@ -2171,7 +2187,7 @@ const Quiz = ({ params }) => {
               {/* Nút & Panel Lý thuyết liên quan + AI Sinh câu hỏi biến thể tức thì */}
               <AnswerResources {...{
                 studyMode, isAnswered, flashcardRevealed, isEditingHint, questions, currentQuestionIndex,
-                selectedOption, subjectCurriculum, rawQuestions, questionStatsMap, cancelAutoNext,
+                selectedOptionId, subjectCurriculum, rawQuestions, questionStatsMap, cancelAutoNext,
                 setTheoryQuickOpen, theoryQuickOpen, setVariantPanelOpen, variantPanelOpen, openTheoryModal,
                 decodedSubject, recall, user, setQuestionStatsMap, sessionHistoryIdRef, setRawQuestions
               }} />
@@ -2183,7 +2199,7 @@ const Quiz = ({ params }) => {
             currentQuestionIndex, isSubmittingQuiz, quizProgress, questionSm2Map, studyMode, flaggedQuestions,
             handlePrevious, handleForceFinish, handleNext, questions, isAnswered, autoNextCountdown,
             shortcutHintVisible, shortcutHelpRef, shortcutHelpOpen, setShortcutHelpOpen, handleSetShortcutHintVisible,
-            selectedOption, toolbarState, applyHighlight, clearHighlight
+            selectedOptionId, toolbarState, applyHighlight, clearHighlight
           }} />
           )}
         </div>
@@ -2213,7 +2229,7 @@ const Quiz = ({ params }) => {
               username={user?.username || "anon"}
               fullName={user?.fullName || ""}
               question={questions[currentQuestionIndex]}
-              selectedOption={selectedOption}
+              selectedOptionId={selectedOptionId}
               isAnswered={isAnswered}
             />
           </TutorPane>

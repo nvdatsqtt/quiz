@@ -207,85 +207,43 @@ function validate(rawItem, revisionSnapshot = oldRevision, sourceMode = "practic
   return validateStatOptionIdentity({ rawItem, questionId: oldRevision.id, revisionSnapshot, sourceMode });
 }
 
-test("Lượt offline dùng revision cũ giữ ID/text đúng dù đáp án đã đổi chữ và vị trí", () => {
-  const raw = {
-    id: oldRevision.id, selected: 0, selectedText: "Đúng cũ", selectedOptionId: OPTION_B,
-    contentRevision: 1, correctOptionId: OPTION_B, isAnswered: true, isCorrect: true,
-  };
-  assert.deepEqual(validate(raw), {
-    ok: true, selectedOptionId: OPTION_B, questionRevision: 1, selectedText: "Đúng cũ",
-  });
-  // Không được chấm lại text cũ bằng revision hiện tại, kể cả option ID đúng vẫn được giữ.
+test("Lượt offline chấm bằng ID đúng revision, không bằng text hoặc index", () => {
+  const raw = { id: oldRevision.id, selectedOptionId: OPTION_B, questionRevision: 1, isCorrect: true };
+  assert.deepEqual(validate(raw), { ok: true, selectedOptionId: OPTION_B, questionRevision: 1, provenance: "exact_revision" });
   assert.equal(validate(raw, newRevision).ok, false);
   assert.equal(validate(raw, null).ok, false);
-  assert.equal(validate({ ...raw, selectedText: "Đúng đã viết lại" }).ok, false);
+  assert.equal(validate({ ...raw, selectedText: "Nội dung không dùng" }).ok, true);
   assert.equal(validate({ ...raw, isCorrect: false }).ok, false);
   assert.equal(validate({ ...raw, correctOptionId: OPTION_A }).ok, false);
   assert.equal(validate({ ...raw, selectedOptionId: OPTION_D }).ok, false);
   assert.equal(validate({ ...raw, id: undefined }).ok, false);
   assert.equal(validate({ ...raw, selectedOptionId: null }).ok, false);
-  // ID từng được retire vẫn hợp lệ khi người học nhìn thấy chính revision cũ.
-  assert.equal(validate({
-    ...raw, selectedText: "Nhiễu cũ A", selectedOptionId: OPTION_A, isCorrect: false,
-  }).ok, true);
+  assert.equal(validate({ ...raw, selectedOptionId: OPTION_A, isCorrect: false }).ok, true);
+  assert.equal(Object.hasOwn(normalizeStatInput({selectedText:"cũ"}), "selectedText"), false);
 });
 
-test("So khớp toàn văn trước khi lưu text rút gọn; không dùng tiền tố", () => {
-  const longer = "A".repeat(400) + " phần quyết định đúng";
-  const revision = { ...oldRevision, options: [longer, "Nhiễu khác"], answer: longer,
-    option_ids: [OPTION_A, OPTION_B], correct_option_id: OPTION_A };
-  const raw = { id: revision.id, selectedText: longer, selectedOptionId: OPTION_A,
-    questionRevision: 1, isCorrect: true };
-  assert.equal(validate(raw, revision).ok, true);
-  assert.equal(validate(raw, revision).selectedText.length, 400);
-  assert.equal(validate({ ...raw, selectedText: longer.slice(0, 400) }, revision).ok, false);
-});
-
-test("Lượt legacy, flashcard và bỏ qua không bịa ID từ index hay text", () => {
-  assert.deepEqual(validate({ id: oldRevision.id, selected: 1, selectedText: "Nội dung đã cũ", isCorrect: false }, newRevision), {
-    ok: true, selectedOptionId: null, questionRevision: null, selectedText: "Nội dung đã cũ",
+test("Legacy thiếu ID bị từ chối, flashcard và skip không bịa lựa chọn", () => {
+  assert.equal(validate({ id: oldRevision.id, selected: 1, selectedText: "Đúng cũ", isCorrect: true }).ok, false);
+  assert.deepEqual(validate({ id: oldRevision.id, isCorrect: true, selectedOptionId: null,
+    questionRevision: 1 }, oldRevision, "flashcard"), {
+    ok: true, selectedOptionId: null, questionRevision: 1, provenance: "flashcard",
   });
-  assert.deepEqual(validate({
-    id: oldRevision.id, selectedText: "Khó", isCorrect: true, selectedOptionId: null,
-    questionRevision: 1,
-  }, oldRevision, "flashcard"), {
-    ok: true, selectedOptionId: null, questionRevision: 1, selectedText: "Khó",
+  assert.equal(validate({id: oldRevision.id, isCorrect: true, questionRevision: 1 }).ok, false);
+  assert.deepEqual(validate({id: oldRevision.id, isAnswered: false, isEncountered:true,
+    questionRevision: 1, selectedOptionId: null}), {
+    ok: true, selectedOptionId: null, questionRevision: 1, provenance: "explicit_skip",
   });
-  assert.equal(validate({
-    id: oldRevision.id, selectedText: "Khó", isCorrect: true, questionRevision: 1,
-  }, oldRevision, "practice").ok, false);
-  assert.equal(validate({
-    id: oldRevision.id, selectedText: null, isAnswered: false, isEncountered: true,
-    questionRevision: 1, selectedOptionId: null,
-  }).ok, true);
-  assert.equal(validate({
-    id: oldRevision.id, selectedText: null, isAnswered: false, questionRevision: 1, selectedOptionId: OPTION_A,
-  }).ok, false);
-  assert.equal(validate({
-    id: oldRevision.id, isCorrect: true, finalizeOnly: true, selectedOptionId: OPTION_A, questionRevision: 1,
-  }).ok, true);
+  assert.equal(validate({id: oldRevision.id,isAnswered:false,questionRevision:1,selectedOptionId:OPTION_A}).ok,false);
 });
 
-test("Panel biến thể ghi nhận ID theo đúng cặp trên đề xáo trộn, không theo index canonical", () => {
-  const shuffled = {
-    ...oldRevision, options: ["Đúng cũ", "Nhiễu cũ C", "Nhiễu cũ A"],
-    option_ids: [OPTION_B, OPTION_C, OPTION_A],
-  };
-  const attempt = buildVariantAttempt(shuffled, 0);
-  assert.equal(attempt.selectedOptionId, OPTION_B);
-  assert.equal(attempt.selectedText, "Đúng cũ");
-  assert.equal(attempt.isCorrect, true);
-  assert.equal(attempt.questionRevision, 1);
-  assert.equal(attempt.questionSnapshot.option_ids[0], OPTION_B);
-  assert.equal(validate({ ...attempt, id: shuffled.id }, oldRevision).ok, true);
-  assert.equal(buildVariantAttempt(shuffled, 2).isCorrect, false);
-  assert.equal(buildVariantAttempt({ ...shuffled, option_ids: [OPTION_A, OPTION_C, OPTION_B] }, 0), null);
-  assert.equal(buildVariantAttempt({ ...shuffled, option_ids: null, correct_option_id: null, content_revision: null, identity_status: "invalid" }, 0), null);
-  const ephemeral = buildVariantAttempt({
-    id: "temporary-question", question: "Câu AI tạm?", options: ["A", "B"], answer: "A",
-  }, 0);
-  assert.equal(ephemeral.isCorrect, true);
-  assert.equal(ephemeral.selectedOptionId, null);
-  assert.equal(ephemeral.questionRevision, null);
-  assert.equal(ephemeral.questionSnapshot, null);
+test("Biến thể dùng UUID sau xáo trộn, chưa có revision không tạo attempt", () => {
+  const shuffled = { ...oldRevision, options: ["Đúng cũ","Nhiễu cũ C","Nhiễu cũ A"],
+    option_ids:[OPTION_B,OPTION_C,OPTION_A] };
+  const attempt = buildVariantAttempt(shuffled, OPTION_B);
+  assert.deepEqual(attempt, {selectedOptionId:OPTION_B,questionRevision:1,isCorrect:true});
+  assert.equal(validate({...attempt,id:shuffled.id}).ok,true);
+  assert.equal(buildVariantAttempt(shuffled,OPTION_A).isCorrect,false);
+  assert.equal(buildVariantAttempt(shuffled,0),null);
+  assert.equal(buildVariantAttempt(shuffled,OPTION_D),null);
+  assert.equal(buildVariantAttempt({id:"temporary",options:["A","B"],answer:"A"},OPTION_A),null);
 });

@@ -23,20 +23,18 @@ test("Retry giữ nguyên nội dung lựa chọn, revision, ID và thời đi�
   };
   const stats = [{
     id: "q-old", selectedOptionId: "11111111-1111-4111-8111-111111111111",
-    questionRevision: 1, selectedText: "Phương án trước khi sửa", isCorrect: true,
-    questionSnapshot: { id: "q-old", content_revision: 1, options: ["Phương án trước khi sửa", "Nhiễu"] },
+    questionRevision: 1, isCorrect: true,
   }];
   const answeredAt = "2027-01-01T02:14:36.000Z";
   assert.equal(await queueQuizStats({ username: "retry-id", stats, answeredAt, sourceRef: "history:offline-1" }, send), false);
   // Mô phỏng kho câu hỏi đổi khi request chưa tới được server.
-  stats[0].selectedText = "Phương án sau khi sửa";
+  stats[0].selectedOptionId = "22222222-2222-4222-8222-222222222222";
   stats[0].questionRevision = 2;
-  stats[0].questionSnapshot.options[0] = "Phương án sau khi sửa";
   assert.equal(await flushQuizOutbox("RETRY-ID", send), true);
   assert.equal(calls[0], calls[1]);
   const retried = JSON.parse(calls[1]);
   assert.equal(retried.stats[0].questionRevision, 1);
-  assert.equal(retried.stats[0].selectedText, "Phương án trước khi sửa");
+  assert.equal(retried.stats[0].selectedOptionId, "11111111-1111-4111-8111-111111111111");
   assert.equal(retried.answeredAt, answeredAt);
   assert.equal(retried.sourceRef, "history:offline-1");
 });

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { questionReadRelation } from "./guard-legacy-question-writes.mjs";
 /**
  * Tác giả: Nguyễn Văn Đạt | Email: nguyenvandatsqtt@gmail.com
  * Mô tả: Script CLI kiểm toán toàn diện 4 tầng (Read-Only trên Turso DB) cho kho kiến thức
@@ -255,7 +256,7 @@ async function ensureGroundTruth(forceRefreshSnapshot = false) {
     const qRes = await client.execute({
       sql: `SELECT id, external_key, question, options, answer, hint_text, hint_status, hint_updated_by,
                    chapter, topic, difficulty, source_tier, q_type, theory_refs
-            FROM questions
+            FROM ${await questionReadRelation(client)}
             WHERE subject_id = ?
             ORDER BY chapter, topic, external_key, id`,
       args: [mmt.id],

@@ -7,8 +7,9 @@ import {
   parseVariantQuestionJson,
 } from "@/lib/aiPrompts";
 import { buildHintV3FromVariant } from "@/lib/questionGroupUtils";
-import { createQuestionRevision } from "@/lib/questionRevisionStore";
-import { questionIdentityFields } from "@/lib/questionApiUtils";
+import { createQuestionRevision, readQuestionRevision } from "@/lib/questionRevisionStore";
+import { formatQuestionApiRow } from "@/lib/questionApiUtils";
+import { readOptionIdentity } from "@/lib/questionOptionIds";
 
 export const dynamic = "force-dynamic";
 
@@ -21,27 +22,39 @@ export const dynamic = "force-dynamic";
 export async function POST(request) {
   try {
     const body = await request.json();
-    const subject = String(body?.subject || "").trim();
-    const chapter = String(body?.chapter || "").trim();
-    const topic = String(body?.topic || "").trim();
-    const question = String(body?.question || "").trim();
-    const options = Array.isArray(body?.options) ? body.options : [];
-    const correctAnswer = String(body?.correctAnswer || "").trim();
-    const hintText = String(body?.hintText || "").trim();
-    const qType = String(body?.qType || "theory").trim();
-    const questionId = String(body?.questionId || "").trim();
-    const parentQuestionId = String(body?.parentQuestionId || "").trim();
-    const existingStems = Array.isArray(body?.existingStems) ? body.existingStems : [];
+    const questionId = typeof body?.questionId === "string" ? body.questionId.trim() : "";
+    const questionRevision = body?.questionRevision;
     const username = String(body?.username || "guest").trim();
     const fullName = String(body?.fullName || "").trim();
     const identity = buildAiUserIdentity(username, fullName);
-
-    if (!question) {
-      return NextResponse.json(
-        { error: "Thiếu nội dung câu hỏi gốc để sinh biến thể." },
-        { status: 400 }
-      );
+    if (!questionId || !Number.isSafeInteger(questionRevision) || questionRevision < 1) {
+      return NextResponse.json({ error: "Thiếu ID và phiên bản câu gốc. Hãy tải lại ngân hàng câu hỏi." }, { status: 409 });
     }
+
+    await initDb();
+    const source = await readQuestionRevision(client, questionId, questionRevision);
+    const sourceIdentity = readOptionIdentity(source);
+    if (!source || !sourceIdentity || source.id !== questionId) {
+      return NextResponse.json({ error: "Không xác minh được phiên bản câu gốc." }, { status: 409 });
+    }
+    // Không nhận nội dung/answer từ client để chọn câu gốc; prompt chỉ dùng bản bất biến đã xác minh.
+    const parentQuestionId = source.parent_question_id || source.id;
+    if (body.parentQuestionId && body.parentQuestionId !== parentQuestionId) {
+      return NextResponse.json({ error: "Nhóm câu gốc không khớp phiên bản đã xác minh." }, { status: 409 });
+    }
+    const subjectResult = await client.execute({
+      sql: "SELECT name FROM subjects WHERE id=? LIMIT 1", args: [source.subject_id || ""],
+    });
+    const subject = String(subjectResult.rows[0]?.name || "").trim();
+    if (!subject) return NextResponse.json({ error: "Không xác minh được môn của câu gốc." }, { status: 409 });
+    const chapter = String(source.chapter || "");
+    const topic = String(source.topic || "");
+    const question = source.question;
+    const options = sourceIdentity.options;
+    const correctAnswer = options[sourceIdentity.optionIds.indexOf(sourceIdentity.correctOptionId)];
+    const hintText = String(source.hint_text || "");
+    const qType = String(source.q_type || "theory");
+    const existingStems = Array.isArray(body?.existingStems) ? body.existingStems : [];
 
     const messages = buildVariantQuestionMessages({
       subject,
@@ -125,26 +138,26 @@ export async function POST(request) {
           // Tự động lưu câu biến thể mới vào Turso DB cùng nhóm với câu đại diện gốc
           let savedQuestion = null;
           let saved = false;
-          const rootCandidateId = parentQuestionId || questionId;
+          const rootCandidateId = parentQuestionId;
           if (rootCandidateId) {
             try {
               await initDb();
               const rootRes = await client.execute({
                 sql: `SELECT id, subject_id, chapter, topic, difficulty, source_tier, q_type, concept_tag, theory_refs, parent_question_id
-                      FROM questions
+                      FROM question_current
                       WHERE id = ?
                       LIMIT 1`,
                 args: [rootCandidateId],
               });
               const rootRow = rootRes.rows[0];
-              if (rootRow) {
+              if (rootRow?.subject_id === source.subject_id) {
                 const trueRootId = rootRow.parent_question_id
                   ? String(rootRow.parent_question_id)
                   : String(rootRow.id);
                 const newId = crypto.randomUUID();
                 const hintJson = buildHintV3FromVariant(variant);
                 const answerText = variant.options[variant.answerIndex];
-                const externalKey = `mmt-var-live-${trueRootId.slice(0, 8)}-${Date.now().toString(36)}`;
+                const externalKey = `mmt-var-live-${trueRootId.slice(0, 8)}-${newId.slice(0, 12)}`;
                 const theoryRefsStr = String(rootRow.theory_refs || "[]");
                 let parsedTheoryRefs = [];
                 try {
@@ -178,28 +191,8 @@ export async function POST(request) {
                   },
                 });
 
-                savedQuestion = {
-                  id: newId,
-                  question: variant.question,
-                  options: variant.options,
-                  answer: answerText,
-                  hint_text: hintJson,
-                  hint_status: "done",
-                  hint_pending_text: null,
-                  hint_updated_by: "muse-variant-ai",
-                  chapter: String(rootRow.chapter || chapter),
-                  topic: String(rootRow.topic || topic),
-                  difficulty: String(rootRow.difficulty || "medium"),
-                  source_tier: String(rootRow.source_tier || "tier1"),
-                  q_type: String(rootRow.q_type || qType),
-                  external_key: externalKey,
-                  images: [],
-                  theory_refs: parsedTheoryRefs,
-                  question_role: "variant",
-                  parent_question_id: trueRootId,
-                  concept_tag: String(rootRow.concept_tag || ""),
-                  ...questionIdentityFields(created),
-                };
+                // API công khai chỉ có cặp UUID/text và khóa đúng UUID; câu chưa lưu không được giả ID ngân hàng.
+                savedQuestion = formatQuestionApiRow(created);
                 saved = true;
               }
             } catch (dbErr) {

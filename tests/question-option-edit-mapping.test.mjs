@@ -22,7 +22,9 @@ test("chụp basis canon độc lập với form và bỏ mapping cho câu legac
   assert.notEqual(basis.options, question.options);
   assert.notEqual(basis.ids, question.option_ids);
   assert.equal(createOptionEditBasis({ ...question, option_ids: null }), null);
-  assert.equal(createOptionEditBasis({ ...question, correct_option_id: "id-a" }), null);
+  assert.equal(createOptionEditBasis({ ...question, correct_option_id: "id-not-in-question" }), null);
+  // ID đáp án là nguồn chuẩn; text dư thừa từ view không quyết định danh tính.
+  assert.deepEqual(createOptionEditBasis({ ...question, answer: "văn bản cũ" }), basis);
   assert.equal(buildEditedOptionIdMapping(null, question.options, [true]), undefined);
 });
 

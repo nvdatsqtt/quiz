@@ -1,5 +1,8 @@
 import { studySchema } from "./studySchema.js";
 import { ensureQuestionIdentitySchema } from "./questionRevisionStore.js";
+import { ensureStrictHistorySchema } from "./historyMigrationServer.js";
+import { ensureSessionIdentitySchema } from "./quizSessionMigrationServer.js";
+import { installCustomQuizIdentityGuards } from "./customQuizIdentityMigration.js";
 /**
  * Tác giả: Nguyễn Văn Đạt | Email: nguyenvandatsqtt@gmail.com
  * Mô tả: Cấu hình kết nối cơ sở dữ liệu Turso libSQL Database thông qua thư viện @libsql/client.
@@ -40,6 +43,11 @@ export async function initDb() {
   // Tạo khóa hứa (promise lock) toàn cục để tránh race condition khi có nhiều request đồng thời lúc startup
   global.dbInitPromise = (async () => {
     try {
+      // Không tự migration DB cũ hoặc thêm cột khi chưa có bản sao/đối soát.
+      const questionCols=new Set((await client.execute("PRAGMA table_info(questions)")).rows.map(r=>r.name));
+      if(questionCols.size && (questionCols.has("options")||questionCols.has("answer")||!questionCols.has("content_revision")))throw new Error("LEGACY_QUESTION_SCHEMA_MIGRATION_REQUIRED");
+      const attemptCols=new Set((await client.execute("PRAGMA table_info(user_question_attempts)")).rows.map(r=>r.name));
+      if(attemptCols.size&&(attemptCols.has("selected_text")||!["selected_option_id","question_revision","provenance","legacy_evidence_json","reference_question_revision","reference_selected_option_id"].every(name=>attemptCols.has(name))))throw new Error("HISTORY_IDENTITY_MIGRATION_REQUIRED");
       // Bảng người dùng
       await client.execute(`
         CREATE TABLE IF NOT EXISTS users (
@@ -118,10 +126,6 @@ export async function initDb() {
         CREATE TABLE IF NOT EXISTS questions (
           id TEXT PRIMARY KEY,
           subject_id TEXT NOT NULL,
-          question TEXT NOT NULL,
-          options TEXT NOT NULL,
-          answer TEXT NOT NULL,
-          hint_text TEXT,
           hint_status TEXT,
           hint_pending_text TEXT,
           hint_updated_by TEXT,
@@ -131,11 +135,11 @@ export async function initDb() {
           source_tier TEXT DEFAULT 'tier1',
           q_type TEXT DEFAULT 'theory',
           external_key TEXT,
-          images TEXT DEFAULT '[]',
           theory_refs TEXT DEFAULT '[]',
           question_role TEXT DEFAULT 'representative',
           parent_question_id TEXT DEFAULT NULL,
           concept_tag TEXT DEFAULT '',
+          content_revision INTEGER NOT NULL CHECK(content_revision>=1),
           FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE
         );
       `);
@@ -148,7 +152,6 @@ export async function initDb() {
         "ALTER TABLE questions ADD COLUMN source_tier TEXT DEFAULT 'tier1';",
         "ALTER TABLE questions ADD COLUMN q_type TEXT DEFAULT 'theory';",
         "ALTER TABLE questions ADD COLUMN external_key TEXT;",
-        "ALTER TABLE questions ADD COLUMN images TEXT DEFAULT '[]';",
         "ALTER TABLE questions ADD COLUMN theory_refs TEXT DEFAULT '[]';",
         "ALTER TABLE questions ADD COLUMN question_role TEXT DEFAULT 'representative';",
         "ALTER TABLE questions ADD COLUMN parent_question_id TEXT DEFAULT NULL;",
@@ -161,6 +164,8 @@ export async function initDb() {
           // Bỏ qua lỗi khi cột đã tồn tại trong SQLite/Turso
         }
       }
+
+      await ensureQuestionIdentitySchema(client);
 
       // Tạo chỉ mục tối ưu lọc theo môn/chương và đối chiếu external_key khi upsert
       await client.execute(
@@ -213,7 +218,7 @@ export async function initDb() {
           console.log("[Turso Database]: Phát hiện bảng question_stats cũ. Bắt đầu di chuyển dữ liệu sang users.need_practice_questions...");
           
           // Lấy tất cả câu hỏi để lập bản đồ từ question_text sang id
-          const allQs = await client.execute("SELECT id, question FROM questions;");
+          const allQs = await client.execute("SELECT id, question FROM question_current;");
           const qMap = {};
           const stripHtml = (html) => html ? html.replace(/<[^>]*>/g, '').trim() : '';
 
@@ -321,6 +326,8 @@ export async function initDb() {
         "CREATE INDEX IF NOT EXISTS idx_user_quiz_sessions_user_subj ON user_quiz_sessions(username, subject);"
       );
 
+      await ensureSessionIdentitySchema(client);
+
       // Bảng lưu lịch sử hội thoại AI Gia sư (Quiz, Lý thuyết & AI Coach tổng) theo từng tài khoản
       await client.execute(`
         CREATE TABLE IF NOT EXISTS user_ai_chats (
@@ -345,7 +352,12 @@ export async function initDb() {
           subject TEXT NOT NULL DEFAULT '',
           question_id TEXT NOT NULL,
           is_correct INTEGER NOT NULL,
-          selected_text TEXT NOT NULL DEFAULT '',
+          selected_option_id TEXT,
+          question_revision INTEGER,
+          provenance TEXT NOT NULL,
+          legacy_evidence_json TEXT,
+          reference_question_revision INTEGER,
+          reference_selected_option_id TEXT,
           source_mode TEXT NOT NULL DEFAULT 'quiz',
           source_ref TEXT NOT NULL DEFAULT '',
           answered_at TEXT NOT NULL
@@ -361,8 +373,8 @@ export async function initDb() {
         "CREATE INDEX IF NOT EXISTS idx_uqa_user_ref ON user_question_attempts(username, source_ref);"
       );
 
-      // Metadata ID phương án và kho revision bất biến, chỉ migration schema additive.
-      await ensureQuestionIdentitySchema(client);
+
+      await ensureStrictHistorySchema(client);
 
       // Bảng lưu các bộ đề ôn luyện cá nhân do AI tạo theo điểm yếu của từng tài khoản
       await client.execute(`
@@ -385,6 +397,8 @@ export async function initDb() {
       await client.execute(
         "CREATE INDEX IF NOT EXISTS idx_ucq_user_subj ON user_custom_quizzes(username, subject, updated_at);"
       );
+
+      await installCustomQuizIdentityGuards(client);
 
       // 4 bảng chuẩn hóa Lý thuyết làm SSOT duy nhất (Phương án 3: Stable Block IDs & FK liên kết câu hỏi)
       await client.execute(`

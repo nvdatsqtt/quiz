@@ -1,36 +1,31 @@
-import {
-  hasQuestionIdentityMetadata, readOptionIdentity, readQuestionChoices,
-  resolveSelectedOptionId, isOptionCorrect, makeQuestionSnapshot,
-} from "./questionOptionIds.js";
+import { readOptionIdentity } from "./questionOptionIds.js";
 
-/** Xác minh phương án người học vừa chọn thuộc đúng thứ tự hiển thị; không suy đoán index khi có xung đột. */
-export function resolveQuizChoice(question, selectedText, clickedIndex = undefined) {
-  const choices = readQuestionChoices(question);
+/** Lấy văn bản chỉ để trình bày; không dùng text làm khóa. */
+export function optionDisplayText(question, optionId) {
+  const option = question?.options?.find?.(item => item?.id === optionId);
+  return typeof option?.text === "string" ? option.text : "";
+}
+
+export function correctOptionText(question) {
+  return optionDisplayText(question, question?.correct_option_id);
+}
+
+/** Xác minh ID thuộc chính phiên bản đang làm; tuyệt đối không suy từ text hoặc vị trí. */
+export function resolveQuizChoice(question, selectedOptionId) {
   const identity = readOptionIdentity(question);
-  if (!choices || (!identity && hasQuestionIdentityMetadata(question))) return null;
-  const index = choices.options.indexOf(selectedText);
-  if (index < 0 || choices.options.lastIndexOf(selectedText) !== index ||
-      (clickedIndex !== undefined && clickedIndex !== index)) return null;
-  const selectedOptionId = identity ? resolveSelectedOptionId(question, selectedText) : null;
-  if (identity && (!selectedOptionId || selectedOptionId !== identity.optionIds[index])) return null;
+  if (!identity || typeof selectedOptionId !== "string" || !identity.optionIds.includes(selectedOptionId)) return null;
   return {
-    selectedOption: selectedText,
     selectedOptionId,
-    correctOptionId: identity?.correctOptionId ?? null,
-    questionRevision: identity?.revision ?? null,
-    isCorrect: isOptionCorrect(question, selectedText, selectedOptionId),
+    questionRevision: identity.revision,
+    isCorrect: selectedOptionId === identity.correctOptionId,
   };
 }
 
-/** Đọc kết quả từ phiên đã cố định; null là không đủ bằng chứng, không được coi là sai hoặc bỏ qua. */
+/** Phiên đã trả lời phải có ID + revision hợp lệ; null nghĩa là không thể xác minh. */
 export function resolveQuizProgressCorrectness(question, progress) {
   if (!progress?.isAnswered) return null;
-  const choice = resolveQuizChoice(question, progress.selectedOption);
-  if (!choice) return null;
-  // Phiên đã có ID phải chứa chính ID của phương án được chọn. Phiên legacy không nhận ID lạ.
-  if ((progress.selectedOptionId ?? null) !== choice.selectedOptionId ||
-      (progress.questionRevision != null && Number(progress.questionRevision) !== choice.questionRevision) ||
-      (progress.correctOptionId != null && progress.correctOptionId !== choice.correctOptionId)) return null;
+  const choice = resolveQuizChoice(question, progress.selectedOptionId);
+  if (!choice || Number(progress.questionRevision) !== choice.questionRevision) return null;
   return choice.isCorrect;
 }
 
@@ -39,10 +34,7 @@ export function quizAttemptIdentity(question, selectedOptionId = null) {
   const identity = readOptionIdentity(question);
   return {
     selectedOptionId: identity?.optionIds.includes(selectedOptionId) ? selectedOptionId : null,
-    correctOptionId: identity?.correctOptionId ?? null,
     questionRevision: identity?.revision ?? null,
-    contentRevision: identity?.revision ?? null,
-    questionSnapshot: makeQuestionSnapshot(question),
   };
 }
 
@@ -68,12 +60,10 @@ export function calculateQuizSessionStats(questions, progress = {}) {
 /** Kiểm tra phiên bản trước khi cho phép sửa bản canonical từ cache ngân hàng, không lấy thứ tự trộn. */
 export function canEditQuizQuestion(active, canonical) {
   if (!active || !canonical || active.id !== canonical.id || active.question !== canonical.question ||
-      active.answer !== canonical.answer || active.hint_text !== canonical.hint_text ||
+      active.hint_text !== canonical.hint_text ||
       (active.content_hash && canonical.content_hash && active.content_hash !== canonical.content_hash)) return false;
-  const a = readQuestionChoices(active), b = readQuestionChoices(canonical);
-  if (!a || !b || a.options.length !== b.options.length || a.options.some(text => !b.options.includes(text))) return false;
   const ai = readOptionIdentity(active), bi = readOptionIdentity(canonical);
-  if (!ai && !bi) return !hasQuestionIdentityMetadata(active) && !hasQuestionIdentityMetadata(canonical);
   return Boolean(ai && bi && ai.revision === bi.revision && ai.correctOptionId === bi.correctOptionId &&
-    ai.optionIds.every((id, i) => bi.optionIds[bi.options.indexOf(ai.options[i])] === id));
+    ai.options.length === bi.options.length &&
+    ai.optionIds.every((id, i) => bi.options[bi.optionIds.indexOf(id)] === ai.options[i]));
 }

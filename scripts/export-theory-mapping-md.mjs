@@ -1,3 +1,4 @@
+import { questionReadRelation } from "./guard-legacy-question-writes.mjs";
 /**
  * Script xuất toàn bộ bản đồ ánh xạ & nội dung Lý thuyết hiện có từ Turso DB SSOT
  * ra 1 tệp Markdown duy nhất để chia sẻ cho AI nắm trọn hiện trạng hệ thống.
@@ -295,7 +296,7 @@ async function main() {
     sql: `SELECT q.chapter, q.topic,
                  COUNT(*) AS total_q,
                  SUM(CASE WHEN q.parent_question_id IS NULL OR TRIM(q.parent_question_id) = '' THEN 1 ELSE 0 END) AS rep_q
-          FROM questions q
+          FROM ${await questionReadRelation(client)} q
           INNER JOIN subjects s ON s.id = q.subject_id
           WHERE LOWER(s.name) = LOWER(?)
           GROUP BY q.chapter, q.topic`,

@@ -52,7 +52,7 @@ export async function queueQuizStats(payload, send = fetch) {
   const key = prefix(username) + requestId;
   const answeredAt = payload.answeredAt && Number.isFinite(Date.parse(payload.answeredAt))
     ? new Date(payload.answeredAt).toISOString() : new Date().toISOString();
-  // Lưu nguyên payload của phiên (text, ID phương án và revision/snapshot) trước khi gửi.
+  // Lưu nguyên payload của phiên (ID phương án và revision) trước khi gửi.
   // Retry luôn dùng chính chuỗi này và requestId cũ, không tạo lại lựa chọn từ câu đang hiển thị.
   const body = JSON.stringify({ ...payload, requestId, answeredAt });
   memory.set(key, body);

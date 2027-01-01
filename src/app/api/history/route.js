@@ -11,6 +11,7 @@ import {
   isDuplicateHistorySubmission,
   resolveHistoryAccessScope,
   resolveHistoryDetail,
+  validateNewHistoryItem,
   resolveHistoryDeleteScope,
 } from "@/lib/historyUtils";
 import { historyRevisionKey, loadHistoryCurrentMap, loadHistoryRevisionMap } from "@/lib/historyRevisionServer";
@@ -102,7 +103,7 @@ export async function GET(request) {
             loadHistoryCurrentMap(client, listQuestions),
             loadHistoryRevisionMap(client, listQuestions),
             client.execute({
-              sql: `SELECT id, question_id, is_correct, selected_text, selected_option_id, question_revision
+              sql: `SELECT id, question_id, is_correct, selected_option_id, question_revision
                     FROM user_question_attempts
                     WHERE LOWER(username) = LOWER(?) AND source_ref = ?`,
               args: [record.username, sourceRef],
@@ -273,6 +274,15 @@ export async function POST(request) {
 
     if (dupRow) {
       return NextResponse.json({ success: true, deduplicated: true, record: dupRow });
+    }
+
+    // Lượt ghi mới phải mang ID/revision chính xác. Dữ liệu cũ chỉ chuyển đổi offline.
+    if (!Array.isArray(list_questions) || list_questions.length === 0) {
+      return NextResponse.json({ error:"Thiếu danh sách câu hỏi có định danh." }, { status:400 });
+    }
+    const submittedRevisions = await loadHistoryRevisionMap(client,list_questions);
+    if (list_questions.some(item => !validateNewHistoryItem(item,submittedRevisions.get(historyRevisionKey(item))))) {
+      return NextResponse.json({ error:"Không xác minh được định danh hoặc kết quả câu hỏi; hãy tải phiên mới." }, { status:409 });
     }
 
     // Thực hiện truy vấn chèn dữ liệu

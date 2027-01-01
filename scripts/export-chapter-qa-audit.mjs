@@ -1,3 +1,4 @@
+import { questionReadRelation } from "./guard-legacy-question-writes.mjs";
 /**
  * Script xuất 5 tệp Markdown ánh xạ chi tiết Lý thuyết ↔ Câu hỏi (cả câu đại diện & câu mở rộng)
  * theo từng chương từ Turso DB SSOT, kèm 1 tệp Prompt kiểm định chuẩn cho NotebookLM.
@@ -475,7 +476,7 @@ async function main() {
   const qRes = await client.execute({
     sql: `SELECT q.id, q.question, q.options, q.answer, q.hint_text, q.chapter, q.topic,
                  q.difficulty, q.source_tier, q.q_type, q.question_role, q.parent_question_id
-          FROM questions q
+          FROM ${await questionReadRelation(client)} q
           INNER JOIN subjects s ON s.id = q.subject_id
           WHERE LOWER(s.name) = LOWER(?)
           ORDER BY q.chapter ASC, q.topic ASC, q.parent_question_id ASC, q.id ASC`,

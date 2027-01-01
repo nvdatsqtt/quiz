@@ -110,7 +110,6 @@ export function useQuizScoring({
         isCorrect, // true nếu đúng, false nếu sai, null nếu chưa làm/bỏ qua
         isAnswered: progress ? progress.isAnswered : false, // true nếu đã chọn đáp án, false nếu bỏ qua
         isEncountered: progress !== undefined, // Đánh dấu đã gặp nếu người dùng đã thực sự đi qua câu hỏi này (làm hoặc bỏ qua)
-        selectedText: progress?.selectedOption ?? null,
         ...quizAttemptIdentity(q, progress?.selectedOptionId),
         assisted: Boolean(questionSignalsRef.current[idx]?.openedTheory || questionSignalsRef.current[idx]?.openedAiTutor),
         instantRepeat: Boolean(q.instantRepeat),

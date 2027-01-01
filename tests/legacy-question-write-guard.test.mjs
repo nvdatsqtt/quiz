@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { createClient } from "@libsql/client";
 import { hasQuestionRevisionSchema, guardLegacyQuestionWrites } from "../scripts/guard-legacy-question-writes.mjs";
 import legacyImport from "../scripts/import-questions.js";
-import { ensureQuestionIdentitySchema, backfillQuestionIdentities, readQuestionRevision } from "../src/lib/questionRevisionStore.js";
+import { migrateQuestionIdentitySchema, readQuestionRevision } from "../src/lib/questionRevisionStore.js";
 import { readOptionIdentity } from "../src/lib/questionOptionIds.js";
 
 async function fixture(t) {
@@ -39,23 +39,20 @@ test("import dry-run legacy blank không tạo bảng; apply backup trước sch
   const first=await legacyImport.importSubjects(db,subjects(),{},backupDir);
   const backup=JSON.parse(readFileSync(first.backupPath,"utf8"));
   assert.equal(backup.questions.length,0);
-  assert.equal((await all(db,"questions")).length,1);
-  assert.equal(await hasQuestionRevisionSchema(db),false);
+  assert.equal((await all(db,"question_current")).length,1);
+  assert.equal(await hasQuestionRevisionSchema(db),true);
 });
 
 test("import trên schema active dùng revision writer và CAS; backup chứa revision, tombstone; reimport no-op, dry-run không ghi, prune bị khóa",async t=>{
   const {db,backupDir}=await fixture(t);
   await legacyImport.importSubjects(db,subjects(),{},backupDir);
-  await db.execute("CREATE TABLE user_question_attempts(id TEXT PRIMARY KEY)");
-  await ensureQuestionIdentitySchema(db);
-  const baseline=await backfillQuestionIdentities(db,{dryRun:false});
-  assert.equal(baseline.migrated,1);
-  const before=(await all(db,"questions"))[0];
+
+  const before=(await all(db,"question_current"))[0];
   const ids=readOptionIdentity(before).optionIds;
   const draft={...item,options:["c","b","d"],answer:"b"};
   const dry=await legacyImport.importSubjects(db,subjects([draft]),{dryRun:true,prune:true},backupDir);
   assert.equal(dry.backupPath,null);
-  assert.deepEqual(readOptionIdentity((await all(db,"questions"))[0]).optionIds,ids);
+  assert.deepEqual(readOptionIdentity((await all(db,"question_current"))[0]).optionIds,ids);
   await assert.rejects(legacyImport.importSubjects(db,subjects([draft]),{prune:true},backupDir),/Prune bị khóa/);
   await assert.rejects(legacyImport.importSubjects(db,subjects([draft]),{skipBackup:true},backupDir),/skip-backup/);
   const done=await legacyImport.importSubjects(db,subjects([draft,{...item,question:"Q2",external_key:"key-2"}]),{},backupDir);
@@ -63,7 +60,7 @@ test("import trên schema active dùng revision writer và CAS; backup chứa re
   assert.equal(backup.question_revisions.length,1);
   assert.deepEqual(backup.question_identity_tombstones,[]);
   assert.ok(readdirSync(backupDir).some(name=>name.endsWith(".sha256")));
-  const updated=(await all(db,"questions")).find(q=>q.id===before.id);
+  const updated=(await all(db,"question_current")).find(q=>q.id===before.id);
   assert.equal(updated.content_revision,2);
   assert.equal(readOptionIdentity(updated).optionIds[0],ids[2]);
   assert.equal(readOptionIdentity(updated).optionIds[1],ids[1]);

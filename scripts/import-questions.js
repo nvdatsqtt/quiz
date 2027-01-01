@@ -106,10 +106,6 @@ async function ensureSchema(client) {
     CREATE TABLE IF NOT EXISTS questions (
       id TEXT PRIMARY KEY,
       subject_id TEXT NOT NULL,
-      question TEXT NOT NULL,
-      options TEXT NOT NULL,
-      answer TEXT NOT NULL,
-      hint_text TEXT,
       hint_status TEXT,
       hint_pending_text TEXT,
       hint_updated_by TEXT,
@@ -119,7 +115,11 @@ async function ensureSchema(client) {
       source_tier TEXT DEFAULT 'tier1',
       q_type TEXT DEFAULT 'theory',
       external_key TEXT,
-      images TEXT DEFAULT '[]',
+      content_revision INTEGER NOT NULL CHECK(content_revision>=1),
+      theory_refs TEXT DEFAULT '[]',
+      question_role TEXT DEFAULT 'representative',
+      parent_question_id TEXT,
+      concept_tag TEXT DEFAULT '',
       FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE
     );
   `);
@@ -131,7 +131,6 @@ async function ensureSchema(client) {
     "ALTER TABLE questions ADD COLUMN source_tier TEXT DEFAULT 'tier1';",
     "ALTER TABLE questions ADD COLUMN q_type TEXT DEFAULT 'theory';",
     'ALTER TABLE questions ADD COLUMN external_key TEXT;',
-    "ALTER TABLE questions ADD COLUMN images TEXT DEFAULT '[]';",
   ];
   for (const sql of alterStatements) {
     try {
@@ -160,7 +159,7 @@ async function backupBeforeWrite(client, backupDir = path.resolve(__dirname, '..
     const tablesRes = await snapshot.execute("SELECT name FROM sqlite_master WHERE type='table';");
     const tableNames = new Set(tablesRes.rows.map((r) => r.name));
     // Chỉ sao lưu bảng câu hỏi và liên kết chịu tác động; không đọc tài khoản/secret.
-    for (const name of ['subjects', 'questions', 'question_theory_links', 'question_revisions', 'question_identity_tombstones']) {
+    for (const name of ['subjects', 'questions', 'question_theory_links', 'question_revisions', 'question_identity_tombstones', 'question_identity_registry', 'question_options', 'question_revision_options']) {
       payloadObj[name] = tableNames.has(name) ? (await snapshot.execute(`SELECT * FROM ${name}`)).rows : [];
     }
     await snapshot.commit();
@@ -228,21 +227,18 @@ function serializeImages(q) {
  */
 async function importSubjects(client, subjectsList, opts = {}, backupDir) {
   const { hasQuestionRevisionSchema } = await import('./guard-legacy-question-writes.mjs');
-  const active = await hasQuestionRevisionSchema(client);
+  const existingRevisionSchema=await hasQuestionRevisionSchema(client);
+  const schema = await client.execute("SELECT name FROM sqlite_master WHERE type='table'");
+  const names = new Set(schema.rows.map((item) => item.name));
+  const columns = new Set((await client.execute('PRAGMA table_info(questions)')).rows.map((row) => row.name));
+  const fresh=!names.has('questions');
+  const active=existingRevisionSchema && columns.has('content_revision') && !columns.has('options') && !columns.has('answer') && names.has('question_revision_options') && names.has('question_options') && names.has('question_identity_registry') && names.has('question_identity_tombstones');
+  if (!opts.dryRun && !fresh && !active) throw new Error("Ngân hàng chưa chuẩn hóa; chạy migration có backup riêng trước import.");
   if (!opts.dryRun && opts.skipBackup) throw new Error('Không cho phép --skip-backup khi ghi dữ liệu.');
   // Prune hàng loạt có thể mất liên kết/lịch sử, không thực thi trên schema revision
   // trước khi có quy trình xác nhận riêng; dry-run vẫn cho người vận hành thấy số câu.
-  if (active && opts.prune && !opts.dryRun) throw new Error('Prune bị khóa trên ngân hàng có revision ID; dùng chức năng xóa có revision đã được duyệt riêng.');
-  const schema = await client.execute("SELECT name FROM sqlite_master WHERE type='table'");
-  const names = new Set(schema.rows.map((item) => item.name));
-  let revisionStore = null;
-  if (active) {
-    const columns = new Set((await client.execute('PRAGMA table_info(questions)')).rows.map((row) => row.name));
-    if (!['option_ids','correct_option_id','content_revision'].every((column) => columns.has(column)) || !names.has('question_identity_tombstones')) {
-      throw new Error('Schema revision chưa đầy đủ; dừng trước khi ghi.');
-    }
-    revisionStore = await import('../src/lib/questionRevisionStore.js');
-  }
+  if ((active || fresh) && opts.prune && !opts.dryRun) throw new Error('Prune bị khóa trên ngân hàng có revision ID; dùng chức năng xóa có revision đã được duyệt riêng.');
+  const revisionStore = active || fresh ? await import('../src/lib/questionRevisionStore.js') : null;
   if (opts.prune && subjectsList.some((subject) => (!opts.subjectFilter || subject.name?.toLowerCase() === opts.subjectFilter.toLowerCase()) &&
       (!Array.isArray(subject.questions) || subject.questions.some((q) => !q?.question || !Array.isArray(q.options) || !q.options.length || !q.answer || !q.options.includes(q.answer))))) {
     throw new Error('File prune có câu thiếu hoặc đáp án không hợp lệ; không xóa vì dữ liệu đầu vào chưa đầy đủ.');
@@ -251,11 +247,11 @@ async function importSubjects(client, subjectsList, opts = {}, backupDir) {
   if (!opts.dryRun) {
     // Backup trước cả thay đổi schema. Không tự migration ID từ script import.
     backupPath = await backupBeforeWrite(client, backupDir);
-    if (!active) await ensureSchema(client);
+    if (fresh) { await ensureSchema(client); await revisionStore.ensureQuestionIdentitySchema(client); }
   }
   const hasSubjects = !opts.dryRun || names.has('subjects');
   const hasQuestions = !opts.dryRun || names.has('questions');
-  const summary = { activeRevisionSchema: active, dryRun: Boolean(opts.dryRun), backupPath, subjects: [] };
+  const summary = { activeRevisionSchema: active || fresh, dryRun: Boolean(opts.dryRun), backupPath, subjects: [] };
 
     for (const subjectData of subjectsList) {
       if (opts.subjectFilter && subjectData.name.toLowerCase() !== opts.subjectFilter.toLowerCase()) {
@@ -293,7 +289,7 @@ async function importSubjects(client, subjectsList, opts = {}, backupDir) {
       // Tải toàn bộ câu hỏi hiện có của môn (dùng SELECT * để tương thích cả khi --dry-run trên DB chưa migrate)
       const existingRowsRes = hasQuestions && existingSubject.rows.length > 0
         ? await client.execute({
-            sql: 'SELECT * FROM questions WHERE subject_id = ?',
+            sql: `SELECT * FROM ${active?'question_current':'questions'} WHERE subject_id = ?`,
             args: [subjectId],
           })
         : { rows: [] };
@@ -348,7 +344,7 @@ async function importSubjects(client, subjectsList, opts = {}, backupDir) {
         const sourceTier = q.source_tier ?? matchedRow?.source_tier ?? 'tier1';
         const qType = q.q_type ?? matchedRow?.q_type ?? 'theory';
 
-        if (active) {
+        if (active || fresh) {
           const patch = {
             question: q.question,
             options: q.options,
@@ -381,42 +377,7 @@ async function importSubjects(client, subjectsList, opts = {}, backupDir) {
           if (normQ) byNormQuestion.set(normQ, saved);
           continue;
         }
-        // Database trước migration vẫn dùng đường nhập legacy, không tự đổi schema ID.
-        await client.execute({
-          sql: `INSERT INTO questions (
-                  id, subject_id, question, options, answer, hint_text, hint_status,
-                  chapter, topic, difficulty, source_tier, q_type, external_key, images
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(id) DO UPDATE SET
-                  question = excluded.question,
-                  options = excluded.options,
-                  answer = excluded.answer,
-                  hint_text = COALESCE(excluded.hint_text, questions.hint_text),
-                  hint_status = COALESCE(excluded.hint_status, questions.hint_status),
-                  chapter = excluded.chapter,
-                  topic = excluded.topic,
-                  difficulty = excluded.difficulty,
-                  source_tier = excluded.source_tier,
-                  q_type = excluded.q_type,
-                  external_key = COALESCE(excluded.external_key, questions.external_key),
-                  images = excluded.images`,
-          args: [
-            qId,
-            subjectId,
-            q.question,
-            JSON.stringify(q.options),
-            q.answer,
-            finalHintText,
-            finalHintStatus,
-            chapter,
-            topic,
-            difficulty,
-            sourceTier,
-            qType,
-            extKey,
-            imagesSerialized,
-          ],
-        });
+        throw new Error("Schema chưa chuẩn hóa; không có đường ghi legacy.");
       }
 
       let prunedCount = 0;
@@ -426,13 +387,7 @@ async function importSubjects(client, subjectsList, opts = {}, backupDir) {
           .filter((id) => !activeIds.has(id));
         if (orphanIds.length > 0) {
           prunedCount = orphanIds.length;
-          if (!opts.dryRun) {
-            const placeholders = orphanIds.map(() => '?').join(',');
-            await client.execute({
-              sql: `DELETE FROM questions WHERE id IN (${placeholders})`,
-              args: orphanIds,
-            });
-          }
+          if (!opts.dryRun) throw new Error("Prune cần quy trình xóa revision riêng.");
         }
       }
 

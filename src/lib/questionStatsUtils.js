@@ -5,7 +5,7 @@
  */
 
 import { computeSm2Update } from "./spacedRepetition.js";
-import { readOptionIdentity, makeQuestionSnapshot, hasQuestionIdentityMetadata, readQuestionChoices } from "./questionOptionIds.js";
+import { readOptionIdentity } from "./questionOptionIds.js";
 
 const OPTION_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -46,7 +46,6 @@ function readStatIdentity(rawItem) {
  *   isEncountered: boolean,
  *   isCorrect: boolean|null,
  *   attemptIndex: number|null,
- *   selectedText: string,
  *   selectedOptionId: string|null,
  *   correctOptionId: string|null,
  *   questionRevision: number|null,
@@ -95,7 +94,6 @@ export function normalizeStatInput(rawItem = {}) {
     isEncountered,
     isCorrect,
     attemptIndex,
-    selectedText: String(rawItem?.selectedText ?? "").slice(0, 400),
     ...readStatIdentity(rawItem),
     quality,
     thinkingSeconds,
@@ -107,26 +105,24 @@ export function normalizeStatInput(rawItem = {}) {
  * Xác thực định danh của một lượt trả lời theo đúng bản nội dung bất biến đã hiển thị.
  * Không dùng vị trí lựa chọn hoặc text của ngân hàng hiện hành để suy ra ID lịch sử.
  * @param {Object} params
- * @param {Object} params.rawItem Lượt trả lời trước khi rút gọn selectedText.
+ * @param {Object} params.rawItem Lượt trả lời chứa ID câu và lựa chọn.
  * @param {Object} params.normalized Kết quả normalizeStatInput.
  * @param {string} params.questionId ID câu do lượt trả lời chỉ định.
  * @param {Object|null} params.revisionSnapshot Bản nội dung đọc từ kho revision đã xác thực hash.
  * @param {string} params.sourceMode Chế độ làm bài; flashcard là tự đánh giá, không chọn phương án.
- * @returns {{ok: boolean, selectedOptionId?: string|null, questionRevision?: number|null, selectedText?: string, error?: string}}
+ * @returns {{ok: boolean, selectedOptionId?: string|null, questionRevision?: number|null, provenance?: string, error?: string}}
  */
 export function validateStatOptionIdentity({
   rawItem = {}, normalized = normalizeStatInput(rawItem),
   questionId = "", revisionSnapshot = null, sourceMode = "quiz",
 } = {}) {
-  const { selectedOptionId, correctOptionId, questionRevision, identityProvided,
-    identityMalformed, isAnswered, isCorrect, selectedText, finalizeOnly } = normalized;
+  const { selectedOptionId, correctOptionId, questionRevision,
+    identityMalformed, isAnswered, isCorrect, finalizeOnly } = normalized;
   const conflict = (error) => ({ ok: false, error });
-  // Lượt đánh giá bổ sung không được ghi đè identity/text/outcome của attempt đã ghi.
-  if (finalizeOnly || !identityProvided) {
-    return { ok: true, selectedOptionId: null, questionRevision: null, selectedText };
-  }
+  // Finalize chỉ cập nhật feedback của attempt đã lưu; route phải đọc outcome đã ghi.
+  if (finalizeOnly) return { ok: true, selectedOptionId: null, questionRevision: null };
   if (identityMalformed || !questionRevision || !rawItem.id || String(rawItem.id) !== String(questionId)) {
-    return conflict("Định danh phương án hoặc phiên bản câu hỏi không hợp lệ.");
+    return conflict("Lượt làm thiếu định danh hoặc phiên bản; cần giữ để xác minh ngoại tuyến.");
   }
   const identity = readOptionIdentity(revisionSnapshot);
   if (!identity || String(revisionSnapshot.id) !== String(questionId) || identity.revision !== questionRevision) {
@@ -139,48 +135,37 @@ export function validateStatOptionIdentity({
     if (selectedOptionId !== null) {
       return conflict("Lượt bỏ qua hoặc tự đánh giá không được ghi nhận một phương án đã chọn.");
     }
-    return { ok: true, selectedOptionId: null, questionRevision, selectedText };
+    if (sourceMode === "flashcard" && isAnswered && isCorrect === null) {
+      return conflict("Thiếu kết quả tự đánh giá thẻ.");
+    }
+    return { ok: true, selectedOptionId: null, questionRevision,
+      provenance: isAnswered ? "flashcard" : "explicit_skip" };
   }
-  if (selectedOptionId === null) {
-    return conflict("Thiếu định danh phương án đã chọn của phiên bản câu hỏi.");
+  if (selectedOptionId === null || !identity.optionIds.includes(selectedOptionId)) {
+    return conflict("Phương án không tồn tại trong phiên bản câu hỏi đã làm.");
   }
-  const selectedIndex = identity.optionIds.indexOf(selectedOptionId);
-  if (selectedIndex < 0) return conflict("Phương án không tồn tại trong phiên bản câu hỏi đã làm.");
-  const versionText = identity.options[selectedIndex];
-  // So khớp toàn bộ text trước khi rút gọn cho nhật ký; không dùng prefix hay index của đề đã shuffle.
-  if (typeof rawItem.selectedText !== "string" || rawItem.selectedText !== versionText) {
-    return conflict("Nội dung phương án đã chọn không khớp phiên bản câu hỏi đã làm.");
-  }
+  // Chấm theo khóa ID của revision bất biến, không đọc text hoặc vị trí của ngân hàng mới.
   if (isCorrect !== (selectedOptionId === identity.correctOptionId)) {
     return conflict("Kết quả lượt làm không khớp đáp án đúng của phiên bản câu hỏi.");
   }
-  return { ok: true, selectedOptionId, questionRevision, selectedText };
+  return { ok: true, selectedOptionId, questionRevision, provenance: "exact_revision" };
 }
 
 /**
- * Ghi nhận lựa chọn từ chính câu biến thể đang hiển thị, giữ cặp text-ID và revision.
- * Dữ liệu legacy/bản AI tạm chưa có ID chỉ được dùng text duy nhất, không tự tạo UUID.
+ * Ghi nhận lựa chọn bằng ID của câu biến thể đã lưu; câu AI chưa lưu không có attempt ngân hàng.
  * @param {Object} question Câu biến thể đang hiển thị.
- * @param {number} index Vị trí người dùng vừa chọn trên chính câu này.
- * @returns {Object|null} Định danh lựa chọn và kết quả, null khi dữ liệu không đủ nhất quán.
+ * @param {string} selectedOptionId ID của phương án người dùng thực sự bấm.
+ * @returns {Object|null} Định danh và kết quả, null nếu không thể xác thực revision.
  */
-export function buildVariantAttempt(question, index) {
-  const options = Array.isArray(question?.options) ? question.options : [];
-  if (!question?.id || !Number.isInteger(index) || index < 0 || index >= options.length) return null;
-  const selectedText = options[index];
-  if (typeof selectedText !== "string") return null;
+export function buildVariantAttempt(question, selectedOptionId) {
   const identity = readOptionIdentity(question);
-  if (hasQuestionIdentityMetadata(question) && !identity) return null;
-  if (!identity && !readQuestionChoices(question)) return null;
-  const selectedOptionId = identity ? identity.optionIds[index] : null;
-  if (identity && (!OPTION_UUID.test(selectedOptionId) || !OPTION_UUID.test(identity.correctOptionId))) return null;
+  if (!question?.id || !identity || typeof selectedOptionId !== "string" ||
+    !OPTION_UUID.test(selectedOptionId) || !OPTION_UUID.test(identity.correctOptionId) ||
+    !identity.optionIds.includes(selectedOptionId)) return null;
   return {
-    selectedText,
     selectedOptionId,
-    questionRevision: identity?.revision ?? null,
-    correctOptionId: identity?.correctOptionId ?? null,
-    questionSnapshot: identity ? makeQuestionSnapshot(question) : null,
-    isCorrect: identity ? selectedOptionId === identity.correctOptionId : selectedText === question.answer,
+    questionRevision: identity.revision,
+    isCorrect: selectedOptionId === identity.correctOptionId,
   };
 }
 

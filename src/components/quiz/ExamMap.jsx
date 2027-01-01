@@ -2,7 +2,7 @@ import { FaLayerGroup, FaChevronDown } from "react-icons/fa";
 
 export default function ExamMap({
     quizProgress, questions, setExamMapExpanded, examMapExpanded, flaggedQuestions, currentQuestionIndex,
-    setCurrentQuestionIndex, setSelectedOption, setIsAnswered
+    setCurrentQuestionIndex, setSelectedOptionId, setIsAnswered
 }) {
   return (
     <div className="mb-3 border-y border-slate-200 py-2.5">
@@ -36,7 +36,7 @@ export default function ExamMap({
               type="button"
               onClick={() => {
                 setCurrentQuestionIndex(qIdx);
-                setSelectedOption(quizProgress[qIdx]?.selectedOption || null);
+                setSelectedOptionId(quizProgress[qIdx]?.selectedOptionId || null);
                 setIsAnswered(false);
               }}
               className={`h-11 w-11 shrink-0 rounded-lg text-xs font-black border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${

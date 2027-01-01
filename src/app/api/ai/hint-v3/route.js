@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { buildAiUserIdentity, streamChatCompletion } from "@/lib/aiClient";
 import { buildHintV3Messages, parseHintV3Json } from "@/lib/aiPrompts";
+import { normalizeQuestionWriteChoices, questionApiError } from "@/lib/questionApiUtils";
 
 export const dynamic = "force-dynamic";
 
@@ -13,10 +14,7 @@ export async function POST(request) {
     const body = await request.json();
     const subject = String(body?.subject || "").trim();
     const question = String(body?.question || "").trim();
-    const options = Array.isArray(body?.options)
-      ? body.options.map((o) => String(o ?? "").trim())
-      : [];
-    const correctAnswer = String(body?.correctAnswer || "").trim();
+    const { options, answer: correctAnswer } = normalizeQuestionWriteChoices(body);
     const username = String(body?.username || "").trim();
     const identity = buildAiUserIdentity(username);
 
@@ -125,6 +123,7 @@ export async function POST(request) {
       },
     });
   } catch (error) {
+    if (error?.code?.startsWith("QUESTION_")) return questionApiError(error, "Lỗi định dạng phương án Hint v3:");
     const status = Number(error?.statusCode) || 500;
     console.error("[API POST /api/ai/hint-v3 Error]:", error?.message || error);
     return NextResponse.json(

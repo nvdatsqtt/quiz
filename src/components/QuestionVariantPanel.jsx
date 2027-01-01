@@ -34,11 +34,9 @@ const OPTION_LETTERS = ["A", "B", "C", "D"];
 function getCorrectExplanation(qObj) {
   if (!qObj) return "";
   if (qObj.explanation) return String(qObj.explanation);
-  const opts = Array.isArray(qObj.options) ? qObj.options : [];
   const identity = readOptionIdentity(qObj);
-  const ansIdx = identity ? identity.optionIds.indexOf(identity.correctOptionId) : opts.indexOf(qObj.answer);
-  if (ansIdx < 0) return "";
-  // parseHint ghép gợi ý theo ID/text thay vì mặc định index của bản gợi ý cũ.
+  if (!identity) return "";
+  const ansIdx = identity.optionIds.indexOf(identity.correctOptionId);
   const rawHint = typeof qObj.hint_text === "string" ? qObj.hint_text : JSON.stringify(qObj.hint_text || "");
   return String(parseHint(rawHint, qObj)?.options?.[ansIdx]?.hint || "");
 }
@@ -109,7 +107,11 @@ export default function QuestionVariantPanel({
   }, [siblingQuestions, selectedId, pickedByQid]);
 
   const generateAndSaveVariant = useCallback(async () => {
-    if (!questionObj?.question) return;
+    const sourceIdentity = readOptionIdentity(questionObj);
+    if (!questionObj?.id || !sourceIdentity) {
+      setError("Câu gốc chưa có phiên bản xác thực; không thể tạo biến thể ngân hàng.");
+      return;
+    }
     stopStream();
 
     const controller = new AbortController();
@@ -135,12 +137,8 @@ export default function QuestionVariantPanel({
           subject,
           chapter: questionObj.chapter || "",
           topic: questionObj.topic || "",
-          question: questionObj.question || "",
-          options: Array.isArray(questionObj.options) ? questionObj.options : [],
-          correctAnswer: questionObj.answer || "",
-          hintText: questionObj.hint_text || "",
-          qType: questionObj.q_type || "theory",
-          questionId: questionObj.id || "",
+          questionId: questionObj.id,
+          questionRevision: sourceIdentity.revision,
           parentQuestionId: rootId,
           existingStems,
           username: username || "guest",
@@ -203,24 +201,24 @@ export default function QuestionVariantPanel({
     }
   }, [questionObj, siblingQuestions, subject, username, fullName, onVariantCreated, stopStream]);
 
-  const handlePickOption = (qObj, optIndex) => {
+  const handlePickOption = (qObj, selectedOptionId) => {
     if (!qObj || pickedGuardRef.current.has(qObj.id)) return;
-    const attempt = buildVariantAttempt(qObj, optIndex);
+    const attempt = buildVariantAttempt(qObj, selectedOptionId);
     if (!attempt) {
-      setError("Không xác minh được phương án của phiên bản câu hỏi này. Vui lòng tải lại câu.");
+      setError("Không xác minh được ID phương án của phiên bản này. Vui lòng tải lại câu.");
       return;
     }
     // Khóa ngay để hai thao tác nhanh trước lần React render kế tiếp không ghi trùng attempt.
     pickedGuardRef.current.add(qObj.id);
+    const identity = readOptionIdentity(qObj);
     const displayQuestion = {
       ...qObj,
-      options: [...qObj.options],
-      option_ids: Array.isArray(qObj.option_ids) ? [...qObj.option_ids] : qObj.option_ids,
+      options: identity.optionIds.map((id, index) => ({ id, text: identity.options[index] })),
+      correct_option_id: identity.correctOptionId,
+      content_revision: identity.revision,
     };
-    setPickedByQid((prev) => ({ ...prev, [qObj.id]: {
-      ...attempt, index: optIndex, displayQuestion,
-    } }));
-    onRecordVariantAttempt?.(displayQuestion, attempt.isCorrect, attempt.selectedText, attempt);
+    setPickedByQid((prev) => ({ ...prev, [qObj.id]: { ...attempt, displayQuestion } }));
+    onRecordVariantAttempt?.(displayQuestion, attempt.isCorrect, attempt.selectedOptionId, attempt);
   };
 
   const handleDelete = async (qObj) => {
@@ -251,14 +249,11 @@ export default function QuestionVariantPanel({
 
   if (!isOpen) return null;
 
-  const activeOptions = Array.isArray(activeQuestion?.options) ? activeQuestion.options : [];
-  const pickedAttempt = activeQuestion ? pickedByQid[activeQuestion.id] : undefined;
-  const pickedIndex = pickedAttempt?.index;
-  const isAnsweredVariant = pickedAttempt !== undefined;
   const activeIdentity = readOptionIdentity(activeQuestion);
-  const correctIndex = activeIdentity
-    ? activeIdentity.optionIds.indexOf(activeIdentity.correctOptionId)
-    : activeQuestion ? activeOptions.indexOf(activeQuestion.answer) : -1;
+  const activeOptions = activeIdentity
+    ? activeIdentity.optionIds.map((id, index) => ({ id, text: activeIdentity.options[index] })) : [];
+  const pickedAttempt = activeQuestion ? pickedByQid[activeQuestion.id] : undefined;
+  const isAnsweredVariant = pickedAttempt !== undefined;
   const isVariantCorrect = isAnsweredVariant && pickedAttempt.isCorrect;
   const explanationText = getCorrectExplanation(activeQuestion);
 
@@ -407,13 +402,14 @@ export default function QuestionVariantPanel({
             )}
           </div>
 
-          {recall && !isAnsweredVariant && revealed!==activeQuestion.id ?
+          {!activeIdentity && <p role="alert" className="rounded-lg bg-amber-50 p-2 text-xs font-semibold text-amber-900">Câu này chưa có ID phiên bản hợp lệ. Chưa thể ghi điểm; cần cập nhật dữ liệu ngoại tuyến.</p>}
+          {activeIdentity && (recall && !isAnsweredVariant && revealed!==activeQuestion.id ?
             <button type="button" className="min-h-11 w-full rounded-xl bg-indigo-700 px-3 text-sm font-bold text-white"
               onClick={()=>setRevealed(activeQuestion.id)}>Tự nhớ rồi hiện các phương án</button> :
           <div key={activeQuestion.id} ref={markOptionsShown} className="grid grid-cols-1 gap-2">
             {activeOptions.map((opt, idx) => {
-              const isCorrectOpt = idx === correctIndex;
-              const isPickedOpt = idx === pickedIndex;
+              const isCorrectOpt = opt.id === activeIdentity.correctOptionId;
+              const isPickedOpt = opt.id === pickedAttempt?.selectedOptionId;
 
               let cls = "border-slate-200 bg-white text-slate-800 hover:border-indigo-400 hover:bg-indigo-50/50";
               if (isAnsweredVariant) {
@@ -428,11 +424,11 @@ export default function QuestionVariantPanel({
 
               return (
                 <button
-                  key={`${activeQuestion.id}-${idx}`}
+                  key={opt.id}
                   type="button"
                   disabled={isAnsweredVariant}
                   aria-pressed={isPickedOpt||pendingClick?.index===idx}
-                  onClick={() => {if(confirmOption(idx))handlePickOption(activeQuestion, idx)}}
+                  onClick={() => {if(confirmOption(idx))handlePickOption(activeQuestion, opt.id)}}
                   className={`flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-xs sm:text-sm font-normal transition ${cls} ${!isAnsweredVariant&&pendingClick?.index===idx?"ring-2 ring-indigo-600":""}`}
                 >
                   <span
@@ -445,7 +441,7 @@ export default function QuestionVariantPanel({
                     {OPTION_LETTERS[idx]}
                   </span>
                   <span className="flex-1 leading-snug">
-                    <RichContent content={opt} hideHighlights={!isAnsweredVariant} />
+                    <RichContent content={opt.text} hideHighlights={!isAnsweredVariant} />
                     {!isAnsweredVariant && pendingClick?.index===idx && <span className="block font-bold text-indigo-800" role="status">Bấm lại để xác nhận</span>}
                   </span>
                   {isAnsweredVariant && isCorrectOpt && (
@@ -457,7 +453,7 @@ export default function QuestionVariantPanel({
                 </button>
               );
             })}
-          </div>}
+          </div>)}
 
           {isAnsweredVariant && (
             <div
@@ -471,7 +467,7 @@ export default function QuestionVariantPanel({
                 <FaLightbulb className={isVariantCorrect ? "text-emerald-600" : "text-amber-600"} />
                 {isVariantCorrect
                   ? "Chính xác! Đã ghi nhận lượt đúng cho nhóm kiến thức này."
-                  : `Chưa đúng. Đáp án chính xác là ${OPTION_LETTERS[correctIndex] || "?"}.`}
+                  : `Chưa đúng. Đáp án chính xác là ${OPTION_LETTERS[activeOptions.findIndex((option) => option.id === activeIdentity?.correctOptionId)] || "?"}.`}
               </p>
               {explanationText && <RichContent as="div" content={explanationText} />}
             </div>

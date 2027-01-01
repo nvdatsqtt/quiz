@@ -8,6 +8,7 @@ import { useLoading } from '@/context/LoadingContext';
 import RichContent from '@/components/RichContent';
 import QuestionImageGallery from '@/components/QuestionImageGallery';
 import { parseHint } from '@/lib/hintUtils';
+import { historyDisplayPolicy } from '@/lib/historyUtils';
 import {
   FaArrowLeft,
   FaCalendarAlt,
@@ -411,7 +412,8 @@ export default function QuizHistoryDetail({ params }) {
               const isSkipped = status === 'skipped';
               const isUnknown = status === 'unknown';
               // Hint hiện hành hoặc baseline chỉ là tham chiếu, không gán giải thích mới cho lượt thi cũ.
-              const hasAnyExplanation = Boolean(q.has_historical_content) && parsed.options.some((o) => o.hint && o.hint.trim());
+              const displayPolicy=historyDisplayPolicy(q);
+              const hasAnyExplanation = displayPolicy.showExplanation && parsed.options.some((o) => o.hint && o.hint.trim());
               const qKey = q.id || idx;
               const isExpanded = Boolean(expandedHints[qKey]);
 
@@ -450,14 +452,8 @@ export default function QuizHistoryDetail({ params }) {
                     )}
                   </div>
 
-                  {!q.has_historical_content && (
-                    <p className="mb-2 text-xs text-indigo-700 font-medium">
-                      {q.history_provenance === 'pre_migration_baseline'
-                        ? 'Nội dung tham chiếu trước chuyển đổi; chưa xác minh trùng với đề lúc làm bài.'
-                        : q.is_deleted
-                        ? 'Câu hỏi đã bị xóa; không còn bản nội dung của lượt này.'
-                        : 'Chưa xác minh được bản nội dung của lượt này.'}
-                    </p>
+                  {displayPolicy.notice && (
+                    <p className="mb-2 text-xs text-indigo-700 font-medium">{displayPolicy.notice}</p>
                   )}
                   {userChoiceIndex < 0 && q.user_selected_text && (
                     <div className="mb-3 rounded-lg border border-indigo-200 bg-indigo-50 p-2 text-sm text-indigo-900">
@@ -477,6 +473,7 @@ export default function QuizHistoryDetail({ params }) {
                     {parsed.options.map((opt, oIdx) => {
                       const isUserChoice = userChoiceIndex === oIdx;
                       const isRightChoice = rightChoiceIndex === oIdx;
+                      const isReferenceKey = displayPolicy.referenceKeyIndex === oIdx;
 
                       let optCls = 'bg-slate-50 border-slate-200 text-slate-700';
                       let badgeCls = 'bg-white border border-slate-300 text-slate-600';
@@ -504,6 +501,7 @@ export default function QuizHistoryDetail({ params }) {
                             {String.fromCharCode(65 + oIdx)}
                           </span>
                           <RichContent as="div" content={q.has_historical_content ? opt.text : q.options[oIdx]} className="flex-1 font-normal" />
+                          {isReferenceKey && <span className="text-[11px] text-emerald-800 font-bold shrink-0">Đáp án tham chiếu</span>}
                           {checkIcon}
                         </div>
                       );
@@ -518,7 +516,7 @@ export default function QuizHistoryDetail({ params }) {
                         className="inline-flex items-center gap-1.5 text-blue-700 hover:text-blue-800 text-xs font-bold py-1 transition"
                       >
                         <FaLightbulb className="text-amber-500" />
-                        <span>{isExpanded ? 'Ẩn giải thích chi tiết' : 'Xem giải thích chi tiết'}</span>
+                        <span>{(isExpanded ? 'Ẩn ' : 'Xem ') + displayPolicy.explanationLabel}</span>
                         {isExpanded ? <FaChevronUp className="text-[10px]" /> : <FaChevronDown className="text-[10px]" />}
                       </button>
 

@@ -2,6 +2,10 @@ import client, { initDb } from "@/lib/turso";
 import { deleteQuestionRevision, questionContentHash, writeQuestionRevision } from "@/lib/questionRevisionStore";
 import {
   expectedQuestionRevision,
+  formatQuestionApiOptions,
+  normalizeQuestionWriteChoices,
+  rejectLegacyChoiceFields,
+  requireQuestionRevision,
   expectedQuestionContentHash,
   parseExpectedQuestionContentHash,
   invalidQuestionRequest,
@@ -24,22 +28,31 @@ export async function PUT(request, { params }) {
     if (!data || typeof data !== "object" || Array.isArray(data)) {
       return questionJson({ error: "Thiếu dữ liệu câu hỏi." }, 400);
     }
-    const expectedRevision = expectedQuestionRevision(body, data);
+    rejectLegacyChoiceFields(body);
+    rejectLegacyChoiceFields(data);
+    const expectedRevision = requireQuestionRevision(expectedQuestionRevision(body, data));
     const requestedHash = expectedQuestionContentHash(body, data);
-    const optionIdMapping = body.optionIdMapping ?? data.optionIdMapping ?? body.option_id_mapping ?? data.option_id_mapping;
-    if (optionIdMapping !== undefined && !Array.isArray(optionIdMapping)) {
-      return questionJson({ error: "Ánh xạ ID phương án phải là mảng theo thứ tự mới." }, 400);
-    }
     await initDb();
 
     // Cần đọc trạng thái hiện hành để phát hiện lời giải cũ bị giữ nguyên khi đổi đáp án đúng.
-    const currentResult = await client.execute({ sql: "SELECT * FROM questions WHERE id = ?", args: [id] });
+    const currentResult = await client.execute({ sql: "SELECT * FROM question_current WHERE id = ?", args: [id] });
     const current = currentResult.rows[0];
     if (!current) return questionJson({ error: "Không tìm thấy câu hỏi." }, 404);
 
     const patch = {};
-    for (const name of ["question", "options", "answer"]) {
-      if (data[name] !== undefined) patch[name] = data[name];
+    let optionIdMapping;
+    let nextCorrectOptionId;
+    if (data.question !== undefined) patch.question = data.question;
+    if (data.options !== undefined || data.correct_option_id !== undefined || data.correct_option_index !== undefined) {
+      const choiceData = {
+        ...data,
+        options: data.options === undefined ? formatQuestionApiOptions(current) : data.options,
+      };
+      const choices = normalizeQuestionWriteChoices(choiceData);
+      patch.options = choices.options;
+      patch.answer = choices.answer;
+      optionIdMapping = choices.optionIdMapping;
+      nextCorrectOptionId = optionIdMapping[choices.correctIndex];
     }
     for (const name of ["chapter", "topic", "difficulty", "source_tier", "q_type"]) {
       if (data[name] != null) patch[name] = data[name];
@@ -59,7 +72,7 @@ export async function PUT(request, { params }) {
         patch.hint_status = newHint ? "approved" : "none";
       }
     }
-    const changesAnswer = patch.answer !== undefined && patch.answer !== current.answer;
+    const changesAnswer = patch.options !== undefined && nextCorrectOptionId !== current.correct_option_id;
     if (changesAnswer && current.hint_text && !Object.hasOwn(patch, "hint_text")) {
       throw invalidQuestionRequest(
         "Đáp án đúng đã đổi nhưng gợi ý cũ chưa được cập nhật. Hãy lưu kèm gợi ý phù hợp.",
@@ -70,7 +83,7 @@ export async function PUT(request, { params }) {
     const updated = await writeQuestionRevision(client, {
       id,
       patch,
-      expectedRevision: expectedRevision !== undefined ? expectedRevision : current.content_revision ?? null,
+      expectedRevision,
       optionIdMapping,
       expectedContentHash: requestedHash !== undefined ? requestedHash : questionContentHash(current),
       // Không được vô tình xóa hay duyệt gợi ý pending khi đang sửa câu hỏi.
@@ -91,8 +104,8 @@ export async function DELETE(request, { params }) {
     if (url.searchParams.get("role") !== "Admin") {
       return questionJson({ error: "Không có quyền thực hiện." }, 403);
     }
-    const expectedRevision = parseExpectedQuestionRevision(url.searchParams.has("expectedRevision")
-      ? url.searchParams.get("expectedRevision") : undefined);
+    const expectedRevision = requireQuestionRevision(parseExpectedQuestionRevision(url.searchParams.has("expectedRevision")
+      ? url.searchParams.get("expectedRevision") : undefined));
     await initDb();
     const expectedContentHash = parseExpectedQuestionContentHash(url.searchParams.has("expectedContentHash")
       ? url.searchParams.get("expectedContentHash") : undefined);

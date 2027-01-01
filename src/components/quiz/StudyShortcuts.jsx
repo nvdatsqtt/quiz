@@ -1,4 +1,4 @@
-import { isOptionCorrect } from "@/lib/questionOptionIds";
+import { optionDisplayText, correctOptionText } from "@/lib/quizChoiceIdentity";
 import {useState} from "react";
 import {quickRound,transferRound} from "@/lib/quizReview";
 import {needsReview} from "@/lib/learningMastery";
@@ -58,9 +58,9 @@ export function StudyShortcuts({username,subject,bank,stats,start,recall,onRecal
 }
 
 /** Ghi lý do độc lập với điểm. Chỉ mở công cụ tự giải thích khi cần. */
-export function Reflect({question,selected,selectedOptionId,hints,onReason,cancel,subject,username,reason}) {
-  const wrong=!isOptionCorrect(question, selected, selectedOptionId);
-  const explanation=option=>hints.options[question.options.indexOf(option)]?.hint;
+export function Reflect({question,selectedOptionId,hints,onReason,cancel,subject,username,reason}) {
+  const wrong=selectedOptionId!==question.correct_option_id;
+  const explanation=id=>hints.options[question.options.findIndex(option=>option.id===id)]?.hint;
   return <div data-reflection className="mt-3 space-y-2 text-sm text-slate-800">
     {wrong && <>
       <div className="flex flex-wrap gap-1.5">
@@ -69,14 +69,14 @@ export function Reflect({question,selected,selectedOptionId,hints,onReason,cance
       </div>
       <details onToggle={e=>{if(e.currentTarget.open)cancel()}} className="rounded-xl bg-amber-50 px-3">
         <summary className="cursor-pointer py-3 font-bold">Đối chiếu đáp án</summary>
-        <p className="font-bold text-rose-800">Lựa chọn của bạn</p><RichContent content={explanation(selected)||selected}/>
-        <p className="mt-2 font-bold text-green-800">Đáp án đúng</p><RichContent content={question.answer}/>
-        {explanation(question.answer)&&<><p className="mt-2 font-bold">Ý cần nhớ</p><RichContent content={explanation(question.answer)}/></>}
+        <p className="font-bold text-rose-800">Lựa chọn của bạn</p><RichContent content={explanation(selectedOptionId)||optionDisplayText(question,selectedOptionId)}/>
+        <p className="mt-2 font-bold text-green-800">Đáp án đúng</p><RichContent content={correctOptionText(question)}/>
+        {explanation(question.correct_option_id)&&<><p className="mt-2 font-bold">Ý cần nhớ</p><RichContent content={explanation(question.correct_option_id)}/></>}
       </details>
     </>}
     <details className="rounded-xl bg-slate-50 px-3" onToggle={e=>{if(e.currentTarget.open)cancel()}}>
       <summary className="cursor-pointer py-3 font-bold">Tự giải thích bằng lời của mình</summary>
-      <FeynmanCheckBox compact subject={subject} username={username} title={question.question} referenceContent={[question.answer,question.hint_text].join("\n")}/>
+      <FeynmanCheckBox compact subject={subject} username={username} title={question.question} referenceContent={[correctOptionText(question),question.hint_text].join("\n")}/>
     </details>
   </div>;
 }

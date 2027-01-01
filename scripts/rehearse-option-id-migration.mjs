@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createClient } from "@libsql/client";
 import {
-  ensureQuestionIdentitySchema,
+  migrateQuestionIdentitySchema,
   backfillQuestionIdentities,
   writeQuestionRevision,
   readQuestionRevision,
@@ -73,11 +73,12 @@ function conservativeMapping(row, newOptions) {
 }
 
 async function getRows() {
-  return (await db.execute("SELECT * FROM questions ORDER BY id")).rows;
+  const {questionReadRelation}=await import("./guard-legacy-question-writes.mjs");
+  return (await db.execute(`SELECT * FROM ${await questionReadRelation(db)} ORDER BY id`)).rows;
 }
 
 async function getQuestion(id) {
-  const rows = (await db.execute({ sql: "SELECT * FROM questions WHERE id = ?", args: [id] })).rows;
+  const rows = (await db.execute({ sql: "SELECT * FROM question_current WHERE id = ?", args: [id] })).rows;
   assert.equal(rows.length, 1);
   return rows[0];
 }
@@ -117,9 +118,10 @@ try {
   await db.execute({sql:"INSERT INTO user_question_attempts(id,username,subject,question_id,is_correct,selected_text,answered_at) VALUES(?,?,?,?,?,?,?)",args:["fixture-attempt","fixture","Mạng Máy tính",samplePatch.id,0,sampleWrong,"2027-01-01T00:00:00Z"]});
 
   // Chạy migration additive và backfill hai lần để kiểm tra tính idempotent.
-  await ensureQuestionIdentitySchema(db);
-  const dry = await backfillQuestionIdentities(db, { dryRun: true });
-  const first = await backfillQuestionIdentities(db, { dryRun: false });
+  const dry = await migrateQuestionIdentitySchema(db);
+  assert.equal(dry.invalid.length,0);
+  const first = await migrateQuestionIdentitySchema(db,{apply:true});
+  assert.equal(first.migrated,questions.length);
   const migrated = await getRows();
   assert.equal(migrated.length, questions.length);
   const identities = new Map();

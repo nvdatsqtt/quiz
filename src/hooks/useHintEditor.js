@@ -20,8 +20,8 @@ export function useHintEditor({
             body: JSON.stringify({
               subject: decodeURIComponent(subject || ""),
               question: currentQ.question_text || currentQ.question || "",
-              options: currentQ.options || [],
-              correctAnswer: currentQ.answer || "",
+              options: currentQ.options,
+              correct_option_id: currentQ.correct_option_id,
               username: user?.username || "",
             }),
           });
@@ -90,8 +90,9 @@ export function useHintEditor({
 
           const updatedOptions = currentQ.options.map((opt, index) => {
             const optEl = document.getElementById(`option-text-edit-${index}`);
-            const optHighlight = optEl ? optEl.innerHTML.trim() : opt;
+            const optHighlight = optEl ? optEl.innerHTML.trim() : opt.text;
             return {
+              option_id: opt.id,
               text: optHighlight,
               hint: (hintInputs[index] || "").trim()
             };

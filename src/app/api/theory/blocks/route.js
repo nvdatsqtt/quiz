@@ -22,9 +22,9 @@ export async function GET(request) {
     }
 
     const res = await client.execute({
-      sql: `SELECT q.id, q.chapter, q.topic, q.question, q.answer, q.question_role, qtl.quote
+      sql: `SELECT q.id, q.chapter, q.topic, q.question, q.correct_option_id, q.question_role, qtl.quote
             FROM question_theory_links qtl
-            INNER JOIN questions q ON q.id = qtl.question_id
+            INNER JOIN question_current q ON q.id = qtl.question_id
             WHERE qtl.block_id = ?
             ORDER BY q.chapter ASC, q.topic ASC, q.id ASC`,
       args: [blockId],
@@ -243,7 +243,7 @@ export async function DELETE(request) {
     const linkRes = await client.execute({
       sql: `SELECT qtl.question_id, qtl.quote, qtl.sort_order, q.theory_refs
             FROM question_theory_links qtl
-            INNER JOIN questions q ON q.id = qtl.question_id
+            INNER JOIN question_current q ON q.id = qtl.question_id
             WHERE qtl.block_id = ?`,
       args: [id],
     });

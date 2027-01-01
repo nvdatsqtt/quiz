@@ -148,7 +148,7 @@ test("buildGlobalCoachMessages và parseTargetedPracticeJson hoạt động chu�
       {
         question: "Mạng /26 có bao nhiêu host khả dụng?",
         options: ["30", "62", "64", "126"],
-        answer: "B",
+        answerIndex: 1,
         explanation: "2^6 - 2 = 62.",
         chapter: "Tầng Mạng",
         topic: "Subnetting",
@@ -158,5 +158,6 @@ test("buildGlobalCoachMessages và parseTargetedPracticeJson hoạt động chu�
   const parsed = parseTargetedPracticeJson(rawAi);
   assert.ok(parsed);
   assert.equal(parsed.questions.length, 1);
-  assert.equal(parsed.questions[0].answer, "62");
+  assert.equal(parsed.questions[0].answerIndex, 1);
+  assert.equal(Object.hasOwn(parsed.questions[0], "answer"), false);
 });

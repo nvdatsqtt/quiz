@@ -274,7 +274,7 @@ export function resolveQuestionTheoryRefs(question, curriculum) {
     : [];
   const bestPlain = selectBestPrinciple({
     question: question.question || "",
-    answer: question.answer || "",
+    answer: question.options?.find?.(option=>option.id===question.correct_option_id)?.text ?? question.answer ?? "",
     directHint: typeof question.hint_text === "string" ? question.hint_text : "",
     corePrinciples: principleList,
   });
@@ -355,7 +355,7 @@ export function buildTheoryLinkBatchMessages({
     .map((q, idx) => {
       const opts = Array.isArray(q.options) ? q.options : [];
       const optStr = opts
-        .map((o, i) => `   ${OPTION_LABELS[i] || i + 1}. ${stripHtmlForPrompt(o)}${o === q.answer ? " [ĐÚNG]" : ""}`)
+        .map((o, i) => `   ${OPTION_LABELS[i] || i + 1}. ${stripHtmlForPrompt(typeof o === "object" ? o.text : o)}${(typeof o === "object" ? o.id === q.correct_option_id : o === q.answer) ? " [ĐÚNG]" : ""}`)
         .join("\n");
       return `--- Câu #${idx + 1} (id: ${q.id}) ---\nĐề: ${stripHtmlForPrompt(q.question)}\n${optStr}`;
     })

@@ -113,7 +113,7 @@ export default function AiTutorDrawer({
   username,
   fullName = "",
   question,
-  selectedOption,
+  selectedOptionId,
   isAnswered,
 }) {
   const safeUser = normalizeAiChatUsername(username);
@@ -380,8 +380,8 @@ export default function AiTutorDrawer({
           topic: question.topic || "",
           question: question.question || "",
           options: Array.isArray(question.options) ? question.options : [],
-          correctAnswer: isAnswered ? question.answer || "" : "",
-          selectedOption: isAnswered ? selectedOption || "" : "",
+          correct_option_id: isAnswered ? question.correct_option_id || null : null,
+          selected_option_id: isAnswered ? selectedOptionId || null : null,
           isAnswered: Boolean(isAnswered),
           hintText: isAnswered ? question.hint_text || "" : "",
           history: priorHistory,

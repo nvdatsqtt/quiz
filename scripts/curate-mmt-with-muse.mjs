@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { questionReadRelation } from "./guard-legacy-question-writes.mjs";
 /**
  * Công cụ CLI chuẩn hóa ngân hàng câu hỏi MMT (666 câu Core) & Lý thuyết 5 Chương · 35 Chuyên đề
  * thông qua Muse2API (https://muse.sqtt.site/v1/chat/completions).
@@ -193,7 +194,7 @@ async function fetchTargetQuestions(client, scope, limit) {
 
   const qRes = await client.execute({
     sql: `SELECT id, question, options, answer, hint_text, chapter, topic, source_tier, q_type
-          FROM questions
+          FROM ${await questionReadRelation(client)}
           WHERE subject_id = ?
           ORDER BY chapter, topic, id`,
     args: [mmt.id],
@@ -479,7 +480,7 @@ async function runApply(opts) {
   console.log("[APPLY] Đang Auto-Backup toàn bộ 5 bảng Turso DB...");
   const [subjectsRes, questionsRes, usersRes, historyRes, overridesRes] = await Promise.all([
     client.execute("SELECT * FROM subjects"),
-    client.execute("SELECT * FROM questions"),
+    client.execute(`SELECT * FROM ${await questionReadRelation(client)}`),
     client.execute("SELECT * FROM users"),
     client.execute("SELECT * FROM quiz_history"),
     client.execute("SELECT * FROM theory_overrides"),

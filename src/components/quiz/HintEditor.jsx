@@ -1,4 +1,3 @@
-import { isOptionCorrect, readOptionIdentity } from "@/lib/questionOptionIds";
 import { parseHint } from "@/lib/hintUtils";
 import { FaBookOpen, FaRobot } from "react-icons/fa";
 
@@ -90,10 +89,10 @@ export default function HintEditor({
       <div className="space-y-6">
         {questions[currentQuestionIndex]?.options?.map((option, index) => {
           const current = questions[currentQuestionIndex];
-          const isCorrect = isOptionCorrect(current, option, readOptionIdentity(current)?.optionIds[index]);
+          const isCorrect = option.id === current.correct_option_id;
           const parsedData = parseHint(questions[currentQuestionIndex]?.hint_text, questions[currentQuestionIndex]);
           return (
-            <div key={option} className="flex flex-col gap-3 p-4 bg-white border border-slate-200 rounded-2xl shadow-sm relative">
+            <div key={option.id} className="flex flex-col gap-3 p-4 bg-white border border-slate-200 rounded-2xl shadow-sm relative">
               <div className="flex items-center gap-3">
                 <span className={`inline-flex items-center justify-center w-9 h-9 rounded-full font-black border transition-all duration-300 shrink-0 shadow-sm ${isCorrect ? "bg-green-600 text-white border-green-600 shadow-green-100" : "bg-white text-blue-600 border-blue-100"}`}>
                   {optionPrefixes[index]}
@@ -102,7 +101,7 @@ export default function HintEditor({
                 <EditableContent
                   id={`option-text-edit-${index}`}
                   className="flex-1 leading-snug font-normal outline-none border-b border-dashed border-amber-300 focus:border-amber-500 p-2 bg-white rounded shadow-inner"
-                  initialHtml={parsedData.options[index]?.text || option}
+                  initialHtml={parsedData.options[index]?.text || option.text}
                 />
               </div>
 

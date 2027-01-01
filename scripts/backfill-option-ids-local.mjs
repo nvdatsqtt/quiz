@@ -10,7 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { createClient } from "@libsql/client";
-import { backfillQuestionIdentities, ensureQuestionIdentitySchema } from "../src/lib/questionRevisionStore.js";
+import { migrateQuestionIdentitySchema } from "../src/lib/questionRevisionStore.js";
 
 const worktree = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const allowedRoots = [path.join(worktree, "local-db"), "/tmp/quiz-quality-20270101"];
@@ -43,9 +43,10 @@ try {
       if (check.rows[0]?.quick_check !== "ok") throw new Error("Backup không qua quick_check, dừng migration.");
     } finally { backupDB.close(); }
     console.log(JSON.stringify({ backup, sha256:createHash("sha256").update(fs.readFileSync(backup)).digest("hex") }));
-    await ensureQuestionIdentitySchema(db);
+
   }
-  const result = await backfillQuestionIdentities(db,{subjectId,dryRun:!apply});
+  if (subjectId) throw new Error("Migration chuẩn hóa không hỗ trợ một phần theo môn.");
+  const result = await migrateQuestionIdentitySchema(db,{apply});
   console.log(JSON.stringify(result,null,2));
-  if (result.conflicts.length) process.exitCode = 1;
+  if (result.invalid.length || result.conflicts.length) process.exitCode = 1;
 } finally { db.close(); }

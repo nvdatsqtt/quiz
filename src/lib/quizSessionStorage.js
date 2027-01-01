@@ -1,6 +1,6 @@
-import { hasQuestionIdentityMetadata, makeQuestionSnapshot, parseQuestionArray, readOptionIdentity, readQuestionChoices } from "./questionOptionIds.js";
+import { makeQuestionSnapshot, readOptionIdentity } from "./questionOptionIds.js";
 
-export const QUIZ_SESSION_VERSION = 1;
+export const QUIZ_SESSION_VERSION = 2;
 export const QUIZ_SESSION_PREFIX = "quiz-progress-v1";
 
 const STUDY_MODES = new Set(["practice", "exam", "flashcard"]);
@@ -24,54 +24,24 @@ const sameOrder = (left, right) =>
   Array.isArray(left) && Array.isArray(right) &&
   left.length === right.length && left.every((value, index) => value === right[index]);
 const cloneJson = (value) => JSON.parse(JSON.stringify(value));
-const hasIdentity = hasQuestionIdentityMetadata;
 
-/**
- * Chụp nội dung đã hiển thị, không giữ tham chiếu tới ngân hàng để lần sửa nội dung
- * tiếp theo không làm thay câu hỏi trong phiên. ID rỗng ở dữ liệu legacy hợp lệ.
- * @param {Object} question Câu hỏi theo đúng thứ tự đang hiển thị.
- * @returns {Object|null} Snapshot độc lập, hoặc null khi metadata mâu thuẫn.
- */
-function captureQuestion(question) {
-  if (!question || typeof question !== "object") return null;
-  if (hasIdentity(question) && !readOptionIdentity(question)) return null;
-  let snapshot = makeQuestionSnapshot(question);
-  if (!snapshot && !hasIdentity(question)) {
-    // Ngân hàng legacy cũ có thể dùng khóa text thay ID; không sinh UUID giả.
-    const choices = readQuestionChoices(question);
-    const stem = asString(question.question || question.question_text);
-    if (!questionKey(question) || !stem.trim() || !choices) return null;
-    snapshot = {
-      ...(question.id != null ? { id: question.id } : {}),
-      ...(typeof question.question_text === "string" ? { question_text: question.question_text } : {}),
-      question: stem, options: choices.options, answer: question.answer,
-      option_ids: null, correct_option_id: null, content_revision: null,
-      hint_text: typeof question.hint_text === "string" ? question.hint_text : null,
-      images: parseQuestionArray(question.images) || [],
-      theory_refs: parseQuestionArray(question.theory_refs) || [],
-    };
-    for (const field of ["subject_id", "chapter", "topic", "difficulty", "q_type", "source_tier",
-      "question_role", "concept_tag", "external_key", "parent_question_id"]) {
-      if (typeof question[field] === "string" || question[field] === null) snapshot[field] = question[field];
-    }
-  }
-  if (!snapshot) return null;
-  return cloneJson({
-    ...snapshot,
-    ...(typeof question.sessionProvenance === "string" ? {
-      sessionProvenance: question.sessionProvenance,
-    } : {}),
-  });
+
+/** Chỉ chụp câu hỏi có danh tính đủ; text chỉ là nội dung hiển thị. */
+export function captureSessionQuestion(question) {
+  const identity=readOptionIdentity(question);
+  if (!identity) return null;
+  const snapshot = makeQuestionSnapshot(question);
+  if(!snapshot)return null;
+  const content={...snapshot};
+  delete content.answer;
+  delete content.option_ids;
+  return cloneJson({...content,options:identity.options.map((text,i)=>({id:identity.optionIds[i],text})),
+    correct_option_id:identity.correctOptionId,content_revision:identity.revision});
 }
-
+const captureQuestion=captureSessionQuestion;
 
 export function questionKey(question) {
-  if (!question || typeof question !== "object") return "";
-  if (question.id !== undefined && question.id !== null && String(question.id)) {
-    return `id:${String(question.id)}`;
-  }
-  const text = asString(question.question_text || question.question).trim();
-  return text ? `text:${text}` : "";
+  return typeof question?.id === "string" && question.id ? `id:${question.id}` : "";
 }
 
 export function quizSessionStorageKey({ username, subject, studyMode, practiceMode }) {
@@ -101,10 +71,7 @@ function sanitizeProgress(progress, questionCount) {
     if (!Number.isInteger(index) || index < 0 || index >= questionCount) continue;
     if (!rawState || typeof rawState !== "object" || Array.isArray(rawState)) continue;
     clean[index] = {
-      selectedOption:
-        typeof rawState.selectedOption === "string" ? rawState.selectedOption : null,
-      // Giữ dữ liệu ID đã lưu để kiểm tra xung đột sau khi dựng đúng snapshot.
-      ...(hasOwn(rawState, "selectedOptionId") ? { selectedOptionId: rawState.selectedOptionId } : {}),
+      selectedOptionId: rawState.selectedOptionId ?? null,
       isAnswered: rawState.isAnswered === true,
       isCorrect:
         typeof rawState.isCorrect === "boolean" ? rawState.isCorrect : null,
@@ -129,23 +96,23 @@ function sanitizeFlagged(flagged, questionCount) {
 
 export function sanitizeQuizSession(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  if (value.version !== QUIZ_SESSION_VERSION) return null;
+  if (value.version === 1) {
+    // Giữ nguyên bằng chứng legacy; chỉ migration ngoại tuyến được quy đổi.
+    return Array.isArray(value.questionKeys) && value.questionKeys.length > 0 &&
+      STUDY_MODES.has(value.studyMode) && PRACTICE_MODES.has(value.practiceMode) ? cloneJson(value) : null;
+  }
+  if (value.version !== QUIZ_SESSION_VERSION || !value.sessionId ||
+      !Number.isSafeInteger(value.sessionVersion) || value.sessionVersion < 0 ||
+      hasOwn(value, "selectedOption") || hasOwn(value, "optionOrders") ||
+      Object.values(value.quizProgress || {}).some(item => item && hasOwn(item, "selectedOption"))) return null;
   if (!STUDY_MODES.has(value.studyMode) || !PRACTICE_MODES.has(value.practiceMode)) return null;
   if (!Array.isArray(value.questionKeys) || value.questionKeys.length === 0) return null;
   if (!value.questionKeys.every((key) => typeof key === "string" && key)) return null;
-  if (!Array.isArray(value.optionOrders) || value.optionOrders.length !== value.questionKeys.length) {
-    return null;
-  }
-  if (
-    !value.optionOrders.every(
-      (options) =>
-        Array.isArray(options) &&
-        options.length > 0 &&
-        options.every((option) => typeof option === "string")
-    )
-  ) {
-    return null;
-  }
+  if (!["optionIdOrders", "questionRevisions", "questionSnapshots"].every(key =>
+      Array.isArray(value[key]) && value[key].length === value.questionKeys.length)) return null;
+  if (!value.optionIdOrders.every(ids => Array.isArray(ids) && ids.length >= 2 &&
+      ids.every(id => typeof id === "string" && id) && new Set(ids).size === ids.length) ||
+      !value.questionRevisions.every(rev => Number.isSafeInteger(rev) && rev >= 1)) return null;
 
   const questionCount = value.questionKeys.length;
   const currentQuestionIndex = Math.min(
@@ -155,6 +122,7 @@ export function sanitizeQuizSession(value) {
   return {
     version: QUIZ_SESSION_VERSION,
     sessionId: asString(value.sessionId),
+    sessionVersion: value.sessionVersion,
     planId: asString(value.planId),
     ratingMap: value.ratingMap && typeof value.ratingMap==="object" ? value.ratingMap : {},
     repeats: Array.isArray(value.repeats) ? value.repeats.filter(Number.isInteger) : [],
@@ -173,15 +141,11 @@ export function sanitizeQuizSession(value) {
     cumulativeReview: value.cumulativeReview === true,
     autoNextEnabled: value.autoNextEnabled !== false,
     questionKeys: [...value.questionKeys],
-    optionOrders: value.optionOrders.map((options) => [...options]),
-    // Không bỏ trường lỗi rồi fallback sang text: giữ bằng chứng cho bước phân loại unresolved.
-    ...(hasOwn(value, "optionIdOrders") ? { optionIdOrders: cloneJson(value.optionIdOrders) } : {}),
-    ...(hasOwn(value, "questionRevisions") ? { questionRevisions: cloneJson(value.questionRevisions) } : {}),
-    ...(hasOwn(value, "questionSnapshots") ? { questionSnapshots: cloneJson(value.questionSnapshots) } : {}),
+    optionIdOrders: cloneJson(value.optionIdOrders),
+    questionRevisions: cloneJson(value.questionRevisions),
+    questionSnapshots: cloneJson(value.questionSnapshots),
     currentQuestionIndex,
-    selectedOption:
-      typeof value.selectedOption === "string" ? value.selectedOption : null,
-    ...(hasOwn(value, "selectedOptionId") ? { selectedOptionId: value.selectedOptionId } : {}),
+    selectedOptionId: value.selectedOptionId ?? null,
     isAnswered: value.isAnswered === true,
     quizProgress: sanitizeProgress(value.quizProgress, questionCount),
     flaggedQuestions: sanitizeFlagged(value.flaggedQuestions, questionCount),
@@ -209,6 +173,7 @@ export function createQuizSessionSnapshot(state, now = Date.now()) {
   const clean = sanitizeQuizSession({
     version: QUIZ_SESSION_VERSION,
     sessionId: state.sessionId,
+    sessionVersion: state.sessionVersion ?? 0,
     planId: state.planId,
     ratingMap: state.ratingMap,
     repeats: questions.flatMap((q,i)=>q.instantRepeat?[i]:[]),
@@ -227,13 +192,11 @@ export function createQuizSessionSnapshot(state, now = Date.now()) {
     cumulativeReview: state.cumulativeReview,
     autoNextEnabled: state.autoNextEnabled,
     questionKeys: questions.map(questionKey),
-    optionOrders: questionSnapshots.map((question) => question.options),
-    optionIdOrders: questionSnapshots.map((question) => question.option_ids ?? null),
-    questionRevisions: questionSnapshots.map((question) => question.content_revision ?? null),
+    optionIdOrders: questions.map(question => readOptionIdentity(question).optionIds),
+    questionRevisions: questions.map(question => readOptionIdentity(question).revision),
     questionSnapshots,
     currentQuestionIndex: state.currentQuestionIndex,
-    selectedOption: state.selectedOption,
-    ...(hasOwn(state, "selectedOptionId") ? { selectedOptionId: state.selectedOptionId } : {}),
+    selectedOptionId: state.selectedOptionId ?? null,
     isAnswered: state.isAnswered,
     quizProgress: state.quizProgress,
     flaggedQuestions: state.flaggedQuestions,
@@ -252,7 +215,7 @@ export function createQuizSessionSnapshot(state, now = Date.now()) {
         : null,
     updatedAt: now,
   });
-  // Chỉ suy ID từ text đang thấy trong snapshot hiện tại; không chấm lại isCorrect cũ.
+  // Chỉ chấp nhận ID đã xác minh trong snapshot.
   const inspected = inspectSessionRestore(clean, []);
   if (inspected.status !== "ready") return null;
   return {
@@ -271,140 +234,37 @@ export function parseQuizSession(raw) {
   }
 }
 
-/**
- * Quy đổi lựa chọn cũ sang ID khi có đúng một text trong phiên; không đoán theo vị trí.
- * @param {Object} question Câu hiện đúng snapshot.
- * @param {Object} progress Lựa chọn/ID đã ghi.
- * @returns {{ok:boolean,id:string|null}} Dấu xác minh và ID (legacy có thể null).
- */
-function resolveSavedChoice(question, progress) {
-  const text = progress.selectedOption ?? null;
-  const supplied = progress.selectedOptionId ?? null;
-  if (text === null) return { ok: supplied === null, id: null };
-  const indices = question.options.reduce((matches, option, i) => {
-    if (option === text) matches.push(i);
-    return matches;
-  }, []);
-  if (indices.length !== 1) return { ok: false, id: null };
-  const identity = readOptionIdentity(question);
-  const id = identity?.optionIds[indices[0]] ?? null;
-  return { ok: supplied === null || supplied === id, id };
-}
-
-/**
- * Phân biệt phiên khôi phục được, phiên cần đối chiếu nội dung và JSON hỏng.
- * Không đọc text của ngân hàng mới khi có snapshot; ID đã retire vẫn hợp lệ với bản cũ.
- * @param {Object} session Bản phiên đã lưu v1.
- * @param {Array} rawQuestions Ngân hàng hiện hành, dùng riêng khi không có snapshot.
- * @returns {{status:string,questions:Array|null,reason:string,quizProgress?:Object,selectedOptionId?:string|null}}
- */
-export function inspectSessionRestore(session, rawQuestions = []) {
+/** Khôi phục duy nhất từ ID và phiên bản đã chụp; không dùng ngân hàng hiện tại. */
+export function inspectSessionRestore(session) {
   let clean;
-  try {
-    clean = sanitizeQuizSession(session);
-  } catch {
-    clean = null;
-  }
+  try { clean = sanitizeQuizSession(session); } catch { clean = null; }
   if (!clean) return { status: "invalid", questions: null, reason: "Bản lưu phiên không hợp lệ." };
-  const unresolved = (reason) => ({ status: "unresolved", questions: null, reason });
-  const count = clean.questionKeys.length;
-  const hasSnapshots = hasOwn(clean, "questionSnapshots");
-  const hasIds = hasOwn(clean, "optionIdOrders");
-  const hasRevisions = hasOwn(clean, "questionRevisions");
-  for (const key of ["questionSnapshots", "optionIdOrders", "questionRevisions"]) {
-    if (hasOwn(clean, key) && (!Array.isArray(clean[key]) || clean[key].length !== count)) {
-      return unresolved("Metadata nội dung đã lưu không đủ tương ứng từng câu. Phiên được giữ để đối chiếu.");
-    }
-  }
-  const byKey = new Map();
-  for (const question of Array.isArray(rawQuestions) ? rawQuestions : []) {
-    const key = questionKey(question);
-    if (!key) continue;
-    // Hai dòng cùng khóa trong ngân hàng hiện hành là mơ hồ, không chọn dòng đầu.
-    if (byKey.has(key)) byKey.set(key, null);
-    else byKey.set(key, question);
-  }
-
+  const unresolved = reason => ({ status: "unresolved", questions: null, reason });
+  if (clean.version === 1) return unresolved("Phiên cũ chưa được đối chiếu ID. Bản lưu được giữ; hãy tải lại để nhận bản chuyển đổi từ máy chủ.");
   const restored = [];
-  for (let index = 0; index < count; index += 1) {
-    const key = clean.questionKeys[index];
-    const savedOptions = clean.optionOrders[index];
-    let question;
-    if (hasSnapshots) {
-      question = captureQuestion(clean.questionSnapshots[index]);
-      if (!question || questionKey(question) !== key || !sameOrder(question.options, savedOptions)) {
-        return unresolved(`Snapshot câu ${index + 1} không khớp khóa hoặc thứ tự phương án. Không dùng nội dung ngân hàng thay thế.`);
-      }
-    } else {
-      const live = byKey.get(key);
-      if (!live || !Array.isArray(live.options)) {
-        return unresolved(`Câu ${index + 1} không tìm thấy duy nhất trong ngân hàng hiện tại. Bản lưu chưa bị xóa.`);
-      }
-      const currentOptions = live.options.map(String);
-      if (new Set(currentOptions).size !== currentOptions.length ||
-          new Set(savedOptions).size !== savedOptions.length ||
-          savedOptions.length !== currentOptions.length ||
-          !savedOptions.every((option) => currentOptions.includes(option))) {
-        return unresolved(`Phương án câu ${index + 1} đã đổi hoặc trùng. Cần snapshot cũ để tiếp tục an toàn.`);
-      }
-      const identity = readOptionIdentity(live);
-      if (hasIdentity(live) && !identity) {
-        return unresolved(`ID phương án câu ${index + 1} không hợp lệ.`);
-      }
-      const idOrder = identity ? savedOptions.map((option) => identity.optionIds[currentOptions.indexOf(option)]) : null;
-      const explicitIdOrder = hasIds ? clean.optionIdOrders[index] : null;
-      const explicitRevision = hasRevisions ? clean.questionRevisions[index] : null;
-      const explicitIdentity = explicitIdOrder != null || explicitRevision != null;
-      if (explicitIdentity) {
-        if (!identity || explicitRevision !== identity.revision || !sameOrder(explicitIdOrder, idOrder)) {
-          return unresolved(`Phiên bản hoặc ID câu ${index + 1} đã đổi. Thiếu snapshot của phiên bản đã học.`);
-        }
-      } else if (identity && identity.revision !== 1) {
-        // Legacy chỉ biết thứ tự text, không chứng minh được stem/key của revision mới.
-        return unresolved(`Câu ${index + 1} đã qua chỉnh sửa nội dung. Chưa có snapshot cũ để phục hồi.`);
-      }
-      question = captureQuestion({
-        ...live, options: [...savedOptions],
-        ...(identity ? { option_ids: idOrder } : {}),
-        sessionProvenance: explicitIdentity ? "exact_revision" :
-          (identity ? "pre_migration_baseline" : "legacy_text"),
-      });
-      if (!question) return unresolved(`Nội dung câu ${index + 1} không thể xác minh.`);
-    }
-
-    const identity = readOptionIdentity(question);
-    const snapshotIds = identity?.optionIds ?? null;
-    const snapshotRevision = identity?.revision ?? null;
-    if (hasIds && !(clean.optionIdOrders[index] === null && snapshotIds === null) &&
-        !sameOrder(clean.optionIdOrders[index], snapshotIds) &&
-        // V1 nâng cấp từ legacy có trường nullable; chỉ map baseline có exact text.
-        !( !hasSnapshots && clean.optionIdOrders[index] === null && identity?.revision === 1 &&
-            (!hasRevisions || clean.questionRevisions[index] === null) )) {
-      return unresolved(`Thứ tự ID của câu ${index + 1} không khớp snapshot.`);
-    }
-    if (hasRevisions && clean.questionRevisions[index] !== snapshotRevision &&
-        !( !hasSnapshots && clean.questionRevisions[index] === null && identity?.revision === 1 &&
-            (!hasIds || clean.optionIdOrders[index] === null) )) {
-      return unresolved(`Phiên bản nội dung của câu ${index + 1} không khớp snapshot.`);
-    }
-    restored.push({
-      ...question,
-      ...(clean.repeats.includes(index) ? { instantRepeat: true } : {}),
-    });
+  for (let i=0;i<clean.questionKeys.length;i++) {
+    const saved=clean.questionSnapshots[i];
+    if(!Array.isArray(saved?.options)||saved.options.some(item=>typeof item?.text!=="string"||typeof item?.id!=="string")||
+       hasOwn(saved,"answer")||hasOwn(saved,"option_ids")) return unresolved(`Câu ${i+1} chưa lưu dạng cặp ID/text.`);
+    const q = captureQuestion(saved);
+    const identity = readOptionIdentity(q);
+    if (!q || !identity || questionKey(q) !== clean.questionKeys[i] ||
+        !sameOrder(identity.optionIds, clean.optionIdOrders[i]) ||
+        identity.revision !== clean.questionRevisions[i]) return unresolved(`Snapshot ID/phiên bản câu ${i+1} không khớp.`);
+    restored.push({...q, ...(clean.repeats.includes(i) ? {instantRepeat:true} : {})});
   }
-
-  const quizProgress = {};
-  for (const [index, progress] of Object.entries(clean.quizProgress)) {
-    const choice = resolveSavedChoice(restored[Number(index)], progress);
-    if (!choice.ok) return unresolved(`Lựa chọn đã lưu ở câu ${Number(index) + 1} không khớp nội dung/ID.`);
-    quizProgress[index] = { ...progress, selectedOptionId: choice.id };
+  for (const [i,p] of Object.entries(clean.quizProgress)) {
+    const identity = readOptionIdentity(restored[Number(i)]);
+    const selected = p.selectedOptionId;
+    if ((selected !== null && !identity.optionIds.includes(selected)) ||
+        (selected === null && p.isCorrect === true) ||
+        (selected !== null && p.isCorrect !== null && p.isCorrect !== (selected === identity.correctOptionId))) {
+      return unresolved(`Lựa chọn/điểm đã lưu của câu ${Number(i)+1} không nhất quán.`);
+    }
   }
-  const selected = resolveSavedChoice(restored[clean.currentQuestionIndex], clean);
-  if (!selected.ok) return unresolved("Lựa chọn hiện tại không khớp nội dung/ID đã lưu.");
-  return {
-    status: "ready", questions: restored, reason: "",
-    quizProgress, selectedOptionId: selected.id,
-  };
+  const current = readOptionIdentity(restored[clean.currentQuestionIndex]);
+  if (clean.selectedOptionId !== null && !current.optionIds.includes(clean.selectedOptionId)) return unresolved("Lựa chọn hiện tại không thuộc snapshot.");
+  return {status:"ready",questions:restored,reason:"",quizProgress:clean.quizProgress,selectedOptionId:clean.selectedOptionId};
 }
 
 /** Giữ kiểu trả về cũ cho nơi gọi chưa chuyển sang phân loại chi tiết. */
@@ -422,6 +282,13 @@ function canonicalJson(value) {
   return JSON.stringify(value);
 }
 
+/** Chỉ bỏ watermark máy chủ khi so hai bản payload; không bỏ tiến độ hay timestamp. */
+export function sameSessionPayload(left,right){
+  const a={...left},b={...right};
+  delete a.sessionVersion;
+  delete b.sessionVersion;
+  return canonicalJson(a)===canonicalJson(b);
+}
 function mapInstances(previous, next, keyOf) {
   // Lượt ôn lại tức thì chỉ có thể chèn vào danh sách; không được đảo/xóa
   // các lần xuất hiện cũ vì quizProgress vẫn dùng chỉ số tại thời điểm lưu.
@@ -442,9 +309,9 @@ function mapInstances(previous, next, keyOf) {
 const containsEveryInstance = (before, after, keyOf) => Boolean(mapInstances(before, after, keyOf));
 
 const orderKey = (session, i) =>
-  canonicalJson([session.questionKeys[i], session.optionOrders[i]]);
+  canonicalJson([session.questionKeys[i], session.optionIdOrders[i], session.questionRevisions[i]]);
 const snapshotKey = (session, i) => canonicalJson([
-  session.questionKeys[i], session.optionOrders[i], session.questionSnapshots[i],
+  orderKey(session,i), session.questionSnapshots[i],
 ]);
 
 /**
@@ -466,23 +333,9 @@ export function reconcileSessionWrite(existing, incoming, options = {}) {
   }
   if (!clean) return refuse("invalid", "Bản ghi phiên không hợp lệ.");
 
-  // Snapshot mới phải xác minh được độc lập, không phụ thuộc ngân hàng hiện hành.
-  if (hasOwn(clean, "questionSnapshots")) {
-    const check = inspectSessionRestore(clean, []);
-    if (check.status !== "ready") return refuse("invalid", check.reason);
-  }
-  for (const [key, test] of [
-    ["optionIdOrders", (item, i) => item === null ||
-      (Array.isArray(item) && item.length === clean.optionOrders[i].length &&
-        item.every((id) => typeof id === "string" && id) && new Set(item).size === item.length)],
-    ["questionRevisions", (item) => item === null || (Number.isInteger(item) && item >= 1)],
-  ]) {
-    if (hasOwn(clean, key) && (!Array.isArray(clean[key]) ||
-        clean[key].length !== clean.questionKeys.length || !clean[key].every(test))) {
-      return refuse("invalid", "Metadata ID/phiên bản không hợp lệ.");
-    }
-  }
-  // Trường legacy vẫn có thể lưu, nhưng không suy ra đáp án từ thứ tự ngân hàng hiện tại.
+  if (clean.version !== QUIZ_SESSION_VERSION) return refuse("invalid", "Client cũ cần tải lại trước khi lưu.");
+  const check = inspectSessionRestore(clean);
+  if (check.status !== "ready") return refuse("invalid", check.reason);
   if (existing === null || existing === undefined) return { status: "write", reason: "", session: clean };
 
   let before;
@@ -491,7 +344,7 @@ export function reconcileSessionWrite(existing, incoming, options = {}) {
   } catch {
     before = null;
   }
-  if (!before) return refuse("conflict", "Bản phiên cũ chưa xác minh được, không ghi đè.");
+  if (!before || before.version !== QUIZ_SESSION_VERSION) return refuse("conflict", "Bản phiên cũ chưa xác minh được, không ghi đè.");
   if ((before.username && clean.username !== before.username) ||
       (before.subject && clean.subject.trim().toLowerCase() !== before.subject.trim().toLowerCase()) ||
       clean.studyMode !== before.studyMode || clean.practiceMode !== before.practiceMode) {
@@ -500,6 +353,8 @@ export function reconcileSessionWrite(existing, incoming, options = {}) {
   if (canonicalJson(before) === canonicalJson(clean)) {
     return { status: "idempotent", reason: "", session: before };
   }
+  if (clean.sessionVersion < before.sessionVersion) return refuse("conflict", "Bản phiên máy chủ đã mới hơn.");
+  if (clean.sessionVersion>before.sessionVersion&&sameSessionPayload(before,clean)) return {status:"write",reason:"",session:clean};
   if (clean.updatedAt <= before.updatedAt) {
     return refuse("conflict", "Một bản phiên cùng khóa đã được cập nhật bằng hoặc mới hơn. Tải lại để đối chiếu.");
   }
@@ -507,16 +362,7 @@ export function reconcileSessionWrite(existing, incoming, options = {}) {
   const explicitReplace = before.sessionId !== clean.sessionId &&
     hasOwn(options, "replaceSessionId") && options.replaceSessionId === before.sessionId;
   if (explicitReplace) return { status: "write", reason: "", session: clean };
-  const compatibleLegacyId = !before.sessionId && clean.sessionId &&
-    (!before.historyId || !clean.historyId || before.historyId === clean.historyId) &&
-    containsEveryInstance(before, clean, orderKey);
-  if (before.sessionId !== clean.sessionId && !compatibleLegacyId) {
-    return refuse("conflict", "Đã có một phiên khác cùng chế độ. Cần xác nhận rõ trước khi thay thế.");
-  }
-  // Không bỏ ID phiên dù client cũ gửi dữ liệu cùng key và timestamp mới hơn.
-  if (before.sessionId && !clean.sessionId) {
-    return refuse("conflict", "Thiếu ID của phiên hiện tại.");
-  }
+  if (before.sessionId !== clean.sessionId) return refuse("conflict", "Đã có phiên khác cùng chế độ.");
   if (before.historyId && clean.historyId !== before.historyId) {
     return refuse("conflict", "ID lịch sử của phiên thay đổi.");
   }
@@ -529,31 +375,17 @@ export function reconcileSessionWrite(existing, incoming, options = {}) {
   for (const [oldIndex, prior] of Object.entries(before.quizProgress)) {
     if (!prior.isAnswered) continue;
     const next = clean.quizProgress[indexMap.get(Number(oldIndex))];
-    if (!next?.isAnswered || next.isSkipped || (prior.selectedOption != null && next.selectedOption == null)) {
+    if (!next?.isAnswered || next.isSkipped || (prior.selectedOptionId != null && next.selectedOptionId == null)) {
       return refuse("conflict", "Bản ghi mới làm mất đáp án đã chọn của phiên.");
     }
     if (before.studyMode !== "exam" && (
-        next.selectedOption !== prior.selectedOption ||
-        (prior.selectedOptionId != null && next.selectedOptionId !== prior.selectedOptionId) ||
+        next.selectedOptionId !== prior.selectedOptionId ||
         (prior.isCorrect != null && next.isCorrect !== prior.isCorrect))) {
       return refuse("conflict", "Đáp án đã chấm trong phiên luyện tập không khớp. Giữ kết quả cũ để kiểm tra.");
     }
   }
-  if (hasOwn(before, "questionSnapshots")) {
-    const check = inspectSessionRestore(before, []);
-    if (check.status !== "ready" || !hasOwn(clean, "questionSnapshots") ||
-        !containsEveryInstance(before, clean, snapshotKey)) {
-      return refuse("conflict", "Snapshot gốc của phiên không khớp. Giữ lại phiên đã lưu.");
-    }
-  } else {
-    // Client cũ không có snapshot nhưng có thể đã lưu ID/revision rời. Không tước mất bằng chứng.
-    for (const key of ["optionIdOrders", "questionRevisions"]) {
-      if (hasOwn(before, key) && (!hasOwn(clean, key) || !Array.isArray(before[key]) ||
-          !containsEveryInstance(before, clean, (session, i) =>
-            canonicalJson([orderKey(session, i), session[key][i]])))) {
-        return refuse("conflict", "Metadata ID/phiên bản cũ không còn khớp.");
-      }
-    }
+  if (inspectSessionRestore(before).status !== "ready" || !containsEveryInstance(before, clean, snapshotKey)) {
+    return refuse("conflict", "Snapshot gốc của phiên không khớp. Giữ lại phiên đã lưu.");
   }
   return { status: "write", reason: "", session: clean };
 }
@@ -599,6 +431,7 @@ export function mergeRetainedQuizSessions(localEntries = [], remoteEntries = [],
 export function saveQuizSessionDetailed(storage, key, session, options = {}) {
   if (!storage || !key) return { status: "unavailable", reason: "Chưa mở được bộ nhớ phiên trên thiết bị." };
   try {
+    if (storage.getItem(tombstoneKey(key, session.sessionId)) !== null) return {status:"conflict",reason:"Phiên đã kết thúc. Không khôi phục bản cũ."};
     const raw = storage.getItem(key);
     const before = raw === null ? null : parseQuizSession(raw);
     if (raw !== null && !before) {
@@ -618,15 +451,19 @@ export function saveQuizSession(storage, key, session, options = {}) {
   return result.status === "saved" || result.status === "idempotent";
 }
 
+export const tombstoneKey = (key, id) => `quiz-session-deleted-v2:${key}:${encodeURIComponent(id ?? "")}`;
+
 /** Chỉ xóa phiên khớp ID khi hoàn tất/hủy, không xóa nhầm một phiên thay thế mới hơn. */
-export function removeQuizSession(storage, key, expectedSessionId) {
+export function removeQuizSession(storage, key, expectedSessionId, expectedSessionVersion) {
   if (!storage || !key) return false;
   try {
     if (expectedSessionId !== undefined) {
       const raw = storage.getItem(key);
-      if (raw === null) return true;
-      const stored = parseQuizSession(raw);
-      if (!stored || stored.sessionId !== expectedSessionId) return false;
+      const stored=raw===null?null:parseQuizSession(raw);
+      if (raw!==null&&(!stored||stored.sessionId!==expectedSessionId||
+         (expectedSessionVersion!==undefined&&(stored.sessionVersion??0)>expectedSessionVersion))) return false;
+      storage.setItem(tombstoneKey(key,expectedSessionId),"1");
+      if(raw===null)return true;
     }
     storage.removeItem(key);
     return true;

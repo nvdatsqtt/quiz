@@ -188,17 +188,20 @@ export function useQuestionBank({
         async () => {
           // Giữ ID nguyên văn; chỉ tái dùng ID phương án đã sửa khi người sửa xác nhận rõ.
           const optionIdMapping = buildEditedOptionIdMapping(
-            editingQuestion._optionEditBasis, editingQuestion.options, editingQuestion._preserveEditedOptionIds
+            editingQuestion._optionEditBasis, editingQuestion.options.map(option=>option.text), editingQuestion._preserveEditedOptionIds
           );
           const draft = { ...editingQuestion };
           delete draft._optionEditBasis;
           delete draft._preserveEditedOptionIds;
-          delete draft.option_ids;
-          delete draft.correct_option_id;
+          const correctIndex = editingQuestion.options.findIndex(option=>option.id===editingQuestion.correct_option_id);
+          if (correctIndex < 0) throw new Error("Chưa chọn ID đáp án đúng.");
+          draft.options = editingQuestion.options.map((option,index)=>({id:optionIdMapping?.[index] ?? null,text:option.text}));
+          draft.correct_option_id = draft.options[correctIndex].id;
+          draft.correct_option_index = correctIndex;
           const res = await fetch(`/api/questions/${editingQuestion.id}`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ role: "Admin", data: draft, expectedRevision: editingQuestion.content_revision ?? null, expectedContentHash: editingQuestion.content_hash, optionIdMapping }),
+            body: JSON.stringify({ role: "Admin", data: draft, expectedRevision: editingQuestion.content_revision ?? null, expectedContentHash: editingQuestion.content_hash }),
           });
           const saved = await res.json().catch(() => ({}));
           if (res.ok && saved.question?.id === editingQuestion.id) {

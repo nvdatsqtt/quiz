@@ -22,82 +22,86 @@ function storeError(code, message) {
 const invalid = (message) => storeError("QUESTION_IDENTITY_INVALID", message);
 const conflict = (message = "Phiên bản câu hỏi đã thay đổi, hãy tải lại.") => storeError("QUESTION_REVISION_CONFLICT", message);
 
-/** Thêm đúng cột thiếu; nếu tiến trình khác thêm đồng thời, xác minh cột thực sự tồn tại. */
-async function ensureColumns(client, table, definitions) {
-  let result = await client.execute(`PRAGMA table_info(${table})`);
-  if (!result.rows.length) throw invalid(`Thiếu bảng ${table}.`);
-  let names = new Set(result.rows.map((row) => row.name));
-  for (const [name, type] of definitions) {
-    if (!names.has(name)) {
-      try {
-        await client.execute(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
-      } catch (error) {
-        result = await client.execute(`PRAGMA table_info(${table})`);
-        names = new Set(result.rows.map((row) => row.name));
-        if (!names.has(name)) throw error;
-      }
-    }
-  }
-  result = await client.execute(`PRAGMA table_info(${table})`);
-  names = new Set(result.rows.map((row) => row.name));
-  if (definitions.some(([name]) => !names.has(name))) throw invalid(`Schema ${table} chưa đầy đủ.`);
+const PHYSICAL_FIELDS = new Set([...METADATA_FIELDS, "content_revision", "id"]);
+const ARCHIVE_FIELDS = ["theory_refs","subject_id","chapter","topic","difficulty","q_type","source_tier","question_role","concept_tag","external_key","parent_question_id"];
+const cols = async (db, table) => new Set((await db.execute(`PRAGMA table_info(${table})`)).rows.map(r=>r.name));
+const tableExists = async (db, name) => Boolean((await db.execute({sql:"SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",args:[name]})).rows.length);
+const legacyError = () => storeError("LEGACY_QUESTION_SCHEMA_MIGRATION_REQUIRED","Cần migration ID phương án có backup trước khi khởi động ứng dụng.");
+
+/** Tạo kho chuẩn hóa. Các phương án chỉ lưu tại revision_options; questions trỏ revision hiện hành. */
+async function createNormalizedSchema(db) {
+  const statements = [
+    `CREATE TABLE IF NOT EXISTS question_identity_registry(question_id TEXT PRIMARY KEY)`,
+    `CREATE TABLE IF NOT EXISTS question_identity_tombstones(question_id TEXT PRIMARY KEY, deleted_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS question_options(
+      id TEXT PRIMARY KEY, question_id TEXT NOT NULL, UNIQUE(question_id,id),
+      FOREIGN KEY(question_id) REFERENCES question_identity_registry(question_id))`,
+    `CREATE TABLE IF NOT EXISTS question_revisions(
+      question_id TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision>=1),
+      question TEXT NOT NULL CHECK(length(trim(question))>0), hint_text TEXT, images TEXT NOT NULL CHECK(json_valid(images) AND json_type(images)='array'),
+      metadata_json TEXT NOT NULL CHECK(json_valid(metadata_json) AND json_type(metadata_json)='object'),
+      correct_option_id TEXT NOT NULL, option_count INTEGER NOT NULL CHECK(option_count>=2),
+      content_sha256 TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(question_id,revision),
+      FOREIGN KEY(question_id) REFERENCES question_identity_registry(question_id),
+      FOREIGN KEY(question_id,correct_option_id) REFERENCES question_options(question_id,id),
+      FOREIGN KEY(question_id,revision,correct_option_id) REFERENCES question_revision_options(question_id,revision,option_id) DEFERRABLE INITIALLY DEFERRED)`,
+    `CREATE TABLE IF NOT EXISTS question_revision_options(
+      question_id TEXT NOT NULL, revision INTEGER NOT NULL, option_id TEXT NOT NULL, text TEXT NOT NULL CHECK(length(trim(text))>0),
+      position INTEGER NOT NULL CHECK(position>=0), PRIMARY KEY(question_id,revision,option_id),
+      UNIQUE(question_id,revision,position), UNIQUE(question_id,revision,text),
+      FOREIGN KEY(question_id,revision) REFERENCES question_revisions(question_id,revision),
+      FOREIGN KEY(question_id,option_id) REFERENCES question_options(question_id,id))`,
+    `CREATE VIEW IF NOT EXISTS question_revision_projection AS
+      SELECT r.question_id,r.revision,r.created_at,r.content_sha256,
+      json_patch(json_object('id',r.question_id,'question',r.question,
+      'options',json((SELECT json_group_array(text) FROM (SELECT text FROM question_revision_options WHERE question_id=r.question_id AND revision=r.revision ORDER BY position))),
+      'answer',(SELECT text FROM question_revision_options WHERE question_id=r.question_id AND revision=r.revision AND option_id=r.correct_option_id),
+      'option_ids',json((SELECT json_group_array(option_id) FROM (SELECT option_id FROM question_revision_options WHERE question_id=r.question_id AND revision=r.revision ORDER BY position))),
+      'correct_option_id',r.correct_option_id,'content_revision',r.revision,'hint_text',r.hint_text,'images',json(r.images)),
+      r.metadata_json) AS content_json
+      FROM question_revisions r`,
+    `CREATE VIEW IF NOT EXISTS question_current AS
+      SELECT q.*,r.question,r.hint_text,r.images,r.correct_option_id,
+      (SELECT json_group_array(text) FROM (SELECT text FROM question_revision_options WHERE question_id=q.id AND revision=q.content_revision ORDER BY position)) AS options,
+      (SELECT json_group_array(option_id) FROM (SELECT option_id FROM question_revision_options WHERE question_id=q.id AND revision=q.content_revision ORDER BY position)) AS option_ids,
+      (SELECT text FROM question_revision_options WHERE question_id=q.id AND revision=q.content_revision AND option_id=r.correct_option_id) AS answer
+      FROM questions q JOIN question_revisions r ON r.question_id=q.id AND r.revision=q.content_revision`,
+    `CREATE TRIGGER IF NOT EXISTS question_revision_immutable_update BEFORE UPDATE ON question_revisions BEGIN SELECT RAISE(ABORT,'QUESTION_REVISION_IMMUTABLE'); END`,
+    `CREATE TRIGGER IF NOT EXISTS question_revision_immutable_delete BEFORE DELETE ON question_revisions BEGIN SELECT RAISE(ABORT,'QUESTION_REVISION_IMMUTABLE'); END`,
+    ...["question_options","question_revision_options","question_identity_registry","question_identity_tombstones"].flatMap(table=>["UPDATE","DELETE"].map(op=>`CREATE TRIGGER IF NOT EXISTS ${table}_immutable_${op.toLowerCase()} BEFORE ${op} ON ${table} BEGIN SELECT RAISE(ABORT,'QUESTION_REVISION_IMMUTABLE'); END`)),
+    `CREATE TRIGGER IF NOT EXISTS question_revision_options_insert_guard BEFORE INSERT ON question_revision_options WHEN
+      NOT EXISTS (SELECT 1 FROM question_revisions r WHERE r.question_id=NEW.question_id AND r.revision=NEW.revision AND NEW.position<r.option_count)
+      OR EXISTS (SELECT 1 FROM question_revision_options o WHERE o.question_id=NEW.question_id AND o.revision=NEW.revision AND (o.option_id=NEW.option_id OR o.position=NEW.position OR o.text=NEW.text))
+      BEGIN SELECT RAISE(ABORT,'QUESTION_REVISION_IMMUTABLE'); END`,
+    `CREATE TRIGGER IF NOT EXISTS question_options_insert_guard BEFORE INSERT ON question_options WHEN EXISTS (SELECT 1 FROM question_options WHERE id=NEW.id) BEGIN SELECT RAISE(ABORT,'QUESTION_REVISION_IMMUTABLE'); END`,
+    `CREATE TRIGGER IF NOT EXISTS question_revisions_insert_guard BEFORE INSERT ON question_revisions WHEN EXISTS (SELECT 1 FROM question_revisions WHERE question_id=NEW.question_id AND revision=NEW.revision) BEGIN SELECT RAISE(ABORT,'QUESTION_REVISION_IMMUTABLE'); END`
+  ];
+  for (const statement of statements) await db.execute(statement);
 }
 
-/**
- * Tạo schema additive và chặn writer legacy sửa nội dung câu đã migrate.
- * Câu legacy chưa có metadata vẫn hoạt động; thay đổi metadata không tạo revision.
- * @param {object} client Client libSQL đã có bảng questions và user_question_attempts.
- */
+async function installCurrentGuards(db) {
+  const valid = `EXISTS (SELECT 1 FROM question_revisions r WHERE r.question_id=NEW.id AND r.revision=NEW.content_revision AND
+      r.option_count=(SELECT COUNT(*) FROM question_revision_options o WHERE o.question_id=r.question_id AND o.revision=r.revision) AND
+      EXISTS(SELECT 1 FROM question_revision_options o WHERE o.question_id=r.question_id AND o.revision=r.revision AND o.option_id=r.correct_option_id))`;
+  for(const statement of [
+    `CREATE TRIGGER IF NOT EXISTS question_current_guard_insert BEFORE INSERT ON questions WHEN NEW.content_revision IS NULL OR NOT (${valid})
+      OR EXISTS(SELECT 1 FROM questions WHERE id=NEW.id) OR EXISTS(SELECT 1 FROM question_identity_tombstones WHERE question_id=NEW.id)
+      BEGIN SELECT RAISE(ABORT,'QUESTION_IDENTITY_REVISION_REQUIRED'); END`,
+    `CREATE TRIGGER IF NOT EXISTS question_current_guard_update BEFORE UPDATE ON questions WHEN NEW.id IS NOT OLD.id OR
+      (NEW.content_revision IS NOT OLD.content_revision AND (NEW.content_revision IS NOT OLD.content_revision+1 OR NOT (${valid})))
+      BEGIN SELECT RAISE(ABORT,'QUESTION_IDENTITY_REVISION_REQUIRED'); END`,
+    `CREATE TRIGGER IF NOT EXISTS question_current_record_delete AFTER DELETE ON questions
+      BEGIN INSERT OR IGNORE INTO question_identity_tombstones(question_id,deleted_at) VALUES(OLD.id,strftime('%Y-%m-%dT%H:%M:%fZ','now')); END`
+  ]) await db.execute(statement);
+}
+
+/** Khởi tạo schema mới; không tự động chuyển dữ liệu cũ trong request đầu tiên. */
 export async function ensureQuestionIdentitySchema(client) {
-  await ensureColumns(client, "questions", [["option_ids", "TEXT"], ["correct_option_id", "TEXT"], ["content_revision", "INTEGER"]]);
-  await ensureColumns(client, "user_question_attempts", [["selected_option_id", "TEXT"], ["question_revision", "INTEGER"]]);
-  await client.execute(`CREATE TABLE IF NOT EXISTS question_revisions (
-    question_id TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision >= 1),
-    content_json TEXT NOT NULL CHECK(json_valid(content_json)), content_sha256 TEXT NOT NULL,
-    created_at TEXT NOT NULL, PRIMARY KEY(question_id,revision)
-  )`);
-  // Khớp payload bất biến theo dữ liệu nội dung, không theo thứ tự serialization của DB.
-  const matchesRevision = `EXISTS (SELECT 1 FROM question_revisions r
-    WHERE r.question_id=NEW.id AND r.revision=NEW.content_revision
-    AND json_extract(r.content_json,'$.id') IS NEW.id
-    AND json_extract(r.content_json,'$.content_revision') IS NEW.content_revision
-    AND json_extract(r.content_json,'$.question') IS NEW.question
-    AND json_extract(r.content_json,'$.answer') IS NEW.answer
-    AND json_extract(r.content_json,'$.hint_text') IS NEW.hint_text
-    AND json_extract(r.content_json,'$.correct_option_id') IS NEW.correct_option_id
-    AND json(json_extract(r.content_json,'$.options')) IS json(NEW.options)
-    AND json(json_extract(r.content_json,'$.option_ids')) IS json(NEW.option_ids)
-    AND json(json_extract(r.content_json,'$.images')) IS json(COALESCE(NEW.images,'[]')))`;
-  const anyIdentity = "NEW.content_revision IS NOT NULL OR NEW.option_ids IS NOT NULL OR NEW.correct_option_id IS NOT NULL";
-  const invalidNew = `NEW.content_revision IS NULL OR NEW.content_revision < 1 OR NEW.option_ids IS NULL OR NEW.correct_option_id IS NULL OR NOT (${matchesRevision})`;
-  const changed = [...CONTENT_FIELDS, ...IDENTITY_FIELDS].map((field) => `OLD.${field} IS NOT NEW.${field}`).join(" OR ");
-  // Lưu dấu ID đã xóa để một writer cũ không thể tạo lại câu đã nghỉ sử dụng.
-  // Baseline revision của câu mới được insert trước row questions trong cùng giao dịch.
-  await client.execute(`CREATE TABLE IF NOT EXISTS question_identity_tombstones (
-    question_id TEXT PRIMARY KEY, deleted_at TEXT NOT NULL
-  )`);
-  await client.execute(`CREATE TRIGGER IF NOT EXISTS question_identity_guard_insert_v2
-    BEFORE INSERT ON questions WHEN
-      EXISTS (SELECT 1 FROM question_identity_tombstones t WHERE t.question_id=NEW.id)
-      OR EXISTS (SELECT 1 FROM questions q WHERE q.id=NEW.id AND q.content_revision IS NOT NULL)
-      OR ( ((${anyIdentity}) OR EXISTS (SELECT 1 FROM question_revisions r WHERE r.question_id=NEW.id)) AND (${invalidNew}) )
-    BEGIN SELECT RAISE(ABORT,'QUESTION_IDENTITY_REVISION_REQUIRED'); END`);
-  await client.execute(`CREATE TRIGGER IF NOT EXISTS question_identity_record_deleted_v1
-    AFTER DELETE ON questions WHEN OLD.content_revision IS NOT NULL OR EXISTS (SELECT 1 FROM question_revisions r WHERE r.question_id=OLD.id)
-    BEGIN INSERT OR IGNORE INTO question_identity_tombstones(question_id,deleted_at) VALUES(OLD.id,strftime('%Y-%m-%dT%H:%M:%fZ','now')); END`);
-  await client.execute(`CREATE TRIGGER IF NOT EXISTS question_identity_guard_update_v2
-    BEFORE UPDATE ON questions
-    WHEN (OLD.content_revision IS NOT NULL AND OLD.id IS NOT NEW.id)
-      OR ( ((OLD.content_revision IS NOT NULL AND (${changed})) OR
-          (OLD.content_revision IS NULL AND (${anyIdentity})))
-      AND ((${invalidNew}) OR (OLD.content_revision IS NOT NULL AND NEW.content_revision IS NOT OLD.content_revision+1)) )
-    BEGIN SELECT RAISE(ABORT,'QUESTION_IDENTITY_REVISION_REQUIRED'); END`);
-  await client.execute(`CREATE TRIGGER IF NOT EXISTS question_revision_immutable_update_v1 BEFORE UPDATE ON question_revisions
-    BEGIN SELECT RAISE(ABORT,'QUESTION_REVISION_IMMUTABLE'); END`);
-  await client.execute(`CREATE TRIGGER IF NOT EXISTS question_revision_immutable_delete_v1 BEFORE DELETE ON question_revisions
-    BEGIN SELECT RAISE(ABORT,'QUESTION_REVISION_IMMUTABLE'); END`);
+  const columns = await cols(client,"questions");
+  if (!columns.has("content_revision") || columns.has("options") || columns.has("answer")) throw legacyError();
+  await createNormalizedSchema(client);
+  await installCurrentGuards(client);
 }
-
 function canonicalValue(value, field) {
   if (ARRAY_FIELDS.has(field)) {
     if (value === null && field !== "options") return "[]";
@@ -187,12 +191,15 @@ function changeIdentity(previous, next, mapping) {
 
 /** Kiểm hash và cấu trúc của hàng lịch sử bất biến trước khi dùng dữ liệu. */
 export function parseQuestionRevisionRow(row) {
-  if (!row || typeof row.content_json !== "string" || digest(row.content_json) !== row.content_sha256) return null;
+  if (!row || typeof row.content_json !== "string") return null;
   try {
     const snapshot = JSON.parse(row.content_json);
     const identity = readOptionIdentity(snapshot);
-    if (!identity || snapshot.id !== row.question_id || identity.revision !== Number(row.revision) || !makeQuestionSnapshot(snapshot)) return null;
-    return snapshot;
+    const canonical = makeQuestionSnapshot(snapshot);
+    // Legacy revision payload had redundant answer; reject inconsistent archived evidence.
+    if (typeof snapshot.answer==="string" && canonical?.answer!==snapshot.answer) return null;
+    if (!identity || snapshot.id !== row.question_id || identity.revision !== Number(row.revision) || !canonical || (digest(JSON.stringify(canonical)) !== row.content_sha256 && digest(row.content_json) !== row.content_sha256)) return null;
+    return canonical;
   } catch { return null; }
 }
 
@@ -200,7 +207,7 @@ export function parseQuestionRevisionRow(row) {
 export async function readQuestionRevision(client, id, revision) {
   const rev = Number(revision);
   if (!id || !Number.isSafeInteger(rev) || rev < 1) return null;
-  const result = await client.execute({ sql: "SELECT question_id,revision,content_json,content_sha256 FROM question_revisions WHERE question_id=? AND revision=?", args: [id, rev] });
+  const result = await client.execute({ sql: "SELECT question_id,revision,content_json,content_sha256 FROM question_revision_projection WHERE question_id=? AND revision=?", args: [id, rev] });
   return parseQuestionRevisionRow(result.rows[0]);
 }
 
@@ -218,21 +225,82 @@ export function questionContentHash(row) {
 async function assertOrInsertRevision(tx, row, allowInsert) {
   const snapshot = makeQuestionSnapshot(row);
   if (!snapshot || !readOptionIdentity(snapshot)) throw invalid("Snapshot revision không hợp lệ.");
-  const existingResult = await tx.execute({ sql: "SELECT question_id,revision,content_json,content_sha256 FROM question_revisions WHERE question_id=? AND revision=?", args: [row.id, snapshot.content_revision] });
+  const existingResult = await tx.execute({ sql: "SELECT question_id,revision,content_json,content_sha256 FROM question_revision_projection WHERE question_id=? AND revision=?", args: [row.id, snapshot.content_revision] });
   if (existingResult.rows.length) {
     const existing = parseQuestionRevisionRow(existingResult.rows[0]);
     if (!existing || snapshotContent(existing) !== snapshotContent(snapshot)) throw conflict("Revision bất biến khác dữ liệu hiện hành.");
     return existing;
   }
   if (!allowInsert) throw conflict("Thiếu revision bất biến của câu hỏi đã migrate.");
-  const json = JSON.stringify(snapshot);
-  await tx.execute({ sql: "INSERT INTO question_revisions(question_id,revision,content_json,content_sha256,created_at) VALUES (?,?,?,?,?)",
-    args: [row.id, snapshot.content_revision, json, digest(json), now()] });
+  await insertNormalizedRevision(tx,snapshot,now());
   return snapshot;
 }
 
+/** Viết một revision hoàn chỉnh; ID đã có phải thuộc đúng câu hỏi. */
+async function insertNormalizedRevision(tx,snapshot,createdAt) {
+  const identity = readOptionIdentity(snapshot);
+  if (!identity) throw invalid("Snapshot không có ID hợp lệ.");
+  await tx.execute({sql:"INSERT OR IGNORE INTO question_identity_registry(question_id) VALUES(?)",args:[snapshot.id]});
+  for (const id of identity.optionIds) {
+    const existing = (await tx.execute({sql:"SELECT question_id FROM question_options WHERE id=?",args:[id]})).rows[0];
+    if (existing && existing.question_id!==snapshot.id) throw invalid("ID phương án đã thuộc câu hỏi khác.");
+    if (!existing) await tx.execute({sql:"INSERT INTO question_options(id,question_id) VALUES(?,?)",args:[id,snapshot.id]});
+  }
+  await tx.execute({sql:"INSERT INTO question_revisions(question_id,revision,question,hint_text,images,metadata_json,correct_option_id,option_count,content_sha256,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+    args:revisionValues(snapshot,createdAt)});
+  for (let position=0;position<identity.options.length;position++) await tx.execute({sql:"INSERT INTO question_revision_options(question_id,revision,option_id,text,position) VALUES(?,?,?,?,?)",args:[snapshot.id,identity.revision,identity.optionIds[position],identity.options[position],position]});
+}
+
+/** Tách payload normalized thành values; không lưu mảng đáp án/ID trong revision. */
+function revisionValues(snapshot,createdAt) {
+  const identity=readOptionIdentity(snapshot);
+  if(!identity)throw invalid("Snapshot không có ID hợp lệ.");
+  const metadata=Object.fromEntries(ARCHIVE_FIELDS.filter(k=>own(snapshot,k)&&snapshot[k]!==null).map(k=>[k,snapshot[k]]));
+  const canonical={...snapshot};
+  for(const k of ARCHIVE_FIELDS)if(canonical[k]===null)delete canonical[k];
+  return [snapshot.id,identity.revision,snapshot.question,snapshot.hint_text??null,JSON.stringify(snapshot.images||[]),JSON.stringify(metadata),identity.correctOptionId,identity.options.length,digest(JSON.stringify(makeQuestionSnapshot(canonical))),createdAt];
+}
+
+/** Insert nhiều hàng một lần, giới hạn bind và kích thước request để không nổ tải Turso. */
+async function bulkInsert(tx,table,fields,rows) {
+  const batch=[];let chunk=[],bytes=0;
+  const push=()=>{
+    if(!chunk.length)return;
+    batch.push({sql:`INSERT INTO ${table}(${fields.join(",")}) VALUES ${chunk.map(()=>`(${fields.map(()=>"?").join(",")})`).join(",")}`,args:chunk.flat()});
+    chunk=[];bytes=0;
+  };
+  for(const row of rows){
+    const len=Buffer.byteLength(JSON.stringify(row));
+    if(chunk.length*fields.length+fields.length>900||bytes+len>192*1024)push();
+    chunk.push(row);bytes+=len;
+  }
+  push();
+  // Một statement multi-row mỗi request, không tạo quá nhiều payload hoặc RTT.
+  for(const item of batch)await tx.execute(item);
+}
+
+/** Legacy migration bulk: registry/mỗi ID chỉ ghi một lần, FK tham chiếu đúng câu. */
+async function insertMigrationRevisions(tx,items,{existingOwners=new Map(),existingRegistry=new Set()}={}) {
+  const owners=new Map(),registry=new Set(),revisions=[],options=[];
+  for(const {snapshot,createdAt}of items){
+    const identity=readOptionIdentity(snapshot);
+    if(!identity)throw invalid("Revision migration không hợp lệ.");
+    registry.add(snapshot.id);
+    revisions.push(revisionValues(snapshot,createdAt));
+    identity.optionIds.forEach((id,pos)=>{
+      if((owners.has(id)&&owners.get(id)!==snapshot.id)||(existingOwners.has(id)&&existingOwners.get(id)!==snapshot.id))throw invalid("ID phương án trùng qua hai câu.");
+      owners.set(id,snapshot.id);
+      options.push([snapshot.id,identity.revision,id,identity.options[pos],pos]);
+    });
+  }
+  await bulkInsert(tx,"question_identity_registry",["question_id"],[...registry].filter(id=>!existingRegistry.has(id)).map(id=>[id]));
+  await bulkInsert(tx,"question_options",["id","question_id"],[...owners].filter(([id])=>!existingOwners.has(id)));
+  await bulkInsert(tx,"question_revisions",["question_id","revision","question","hint_text","images","metadata_json","correct_option_id","option_count","content_sha256","created_at"],revisions);
+  await bulkInsert(tx,"question_revision_options",["question_id","revision","option_id","text","position"],options);
+}
+
 async function loadQuestion(tx, id) {
-  const result = await tx.execute({ sql: "SELECT * FROM questions WHERE id=? LIMIT 1", args: [id] });
+  const result = await tx.execute({ sql: "SELECT * FROM question_current WHERE id=? LIMIT 1", args: [id] });
   if (!result.rows.length) throw storeError("QUESTION_NOT_FOUND", "Không tìm thấy câu hỏi.");
   return { ...result.rows[0] };
 }
@@ -249,12 +317,12 @@ function compareRevision(old, expected) {
 }
 
 async function updateCas(tx, before, values) {
-  const keys = Object.keys(values);
+  const keys = Object.keys(values).filter(k=>PHYSICAL_FIELDS.has(k));
   if (!keys.length) return before;
-  // So sánh null an toàn cả nội dung, metadata và trạng thái hint đã đọc.
-  const guards = CAS_FIELDS.filter((key) => own(before, key));
-  const result = await tx.execute({ sql: `UPDATE questions SET ${keys.map((key) => `${key}=?`).join(",")} WHERE id=? ${guards.map((key) => `AND ${key} IS ?`).join(" ")}`,
-    args: [...keys.map((key) => values[key]), before.id, ...guards.map((key) => before[key] ?? null)] });
+  // BEGIN IMMEDIATE/write transaction serializes content and metadata changes.
+  const guards = CAS_FIELDS.filter((key) => PHYSICAL_FIELDS.has(key) && own(before,key));
+  const result = await tx.execute({sql:`UPDATE questions SET ${keys.map(k=>`${k}=?`).join(",")} WHERE id=? ${guards.map(k=>`AND ${k} IS ?`).join(" ")}`,
+    args:[...keys.map(k=>values[k]),before.id,...guards.map(k=>before[k]??null)]});
   if (result.rowsAffected !== 1) throw conflict();
   return loadQuestion(tx, before.id);
 }
@@ -283,7 +351,7 @@ export async function createQuestionWithIdentity(client, row) {
   validateContent(values);
   validateCurrentHint(values);
   return inTransaction(client, async (tx) => {
-    const prior = await tx.execute({ sql: "SELECT * FROM questions WHERE id=?", args: [id] });
+    const prior = await tx.execute({ sql: "SELECT * FROM question_current WHERE id=?", args: [id] });
     if (prior.rows.length) {
       const existing = { ...prior.rows[0] };
       if (Object.keys(values).every((key) => equalField(existing, values, key)) && readOptionIdentity(existing)) {
@@ -296,7 +364,7 @@ export async function createQuestionWithIdentity(client, row) {
     if (oldRevision.rows.length) throw conflict("Không tái sử dụng ID câu hỏi đã xóa.");
     const next = assignInitialIdentity({ id, ...values, images: values.images ?? "[]" });
     await assertOrInsertRevision(tx, next, true);
-    const fields = Object.keys(next);
+    const fields = Object.keys(next).filter(k=>PHYSICAL_FIELDS.has(k));
     await tx.execute({ sql: `INSERT INTO questions(${fields.join(",")}) VALUES (${fields.map(() => "?").join(",")})`, args: fields.map((key) => next[key]) });
     return loadQuestion(tx, id);
   });
@@ -371,42 +439,133 @@ export async function writeQuestionRevision(client, { id, patch, expectedRevisio
   });
 }
 
-/** Backfill danh tính câu legacy; mặc định chỉ báo số lượng, không ghi DB. */
-export async function backfillQuestionIdentities(client, { subjectId, ids, dryRun = true } = {}) {
-  if (ids !== undefined && (!Array.isArray(ids) || ids.some((id) => typeof id !== "string" || !id.trim()))) throw invalid("Danh sách ID backfill không hợp lệ.");
-  const wanted = ids === undefined ? null : new Set(ids);
-  const found = await client.execute({ sql: `SELECT * FROM questions ${subjectId === undefined ? "" : "WHERE subject_id=?"} ORDER BY id`, args: subjectId === undefined ? [] : [subjectId] });
-  const result = { dryRun, total: 0, eligible: 0, migrated: 0, alreadyMigrated: 0, invalid: [], conflicts: [] };
-  for (const row of found.rows) {
-    if (wanted && !wanted.has(row.id)) continue;
+/**
+ * Áp dụng patch nội dung đã kiểm duyệt theo lô, atomic. Chỉ nhận revision expected,
+ * content hash và explicit mapping như writer thường; metadata phải dùng writer riêng.
+ * Không chạy lại lô cũ sau commit với expected revision cũ: báo conflict để đối chiếu.
+ */
+export async function writeQuestionRevisionsBatch(client,changes,{transaction}={}){
+  if(!Array.isArray(changes)||!changes.length||new Set(changes.map(c=>c.id)).size!==changes.length)throw invalid("Lô patch thiếu câu hoặc trùng ID.");
+  const work=async tx=>{
+    const current=new Map((await tx.execute("SELECT * FROM question_current")).rows.map(row=>[row.id,row]));
+    const registry=new Set((await tx.execute("SELECT question_id FROM question_identity_registry")).rows.map(row=>row.question_id));
+    const owners=new Map((await tx.execute("SELECT id,question_id FROM question_options")).rows.map(row=>[row.id,row.question_id]));
+    const archived=new Map((await tx.execute("SELECT * FROM question_revision_projection")).rows.map(row=>[`${row.question_id}:${row.revision}`,parseQuestionRevisionRow(row)]));
+    const items=[],updated=[],unchanged=[];
+    for(const change of changes){
+      const {id,patch,expectedRevision,expectedContentHash,optionIdMapping}=change;
+      const before=current.get(id);
+      if(!before)throw storeError("QUESTION_NOT_FOUND","Không tìm thấy câu "+id);
+      const identity=readOptionIdentity(before);
+      if(!identity||!Number.isSafeInteger(expectedRevision)||identity.revision!==expectedRevision||
+        typeof expectedContentHash!=="string"||expectedContentHash!==questionContentHash(before))throw conflict("Revision/hash không khớp: "+id);
+      if(before.hint_pending_text)throw storeError("QUESTION_HINT_PENDING","Câu có hint chờ duyệt: "+id);
+      const old=archived.get(`${id}:${identity.revision}`);
+      if(!old||snapshotContent(old)!==snapshotContent(makeQuestionSnapshot(before)))throw conflict("Revision lưu trữ không khớp: "+id);
+      const values=normalizePatch(patch);
+      if(Object.keys(values).some(k=>!CONTENT_FIELDS.includes(k)))throw invalid("Batch chỉ hỗ trợ nội dung.");
+      const next={...before,...values};
+      const changed=Object.keys(values).some(k=>!equalField(before,next,k));
+      const mappingChanges=optionIdMapping!==undefined&&(!Array.isArray(optionIdMapping)||optionIdMapping.length!==identity.optionIds.length||optionIdMapping.some((x,i)=>x!==identity.optionIds[i]));
+      if(!changed&&!mappingChanges){unchanged.push(id);continue;}
+      validateContent(next);validateCurrentHint(next);
+      const versioned=changeIdentity(before,next,optionIdMapping);
+      items.push({snapshot:makeQuestionSnapshot(versioned),createdAt:now()});updated.push(id);
+    }
+    await insertMigrationRevisions(tx,items,{existingOwners:owners,existingRegistry:registry});
+    for(let i=0;i<items.length;i+=200){
+      const chunk=items.slice(i,i+200);
+      const args=chunk.flatMap(item=>[item.snapshot.id,item.snapshot.content_revision]);
+      const result=await tx.execute({sql:`UPDATE questions SET content_revision=CASE id ${chunk.map(()=>"WHEN ? THEN ?").join(" ")} END WHERE id IN (${chunk.map(()=>"?").join(",")})`,args:[...args,...chunk.map(item=>item.snapshot.id)]});
+      if(result.rowsAffected!==chunk.length)throw conflict();
+    }
+    return {updated,unchanged};
+  };
+  return transaction?work(transaction):inTransaction(client,work);
+}
+
+/** Chuyển toàn bộ ngân hàng trong một giao dịch, sau backup bên ngoài. Không tự chạy trên startup. */
+export async function migrateQuestionIdentitySchema(client,{apply=false}={}) {
+  const columns=await cols(client,"questions");
+  const normalized=!columns.has("options")&&!columns.has("answer")&&columns.has("content_revision");
+  if(normalized) return backfillQuestionIdentities(client);
+  const preview=async(db)=>{
+    const rows=(await db.execute("SELECT * FROM questions ORDER BY id")).rows;
+    const revisions=await tableExists(db,"question_revisions")?(await db.execute("SELECT * FROM question_revisions ORDER BY question_id,revision")).rows:[];
+    const invalidRows=[], parsed=[];
+    for(const r of revisions){
+      const snapshot=parseQuestionRevisionRow(r);
+      if(!snapshot) invalidRows.push({id:r.question_id,reason:"Revision cũ lỗi hash/ID."});
+      else parsed.push({snapshot,createdAt:r.created_at});
+    }
+    const archived=new Map(parsed.map(r=>[`${r.snapshot.id}:${r.snapshot.content_revision}`,r.snapshot]));
+    const baselines=[];
+    for(const row of rows){
+      if(!readQuestionChoices(row)||!row.question?.trim()||(hasQuestionIdentityMetadata(row)&&!readOptionIdentity(row))) {
+        invalidRows.push({id:row.id,reason:"Câu hỏi cũ không hợp lệ."});continue;
+      }
+      const existing=readOptionIdentity(row);
+      if(existing) {
+        if(row.answer!==existing.options[existing.optionIds.indexOf(existing.correctOptionId)]){invalidRows.push({id:row.id,reason:"Đáp án legacy không khớp ID."});continue;}
+        const old=archived.get(`${row.id}:${existing.revision}`);
+        if (!old||snapshotContent(old)!==snapshotContent(makeQuestionSnapshot(row))) invalidRows.push({id:row.id,reason:"Revision hiện hành không khớp."});
+      }else if(parsed.some(r=>r.snapshot.id===row.id))invalidRows.push({id:row.id,reason:"Câu legacy có revision mồ côi."});
+      baselines.push({row,existing});
+    }
+    return {rows,revisions:parsed,baselines,invalid:invalidRows};
+  };
+  const report=(p,dryRun)=>({dryRun,total:p.rows.length,eligible:p.baselines.filter(r=>!r.existing).length,migrated:dryRun?0:p.rows.length,alreadyMigrated:0,revisions:p.revisions.length,invalid:p.invalid,conflicts:[]});
+  if(!apply)return report(await preview(client),true);
+  return inTransaction(client,async tx=>{
+    const p=await preview(tx);
+    if(p.invalid.length)throw invalid(`Dừng migration: ${p.invalid.length} lỗi (chạy dry-run để đối chiếu).`);
+    const triggers=(await tx.execute("SELECT name FROM sqlite_master WHERE type='trigger' AND (tbl_name='questions' OR tbl_name='question_revisions')")).rows;
+    for(const {name}of triggers){
+      if(!/^question_(identity|revision)_/.test(name))throw invalid("Có trigger chưa được migration kiểm tra: "+name);
+      await tx.execute(`DROP TRIGGER "${name}"`);
+    }
+    if(await tableExists(tx,"question_revisions"))await tx.execute("ALTER TABLE question_revisions RENAME TO _question_revisions_legacy");
+    if(!columns.has("content_revision"))await tx.execute("ALTER TABLE questions ADD COLUMN content_revision INTEGER");
+    // Drop column không rebuild bảng hay đổi FK từ question_theory_links.
+    for(const field of ["question","options","answer","hint_text","images","option_ids","correct_option_id"])if(columns.has(field))await tx.execute(`ALTER TABLE questions DROP COLUMN ${field}`);
+    await createNormalizedSchema(tx);
+    const newItems=p.baselines.filter(item=>!item.existing).map(item=>({snapshot:makeQuestionSnapshot(assignInitialIdentity(item.row)),createdAt:now()}));
+    await insertMigrationRevisions(tx,[...p.revisions,...newItems]);
+    // Mọi câu chưa có identity được gán revision 1 (legacy không có historical revision).
+    await tx.execute("UPDATE questions SET content_revision=1 WHERE content_revision IS NULL");
+    if(await tableExists(tx,"_question_revisions_legacy"))await tx.execute("DROP TABLE _question_revisions_legacy");
+    await installCurrentGuards(tx);
+    const result=(await tx.execute("SELECT COUNT(*) AS n FROM question_current")).rows[0];
+    if(Number(result.n)!==p.rows.length)throw invalid("Thiếu câu sau migration.");
+    const expected=new Map([...p.revisions,...newItems].map(item=>[`${item.snapshot.id}:${item.snapshot.content_revision}`,snapshotContent(item.snapshot)]));
+    const projected=(await tx.execute("SELECT * FROM question_revision_projection")).rows;
+    if(projected.length!==expected.size||projected.some(row=>{
+      const snapshot=parseQuestionRevisionRow(row);
+      return !snapshot||expected.get(`${row.question_id}:${row.revision}`)!==snapshotContent(snapshot);
+    }))throw invalid("Revision normalized không khớp snapshot trước migration.");
+    const fk=await tx.execute("PRAGMA foreign_key_check");
+    if(fk.rows.length)throw invalid("Vi phạm foreign key sau migration.");
+    return report(p,false);
+  });
+}
+
+/** Kiểm kê migration; schema cũ chỉ preview, không backfill từng phần. */
+export async function backfillQuestionIdentities(client,{subjectId,ids,dryRun=true}={}){
+  const columns=await cols(client,"questions");
+  if(columns.has("options")){
+    if(!dryRun)throw legacyError();
+    if(subjectId!==undefined||ids!==undefined)throw invalid("Migration chuẩn hóa phải kiểm kê toàn bộ ngân hàng.");
+    return migrateQuestionIdentitySchema(client);
+  }
+  const found=await client.execute({sql:`SELECT * FROM question_current ${subjectId===undefined?"":"WHERE subject_id=?"}`,args:subjectId===undefined?[]:[subjectId]});
+  const result={dryRun,total:0,eligible:0,migrated:0,alreadyMigrated:0,invalid:[],conflicts:[]};
+  const wanted=ids===undefined?null:new Set(ids);
+  for(const row of found.rows){
+    if(wanted&&!wanted.has(row.id))continue;
     result.total++;
-    if (readOptionIdentity(row)) {
-      const revision = await readQuestionRevision(client, row.id, row.content_revision);
-      if (!revision || snapshotContent(revision) !== snapshotContent(makeQuestionSnapshot(row))) result.invalid.push({ id: row.id, reason: "Revision hiện hành không khớp." });
-      else result.alreadyMigrated++;
-      continue;
-    }
-    if (hasQuestionIdentityMetadata(row) || !readQuestionChoices(row) || typeof row.question !== "string" || !row.question.trim()) {
-      result.invalid.push({ id: row.id, reason: "Câu hỏi hoặc metadata hiện tại không hợp lệ." });
-      continue;
-    }
-    result.eligible++;
-    if (dryRun) continue;
-    try {
-      const migrated = await inTransaction(client, async (tx) => {
-        const before = await loadQuestion(tx, row.id);
-        if (readOptionIdentity(before)) { await assertOrInsertRevision(tx, before, false); return false; }
-        if (hasQuestionIdentityMetadata(before) || CAS_FIELDS.some((key) => !equalField(before, row, key))) throw conflict();
-        const baseline = assignInitialIdentity(before);
-        await assertOrInsertRevision(tx, baseline, true);
-        await updateCas(tx, before, Object.fromEntries(IDENTITY_FIELDS.map((key) => [key, baseline[key]])));
-        return true;
-      });
-      if (migrated) result.migrated++;
-      else result.alreadyMigrated++;
-    } catch (error) {
-      result.conflicts.push({ id: row.id, reason: error.code || error.name });
-    }
+    const rev=await readQuestionRevision(client,row.id,row.content_revision);
+    if(!rev||snapshotContent(rev)!==snapshotContent(makeQuestionSnapshot(row)))result.invalid.push({id:row.id,reason:"Revision không khớp."});
+    else result.alreadyMigrated++;
   }
   return result;
 }

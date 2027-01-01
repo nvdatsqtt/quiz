@@ -92,7 +92,7 @@ export function computeDynamicTimeThresholds(question = null, timingConfig = nul
   }
 
   const questionText = question?.question || question?.question_text || "";
-  const optionsText = Array.isArray(question?.options) ? question.options.join(" ") : "";
+  const optionsText = Array.isArray(question?.options) ? question.options.map(option => typeof option === "object" ? option.text : option).join(" ") : "";
   const wordCount = countPlainWords(`${questionText} ${optionsText}`);
   const readingBonus = wordCount > 30 ? Math.min(25, Math.round((wordCount - 30) / 18)) : 0;
 
