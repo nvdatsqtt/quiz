@@ -215,3 +215,29 @@ test("UI đối chiếu render fixture: hai bản, lựa chọn khác, yêu cầ
  for(const label of ["Đối chiếu hai bản tiến trình","Thiết bị này","Máy chủ","Đã chọn: A","Đã chọn: B","Giữ bản thiết bị","Giữ bản máy chủ"])assert.ok(markup.includes(label),label);
  assert.ok(markup.includes('role="dialog"'));
 });
+
+test("Auto đã chờ khóa rồi tab mở phiên: không gửi resolution",async()=>{
+ const local=snap(),remote=snap({quizProgress:{0:p("q1",false)},correctAnswers:0,wrongAnswers:1});
+ const storage=memoryStorage(),key=quizSessionStorageKey(local);storage.setItem(key,JSON.stringify(local));
+ let active=false;
+ const r=await resolveSessionConflictClient({storage,key,local,remote,choice:"local",resolutionId:"guard",action:"auto",
+   shouldProceed:()=>!active,lock:async(_key,fn)=>{active=true;return fn()},request:async()=>{throw Error("Không được gửi")}});
+ assert.equal(r.ok,false);assert.ok(r.reason.includes("hoạt động"));assert.deepEqual(JSON.parse(storage.getItem(key)),local);
+});
+
+test("Hydration hook không đọc mạng khi tab đang làm phiên được mở thủ công",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const {createRequire}=await import("node:module");
+ const require=createRequire(import.meta.url),{transformSync}=require("next/dist/build/swc");
+ const source=readFileSync(new URL("../src/hooks/useQuizSession.js",import.meta.url),"utf8");
+ const {code}=transformSync(source,{filename:"useQuizSession.js",jsc:{parser:{syntax:"ecmascript"}},module:{type:"commonjs"}});
+ const refs=[],effects=[];let refIndex=0;
+ const React={useRef(value){const index=refIndex++;return refs[index]??(refs[index]={current:value})},useState(value){return [value,()=>{}]},useEffect(fn){effects.push(fn)}};
+ const exports={},mod={exports};
+ new Function("require","module","exports",code)(name=>name==="react"?React:{},mod,exports);
+ const props={username:"fixture",subject:"mmt",rawQuestions:[],sessionHydratedRef:{current:true},activeSessionIdRef:{current:"manual"},curriculum:false};
+ mod.exports.useQuizSession(props);assert.doesNotThrow(()=>effects.shift()());
+ // Bank và giáo trình có dữ liệu sau khi người học đã mở phiên: vẫn không fetch/resolve.
+ refIndex=0;props.rawQuestions=questions;props.curriculum=true;
+ mod.exports.useQuizSession(props);assert.doesNotThrow(()=>effects.shift()());
+});

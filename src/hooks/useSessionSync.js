@@ -5,7 +5,7 @@ import { createQuizSessionSnapshot, parseQuizSession, quizSessionStorageKey, sav
 /** Đồng bộ ảnh chụp phiên khi tiến độ thay đổi. Hủy bộ hẹn khi rời phiên. */
 export function useSessionSync({
     sessionHydratedRef, isConfigured, showResults, questions, user, activeSessionKeyRef,
-    decodedSubject, studyMode, practiceMode, activeSessionIdRef, activeSessionVersionRef, activeSessionGenerationRef, activeSessionMeta,
+    decodedSubject, studyMode, practiceMode, activeSessionIdRef, activeSessionVersionRef, activeSessionGenerationRef, activeSessionOwnedSnapshotRef, activeSessionMeta,
     questionSm2Map, sessionHistoryIdRef, selectedQuestionCount, selectedChapters, selectedTopics,
     sourceFilter, qTypeFilter, difficultyFilter, orderMode, cumulativeReview, autoNextEnabled,
     currentQuestionIndex, selectedOptionId, isAnswered, quizProgress, flaggedQuestions,
@@ -108,6 +108,8 @@ export function useSessionSync({
       return;
     }
     const localSaved=local.status==="saved"||local.status==="idempotent";
+    // ACK watermark có thể đổi, nhưng snapshot sở hữu chỉ cập nhật sau khi cache đã ghi thành công.
+    if(localSaved)activeSessionOwnedSnapshotRef.current=snapshot;
     if(!localSaved)onSessionConflict?.("Chưa lưu được phiên trên thiết bị; đang thử lưu máy chủ.");
     const priority=old.key!==key || old.sessionId!==sessionId || old.index!==currentQuestionIndex ||
       old.progress!==quizProgress || old.rating!==questionSm2Map || old.flags!==flaggedQuestions;
@@ -134,7 +136,7 @@ export function useSessionSync({
     }).catch(()=>onSessionConflict?.("Không xác nhận được khóa lưu phiên; giữ tiến trình để đối chiếu."));
     return ()=>{canceled=true};
   }, [
-    sessionHydratedRef, activeSessionKeyRef, activeSessionIdRef, activeSessionVersionRef, activeSessionGenerationRef, sessionHistoryIdRef, sessionWriter, onSessionConflict,
+    sessionHydratedRef, activeSessionKeyRef, activeSessionIdRef, activeSessionVersionRef, activeSessionGenerationRef, activeSessionOwnedSnapshotRef, sessionHistoryIdRef, sessionWriter, onSessionConflict,
     activeSessionMeta.planId, questionSm2Map, isConfigured, showResults, questions, user?.username, decodedSubject, studyMode,
     practiceMode, selectedQuestionCount, selectedChapters, selectedTopics, sourceFilter, qTypeFilter,
     difficultyFilter, orderMode, cumulativeReview, autoNextEnabled, currentQuestionIndex, selectedOptionId, isAnswered, quizProgress,

@@ -232,6 +232,7 @@ const Quiz = ({ params }) => {
   const activeSessionIdRef = useRef("");
   const activeSessionVersionRef = useRef(0);
   const activeSessionGenerationRef=useRef("");
+  const activeSessionOwnedSnapshotRef=useRef(null);
   const sessionHistoryIdRef = useRef("");
   const syncedAnswersRef = useRef(new Set());
 
@@ -375,13 +376,13 @@ const Quiz = ({ params }) => {
     const sessionVersion = activeSessionVersionRef.current;
     const sessionGeneration=activeSessionGenerationRef.current;
     const historyIdToRemove = sessionHistoryIdRef.current;
-    let observed;
-    try{observed=parseQuizSession(window.localStorage.getItem(keyToRemove));}catch{observed=undefined;}
+    // Chỉ tin snapshot do tab này tiếp tục/lưu, không nhận bản tab khác tại lúc đóng.
+    const observed=activeSessionOwnedSnapshotRef.current;
     // Phản hồi đến trễ chỉ cảnh báo màn hình kết quả của phiên vừa kết thúc.
     const stillClosing = () => !activeSessionIdRef.current && completedSession.current === historyIdToRemove;
     const removeLocal = async (version) => {
       if (typeof window !== "undefined" && keyToRemove) {
-        const removed=observed!==undefined&&await withSessionStorageLock(keyToRemove,()=>removeQuizSession(window.localStorage,keyToRemove,sessionIdToRemove||undefined,version,sessionGeneration,observed));
+        const removed=observed!==null&&await withSessionStorageLock(keyToRemove,()=>removeQuizSession(window.localStorage,keyToRemove,sessionIdToRemove||undefined,version,sessionGeneration,observed));
         if (!removed) {
           if (!user?.username || stillClosing()) alert("Bản lưu cục bộ đã thay đổi, giữ lại để đối chiếu.");
           return;
@@ -398,7 +399,7 @@ const Quiz = ({ params }) => {
         if (response.ok) await removeLocal(version);
         else if (stillClosing()) alert(response.reason || "Đã giữ tiến trình cục bộ vì chưa xác nhận xóa bản phiên trên máy chủ.");
         return response.ok;
-      }, {key:keyToRemove, sessionId:sessionIdToRemove, sessionVersion}).then(result => {
+      }, {key:keyToRemove, sessionId:sessionIdToRemove, sessionVersion,sessionGeneration}).then(result => {
         if (!result && stillClosing()) setSessionSyncWarning("Chưa xác nhận kết thúc phiên trên máy chủ. Tiến trình cục bộ vẫn được giữ lại.");
       });
     } else if (keyToRemove) {
@@ -408,6 +409,7 @@ const Quiz = ({ params }) => {
     activeSessionIdRef.current = "";
     activeSessionVersionRef.current = 0;
     activeSessionGenerationRef.current="";
+    activeSessionOwnedSnapshotRef.current=null;
     completedSession.current=sessionHistoryIdRef.current;
     sessionHistoryIdRef.current = "";
     syncedAnswersRef.current = new Set();
@@ -432,6 +434,7 @@ const Quiz = ({ params }) => {
     activeSessionIdRef.current = saved.sessionId || `${Date.now()}`;
     activeSessionVersionRef.current = saved.sessionVersion ?? 0;
     activeSessionGenerationRef.current=saved.sessionGeneration??"";
+    activeSessionOwnedSnapshotRef.current=saved;
     hasSubmittedSessionRef.current = false;
     sessionHistoryIdRef.current = saved.historyId || sessionHistoryIdRef.current || Date.now().toString();
     // Các câu đã được trả lời từ phiên trước đã được gửi tức thì ở handleAnswer khi luyện tập
@@ -483,7 +486,7 @@ const Quiz = ({ params }) => {
   // Ghi tiến trình tức thì vào localStorage và đồng bộ debounce lên Turso DB (1.5s) để tránh spam API.
   useSessionSync({
     sessionHydratedRef, isConfigured, showResults, questions, user, activeSessionKeyRef,
-    decodedSubject, studyMode, practiceMode, activeSessionIdRef, activeSessionVersionRef, activeSessionGenerationRef, activeSessionMeta,
+    decodedSubject, studyMode, practiceMode, activeSessionIdRef, activeSessionVersionRef, activeSessionGenerationRef, activeSessionOwnedSnapshotRef, activeSessionMeta,
     questionSm2Map, sessionHistoryIdRef, selectedQuestionCount, selectedChapters, selectedTopics,
     sourceFilter, qTypeFilter, difficultyFilter, orderMode, cumulativeReview, autoNextEnabled,
     currentQuestionIndex, selectedOptionId, isAnswered, quizProgress, flaggedQuestions,
@@ -1359,7 +1362,8 @@ const Quiz = ({ params }) => {
 
       activeSessionIdRef.current = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       activeSessionVersionRef.current = 0;
-    activeSessionGenerationRef.current="";
+      activeSessionGenerationRef.current="";
+      activeSessionOwnedSnapshotRef.current=null;
       sessionHistoryIdRef.current = Date.now().toString();
       hasSubmittedSessionRef.current = false;
       syncedAnswersRef.current = new Set();
@@ -1558,7 +1562,7 @@ const Quiz = ({ params }) => {
   // --- CÁC RETURN CÓ ĐIỀU KIỆN PHẢI ĐẶT SAU TẤT CẢ CÁC HOOKS ---
 
   const launch = useQuizSession({
-    username:user?.username, subject:decodedSubject, rawQuestions, sessionHydratedRef,
+    username:user?.username, subject:decodedSubject, rawQuestions, sessionHydratedRef,activeSessionIdRef,
     applySavedSession, setSavedSessions, openTheoryModal, curriculum:!!subjectCurriculum,
     begin: (items,planId) => {
       setStudyMode("practice");

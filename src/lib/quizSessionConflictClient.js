@@ -4,11 +4,12 @@ import {parseQuizSession,readSessionWriteJournal,forgetSessionWrite,tombstoneKey
 
 export const conflictBackupKey=(key,id)=>`quiz-session-conflict-backup:${key}:${id}`;
 /** CAS local trước và sau request; giữ backup ngay cả khi máy chủ hoặc thiết bị mất phản hồi. */
-export async function resolveSessionConflictClient({storage,key,local,remote,choice,resolutionId,action="manual",request=fetch,lock=withSessionStorageLock}){
+export async function resolveSessionConflictClient({storage,key,local,remote,choice,resolutionId,action="manual",request=fetch,lock=withSessionStorageLock,shouldProceed=()=>true}){
   const getLocal=()=>parseQuizSession(storage.getItem(key));
   try{
     // Cùng Web Lock với lưu phiên, giữ độc quyền trên cache trong yêu cầu chọn.
     return await lock(key,async()=>{
+    if(!shouldProceed())return {ok:false,reason:"Tab đang hoạt động; không tự thay thế generation."};
     if(!conflictEqual(getLocal(),local))return {ok:false,reason:"Bản cục bộ đã thay đổi. Tải lại trước khi chọn."};
     const journal=readSessionWriteJournal(storage,key,local.sessionId,local.sessionGeneration);
     const archive={key,resolutionId,local,remote,choice,action,journal};
@@ -16,6 +17,7 @@ export async function resolveSessionConflictClient({storage,key,local,remote,cho
     if(prior!==null&&!conflictEqual(JSON.parse(prior),archive))return {ok:false,reason:"Bản sao lần chọn này không khớp."};
     if(prior===null)storage.setItem(backupKey,JSON.stringify(archive));
     if(!conflictEqual(JSON.parse(storage.getItem(backupKey)),archive))return {ok:false,reason:"Chưa xác nhận backup cục bộ; không gửi yêu cầu."};
+    if(!shouldProceed())return {ok:false,reason:"Tab đang hoạt động; giữ bản đã sao lưu."};
     const body=JSON.stringify({key,local,remote,choice,action,resolutionId,username:local.username,subject:local.subject});
     let result;
     for(let i=0;i<2;i++){

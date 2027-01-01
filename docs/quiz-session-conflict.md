@@ -53,8 +53,14 @@ cùng key; thiếu Web Locks thì không cho chọn. Cần xuất file backup kh
 - Tab chạy JavaScript trước tính năng này không tuân thủ Web Lock cục bộ;
   fence server vẫn bảo vệ ghi cũ, nhưng local cache trình duyệt không được
   bảo vệ tuyệt đối trước thao tác ghi tab cũ. Cần reload và kiểm tra outbox.
-- UI kiểm thử render fixture thật qua React/SWC; API và client logic được
-  kiểm thử với SQLite và localStorage giả lập. Chưa có browser E2E đa tab
-  thực sự, không tuyên bố đã xác minh trên iOS hay mọi trình duyệt.
+- UI kiểm thử render fixture qua React/SWC và Next.js + Chrome headless thật
+  với hai tab, profile synthetic và SQLite cục bộ: đối chiếu A/B, giữ bản máy
+  chủ sau xác nhận, khóa Web Locks giữ nguyên phiên server cho đến khi nhả khóa,
+  backup local, cảnh báo quarantine outbox. HTTP fixture kiểm tra auto superset,
+  hai lựa chọn thủ công, idempotent adopt remote, chặn PUT/stats/variant/history
+  của generation cũ (409), không phát sinh history/attempt/receipt.
+  Diễn tập snapshot offline mở trước rồi bank đến muộn: một GET phiên, không
+  gọi resolve, generation máy chủ giữ nguyên. Chưa xác minh trên iOS hoặc mọi
+  trình duyệt, chưa thử mọi trường hợp hoàn tất đa tab.
 - Không tự sửa các phiên legacy không đủ snapshot/định danh. Giữ hai bản
   để đối chiếu thủ công; không cho lựa chọn hoặc merge nếu thiếu bằng chứng.

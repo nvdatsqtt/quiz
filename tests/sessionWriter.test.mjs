@@ -114,3 +114,13 @@ test("Writer mới sau reload retry journal đúng payload, giữ CAS khác thi�
     else delete globalThis.localStorage;
   }
 });
+
+test("Đóng phiên generation mới chỉ dùng ACK watermark của cùng generation",async()=>{
+ const seen=[];
+ const writer=createSessionWriter(async data=>{data.onResult({status:"saved",sessionVersion:data.getExpectedVersion()+1})});
+ const data=generation=>({key:"key-gen",session:{sessionId:"sid-gen",sessionGeneration:generation,sessionVersion:0}});
+ writer.schedule(data("old"),true);await writer.flush();
+ writer.schedule(data("new"),true);await writer.flush();
+ await writer.clear(version=>{seen.push(version);return true;},{key:"key-gen",sessionId:"sid-gen",sessionVersion:0,sessionGeneration:"new"});
+ assert.deepEqual(seen,[1]);
+});

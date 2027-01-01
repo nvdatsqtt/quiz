@@ -11,7 +11,7 @@ import { listQuizSessions, mergeRetainedQuizSessions, saveQuizSession, tombstone
  * Snapshot đầy đủ có thể tiếp tục khi ngân hàng hiện hành chưa tải được.
  */
 export function useQuizSession({ username,subject,rawQuestions,sessionHydratedRef,applySavedSession,
-  setSavedSessions,begin,openTheoryModal,curriculum }) {
+  setSavedSessions,begin,openTheoryModal,curriculum,activeSessionIdRef }) {
   const [launch,setLaunch]=useState({loading:true});
   const actions=useRef({});
   const autoStarted=useRef("");
@@ -27,9 +27,14 @@ export function useQuizSession({ username,subject,rawQuestions,sessionHydratedRe
       autoStarted.current="";
       sessionHydratedRef.current=false;
     }
+    // Snapshot offline đã mở hoặc tab đã bắt đầu phiên: tuyệt đối không tự xoay generation.
+    const canHydrate=()=>!canceled&&autoStarted.current!==scope&&!activeSessionIdRef.current;
+    if(!canHydrate())return;
     const params=new URLSearchParams(location.search);
     const planId=params.get("plan"), theory=params.has("theory");
     if(theory&&!curriculum)return;
+    // Không cho tạo phiên mới trong lúc đối chiếu mạng đang diễn ra.
+    setLaunch(prev=>({...prev,loading:true}));
     const load=async()=>{
       const local=listQuizSessions(localStorage,{username,subject});
       const query=new URLSearchParams({username,subject});
@@ -38,7 +43,7 @@ export function useQuizSession({ username,subject,rawQuestions,sessionHydratedRe
       const plan=planId?fetch("/api/study-plans?"+new URLSearchParams({username,id:planId,minutes:params.get("minutes")||"",topic:params.get("topic")||""}),{signal:AbortSignal.timeout(8000)})
         .then(r=>r.json()).catch(()=>({error:"Chưa tải được kế hoạch học."})):null;
       const [saved,view]=await Promise.all([remote,plan]);
-      if(canceled)return;
+      if(!canHydrate())return;
       const stopped=new Set((saved?.tombstones||[]).map(t=>JSON.stringify([t.key,t.sessionId])));
       for(const t of saved?.tombstones||[]){
         try{localStorage.setItem(tombstoneKey(t.key,t.sessionId),"1");}catch{/* giữ cache */}
@@ -54,6 +59,7 @@ export function useQuizSession({ username,subject,rawQuestions,sessionHydratedRe
         if(converted.status!=="migrated"||!sameSessionPayload(converted.session,server.session))continue;
         try{
           await withSessionStorageLock(entry.key,()=>{
+            if(!canHydrate())return;
             const current=parseQuizSession(localStorage.getItem(entry.key));
             if(JSON.stringify(current)!==JSON.stringify(entry.session))return;
             localStorage.setItem(entry.key,JSON.stringify(server.session));
@@ -64,6 +70,7 @@ export function useQuizSession({ username,subject,rawQuestions,sessionHydratedRe
       // Không chỉ dựa vào số câu hoặc timestamp. Với strict superset, server
       // kiểm tra lượt đã ghi, lịch sử hoàn tất, tombstone và CAS đúng bản vừa đọc.
       for(const entry of local){
+        if(!canHydrate())return;
         const server=saved?.entries?.find(r=>r.key===entry.key);
         if(!server||sameSessionPayload(entry.session,server.session))continue;
         if(stopped.has(JSON.stringify([entry.key,entry.session.sessionId])))continue;
@@ -73,10 +80,11 @@ export function useQuizSession({ username,subject,rawQuestions,sessionHydratedRe
         const journal=readSessionWriteJournal(localStorage,entry.key,entry.session.sessionId,entry.session.sessionGeneration);
         if(journal&&!sameSessionPayload(journal.session,winner)&&!strictlyDominatesSession(journal.session,winner,{allowStaleWatermark:true,journalCausal:true}))continue;
         const result=await resolveSessionConflictClient({storage:localStorage,key:entry.key,local:entry.session,remote:server.session,
-          choice,resolutionId:crypto.randomUUID(),action:"auto"});
-        if(canceled)return;
+          choice,resolutionId:crypto.randomUUID(),action:"auto",shouldProceed:canHydrate});
+        if(!canHydrate())return;
         if(result.ok){entry.session=result.session;server.session=result.session;}
       }
+      if(!canHydrate())return;
       const entries=mergeRetainedQuizSessions(local,saved?.entries||[],actions.current.rawQuestions,localStorage).map(entry=>
         stopped.has(JSON.stringify([entry.key,entry.session.sessionId]))?{
           ...entry,restoreStatus:"unresolved",restoreReason:"Phiên này đã kết thúc trên máy chủ. Bản cục bộ được giữ để đối chiếu."
@@ -106,7 +114,8 @@ export function useQuizSession({ username,subject,rawQuestions,sessionHydratedRe
       // Không tự thay lượt dở bằng lượt mới từ URL phút/chuyên đề.
       // Khi plan chưa tải được nhưng snapshot cũ đầy đủ, vẫn có thể mở để tiếp tục.
       if(current&&!theory){
-        const cached=await withSessionStorageLock(current.key,()=>saveQuizSession(localStorage,current.key,current.session));
+        const cached=await withSessionStorageLock(current.key,()=>canHydrate()&&saveQuizSession(localStorage,current.key,current.session));
+        if(!canHydrate())return;
         if(!cached){warn("Bản lưu thiết bị vừa thay đổi, tải lại để đối chiếu.");return;}
         if(actions.current.applySavedSession(current)){
           autoStarted.current=scope;
@@ -158,6 +167,6 @@ export function useQuizSession({ username,subject,rawQuestions,sessionHydratedRe
       if(!canceled){sessionHydratedRef.current=true;setLaunch({loading:false,error:e.message});}
     });
     return ()=>{canceled=true;};
-  },[username,subject,ready,sessionHydratedRef,setSavedSessions,curriculum]);
+  },[username,subject,ready,sessionHydratedRef,setSavedSessions,curriculum,activeSessionIdRef]);
   return launch;
 }
