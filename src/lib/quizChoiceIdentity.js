@@ -57,6 +57,28 @@ export function calculateQuizSessionStats(questions, progress = {}) {
   return { correct, wrong, unattempted, score: correct * 4, invalid };
 }
 
+/**
+ * Xác định các chỉ số phương án cần tự động mở giải thích ngay sau khi trả lời ở chế độ ôn luyện.
+ * Luôn mở đáp án đúng; nếu người dùng chọn sai thì mở thêm phương án sai vừa chọn.
+ * @param {Object|null} question Câu hỏi hiện tại theo thứ tự phương án đang hiển thị.
+ * @param {string|null} selectedOptionId ID phương án người dùng vừa chọn.
+ * @returns {Record<number, boolean>} Bản đồ chỉ số phương án cần mở rộng giải thích.
+ */
+export function computeAutoExpandedOptionHints(question, selectedOptionId = null) {
+  if (!question || !Array.isArray(question.options)) return {};
+  const expanded = {};
+  question.options.forEach((option, index) => {
+    const choice = resolveQuizChoice(question, option?.id);
+    if (!choice) return;
+    if (choice.isCorrect === true) {
+      expanded[index] = true;
+    } else if (selectedOptionId != null && option?.id === selectedOptionId && choice.isCorrect === false) {
+      expanded[index] = true;
+    }
+  });
+  return expanded;
+}
+
 /** Kiểm tra phiên bản trước khi cho phép sửa bản canonical từ cache ngân hàng, không lấy thứ tự trộn. */
 export function canEditQuizQuestion(active, canonical) {
   if (!active || !canonical || active.id !== canonical.id || active.question !== canonical.question ||

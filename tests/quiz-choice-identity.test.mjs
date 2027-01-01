@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { shuffleQuestionOptions } from '../src/lib/questionOptionIds.js';
 import {
   resolveQuizChoice, resolveQuizProgressCorrectness, calculateQuizSessionStats,
-  quizAttemptIdentity, canEditQuizQuestion,
+  quizAttemptIdentity, canEditQuizQuestion, computeAutoExpandedOptionHints,
 } from '../src/lib/quizChoiceIdentity.js';
 
 const q = {
@@ -46,4 +46,16 @@ test('payload chỉ ID và revision, admin chỉ sửa canonical cùng phiên b�
   assert.equal(canEditQuizQuestion(shuffled, q), true);
   assert.equal(canEditQuizQuestion(shuffled, {...q, content_revision:3}), false);
   assert.equal(canEditQuizQuestion({...q, content_hash:'old'}, {...q, content_hash:'new'}), false);
+});
+
+test('computeAutoExpandedOptionHints mở đúng đáp án đúng và đáp án sai vừa chọn', () => {
+  // Khi chọn đúng (tcp-id nằm ở index 0 sau khi trộn): chỉ mở index 0
+  assert.deepEqual(computeAutoExpandedOptionHints(shuffled, 'tcp-id'), { 0: true });
+  // Khi chọn sai (arp-id nằm ở index 3 sau khi trộn): mở cả index 0 (đúng) và index 3 (sai vừa chọn)
+  assert.deepEqual(computeAutoExpandedOptionHints(shuffled, 'arp-id'), { 0: true, 3: true });
+  // Khi không truyền selectedOptionId: chỉ mở đáp án đúng
+  assert.deepEqual(computeAutoExpandedOptionHints(shuffled, null), { 0: true });
+  // Khi câu hỏi rỗng hoặc thiếu danh sách phương án
+  assert.deepEqual(computeAutoExpandedOptionHints(null, 'tcp-id'), {});
+  assert.deepEqual(computeAutoExpandedOptionHints({ id: 'empty' }, 'tcp-id'), {});
 });

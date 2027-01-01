@@ -47,7 +47,7 @@ import Sm2Feedback from "@/components/quiz/Sm2Feedback";
 import QuizOptions from "@/components/quiz/QuizOptions";
 import {scheduleReview,scoredRound,isQuizBackground} from "@/lib/quizReview";
 import { readOptionIdentity, shuffleQuestionOptions } from "@/lib/questionOptionIds";
-import { canEditQuizQuestion, correctOptionText, quizAttemptIdentity, resolveQuizChoice, resolveQuizProgressCorrectness } from "@/lib/quizChoiceIdentity";
+import { canEditQuizQuestion, computeAutoExpandedOptionHints, correctOptionText, quizAttemptIdentity, resolveQuizChoice, resolveQuizProgressCorrectness } from "@/lib/quizChoiceIdentity";
 import { usePoints } from "@/context/PointsContext";
 import { useAuth } from "@/context/AuthContext";
 import { useLoading } from "@/context/LoadingContext";
@@ -235,11 +235,24 @@ const Quiz = ({ params }) => {
   const sessionChannelRef = useRef(null);
   const sessionHistoryIdRef = useRef("");
   const syncedAnswersRef = useRef(new Set());
+  const quizProgressRef = useRef(quizProgress);
+  const questionsRef = useRef(questions);
+  const studyModeRef = useRef(studyMode);
+  quizProgressRef.current = quizProgress;
+  questionsRef.current = questions;
+  studyModeRef.current = studyMode;
 
-  // Ref quản lý timer tự nhảy câu hỏi
+  // Khi chuyển câu: đặt lại UI phụ; nếu câu mới đã trả lời ở chế độ ôn luyện thì mở sẵn giải thích đáp án đúng (và đáp án sai đã chọn).
   useEffect(() => {
     setMetadataExpanded(false);
-    setExpandedOptionHints({});
+    const saved = quizProgressRef.current[currentQuestionIndex];
+    if (studyModeRef.current === "practice" && saved?.isAnswered) {
+      setExpandedOptionHints(
+        computeAutoExpandedOptionHints(questionsRef.current[currentQuestionIndex], saved.selectedOptionId)
+      );
+    } else {
+      setExpandedOptionHints({});
+    }
     setMobileToolsOpen(false);
     setTheoryQuickOpen(false);
     setFocusedOptionIndex(null);
@@ -513,6 +526,14 @@ const Quiz = ({ params }) => {
     setCurrentQuestionIndex(saved.currentQuestionIndex);
     setSelectedOptionId(restoredProgress[saved.currentQuestionIndex]?.selectedOptionId ?? saved.selectedOptionId);
     setIsAnswered(saved.studyMode === "exam" ? false : saved.isAnswered);
+    setExpandedOptionHints(
+      saved.studyMode === "practice" && saved.isAnswered
+        ? computeAutoExpandedOptionHints(
+            restoredQuestions[saved.currentQuestionIndex],
+            restoredProgress[saved.currentQuestionIndex]?.selectedOptionId ?? saved.selectedOptionId
+          )
+        : {}
+    );
     setQuizProgress(restoredProgress);
     setFlaggedQuestions(saved.flaggedQuestions);
     setFlashcardRevealed(saved.flashcardRevealed);
@@ -901,6 +922,8 @@ const Quiz = ({ params }) => {
     if (isAnswered) return;
     setSelectedOptionId(optionId);
     setIsAnswered(true);
+    // Tự động mở phần giải thích của đáp án đúng (và đáp án sai vừa chọn) mà không ảnh hưởng tín hiệu openedExplanation của Auto-SM-2.
+    setExpandedOptionHints(computeAutoExpandedOptionHints(currQ, optionId));
     setTotalTimeSpent(totalTimeSpent + timePerQuestion);
 
     const sig = getQuestionSignals(currentQuestionIndex);

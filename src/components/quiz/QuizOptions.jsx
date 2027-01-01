@@ -112,7 +112,7 @@ export default function QuizOptions({question,parsedHintData,
               )}
             </button>
 
-            {/* Khối giải thích chỉ hiển thị khi người dùng bấm mở rộng trên từng đáp án */}
+            {/* Khối giải thích tự động mở cho đáp án đúng (và đáp án sai vừa chọn), vẫn cho phép bấm thu gọn/mở rộng */}
             {isHintOpen && isCorrect && (
               <div
                 data-option-hint-panel="true"
