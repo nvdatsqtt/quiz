@@ -1927,12 +1927,6 @@ const Quiz = ({ params }) => {
             </div>
           </div>
           )}
-
-          <div className="border-t border-slate-100 pt-4 text-center">
-            <span className="text-[11px] font-semibold text-slate-400 uppercase select-none tracking-wider">
-              Chỉ sử dụng nội bộ
-            </span>
-          </div>
         </div>
       </div>
     );

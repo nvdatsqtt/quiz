@@ -57,143 +57,162 @@ const Header = () => {
     };
   }, [adminMenuOpen]);
 
+  const isAdminRoute = pathname?.startsWith("/admin");
+  const avatarInitial = user?.username ? user.username.trim().charAt(0).toUpperCase() : "U";
+
   return (
     <header
       data-site-header="true"
-      className="bg-gray-900 text-white px-3 py-3 sm:px-6 sm:py-3.5 flex justify-between items-center shadow-lg border-b border-gray-800"
+      className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 text-slate-900 backdrop-blur-md"
     >
-      {/* Logo / Link quay về Trang chủ */}
-      <Link
-        href="/"
-        className="flex items-center gap-2.5 sm:gap-3 text-base sm:text-2xl font-black text-white hover:text-blue-400 transition uppercase tracking-tight"
-      >
-        <div className="relative w-8 h-6 sm:w-9 sm:h-6 shadow-sm border border-white/10 overflow-hidden rounded-sm shrink-0">
-          <Image
-            src="/images/vietnam-flag.svg"
-            alt="Vietnam Flag"
-            fill
-            className="object-cover"
-          />
-        </div>
-        <span className="truncate">Website trắc nghiệm</span>
-      </Link>
-
-      <div className="flex items-center gap-3 sm:gap-5 shrink-0">
-        {/* Phần hiển thị điểm tích lũy */}
-        <div className="hidden sm:flex items-center bg-gray-800 px-3.5 py-1.5 rounded-xl border border-gray-700 shadow-inner">
-          <FaCoins className="text-yellow-500 text-base mr-2" aria-hidden="true" />
-          <span className="text-gray-400 text-xs font-bold mr-1.5 uppercase">Điểm:</span>
-          <span className="font-black text-blue-400 text-base tabular-nums">{points}</span>
-        </div>
-
-        {/* Thông tin người dùng và Đăng xuất */}
-        {user && (
-          <div className="flex items-center gap-2 sm:gap-2.5 border-l border-gray-700 pl-3 sm:pl-5">
-            <Link
-              href="/learning-hub"
-              className={`flex items-center gap-1.5 min-h-10 px-2.5 sm:px-3 py-1.5 border rounded-lg text-xs sm:text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
-                pathname === "/learning-hub"
-                  ? "bg-indigo-600 text-white border-indigo-400"
-                  : "bg-indigo-900/50 hover:bg-indigo-800 text-indigo-100 border-indigo-700"
-              }`}
-              title="Trung tâm Học tập, Báo cáo năng lực & AI Coach tổng"
-            >
-              <FaChartBar aria-hidden="true" />
-              <span className="hidden md:inline">Học tập &amp; AI</span>
-            </Link>
-            {user.isAdmin && (
-              <div className="relative" ref={menuRef}>
-                <button
-                  type="button"
-                  aria-expanded={adminMenuOpen}
-                  aria-haspopup="menu"
-                  onClick={() => setAdminMenuOpen((prev) => !prev)}
-                  className={`flex items-center gap-1.5 min-h-10 px-3 py-1.5 border rounded-lg text-xs sm:text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${
-                    adminMenuOpen
-                      ? "bg-blue-700 text-white border-blue-500"
-                      : "bg-blue-900/50 hover:bg-blue-800 text-blue-200 border-blue-800"
-                  }`}
-                >
-                  <FaShieldAlt aria-hidden="true" />
-                  <span className="hidden sm:inline">Admin</span>
-                  <FaChevronDown
-                    aria-hidden="true"
-                    className={`text-[10px] transition-transform ${adminMenuOpen ? "rotate-180" : ""}`}
-                  />
-                </button>
-
-                {adminMenuOpen && (
-                  <div
-                    role="menu"
-                    className="absolute right-0 top-full mt-2 w-56 z-50 bg-slate-800 border border-slate-700 rounded-xl shadow-2xl overflow-hidden"
-                  >
-                    <Link
-                      role="menuitem"
-                      href="/admin/users"
-                      onClick={() => setAdminMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-4 py-2.5 text-xs font-bold text-slate-200 hover:bg-slate-700 hover:text-white transition"
-                    >
-                      <FaUser className="text-blue-300 text-xs shrink-0" aria-hidden="true" />
-                      <span>Quản lý thành viên</span>
-                    </Link>
-                    <Link
-                      role="menuitem"
-                      href="/admin/questions"
-                      onClick={() => setAdminMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-4 py-2.5 text-xs font-bold text-slate-200 hover:bg-slate-700 hover:text-white border-t border-slate-700 transition"
-                    >
-                      <FaBookOpen className="text-emerald-300 text-xs shrink-0" aria-hidden="true" />
-                      <span>Quản lý câu hỏi</span>
-                    </Link>
-                    <Link
-                      role="menuitem"
-                      href="/admin/hints"
-                      onClick={() => setAdminMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-4 py-2.5 text-xs font-bold text-slate-200 hover:bg-slate-700 hover:text-white border-t border-slate-700 transition"
-                    >
-                      <FaLightbulb className="text-amber-300 text-xs shrink-0" aria-hidden="true" />
-                      <span>Duyệt gợi ý</span>
-                    </Link>
-                    <button
-                      role="menuitem"
-                      type="button"
-                      onClick={async () => {
-                        setAdminMenuOpen(false);
-                        if (!confirm("Bạn có chắc chắn muốn chuẩn hóa dữ liệu thống kê?")) return;
-                        try {
-                          const res = await fetch("/api/admin/normalize-stats?role=Admin", { method: "POST" });
-                          const data = await res.json();
-                          alert(data.message || data.error);
-                        } catch (e) {
-                          alert("Lỗi mạng khi chuẩn hóa.");
-                        }
-                      }}
-                      className="w-full text-left flex items-center gap-2.5 px-4 py-2.5 text-xs font-bold text-yellow-300 hover:bg-slate-700 hover:text-yellow-100 border-t border-slate-700 transition"
-                    >
-                      <FaBolt className="text-yellow-400 text-xs shrink-0" aria-hidden="true" />
-                      <span>Chuẩn hóa dữ liệu</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-            <div className="hidden md:flex flex-col items-end">
-              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest leading-none">
-                Học viên
-              </span>
-              <span className="text-sm font-black text-blue-300 leading-tight">{user.username}</span>
-            </div>
-            <button
-              type="button"
-              onClick={logout}
-              aria-label="Đăng xuất"
-              className="w-10 h-10 bg-gray-800 hover:bg-red-900/40 text-gray-300 hover:text-red-300 rounded-xl flex items-center justify-center transition border border-gray-700 hover:border-red-900/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
-              title="Đăng xuất"
-            >
-              <FaSignOutAlt className="text-base" aria-hidden="true" />
-            </button>
+      <div className="mx-auto flex h-14 sm:h-16 max-w-6xl items-center justify-between gap-3 px-3 sm:px-6">
+        {/* Logo / Link quay về Trang chủ */}
+        <Link
+          href="/"
+          className="flex min-w-0 items-center gap-2.5 text-base sm:text-lg font-extrabold tracking-tight text-slate-900 hover:text-blue-600 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-lg"
+        >
+          <div className="relative h-5 w-7 sm:h-6 sm:w-8 overflow-hidden rounded border border-slate-200/90 shadow-sm shrink-0">
+            <Image
+              src="/images/vietnam-flag.svg"
+              alt="Vietnam Flag"
+              fill
+              className="object-cover"
+            />
           </div>
-        )}
+          <span className="truncate">Website Trắc Nghiệm</span>
+        </Link>
+
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          {/* Điểm tích lũy dạng pill gọn */}
+          <div
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-amber-200/80 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 tabular-nums"
+            title="Điểm tích lũy"
+          >
+            <FaCoins className="text-amber-500 shrink-0" aria-hidden="true" />
+            <span>{points}</span>
+          </div>
+
+          {user && (
+            <>
+              <span className="hidden sm:block h-5 w-px bg-slate-200" aria-hidden="true" />
+
+              <Link
+                href="/learning-hub"
+                className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 whitespace-nowrap ${
+                  pathname === "/learning-hub"
+                    ? "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200/80"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                }`}
+                title="Trung tâm Học tập, Báo cáo năng lực & AI Coach tổng"
+              >
+                <FaChartBar className="shrink-0" aria-hidden="true" />
+                <span className="hidden md:inline">Học tập &amp; AI</span>
+              </Link>
+
+              {user.isAdmin && (
+                <div className="relative" ref={menuRef}>
+                  <button
+                    type="button"
+                    aria-expanded={adminMenuOpen}
+                    aria-haspopup="menu"
+                    onClick={() => setAdminMenuOpen((prev) => !prev)}
+                    className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 whitespace-nowrap ${
+                      adminMenuOpen || isAdminRoute
+                        ? "bg-blue-50 text-blue-700 ring-1 ring-blue-200"
+                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    }`}
+                  >
+                    <FaShieldAlt className="shrink-0" aria-hidden="true" />
+                    <span className="hidden sm:inline">Admin</span>
+                    <FaChevronDown
+                      aria-hidden="true"
+                      className={`text-[10px] transition-transform ${adminMenuOpen ? "rotate-180" : ""}`}
+                    />
+                  </button>
+
+                  {adminMenuOpen && (
+                    <div
+                      role="menu"
+                      className="absolute right-0 top-full mt-2 w-56 z-50 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg"
+                    >
+                      <Link
+                        role="menuitem"
+                        href="/admin/users"
+                        onClick={() => setAdminMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition"
+                      >
+                        <FaUser className="text-blue-600 text-xs shrink-0" aria-hidden="true" />
+                        <span>Quản lý thành viên</span>
+                      </Link>
+                      <Link
+                        role="menuitem"
+                        href="/admin/questions"
+                        onClick={() => setAdminMenuOpen(false)}
+                        className="flex items-center gap-2.5 border-t border-slate-100 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition"
+                      >
+                        <FaBookOpen className="text-emerald-600 text-xs shrink-0" aria-hidden="true" />
+                        <span>Quản lý câu hỏi</span>
+                      </Link>
+                      <Link
+                        role="menuitem"
+                        href="/admin/hints"
+                        onClick={() => setAdminMenuOpen(false)}
+                        className="flex items-center gap-2.5 border-t border-slate-100 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition"
+                      >
+                        <FaLightbulb className="text-amber-500 text-xs shrink-0" aria-hidden="true" />
+                        <span>Duyệt gợi ý</span>
+                      </Link>
+                      <button
+                        role="menuitem"
+                        type="button"
+                        onClick={async () => {
+                          setAdminMenuOpen(false);
+                          if (!confirm("Bạn có chắc chắn muốn chuẩn hóa dữ liệu thống kê?")) return;
+                          try {
+                            const res = await fetch("/api/admin/normalize-stats?role=Admin", { method: "POST" });
+                            const data = await res.json();
+                            alert(data.message || data.error);
+                          } catch (e) {
+                            alert("Lỗi mạng khi chuẩn hóa.");
+                          }
+                        }}
+                        className="flex w-full items-center gap-2.5 border-t border-slate-100 px-4 py-2.5 text-left text-xs font-bold text-amber-700 hover:bg-amber-50 transition"
+                      >
+                        <FaBolt className="text-amber-500 text-xs shrink-0" aria-hidden="true" />
+                        <span>Chuẩn hóa dữ liệu</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <span className="hidden md:block h-5 w-px bg-slate-200" aria-hidden="true" />
+
+              {/* Chip người dùng */}
+              <div className="hidden md:flex items-center gap-2 pr-1">
+                <span
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white"
+                  aria-hidden="true"
+                >
+                  {avatarInitial}
+                </span>
+                <span className="max-w-[120px] truncate text-sm font-bold text-slate-800">
+                  {user.username}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={logout}
+                aria-label="Đăng xuất"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
+                title="Đăng xuất"
+              >
+                <FaSignOutAlt className="text-sm" aria-hidden="true" />
+              </button>
+            </>
+          )}
+        </div>
       </div>
     </header>
   );

@@ -123,8 +123,7 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .quiz-statusbar { display:flex; flex-wrap:nowrap; align-items:center; justify-content:space-between; gap:.375rem; margin:1.25rem 0 .75rem; border-bottom:1px solid #e2e8f0; padding-bottom:.75rem; min-width:0; }
 .quiz-actionbar { position:sticky; bottom:0; z-index:30; margin:1rem -0.75rem -0.75rem; padding:.65rem .75rem calc(.65rem + env(safe-area-inset-bottom)); background:rgba(255,255,255,.96); border-top:1px solid #e2e8f0; backdrop-filter:blur(8px); }
 @media (min-width:640px){ .quiz-actionbar{margin:.75rem 0 0;padding:.5rem 0 calc(.5rem + env(safe-area-inset-bottom));} }
-body[data-quiz-focus="true"] header[data-site-header="true"],
-body[data-quiz-focus="true"] footer[data-site-footer="true"] {
+body[data-quiz-focus="true"] header[data-site-header="true"] {
   display: none;
 }
 body[data-quiz-focus="true"] main:not(.theory-reader main) {
