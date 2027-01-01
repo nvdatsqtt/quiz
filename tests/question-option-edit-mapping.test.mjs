@@ -4,6 +4,7 @@ import {
   buildEditedOptionIdMapping,
   canPreserveEditedOptionId,
   createOptionEditBasis,
+  reconcileHintV3ForQuestionEdit,
   resetEditedOptionPreservations,
 } from "../src/lib/questionOptionEditMapping.js";
 
@@ -63,4 +64,72 @@ test("sửa lại chữ hoặc xung đột slot làm mất xác nhận cùng m�
   const conflict = [first[0], "Mệnh đề A", first[2], first[3]];
   assert.deepEqual(resetEditedOptionPreservations(basis, conflict, confirmed, 1), [false, false, false, false]);
   assert.equal(canPreserveEditedOptionId(basis, ["", ...first.slice(1)], 0), false);
+});
+
+test("reconcileHintV3ForQuestionEdit đồng bộ question_highlight khi chỉ sửa đề bài", () => {
+  const hintV3 = JSON.stringify({
+    question_highlight: "Theo giáo trình <strong>MMT.pdf</strong>, Câu hỏi fixture?",
+    options: [
+      { text: "Mệnh đề A", hint: "Giải thích A" },
+      { text: "<strong>Mệnh đề B</strong>", hint: "Giải thích B" },
+      { text: "Mệnh đề C", hint: "Giải thích C" },
+      { text: "Mệnh đề D", hint: "Giải thích D" },
+    ],
+  });
+  const next = reconcileHintV3ForQuestionEdit({
+    hintText: hintV3,
+    newQuestion: "Câu hỏi fixture?",
+    basis,
+    newOptions: question.options,
+    preserveEditedOptionIds: [false, false, false, false],
+  });
+  const parsed = JSON.parse(next);
+  assert.equal(parsed.question_highlight, "Câu hỏi fixture?");
+  assert.equal(parsed.options[1].text, "<strong>Mệnh đề B</strong>");
+  assert.equal(parsed.options[1].hint, "Giải thích B");
+});
+
+test("reconcileHintV3ForQuestionEdit giữ highlight gốc khi không sửa đề bài và đồng bộ phương án giữ ID", () => {
+  const hintV3 = JSON.stringify({
+    question_highlight: "<strong>Câu hỏi</strong> fixture?",
+    options: question.options.map((text) => ({ text, hint: `Giải thích ${text}` })),
+  });
+  const unchanged = reconcileHintV3ForQuestionEdit({
+    hintText: hintV3,
+    newQuestion: "Câu hỏi fixture?",
+    basis,
+    newOptions: question.options,
+    preserveEditedOptionIds: [false, false, false, false],
+  });
+  assert.equal(unchanged, hintV3);
+
+  const editedOpts = ["Mệnh đề A (đã sửa)", "Mệnh đề B", "Mệnh đề C", "Mệnh đề D"];
+  const updatedWithPreserve = JSON.parse(
+    reconcileHintV3ForQuestionEdit({
+      hintText: hintV3,
+      newQuestion: "Câu hỏi fixture?",
+      basis,
+      newOptions: editedOpts,
+      preserveEditedOptionIds: [true, false, false, false],
+    })
+  );
+  assert.equal(updatedWithPreserve.question_highlight, "<strong>Câu hỏi</strong> fixture?");
+  assert.equal(updatedWithPreserve.options[0].text, "Mệnh đề A (đã sửa)");
+  assert.equal(updatedWithPreserve.options[0].hint, "Giải thích Mệnh đề A");
+
+  // Không tick giữ ID -> giữ nguyên entry.text cũ để server validateCurrentHint vẫn chặn
+  const withoutPreserve = reconcileHintV3ForQuestionEdit({
+    hintText: hintV3,
+    newQuestion: "Câu hỏi fixture?",
+    basis,
+    newOptions: editedOpts,
+    preserveEditedOptionIds: [false, false, false, false],
+  });
+  assert.equal(withoutPreserve, hintV3);
+});
+
+test("reconcileHintV3ForQuestionEdit bỏ qua Hint v1 thuần và giá trị rỗng", () => {
+  assert.equal(reconcileHintV3ForQuestionEdit({ hintText: "Giải thích thuần", newQuestion: "Mới?" }), "Giải thích thuần");
+  assert.equal(reconcileHintV3ForQuestionEdit({ hintText: "", newQuestion: "Mới?" }), "");
+  assert.equal(reconcileHintV3ForQuestionEdit({ hintText: null, newQuestion: "Mới?" }), null);
 });

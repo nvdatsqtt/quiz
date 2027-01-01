@@ -7,7 +7,7 @@ import { useLoading } from '@/context/LoadingContext';
 import { useRouter } from 'next/navigation';
 import { FaImage, FaLightbulb, FaPen } from 'react-icons/fa';
 import AdminNavTabs from '@/components/AdminNavTabs';
-import { buildEditedOptionIdMapping, canPreserveEditedOptionId, createOptionEditBasis, resetEditedOptionPreservations } from '@/lib/questionOptionEditMapping';
+import { buildEditedOptionIdMapping, canPreserveEditedOptionId, createOptionEditBasis, reconcileHintV3ForQuestionEdit, resetEditedOptionPreservations } from '@/lib/questionOptionEditMapping';
 
 // Form giữ revision đã quan sát; không tự nâng revision của bản nháp khi gặp xung đột.
 const questionToForm = (q) => ({
@@ -35,7 +35,14 @@ const formChoicePayload = (form, basis, flags) => {
 
 const formQuestionPayload = (form, basis, flags) => {
   const { correctIndex, ...data } = form;
-  return { ...data, ...formChoicePayload({ ...form, correctIndex }, basis, flags) };
+  const hint_text = reconcileHintV3ForQuestionEdit({
+    hintText: data.hint_text,
+    newQuestion: data.question,
+    basis,
+    newOptions: form.options,
+    preserveEditedOptionIds: flags,
+  });
+  return { ...data, hint_text, ...formChoicePayload({ ...form, correctIndex }, basis, flags) };
 };
 
 export default function AdminQuestionsManagement() {

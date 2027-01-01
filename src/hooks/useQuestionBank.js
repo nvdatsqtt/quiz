@@ -1,6 +1,6 @@
 import { useEffect, useCallback, useState } from "react";
 import { canEditQuizQuestion } from "@/lib/quizChoiceIdentity";
-import { buildEditedOptionIdMapping } from "@/lib/questionOptionEditMapping";
+import { buildEditedOptionIdMapping, reconcileHintV3ForQuestionEdit } from "@/lib/questionOptionEditMapping";
 
 /** Tải câu hỏi, nhật ký và đánh dấu theo môn. Trả về thao tác quản lý câu hỏi. */
 export function useQuestionBank({
@@ -186,15 +186,23 @@ export function useQuestionBank({
     try {
       await withLoading(
         async () => {
+          const nextOptionTexts = editingQuestion.options.map((option) => option.text);
           // Giữ ID nguyên văn; chỉ tái dùng ID phương án đã sửa khi người sửa xác nhận rõ.
           const optionIdMapping = buildEditedOptionIdMapping(
-            editingQuestion._optionEditBasis, editingQuestion.options.map(option=>option.text), editingQuestion._preserveEditedOptionIds
+            editingQuestion._optionEditBasis, nextOptionTexts, editingQuestion._preserveEditedOptionIds
           );
           const draft = { ...editingQuestion };
           delete draft._optionEditBasis;
           delete draft._preserveEditedOptionIds;
           const correctIndex = editingQuestion.options.findIndex(option=>option.id===editingQuestion.correct_option_id);
           if (correctIndex < 0) throw new Error("Chưa chọn ID đáp án đúng.");
+          draft.hint_text = reconcileHintV3ForQuestionEdit({
+            hintText: draft.hint_text,
+            newQuestion: draft.question,
+            basis: editingQuestion._optionEditBasis,
+            newOptions: nextOptionTexts,
+            preserveEditedOptionIds: editingQuestion._preserveEditedOptionIds,
+          });
           draft.options = editingQuestion.options.map((option,index)=>({id:optionIdMapping?.[index] ?? null,text:option.text}));
           draft.correct_option_id = draft.options[correctIndex].id;
           draft.correct_option_index = correctIndex;
