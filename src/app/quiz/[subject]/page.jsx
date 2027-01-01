@@ -269,6 +269,15 @@ const Quiz = ({ params }) => {
     return () => clearTimeout(timer);
   }, [restoredNotice]);
 
+  // Tự động ẩn thông báo toast cảnh báo đồng bộ phiên sau 5 giây
+  useEffect(() => {
+    if (!sessionSyncWarning) return;
+    const timer = setTimeout(() => {
+      setSessionSyncWarning("");
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [sessionSyncWarning]);
+
   const autoNextTimerRef = useRef(null);
   const handleNextRef = useRef(null);
   const handleFlashcardRateRef = useRef(null);
@@ -1931,28 +1940,49 @@ const Quiz = ({ params }) => {
 
   return (
     <div onClick={handleContainerClick} className="min-h-dvh bg-slate-50 px-2 py-1.5 sm:px-4 sm:py-2.5 flex items-start sm:items-center justify-center">
-      {sessionSyncWarning && (
-        <p role="alert" data-quiz-toast="true" className="fixed left-3 right-3 bottom-3 z-50 rounded-lg border border-amber-500 bg-amber-50 p-3 text-sm text-amber-900 shadow-lg">{sessionSyncWarning}</p>
-      )}
-      {!showResults && restoredNotice && (
-        <div
-          data-quiz-toast="true"
-          role="status"
-          aria-live="polite"
-          className="fixed top-3 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-4 z-50 flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/95 px-3.5 py-2 text-xs sm:text-sm font-bold text-emerald-900 shadow-lg backdrop-blur"
-        >
-          <span className="truncate">Đã khôi phục tiến trình làm dở trên trình duyệt này.</span>
-          <button
-            type="button"
-            aria-label="Đóng thông báo"
-            onClick={(e) => {
-              e.stopPropagation();
-              setRestoredNotice(false);
-            }}
-            className="min-h-11 min-w-11 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-emerald-700 hover:bg-emerald-200/70 transition"
-          >
-            <FaTimes className="text-[11px]" aria-hidden="true" />
-          </button>
+      {(sessionSyncWarning || (!showResults && restoredNotice)) && (
+        <div className="fixed top-3 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-4 z-50 flex max-w-[calc(100vw-1.5rem)] flex-col items-stretch sm:items-end gap-2">
+          {sessionSyncWarning && (
+            <div
+              data-quiz-toast="true"
+              role="alert"
+              className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50/95 px-3.5 py-2 text-xs sm:text-sm font-bold text-amber-950 shadow-lg backdrop-blur"
+            >
+              <span className="leading-snug">{sessionSyncWarning}</span>
+              <button
+                type="button"
+                aria-label="Đóng cảnh báo"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSessionSyncWarning("");
+                }}
+                className="min-h-11 min-w-11 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-amber-800 hover:bg-amber-200/70 transition"
+              >
+                <FaTimes className="text-[11px]" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          {!showResults && restoredNotice && (
+            <div
+              data-quiz-toast="true"
+              role="status"
+              aria-live="polite"
+              className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/95 px-3.5 py-2 text-xs sm:text-sm font-bold text-emerald-900 shadow-lg backdrop-blur"
+            >
+              <span className="truncate">Đã khôi phục tiến trình làm dở trên trình duyệt này.</span>
+              <button
+                type="button"
+                aria-label="Đóng thông báo"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setRestoredNotice(false);
+                }}
+                className="min-h-11 min-w-11 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-emerald-700 hover:bg-emerald-200/70 transition"
+              >
+                <FaTimes className="text-[11px]" aria-hidden="true" />
+              </button>
+            </div>
+          )}
         </div>
       )}
       {!showResults ? (() => {
