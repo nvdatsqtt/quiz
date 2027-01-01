@@ -36,3 +36,12 @@ Chuyển ngân hàng câu hỏi sang schema quan hệ; API và nghiệp vụ ch�
 ## Lưu ý chất lượng học liệu
 
 1.850 câu Mạng Máy tính đã quét cấu trúc, 280 câu chỉnh/kiểm định đợt 1 (80/49/45/52/54 theo chương). 115 trường hợp key dài vượt trội trong nhóm sửa đã về 0; keyword và Hint V3 đủ 280; 6.720 hoán vị kiểm qua parser. 1.570 câu còn lại chưa kiểm định ngữ nghĩa toàn diện, hai môn ẩn chưa chỉnh nội dung. Migration định danh không đồng nghĩa chất lượng toàn ngân hàng đã đạt 100%.
+
+### Hotfix đồng bộ phiên — 01/01/2027 (kiểm thử cục bộ)
+
+- Triệu chứng: lịch sử đã ghi điểm nhưng DELETE phiên chưa xác nhận; lần mở lại báo local/server khác nhau hoặc cảnh báo giữa phiên.
+- Bằng chứng: test trước sửa tái hiện PUT đã commit nhưng mất ACK (timeout/mạng): lần lưu kế tiếp dùng watermark cũ và nhận 409. DELETE cũng dùng watermark cũ. Metadata production đọc giới hạn xác nhận một kết quả 8/10, 32 điểm lúc 12:39:29 GMT+7 và một kết quả 7/7, 28 điểm lúc 12:47:05; phiên dở mới nhất lúc kiểm tra ở câu 4, version 11. Không có log request đầy đủ để khẳng định lần chụp màn hình cụ thể mất ACK.
+- Giải pháp: journal một payload PUT chưa xác nhận theo khóa phiên + sessionId trong localStorage, giữ bản snapshot tiến độ riêng. Retry nguyên payload/base trước lần ghi tiếp hoặc DELETE. Khi reload chỉ nâng watermark nếu payload máy chủ trùng chính xác journal của phiên và đúng base+1, lại qua kiểm tra bảo toàn đáp án/snapshot. Không đoán phiên bản, không gộp hai chuỗi tiến độ khác nhau.
+- Journal không ghi đè payload pending khác; localStorage hết quota thì giữ trong bộ nhớ đến hết vòng đời tab. DELETE retry đúng tham số khi mạng/5xx, không retry 409. Tombstone cũ được xác nhận idempotent ngay cả khi khóa đã có phiên mới; không xóa phiên mới. Cảnh báo nêu lý do server thay vì 409 chung chung.
+- HTTP Next.js local + DB fixture riêng: mất ACK Q4→Q7 được retry 200, xung đột khác thiết bị 409, DELETE sau mất ACK và retry DELETE cũ sau khi tạo phiên mới 200, không mất phiên mới, PUT hồi sinh cũ 409. Không thay đổi schema hay dữ liệu production.
+- Độ tin cậy 6/10 (đã kiểm thử tự động và API thật local; cần chủ dự án kiểm tra UI sau triển khai, chưa deploy).

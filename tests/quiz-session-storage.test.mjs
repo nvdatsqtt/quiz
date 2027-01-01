@@ -177,3 +177,33 @@ test("migration server dry-run và apply từ archive revision gốc, giữ nguy
    assert.equal(after.find(r=>r.session_key==="bad").session_json,JSON.stringify(broken));
  }finally{db.close();}
 });
+
+test("Khôi phục sau reload chỉ nâng watermark khi journal khớp chính xác bản máy chủ",async()=>{
+ const {rememberSessionWrite}=await import("../src/lib/quizSessionStorage.js");
+ const storage=memoryStorage();
+ const pending=snapshot(),key=quizSessionStorageKey(pending),remote={...pending,sessionVersion:1};
+ const local={...pending,updatedAt:pending.updatedAt+10,timePerQuestion:9};
+ rememberSessionWrite(storage,{key,username:"dat",subject:"mmt",session:pending});
+ const entry=(session)=>({key,session});
+ const restored=mergeRetainedQuizSessions([entry(local)],[entry(remote)],[],storage);
+ assert.equal(restored.length,1);
+ assert.equal(restored[0].session.sessionVersion,1);
+ assert.equal(restored[0].session.timePerQuestion,9);
+ assert.equal(mergeRetainedQuizSessions([entry(local)],[entry({...remote,timePerQuestion:15})],[],storage).length,2);
+ assert.equal(mergeRetainedQuizSessions([entry(local)],[entry(remote)],[],memoryStorage()).length,2);
+ assert.equal(mergeRetainedQuizSessions([entry(pending)],[entry(remote)]).length,1);
+});
+
+test("Journal giới hạn một payload, không ghi đè khi tab khác chưa xác nhận; xóa đúng ID dọn journal",async()=>{
+ const {rememberSessionWrite,readSessionWriteJournal}=await import("../src/lib/quizSessionStorage.js");
+ const storage=memoryStorage(),pending=snapshot(),key=quizSessionStorageKey(pending);
+ const journal={key,username:"dat",subject:"mmt",session:pending};
+ assert.equal(rememberSessionWrite(storage,journal),true);
+ assert.equal(rememberSessionWrite(storage,{...journal,session:{...pending,updatedAt:pending.updatedAt+1}}),false);
+ assert.deepEqual(readSessionWriteJournal(storage,key,"s1"),journal);
+ assert.equal(readSessionWriteJournal(storage,key,"other"),null);
+ assert.equal(rememberSessionWrite({getItem:()=>null,setItem:()=>{throw Error("Quota")}},journal),false);
+ assert.equal(saveQuizSession(storage,key,pending),true);
+ assert.equal(removeQuizSession(storage,key,"s1",0),true);
+ assert.equal(readSessionWriteJournal(storage,key,"s1"),null);
+});

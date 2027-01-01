@@ -390,11 +390,54 @@ export function reconcileSessionWrite(existing, incoming, options = {}) {
   return { status: "write", reason: "", session: clean };
 }
 
+const writeJournalKey=(key,id)=>`quiz-session-write-v2:${key}:${encodeURIComponent(id??"")}`;
+
+/** Lưu bằng chứng PUT chưa có ACK, riêng với snapshot tiến độ mới nhất. */
+export function readSessionWriteJournal(storage,key,id){
+  try{
+    const data=JSON.parse(storage?.getItem(writeJournalKey(key,id))??"null");
+    if(data?.key!==key||data?.session?.sessionId!==id||!sanitizeQuizSession(data.session)||
+       data.username!==data.session.username||String(data.subject).trim().toLowerCase()!==data.session.subject.trim().toLowerCase()||
+       quizSessionStorageKey(data.session)!==key)return null;
+    return data;
+  }catch{return null}
+}
+export function rememberSessionWrite(storage,data){
+  try{
+    if(!storage)return false;
+    const key=writeJournalKey(data.key,data.session.sessionId);
+    const prior=storage.getItem(key);
+    // Không ghi đè bằng chứng của tab khác khi chưa có ACK; phiên chỉ có
+    // một journal dung lượng tối đa một snapshot, tách khỏi cache tiến độ.
+    if(prior!==null&&canonicalJson(JSON.parse(prior))!==canonicalJson(data))return false;
+    storage.setItem(key,JSON.stringify(data));
+    return true;
+  }catch{return false} // quota/cache bị khóa: writer giữ bản PUT trong bộ nhớ phiên
+}
+export function forgetSessionWrite(storage,data){
+  try{
+    const current=readSessionWriteJournal(storage,data.key,data.session.sessionId);
+    if(current&&canonicalJson(current)===canonicalJson(data))storage.removeItem(writeJournalKey(data.key,data.session.sessionId));
+  }catch{/* retry vẫn idempotent */}
+}
+
+/** Chỉ đối chiếu watermark đã mất ACK bằng bản PUT nguyên vẹn, không đoán phiên bản. */
+export function recoverAcknowledgedSession(local,remote,journal){
+  if(!local||!remote||local.sessionId!==remote.sessionId)return null;
+  if(sameSessionPayload(local,remote))return remote.sessionVersion>=local.sessionVersion?{...local,sessionVersion:remote.sessionVersion}:null;
+  if(!journal?.session||journal.session.sessionId!==remote.sessionId||
+     journal.session.sessionVersion+1!==remote.sessionVersion||
+     !sameSessionPayload(journal.session,remote)||local.sessionVersion!==journal.session.sessionVersion)return null;
+  const rebased={...local,sessionVersion:remote.sessionVersion};
+  const decision=reconcileSessionWrite(remote,rebased);
+  return decision.status==="write"||decision.status==="idempotent"?rebased:null;
+}
+
 /**
  * Hợp nhất bản local và remote, không che giấu hai phiên cùng khóa đang xung đột.
  * Chỉ ưu tiên bản mới khi cùng một tiến trình và vẫn bảo toàn snapshot trước đó.
  */
-export function mergeRetainedQuizSessions(localEntries = [], remoteEntries = [], rawQuestions = []) {
+export function mergeRetainedQuizSessions(localEntries = [], remoteEntries = [], rawQuestions = [], storage = null) {
   const byKey = new Map();
   for (const [origin, entries] of [["local", localEntries], ["remote", remoteEntries]]) {
     for (const entry of Array.isArray(entries) ? entries : []) {
@@ -412,6 +455,14 @@ export function mergeRetainedQuizSessions(localEntries = [], remoteEntries = [],
     const sorted = items.sort((a, b) => a.session.updatedAt - b.session.updatedAt);
     if (sorted.length === 1) {
       result.push(sorted[0]);
+      continue;
+    }
+    const local=sorted.find(item=>item.origin==="local");
+    const remote=sorted.find(item=>item.origin==="remote");
+    const recovered=local&&remote&&recoverAcknowledgedSession(local.session,remote.session,
+      readSessionWriteJournal(storage,local.key,local.session.sessionId));
+    if(recovered){
+      result.push({...local,session:recovered});
       continue;
     }
     const newest = sorted[sorted.length - 1];
@@ -463,6 +514,8 @@ export function removeQuizSession(storage, key, expectedSessionId, expectedSessi
       if (raw!==null&&(!stored||stored.sessionId!==expectedSessionId||
          (expectedSessionVersion!==undefined&&(stored.sessionVersion??0)>expectedSessionVersion))) return false;
       storage.setItem(tombstoneKey(key,expectedSessionId),"1");
+      // Người dùng đã xác nhận xóa phiên này; không giữ request PUT hồi sinh.
+      storage.removeItem(writeJournalKey(key,expectedSessionId));
       if(raw===null)return true;
     }
     storage.removeItem(key);

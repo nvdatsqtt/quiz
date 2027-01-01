@@ -107,7 +107,7 @@ export function useSessionSync({
     previous.current={key,sessionId,updatedAt:stamp,index:currentQuestionIndex,progress:quizProgress,rating:questionSm2Map,flags:flaggedQuestions};
     sessionWriter.schedule({key,username:user.username,subject:decodedSubject,session:snapshot,
       getExpectedVersion:()=>versionRef.current,
-      onResult:({status,sessionVersion})=>{
+      onResult:({status,sessionVersion,reason})=>{
         if(status==="saved"&&Number.isSafeInteger(sessionVersion)&&activeSessionIdRef.current===sessionId&&activeSessionKeyRef.current===key){
           versionRef.current=sessionVersion;
           try{
@@ -120,7 +120,7 @@ export function useSessionSync({
         // Một phản hồi đến trễ của phiên trước không được sửa cảnh báo phiên mới.
         if(activeSessionIdRef.current!==sessionId||activeSessionKeyRef.current!==key||
             previous.current.updatedAt!==stamp)return;
-        if(status==="conflict")onSessionConflict?.("Máy chủ có bản phiên khác hoặc mới hơn. Bản cục bộ chưa bị xóa; hãy tải lại để đối chiếu.");
+        if(status==="conflict")onSessionConflict?.(reason || "Máy chủ từ chối đồng bộ. Bản cục bộ chưa bị xóa; hãy tải lại để đối chiếu.");
         else if(status==="saved")onSessionConflict?.(localSaved?"":"Đã lưu trên máy chủ, nhưng chưa lưu được bản offline trên thiết bị.");
         else onSessionConflict?.(localSaved?"Đã lưu trên thiết bị, chưa đồng bộ được máy chủ.":"Chưa lưu được phiên trên thiết bị hoặc máy chủ.");
       }},priority);

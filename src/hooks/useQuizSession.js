@@ -55,7 +55,7 @@ export function useQuizSession({ username,subject,rawQuestions,sessionHydratedRe
           entry.session=server.session;
         }catch{/* giữ cả hai bản gốc */}
       }
-      const entries=mergeRetainedQuizSessions(local,saved?.entries||[],actions.current.rawQuestions).map(entry=>
+      const entries=mergeRetainedQuizSessions(local,saved?.entries||[],actions.current.rawQuestions,localStorage).map(entry=>
         stopped.has(JSON.stringify([entry.key,entry.session.sessionId]))?{
           ...entry,restoreStatus:"unresolved",restoreReason:"Phiên này đã kết thúc trên máy chủ. Bản cục bộ được giữ để đối chiếu."
         }:entry);

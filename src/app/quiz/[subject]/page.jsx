@@ -37,7 +37,7 @@ import Sm2Rating from "@/components/quiz/Sm2Rating";
 import AnswerResources from "@/components/quiz/AnswerResources";
 import QuizNavigation from "@/components/quiz/QuizNavigation";
 import { useSm2Rating } from "@/hooks/useSm2Rating";
-import {createSessionWriter,sendSession} from "@/lib/sessionWriter";
+import {createSessionWriter,sendSession,deleteSession} from "@/lib/sessionWriter";
 import { useSessionSync } from "@/hooks/useSessionSync";
 import { useEffect, useState, useRef, useCallback, useMemo, memo } from "react";
 import {StudyShortcuts,Reflect} from "@/components/quiz/StudyShortcuts";
@@ -381,12 +381,12 @@ const Quiz = ({ params }) => {
       sessionWriter.clear(async version => {
         const params = new URLSearchParams({ username: user.username, subject: decodedSubject, key: keyToRemove, sessionVersion: String(version) });
         if (sessionIdToRemove) params.set("sessionId", sessionIdToRemove);
-        const response = await fetch(`/api/quiz-sessions?${params}`, { method: "DELETE" });
+        const response = await deleteSession(params);
         if (response.ok) removeLocal(version);
-        else alert("Đã giữ tiến trình cục bộ vì chưa xác nhận xóa bản phiên trên máy chủ.");
+        else alert(response.reason || "Đã giữ tiến trình cục bộ vì chưa xác nhận xóa bản phiên trên máy chủ.");
         return response.ok;
       }, {key:keyToRemove, sessionId:sessionIdToRemove, sessionVersion}).then(result => {
-        if (!result) console.warn("Chưa xác nhận xóa tiến trình.");
+        if (!result) setSessionSyncWarning("Chưa xác nhận kết thúc phiên trên máy chủ. Tiến trình cục bộ vẫn được giữ lại.");
       });
     } else if (keyToRemove) {
       removeLocal(sessionVersion);
@@ -1623,9 +1623,9 @@ const Quiz = ({ params }) => {
                           const params = new URLSearchParams({ username: user.username, subject: decodedSubject, key: entry.key, sessionVersion: String(entry.session.sessionVersion ?? 0) });
                           if (entry.session.sessionId) params.set("sessionId", entry.session.sessionId);
                           try {
-                            const response = await fetch(`/api/quiz-sessions?${params}`, { method: "DELETE" });
+                            const response = await deleteSession(params);
                             if (!response.ok) {
-                              alert("Chưa xóa được tiến trình trên máy chủ. Có thể phiên đã được cập nhật ở thiết bị khác; hãy tải lại.");
+                              alert(response.reason || "Chưa xóa được tiến trình trên máy chủ. Có thể phiên đã được cập nhật ở thiết bị khác; hãy tải lại.");
                               return;
                             }
                           } catch {

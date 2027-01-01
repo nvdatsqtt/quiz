@@ -172,6 +172,10 @@ export async function DELETE(request) {
     const subject=String(searchParams.get("subject")||"").trim().toLowerCase();
     if(!expectedSessionId||!subject||!Number.isSafeInteger(expectedVersion)||expectedVersion<0) return NextResponse.json({error:"Thiếu ID/phiên bản xác nhận kết thúc."},{status:400});
     tx=await client.transaction("write");
+    // Retry sau khi mất phản hồi DELETE chỉ xác nhận đúng tombstone; không
+    // đụng phiên mới có cùng khóa đã được người dùng tạo sau đó.
+    const prior=await tx.execute({sql:"SELECT 1 FROM quiz_session_tombstones WHERE session_key=? AND session_id=? AND username=? AND LOWER(subject)=?",args:[key,expectedSessionId,username,subject]});
+    if(prior.rows.length)return NextResponse.json({success:true,key,idempotent:true});
     const existing = await tx.execute({
       sql: "SELECT username,subject,session_json,updated_at FROM user_quiz_sessions WHERE session_key = ? LIMIT 1",
       args: [key],
@@ -186,8 +190,7 @@ export async function DELETE(request) {
       if(deleted.rowsAffected!==1) return NextResponse.json({error:"Phiên vừa thay đổi."},{status:409});
     }else if(expectedVersion!==0){
       // Không có row chỉ nhận idempotent nếu đúng tombstone của người dùng.
-      const prior=await tx.execute({sql:"SELECT 1 FROM quiz_session_tombstones WHERE session_key=? AND session_id=? AND username=? AND LOWER(subject)=?",args:[key,expectedSessionId,username,subject]});
-      if(!prior.rows.length) return NextResponse.json({error:"Không xác minh được phiên đã kết thúc."},{status:409});
+      return NextResponse.json({error:"Không xác minh được phiên đã kết thúc."},{status:409});
     }
     await tx.execute({sql:`INSERT INTO quiz_session_tombstones(session_key,session_id,username,subject,deleted_at)
       VALUES(?,?,?,?,?) ON CONFLICT(session_key,session_id) DO NOTHING`,args:[key,expectedSessionId,username,subject,new Date().toISOString()]});
