@@ -730,3 +730,57 @@ test("computeTopicRepCoverage, resolveTopicPracticeTargetCount và preferUnseenG
   const round1Ids = new Set(round1.map((q) => q.id));
   assert.ok(round2.every((q) => !round1Ids.has(q.id)));
 });
+
+test("resolveTopicPracticeTargetCount áp dụng 2 quy tắc mục tiêu giai đoạn khi truyền minimumCorrect", () => {
+  // Quy tắc 1: chuyên đề 19 câu, đúng 15, mốc 80% = 16 (thiếu 1), còn 4 câu chưa đúng (<= 25) -> lấy đủ 4
+  assert.equal(
+    resolveTopicPracticeTargetCount({
+      totalReps: 19,
+      unseenReps: 4,
+      poolLength: 4,
+      sizePref: "smart",
+      minimumCorrect: 16,
+      correctReps: 15,
+    }),
+    4
+  );
+
+  // Quy tắc 2: chuyên đề 35 câu, đúng 0, mốc 80% = 28, còn 35 câu chưa đúng (> 25) -> lấy đủ 28 (80%)
+  assert.equal(
+    resolveTopicPracticeTargetCount({
+      totalReps: 35,
+      unseenReps: 35,
+      poolLength: 35,
+      sizePref: "smart",
+      minimumCorrect: 28,
+      correctReps: 0,
+    }),
+    28
+  );
+
+  // Quy tắc 2 (đã đúng một phần): chuyên đề 35 câu, đúng 6, mốc 80% = 28 (thiếu 22), còn 29 (> 25) -> lấy 22
+  assert.equal(
+    resolveTopicPracticeTargetCount({
+      totalReps: 35,
+      unseenReps: 29,
+      poolLength: 29,
+      sizePref: "smart",
+      minimumCorrect: 28,
+      correctReps: 6,
+    }),
+    22
+  );
+
+  // Biên chuyển tiếp: chuyên đề 35 câu, đúng 10, còn đúng 25 câu chưa đúng (<= 25) -> lấy đủ 25
+  assert.equal(
+    resolveTopicPracticeTargetCount({
+      totalReps: 35,
+      unseenReps: 25,
+      poolLength: 25,
+      sizePref: "smart",
+      minimumCorrect: 28,
+      correctReps: 10,
+    }),
+    25
+  );
+});

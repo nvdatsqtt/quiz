@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { representativeResults, buildBalancedExamQuestions, buildStudySessionQuestions, computeTopicRepCoverage, filterQuestionsByCriteria, resolveQuickStartCumulativeReview, resolveTopicPracticeTargetCount } from "@/lib/learningPath";
+import { topicScore } from "@/lib/learningMastery";
 
 /** Chọn câu theo cấu hình hoặc mục tiêu ôn nhanh và khởi tạo phiên. */
 export function usePracticeStart({
@@ -117,9 +118,11 @@ export function usePracticeStart({
         const reps=representativeResults(scope,questionStatsMap);
         const missing=reps.filter(q=>!q.correct);
         if(missing.length){
+          const score=topicScore(reps);
           const count=resolveTopicPracticeTargetCount({
             totalReps:reps.length,unseenReps:missing.length,poolLength:missing.length,
-            sizePref:overrides.topicSizePref??topicPracticeSizePref
+            sizePref:overrides.topicSizePref??topicPracticeSizePref,
+            minimumCorrect:score.minimum,correctReps:score.correct,
           });
           const items=missing.slice(0,count).map(q=>q.question);
           setSelectedQuestionCount(items.length);

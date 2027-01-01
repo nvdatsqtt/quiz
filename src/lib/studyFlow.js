@@ -1,5 +1,5 @@
 import { learningDay } from "./learningTime.js";
-import { topicScore } from "./learningMastery.js";
+import { resolveStageSmartTargetCount, topicScore } from "./learningMastery.js";
 
 /**
  * Gom kết quả theo mã chuyên đề, kể cả khi một phiên có nhiều chương.
@@ -33,7 +33,12 @@ export function studyFlow(plan,view,now,preferred="") {
     return step(phase,t.pending?[]:items.slice(0,n),t);
   };
   const first=choose(topics.filter(t=>t.pending||(view.remaining.rep&&t.correct<t.minimum)));
-  if(first)return practice("coverage",first,Math.min(view.remaining.rep,Math.max(0,first.minimum-first.correct)));
+  if(first){
+    const missingCount=Math.max(0,first.total-first.correct);
+    const needToGoal=Math.max(0,first.minimum-first.correct);
+    const target=resolveStageSmartTargetCount({missingCount,needToGoal});
+    return practice("coverage",first,Math.min(view.remaining.rep,target));
+  }
   const rest=choose(topics.filter(t=>t.correct<t.total));
   if(view.remaining.rep&&rest)return practice("representatives",rest,view.remaining.rep);
   const variants=view.pool.filter(q=>q.variant&&!q.seen);
