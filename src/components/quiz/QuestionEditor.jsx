@@ -1,4 +1,5 @@
 import { FaPen } from "react-icons/fa";
+import { canPreserveEditedOptionId, resetEditedOptionPreservations } from "@/lib/questionOptionEditMapping";
 
 export default function QuestionEditor({
     editingQuestion, setEditingQuestion, handleSaveEdit
@@ -8,7 +9,7 @@ export default function QuestionEditor({
       <h3 className="font-bold text-lg mb-4 text-blue-800 flex items-center gap-2">
         <FaPen /> Chỉnh sửa Câu hỏi (Admin)
       </h3>
-      <p className="mb-4 text-sm text-amber-800">Các thay đổi chỉ áp dụng cho ngân hàng và lượt học mới. Nếu sửa phương án/đáp án ảnh hưởng lời giải hiện có, hãy cập nhật gợi ý tương ứng trong trình quản lý câu hỏi.</p>
+      <p className="mb-4 text-sm text-amber-800">Các thay đổi chỉ áp dụng cho ngân hàng và lượt học mới. Phương án không đổi được giữ ID tự động; phương án sửa nội dung sẽ có ID mới, trừ khi xác nhận chỉ sửa cách diễn đạt. Nếu sửa phương án/đáp án ảnh hưởng lời giải hiện có, hãy cập nhật gợi ý tương ứng trong trình quản lý câu hỏi.</p>
       <div className="space-y-4">
         <textarea
           className="w-full p-3 border rounded-lg bg-slate-50 text-black font-medium focus:ring-2 focus:ring-blue-400 outline-none"
@@ -16,8 +17,13 @@ export default function QuestionEditor({
           value={editingQuestion.question}
           onChange={(e) => setEditingQuestion({...editingQuestion, question: e.target.value})}
         />
-        {editingQuestion.options.map((opt, i) => (
-          <div key={i} className="flex gap-3 items-center">
+        {editingQuestion.options.map((opt, i) => {
+          const basis = editingQuestion._optionEditBasis;
+          const originalText = basis?.options[i];
+          const canRetain = canPreserveEditedOptionId(basis, editingQuestion.options, i);
+          return (
+          <div key={i} className="space-y-1">
+            <div className="flex gap-3 items-center">
             <input
               type="radio"
               name="correct_answer"
@@ -34,11 +40,30 @@ export default function QuestionEditor({
                 newOpts[i] = e.target.value;
                 let newAnswer = editingQuestion.answer;
                 if (editingQuestion.answer === opt) newAnswer = e.target.value;
-                setEditingQuestion({...editingQuestion, options: newOpts, answer: newAnswer});
+                // Cần xác nhận lại khi sửa tiếp, hoặc khi ID đã được phương án khớp nguyên văn sử dụng.
+                const flags = resetEditedOptionPreservations(basis, newOpts, editingQuestion._preserveEditedOptionIds || [], i);
+                setEditingQuestion({...editingQuestion, options: newOpts, answer: newAnswer, _preserveEditedOptionIds: flags});
               }}
             />
+            </div>
+            {canRetain && (
+              <label className="ml-8 flex items-start gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 accent-blue-600"
+                  checked={editingQuestion._preserveEditedOptionIds?.[i] === true}
+                  onChange={e => {
+                    const flags = [...(editingQuestion._preserveEditedOptionIds || [])];
+                    flags[i] = e.target.checked;
+                    setEditingQuestion({...editingQuestion, _preserveEditedOptionIds: flags});
+                  }}
+                />
+                <span>Giữ ID (chỉ sửa cách diễn đạt)<span className="block text-xs text-slate-500">Phương án gốc: {originalText}</span></span>
+              </label>
+            )}
           </div>
-        ))}
+          );
+        })}
 
         {/* Quản lý hình ảnh đính kèm câu hỏi (Inline Admin Edit) */}
         <div className="pt-3 border-t border-slate-200 space-y-2">

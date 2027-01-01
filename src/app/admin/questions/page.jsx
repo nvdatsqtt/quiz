@@ -7,6 +7,7 @@ import { useLoading } from '@/context/LoadingContext';
 import { useRouter } from 'next/navigation';
 import { FaImage, FaLightbulb, FaPen } from 'react-icons/fa';
 import AdminNavTabs from '@/components/AdminNavTabs';
+import { buildEditedOptionIdMapping, canPreserveEditedOptionId, createOptionEditBasis, resetEditedOptionPreservations } from '@/lib/questionOptionEditMapping';
 
 // Form giữ revision đã quan sát; không tự nâng revision của bản nháp khi gặp xung đột.
 const questionToForm = (q) => ({
@@ -45,6 +46,8 @@ export default function AdminQuestionsManagement() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState('add'); // 'add' hoặc 'edit'
   const [activeId, setActiveId] = useState(null);
+  const [optionEditBasis, setOptionEditBasis] = useState(null);
+  const [preserveEditedOptionIds, setPreserveEditedOptionIds] = useState([]);
   const [aiGeneratingHint, setAiGeneratingHint] = useState(false);
   const [aiHintStatus, setAiHintStatus] = useState('');
   const [formData, setFormData] = useState({
@@ -205,8 +208,17 @@ export default function AdminQuestionsManagement() {
   };
 
   // Mở modal Thêm / Sửa
+  const closeQuestionModal = () => {
+    setIsModalOpen(false);
+    setOptionEditBasis(null);
+    setPreserveEditedOptionIds([]);
+  };
+
   const openAddModal = () => {
     setModalMode('add');
+    setActiveId(null);
+    setOptionEditBasis(null);
+    setPreserveEditedOptionIds([]);
     setFormData({
       subject_id: subjects[0]?.id || '',
       question: '',
@@ -221,6 +233,8 @@ export default function AdminQuestionsManagement() {
   const openEditModal = (q) => {
     setModalMode('edit');
     setActiveId(q.id);
+    setOptionEditBasis(createOptionEditBasis(q));
+    setPreserveEditedOptionIds([]);
     setFormData(questionToForm(q));
     setIsModalOpen(true);
   };
@@ -304,6 +318,7 @@ export default function AdminQuestionsManagement() {
   const handleOptionChange = (idx, value) => {
     const newOptions = [...formData.options];
     newOptions[idx] = value;
+    setPreserveEditedOptionIds(flags => resetEditedOptionPreservations(optionEditBasis, newOptions, flags, idx));
     setFormData({ ...formData, options: newOptions });
   };
 
@@ -332,7 +347,7 @@ export default function AdminQuestionsManagement() {
             if (res.ok) {
               if (data.question) setFormData(questionToForm(data.question));
               feedbackMessage = "Thêm câu hỏi mới thành công!";
-              setIsModalOpen(false);
+              closeQuestionModal();
               await fetchQuestions();
             } else {
               feedbackMessage = data.error || "Lỗi khi thêm câu hỏi.";
@@ -341,7 +356,13 @@ export default function AdminQuestionsManagement() {
             const res = await fetch(`/api/questions/${activeId}`, {
               method: 'PUT',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ role: 'Admin', data: formData, expectedRevision: formData.content_revision, expectedContentHash: formData.content_hash })
+              body: JSON.stringify({
+                role: 'Admin',
+                data: formData,
+                expectedRevision: formData.content_revision,
+                expectedContentHash: formData.content_hash,
+                optionIdMapping: buildEditedOptionIdMapping(optionEditBasis, formData.options, preserveEditedOptionIds),
+              })
             });
             const data = await res.json().catch(() => ({}));
             if (res.ok) {
@@ -351,7 +372,7 @@ export default function AdminQuestionsManagement() {
                 setQuestions(current => current.map(q => q.id === data.question.id ? { ...q, ...data.question } : q));
               }
               feedbackMessage = "Cập nhật câu hỏi thành công!";
-              setIsModalOpen(false);
+              closeQuestionModal();
               await fetchQuestions();
             } else {
               feedbackMessage = data.error || "Lỗi khi cập nhật câu hỏi.";
@@ -628,7 +649,7 @@ export default function AdminQuestionsManagement() {
                 {modalMode === 'add' ? 'Thêm câu hỏi mới' : 'Chỉnh sửa câu hỏi'}
               </h2>
               <button 
-                onClick={() => setIsModalOpen(false)}
+                onClick={closeQuestionModal}
                 className="text-slate-400 hover:text-slate-200 text-lg focus:outline-none"
               >
                 ✕
@@ -687,18 +708,40 @@ export default function AdminQuestionsManagement() {
               {/* 4 Phương án lựa chọn */}
               <div className="space-y-3">
                 <label className="block text-xs font-black uppercase text-slate-400 mb-0.5">Các phương án lựa chọn <span className="text-rose-500">*</span></label>
+                {modalMode === 'edit' && optionEditBasis && (
+                  <p className="mb-2 text-xs text-slate-400 leading-relaxed">
+                    Phương án giữ nguyên nội dung sẽ tự giữ ID, kể cả khi đổi vị trí.
+                    Khi sửa nội dung, ID mới được cấp mặc định; chỉ xác nhận giữ ID nếu mệnh đề không thay đổi.
+                  </p>
+                )}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {formData.options.map((opt, idx) => (
-                    <div key={idx} className="flex items-center gap-2">
-                      <span className="font-mono text-slate-500 font-black">{String.fromCharCode(65 + idx)}.</span>
-                      <input 
-                        type="text" 
-                        value={opt}
-                        onChange={(e) => handleOptionChange(idx, e.target.value)}
-                        placeholder={`Nội dung phương án ${String.fromCharCode(65 + idx)}`}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500"
-                        required
-                      />
+                    <div key={idx} className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-slate-500 font-black">{String.fromCharCode(65 + idx)}.</span>
+                        <input
+                          type="text"
+                          value={opt}
+                          onChange={(e) => handleOptionChange(idx, e.target.value)}
+                          placeholder={`Nội dung phương án ${String.fromCharCode(65 + idx)}`}
+                          className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500"
+                          required
+                        />
+                      </div>
+                      {modalMode === 'edit' && canPreserveEditedOptionId(optionEditBasis, formData.options, idx) && (
+                        <label className="flex items-center gap-2 ml-5 text-xs text-indigo-300 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={preserveEditedOptionIds[idx] === true}
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              setPreserveEditedOptionIds(flags => formData.options.map((_, i) => i === idx ? checked : flags[i] === true));
+                            }}
+                            className="h-4 w-4 accent-indigo-500"
+                          />
+                          Giữ ID (chỉ sửa cách diễn đạt)
+                        </label>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -808,7 +851,7 @@ export default function AdminQuestionsManagement() {
               <div className="flex justify-end gap-3 pt-3 border-t border-slate-700 mt-6">
                 <button 
                   type="button" 
-                  onClick={() => setIsModalOpen(false)}
+                  onClick={closeQuestionModal}
                   className="px-5 py-2.5 bg-slate-700 text-slate-200 rounded-xl font-bold hover:bg-slate-600 transition"
                 >
                   Hủy bỏ

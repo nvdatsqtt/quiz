@@ -30,6 +30,7 @@ import QuestionCount from "@/components/quiz/QuestionCount";
 import QuizToolbar from "@/components/quiz/QuizToolbar";
 import QuizToolsMenu from "@/components/quiz/QuizToolsMenu";
 import ExamMap from "@/components/quiz/ExamMap";
+import { createOptionEditBasis } from "@/lib/questionOptionEditMapping";
 import QuestionEditor from "@/components/quiz/QuestionEditor";
 import HintEditor from "@/components/quiz/HintEditor";
 import Sm2Rating from "@/components/quiz/Sm2Rating";
@@ -290,7 +291,12 @@ const Quiz = ({ params }) => {
       alert("Câu hỏi đã có phiên bản khác trong ngân hàng. Hãy mở phiên học mới để chỉnh sửa phiên bản hiện hành.");
       return;
     }
-    setEditingQuestion(canonical);
+    setEditingQuestion({
+      ...canonical,
+      // Danh tính gốc cố định trong suốt lượt chỉnh sửa, không dùng lại vị trí phiên học đã trộn.
+      _optionEditBasis: createOptionEditBasis(canonical),
+      _preserveEditedOptionIds: canonical.options.map(() => false),
+    });
   }, [rawQuestions]);
 
   const cancelAutoNext = useCallback(() => {

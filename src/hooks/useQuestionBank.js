@@ -1,5 +1,6 @@
 import { useEffect, useCallback, useState } from "react";
 import { canEditQuizQuestion } from "@/lib/quizChoiceIdentity";
+import { buildEditedOptionIdMapping } from "@/lib/questionOptionEditMapping";
 
 /** Tải câu hỏi, nhật ký và đánh dấu theo môn. Trả về thao tác quản lý câu hỏi. */
 export function useQuestionBank({
@@ -185,14 +186,19 @@ export function useQuestionBank({
     try {
       await withLoading(
         async () => {
-          // Không gửi ID cũ như mapping ngữ nghĩa khi người dùng sửa văn bản.
+          // Giữ ID nguyên văn; chỉ tái dùng ID phương án đã sửa khi người sửa xác nhận rõ.
+          const optionIdMapping = buildEditedOptionIdMapping(
+            editingQuestion._optionEditBasis, editingQuestion.options, editingQuestion._preserveEditedOptionIds
+          );
           const draft = { ...editingQuestion };
+          delete draft._optionEditBasis;
+          delete draft._preserveEditedOptionIds;
           delete draft.option_ids;
           delete draft.correct_option_id;
           const res = await fetch(`/api/questions/${editingQuestion.id}`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ role: "Admin", data: draft, expectedRevision: editingQuestion.content_revision ?? null, expectedContentHash: editingQuestion.content_hash }),
+            body: JSON.stringify({ role: "Admin", data: draft, expectedRevision: editingQuestion.content_revision ?? null, expectedContentHash: editingQuestion.content_hash, optionIdMapping }),
           });
           const saved = await res.json().catch(() => ({}));
           if (res.ok && saved.question?.id === editingQuestion.id) {
