@@ -8,6 +8,7 @@
  * - Giữ nút "Tạo thêm câu tương tự (AI)" (SSE streaming) và tự động lưu vào DB cùng nhóm.
  */
 
+import {useAnswerGuard} from "@/hooks/useAnswerGuard";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FaBolt,
@@ -51,6 +52,7 @@ export default function QuestionVariantPanel({
   subject = "",
   questionObj = null,
   siblingQuestions = [],
+  recall = false,
   questionStatsMap = {},
   isOpen = false,
   isAdmin = false,
@@ -61,6 +63,8 @@ export default function QuestionVariantPanel({
   username = "",
   fullName = "",
 }) {
+  const {pendingClick,markOptionsShown,confirmOption}=useAnswerGuard();
+  const [revealed,setRevealed]=useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const [loading, setLoading] = useState(false);
   const [progressChars, setProgressChars] = useState(0);
@@ -389,7 +393,10 @@ export default function QuestionVariantPanel({
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-2">
+          {recall && !isAnsweredVariant && revealed!==activeQuestion.id ?
+            <button type="button" className="min-h-11 w-full rounded-xl bg-indigo-700 px-3 text-sm font-bold text-white"
+              onClick={()=>setRevealed(activeQuestion.id)}>Tự nhớ rồi hiện các phương án</button> :
+          <div key={activeQuestion.id} ref={markOptionsShown} className="grid grid-cols-1 gap-2">
             {activeOptions.map((opt, idx) => {
               const isCorrectOpt = idx === correctIndex;
               const isPickedOpt = idx === pickedIndex;
@@ -410,8 +417,9 @@ export default function QuestionVariantPanel({
                   key={`${activeQuestion.id}-${idx}`}
                   type="button"
                   disabled={isAnsweredVariant}
-                  onClick={() => handlePickOption(activeQuestion, idx)}
-                  className={`flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-xs sm:text-sm font-normal transition ${cls}`}
+                  aria-pressed={isPickedOpt||pendingClick?.index===idx}
+                  onClick={() => {if(confirmOption(idx))handlePickOption(activeQuestion, idx)}}
+                  className={`flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-xs sm:text-sm font-normal transition ${cls} ${!isAnsweredVariant&&pendingClick?.index===idx?"ring-2 ring-indigo-600":""}`}
                 >
                   <span
                     className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-black ${
@@ -424,6 +432,7 @@ export default function QuestionVariantPanel({
                   </span>
                   <span className="flex-1 leading-snug">
                     <RichContent content={opt} hideHighlights={!isAnsweredVariant} />
+                    {!isAnsweredVariant && pendingClick?.index===idx && <span className="block font-bold text-indigo-800" role="status">Bấm lại để xác nhận</span>}
                   </span>
                   {isAnsweredVariant && isCorrectOpt && (
                     <FaCheckCircle className="shrink-0 text-white" />
@@ -434,7 +443,7 @@ export default function QuestionVariantPanel({
                 </button>
               );
             })}
-          </div>
+          </div>}
 
           {isAnsweredVariant && (
             <div

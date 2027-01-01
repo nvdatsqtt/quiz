@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {quickRound} from "@/lib/quizReview";
+import {quickRound,transferRound} from "@/lib/quizReview";
 import {needsReview} from "@/lib/learningMastery";
 import RichContent from "@/components/RichContent";
 import FeynmanCheckBox from "@/components/FeynmanCheckBox";
@@ -10,9 +10,10 @@ const button = "min-h-11 rounded-xl border border-blue-200 bg-white px-3 text-sm
 /** Chọn phiên theo thời lượng hoặc luyện lại những câu chưa chắc trong môn. */
 export function StudyShortcuts({bank,stats,start,recall,onRecall}) {
   const [filter,setFilter]=useState("");
-  const weak=bank.filter(q=>needsReview(stats[q.id]) || stats[q.id]?.lastQuality===3);
+  const weak=bank.filter(q=>needsReview(stats[q.id]) || (stats[q.id]?.lastQuality!=null && stats[q.id].lastQuality<=3));
   const group=q=>stats[q.id]?.guessed?"Đoán đáp án":stats[q.id]?.reason || "Chưa phân loại";
   const selected=weak.filter(q=>!filter || group(q)===filter);
+  const variants=transferRound(bank,selected,stats);
   return <section className="mb-4 rounded-2xl bg-blue-50 p-3 text-slate-800">
     <div className="flex flex-wrap items-center gap-2">
       <strong className="mr-auto">Học ngay</strong>
@@ -27,6 +28,7 @@ export function StudyShortcuts({bank,stats,start,recall,onRecall}) {
           <option value="">Tất cả lý do</option>
           {[...new Set(weak.map(group))].map(r=><option key={r} value={r}>{r} ({weak.filter(q=>group(q)===r).length})</option>)}
         </select>
+        {!!variants.length && <button className={button} onClick={()=>start({practiceMode:"normal",customQuestions:variants})}>Thử {variants.length} biến thể chưa gặp</button>}
         {!!selected.length && <button className={button} onClick={()=>start({customQuestions:selected.slice(0,20)})}>Ôn {Math.min(20,selected.length)} câu</button>}
       </div>
       <div className="max-h-64 overflow-auto">{selected.map(q=><button key={q.id} onClick={()=>start({customQuestions:[q]})} className="block min-h-11 w-full border-t py-3 text-left text-sm"><strong className="text-amber-800">{group(q)} · </strong>{String(q.question || q.question_text).replace(/<[^>]*>/g,"")}</button>)}</div>

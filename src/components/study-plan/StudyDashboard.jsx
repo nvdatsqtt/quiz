@@ -1,4 +1,5 @@
 "use client";
+import StudyRecap from "./StudyRecap";
 import { useState, useEffect, useCallback } from "react";
 import { listQuizSessions } from "@/lib/quizSessionStorage";
 import PlanForm,{labels,button,primary,requestPlan,dateText,timeText,Forecast} from "./PlanForm";
@@ -103,6 +104,7 @@ export default function StudyDashboard({username,subjects}) {
           {(!slot||paused)&&!view.completed&&<p className="mt-2 text-sm">Bạn có thể đổi thời hạn hoặc mở lại một buổi đã báo bận.</p>}
         </div>
       </div>
+      <StudyRecap key={view.id} recap={view.recap} link={link} paused={paused||resume}/>
       {previous&&<p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm">Buổi trước · {dateText(previous.date)} {timeText(previous.start)} · {Object.keys(previous.quota).map(k=>labels[k]+" còn "+Math.max(0,previous.quota[k]-previous.actual[k])).join(" · ")}. {slot?"Lịch tiếp theo đã tính phần còn thiếu.":"Đã hết khung học."}</p>}
       <div className="my-4"><Forecast view={view}/></div>
       {(drift.added+drift.removed+drift.changed)>0&&<div className="mb-3 rounded-xl bg-amber-50 p-3 text-sm">Ngân hàng thay đổi · thêm {drift.added}, thiếu {drift.removed}, đã sửa {drift.changed}. Mục tiêu vẫn giữ nguyên. <button className={button} onClick={()=>change("refresh")}>Cập nhật phạm vi</button></div>}

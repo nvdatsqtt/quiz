@@ -1,3 +1,4 @@
+import {studyRecap} from "./studyRecap.js";
 import { createHash } from "node:crypto";
 import { readEvidence } from "./studyEvidence.js";
 import { isQuestionDueToday } from "./spacedRepetition.js";
@@ -36,7 +37,7 @@ export async function studyFacts(db,username,subject) {
   const questions=bank.map(q=>{
     const topic=lookup.get((q.chapter||"").trim()+"|||"+(q.topic||"").trim());
     return {id:q.id,variant:q.question_role==="variant",parent:q.parent_question_id,topicId:topic?.id,
-      order:topic?.index??9999,type:q.q_type,due:isQuestionDueToday(stats.get(q.id)),
+      order:topic?.index??9999,type:q.q_type,nextReviewAt:stats.get(q.id)?.nextReviewAt,due:isQuestionDueToday(stats.get(q.id)),
       fingerprint:fingerprint([q.question,q.options,q.answer,q.question_role,q.parent_question_id])};
   }).sort((a,b)=>a.order-b.order);
   const seconds=history.length?history.reduce((n,x)=>n+x.t,0)/history.reduce((n,x)=>n+x.n,0):40;
@@ -50,7 +51,7 @@ export function publicPlan(plan,facts,now=Date.now(),minutes=0) {
   const ids=selectRound(plan,facts,now,size);
   const reasons={};
   for(const item of pool)if(item.reason)reasons[item.reason]=(reasons[item.reason]||0)+1;
-  return {...view,ids, reasons,name:plan.name,status:plan.status,goals:plan.goals,inherit:plan.inherit,
+  return {...view,recap:studyRecap(plan,facts,now),ids, reasons,name:plan.name,status:plan.status,goals:plan.goals,inherit:plan.inherit,
     initial:plan.initial,created:plan.created};
 }
 

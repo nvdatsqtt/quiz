@@ -187,8 +187,10 @@ export function selectRound(plan,facts,now=Date.now(),size=20) {
   const reps=unvisited.filter(q=>!q.variant).slice(0,v.remaining.rep);
   const weakGroups=new Set(v.pool.filter(x=>x.weak).map(x=>x.parent||x.id));
   const variants=unvisited.filter(q=>q.variant).sort((a,b)=>Number(usedGroups.has(a.parent))-Number(usedGroups.has(b.parent))||Number(weakGroups.has(b.parent))-Number(weakGroups.has(a.parent))).slice(0,v.remaining.variant);
-  const weight=q=>Number(q.weak||q.quality===3)*8+Number(q.due)*4+Number(!q.mastered&&!q.variant)*2+Number(learningDay(q.last)!==learningDay(now));
+  const weight=q=>Number(q.weak||(q.quality!=null&&q.quality<=3))*8+Number(q.due)*4+Number(!q.mastered&&!q.variant)*2+Number(learningDay(q.last)!==learningDay(now));
   const reviews=v.pool.filter(x=>x.seen).sort((a,b)=>weight(b)-weight(a)||a.last-b.last);
-  const picks=[...reviews.splice(0,review),...reps.splice(0,rep),...variants.splice(0,variant)];
+  // Lượt ngắn vẫn dành chỗ cho câu yếu bị hoãn, kể cả khi chỉ tiêu ôn làm tròn về 0.
+  const needReview=reviews.some(q=>q.weak||(q.quality!=null&&q.quality<=3));
+  const picks=[...reviews.splice(0,Math.max(review,needReview?1:0)),...reps.splice(0,rep),...variants.splice(0,variant)];
   return [...picks,...reps,...variants,...reviews].slice(0,limit).map(x=>x.id);
 }

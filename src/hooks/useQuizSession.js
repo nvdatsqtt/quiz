@@ -48,8 +48,14 @@ export function useQuizSession({ username,subject,rawQuestions,sessionHydratedRe
         actions.current.applySavedSession(current);
       }else if(planId){
         const bank=new Map(actions.current.rawQuestions.map(q=>[q.id,q]));
-        const questions=view.ids.map(id=>bank.get(id)).filter(Boolean);
+        const recap=params.has("recap")?view.recap?.sessions.find(s=>s.start===Number(params.get("recap"))):null;
+        if(params.has("recap")&&!recap?.retry.length)throw Error("Không còn câu cần ôn trong buổi này.");
+        const questions=(recap?.retry||view.ids).map(id=>bank.get(id)).filter(Boolean);
         if(!questions.length)throw Error("Chưa có câu cần học. Kiểm tra lại thời hạn và lịch buổi học.");
+        if(recap){
+          params.delete("recap");
+          window.history.replaceState(window.history.state,"",location.pathname+"?"+params);
+        }
         actions.current.begin(questions,planId);
       }
     };

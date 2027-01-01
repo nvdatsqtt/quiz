@@ -1236,7 +1236,7 @@ const Quiz = ({ params }) => {
             quality,
             guardSameDay: true,
           });
-          const payload = { ...old, ...sm2Updated };
+          const payload = { ...old, ...sm2Updated, guessed:Boolean(sig.guessed), reason:sig.reason };
           return {
             ...prev,
             [currQ.id]: payload,
@@ -1245,7 +1245,7 @@ const Quiz = ({ params }) => {
         });
       }
 
-      if (guessed) return;
+      if (guessed || !autoNextEnabled) return;
       // Chờ tối thiểu 1.2 giây sau khi tự đánh giá SM-2 để người dùng kịp nhìn rõ trạng thái trước khi tự chuyển câu
       if (isSubmittingQuizRef.current || hasSubmittedSessionRef.current || showResults) {
         return;
@@ -1269,6 +1269,7 @@ const Quiz = ({ params }) => {
       flaggedQuestions,
       deepDiveMap,
       updateSm2TimingConfig,
+      autoNextEnabled,
       showResults,
     ]
   );
@@ -3320,6 +3321,38 @@ const Quiz = ({ params }) => {
 
           {launch.error && <p role="alert" className="p-3 text-amber-800">{launch.error}</p>}
           <SessionProgress view={launch.view} />
+          {savedSessions.length > 0 && (
+            <section aria-label="Tiến trình đang làm dở" className="mb-5 border-y border-blue-100 py-4">
+              <h2 className="text-base font-black text-slate-800">Tiến trình đang làm dở</h2>
+              <div className="mt-3 space-y-2">
+                {savedSessions.map((entry) => (
+                  <div key={entry.key} className="flex flex-wrap items-center gap-2 rounded-xl bg-blue-50 px-3 py-2.5">
+                    <p className="min-w-0 flex-1 text-sm font-semibold text-slate-700">
+                      {entry.session.studyMode === "exam" ? "Thi thử" : entry.session.studyMode === "flashcard" ? "Flashcard" : "Ôn luyện"} · Câu {entry.session.currentQuestionIndex + 1}/{entry.session.questionKeys.length} · Đã chọn {Object.values(entry.session.quizProgress).filter((item) => item.isAnswered).length} câu
+                    </p>
+                    <button type="button" onClick={() => applySavedSession(entry)} className="min-h-11 rounded-lg bg-blue-600 px-4 text-sm font-black text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2">Tiếp tục</button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        removeQuizSession(window.localStorage, entry.key);
+                        if (user?.username) {
+                          fetch(
+                            `/api/quiz-sessions?username=${encodeURIComponent(user.username)}&key=${encodeURIComponent(entry.key)}`,
+                            { method: "DELETE" }
+                          ).catch(() => {});
+                        }
+                        setSavedSessions((prev) => prev.filter((item) => item.key !== entry.key));
+                      }}
+                      className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                    >
+                      Xóa tiến trình
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           <StudyShortcuts bank={rawQuestions} stats={questionStatsMap} start={handleQuickStartQuiz} recall={recall} onRecall={value=>{
             setRecall(value);
             localStorage.setItem("quiz:recall:"+user.username,value?"1":"0");
@@ -3387,38 +3420,6 @@ const Quiz = ({ params }) => {
                 </span>
               </button>
             </div>
-          )}
-
-          {savedSessions.length > 0 && (
-            <section aria-label="Tiến trình đang làm dở" className="mb-5 border-y border-blue-100 py-4">
-              <h2 className="text-base font-black text-slate-800">Tiến trình đang làm dở</h2>
-              <div className="mt-3 space-y-2">
-                {savedSessions.map((entry) => (
-                  <div key={entry.key} className="flex flex-wrap items-center gap-2 rounded-xl bg-blue-50 px-3 py-2.5">
-                    <p className="min-w-0 flex-1 text-sm font-semibold text-slate-700">
-                      {entry.session.studyMode === "exam" ? "Thi thử" : entry.session.studyMode === "flashcard" ? "Flashcard" : "Ôn luyện"} · Câu {entry.session.currentQuestionIndex + 1}/{entry.session.questionKeys.length} · Đã chọn {Object.values(entry.session.quizProgress).filter((item) => item.isAnswered).length} câu
-                    </p>
-                    <button type="button" onClick={() => applySavedSession(entry)} className="min-h-11 rounded-lg bg-blue-600 px-4 text-sm font-black text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2">Tiếp tục</button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        removeQuizSession(window.localStorage, entry.key);
-                        if (user?.username) {
-                          fetch(
-                            `/api/quiz-sessions?username=${encodeURIComponent(user.username)}&key=${encodeURIComponent(entry.key)}`,
-                            { method: "DELETE" }
-                          ).catch(() => {});
-                        }
-                        setSavedSessions((prev) => prev.filter((item) => item.key !== entry.key));
-                      }}
-                      className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
-                    >
-                      Xóa tiến trình
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </section>
           )}
 
           {/* CHẾ ĐỘ HỌC TẬP: Đề xuất bước tiếp theo, vẫn cho phép chọn chuyên đề khác */}
@@ -5701,6 +5702,7 @@ const Quiz = ({ params }) => {
                       <QuestionVariantPanel
                         subject={decodedSubject}
                         questionObj={currQ}
+                        recall={recall && studyMode==="practice"}
                         siblingQuestions={siblingQuestions}
                         questionStatsMap={questionStatsMap}
                         isOpen={variantPanelOpen}
@@ -5731,14 +5733,11 @@ const Quiz = ({ params }) => {
                             };
                           });
                           if (user?.username) {
-                            fetch("/api/question-stats", {
-                              method: "POST",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({
+                            queueQuizStats({
                                 username: user.username,
                                 subject: decodedSubject,
                                 sourceMode: "variant_panel",
-                                sourceRef: `variant:${currQ.id}:${Date.now()}`,
+                                sourceRef: `variant:${sessionHistoryIdRef.current}:${currQ.id}:${Date.now()}`,
                                 stats: [
                                   {
                                     id: variantQ.id,
@@ -5750,8 +5749,7 @@ const Quiz = ({ params }) => {
                                     answeredAt: new Date().toISOString(),
                                   },
                                 ],
-                              }),
-                            }).catch(() => {});
+                            });
                           }
                         }}
                         onVariantCreated={(savedQ) => {
