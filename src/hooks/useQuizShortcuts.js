@@ -66,6 +66,11 @@ export function useQuizShortcuts({
         isInteractiveElementFocused,
       });
 
+      if(action.type==="advance_now"){
+        e.preventDefault();
+        if(!e.repeat)handleNext({fromAutoNext:true});
+        return;
+      }
       if (action.type === "rate_sm2") {
         e.preventDefault();
         if (studyMode === "practice") {

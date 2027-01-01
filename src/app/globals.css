@@ -6,52 +6,36 @@
   position: fixed;
   inset: 0;
   z-index: 1000;
-  pointer-events: none;
+  pointer-events: auto;
   display: grid;
   place-items: center;
   background: radial-gradient(circle, #0f172a70, #020617b8);
   backdrop-filter: blur(5px);
-  animation: sm2-fade 1.2s ease-out both;
-}
-.sm2-focus.sm2-manual {
-  animation: sm2-wait 3s ease-out both;
-}
-.sm2-manual .sm2-burst {
-  animation-duration: 3s;
-  animation-name: sm2-hold;
-}
-/* Giữ nhịp bật ban đầu, chỉ kéo dài thời gian đọc đánh giá. */
-@keyframes sm2-wait {
-  0%, 100% { opacity: 0; }
-  5%, 90% { opacity: 1; }
-}
-@keyframes sm2-hold {
-  0% { transform: scale(.65); }
-  6.4% { transform: scale(1.12); }
-  11.2%, 90% { transform: scale(1); }
-  100% { transform: scale(.94); }
+  animation: sm2-fade .14s ease-out both;
 }
 .sm2-burst {
   background: #be123c;
   box-shadow: 0 0 0 9px #ffffff26, 0 20px 64px #02061780;
-  animation: sm2-pop 1.2s ease-out both;
+  animation: sm2-pop .34s ease-out both;
 }
 .sm2-burst[data-tone="emerald"] { background: #047857; }
 .sm2-burst[data-tone="blue"] { background: #1d4ed8; }
 .sm2-burst[data-tone="amber"] { background: #b45309; }
 
+.sm2-burst[data-direction] { animation: sm2-turn .22s ease-out both; }
+.sm2-burst[data-direction="-1"] { --turn: 65deg; }
+@keyframes sm2-turn {
+  from { transform: perspective(450px) rotateY(var(--turn,-65deg)) scale(.9); }
+  to { transform: perspective(450px) rotateY(0); }
+}
 @keyframes sm2-pop {
   0% { transform: scale(.65); }
-  16% { transform: scale(1.12); }
-  28%, 75% { transform: scale(1); }
-  100% { transform: scale(.94); }
+  58% { transform: scale(1.12); }
+  100% { transform: scale(1); }
 }
+@keyframes sm2-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  .sm2-focus .sm2-burst { animation: none; }
-}
-@keyframes sm2-fade {
-  0%, 100% { opacity: 0; }
-  12%, 75% { opacity: 1; }
+  .sm2-focus, .sm2-focus .sm2-burst { animation: none; }
 }
 
 :root {

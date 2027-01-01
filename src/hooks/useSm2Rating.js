@@ -150,7 +150,7 @@ export function useSm2Rating({
   );
 
   const handleManualSm2Override = useCallback(
-    (quality, guessed = false) => {
+    (quality, guessed = false, fromBurst = false) => {
       setSm2Burst(null);
       const idx = currentQuestionIndex;
       const currQ = questions[idx];
@@ -250,7 +250,7 @@ export function useSm2Rating({
         });
       }
 
-      if (guessed || !autoNextEnabled) return;
+      if (fromBurst || guessed || !autoNextEnabled) return;
       // Chờ tối thiểu 1.2 giây sau khi tự đánh giá SM-2 để người dùng kịp nhìn rõ trạng thái trước khi tự chuyển câu
       if (isSubmittingQuizRef.current || hasSubmittedSessionRef.current || showResults) {
         return;

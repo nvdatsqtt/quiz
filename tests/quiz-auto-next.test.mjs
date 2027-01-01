@@ -74,3 +74,46 @@ test("applySkipIfUnanswered không ghi đè lại câu đã đánh dấu isSkipp
   assert.equal(result.didSkip, false);
   assert.equal(result.nextProgress[1].timeSpent, 8);
 });
+
+import {burstClock,stepRating} from "../src/lib/sm2Burst.js";
+import {resolveQuizKeyAction} from "../src/lib/quizKeyboardUtils.js";
+
+test("Xoay huy hiệu từng bậc, giữ mã Quên và dừng tại hai đầu",()=>{
+  assert.equal(stepRating(4,1,4),5);
+  assert.equal(stepRating(4,-1,4),3);
+  assert.equal(stepRating(3,-1,4),1);
+  assert.equal(stepRating(3,-1,0),0);
+  assert.equal(stepRating(0,1,0),3);
+  assert.equal(stepRating(5,1,4),5);
+  assert.equal(stepRating(1,-1,1),1);
+});
+
+test("Huy hiệu giữ thời gian còn lại khi hover và thêm ít nhất một giây sau chỉnh",()=>{
+  let t=0;
+  const auto=burstClock(true,()=>t);
+  const manual=burstClock(false,()=>t);
+  assert.equal(auto.remaining(),1200);
+  assert.equal(manual.remaining(),3000);
+  t=1100;
+  auto.pause();
+  t=2400;
+  assert.equal(auto.remaining(),100);
+  auto.change();
+  manual.change();
+  auto.resume();
+  t=3200;
+  assert.equal(auto.remaining(),200);
+  assert.equal(manual.remaining(),200);
+  auto.change();
+  t=3400;
+  assert.equal(manual.remaining(),0);
+  assert.equal(auto.remaining(),800);
+});
+
+test("Chỉ chuyển ngay bằng phím phải khi đếm ngược sau trả lời",()=>{
+  const args={key:"ArrowRight",isAnswered:true,autoNextCountdown:2};
+  assert.equal(resolveQuizKeyAction(args).type,"advance_now");
+  assert.equal(resolveQuizKeyAction({...args,autoNextCountdown:null}).type,"none");
+  assert.equal(resolveQuizKeyAction({...args,altKey:true}).type,"none");
+  assert.equal(resolveQuizKeyAction({...args,studyMode:"flashcard"}).type,"none");
+});

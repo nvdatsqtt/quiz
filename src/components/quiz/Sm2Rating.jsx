@@ -52,7 +52,7 @@ export default function Sm2Rating({
               )}
               {sm2Info.isManualOverride && autoNextCountdown !== null && (
                 <span className="inline-flex items-center rounded-full bg-white/90 border border-slate-300 px-2 py-0.5 text-[10px] font-bold text-slate-700">
-                  Chuyển câu sau 1s...
+                  Chuyển câu sau {autoNextCountdown}s...
                 </span>
               )}
               {sm2Info.adaptiveNote && (

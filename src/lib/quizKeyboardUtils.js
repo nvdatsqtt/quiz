@@ -82,6 +82,9 @@ export function resolveQuizKeyAction({
     return { type: "none" };
   }
 
+  if(key==="ArrowRight" && studyMode==="practice" && isAnswered && autoNextCountdown!==null){
+    return {type:"advance_now"};
+  }
   const count = Number(optionsCount) || 0;
   const canAnswer =
     count > 0 &&

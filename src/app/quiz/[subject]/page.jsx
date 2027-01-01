@@ -766,7 +766,7 @@ const Quiz = ({ params }) => {
       wasRegressed: !isCorrect && recentForEval[recentForEval.length - 1] === "C",
       timingConfig: sm2TimingConfig,
     });
-    setSm2Burst(autoSm2);
+    setSm2Burst({...autoSm2,advance:isCorrect && autoNextEnabled && !quizProgress[currentQuestionIndex]?.isAnswered});
     setQuestionSm2Map((prev) => ({
       ...prev,
       [currentQuestionIndex]: {
@@ -865,23 +865,20 @@ const Quiz = ({ params }) => {
       });
     }
 
-    if (!isAlreadyAnswered && isCorrect && autoNextEnabled) {
-      if (isSubmittingQuizRef.current || hasSubmittedSessionRef.current || showResults) {
-        return;
-      }
-      setAutoNextCountdown(3);
+  }, [setPendingClick, studyMode, autoNextEnabled, isAnswered, selectedOption, totalTimeSpent, timePerQuestion, questions, currentQuestionIndex, quizProgress, computeSessionStats, setPoints, user?.username, decodedSubject, getQuestionSignals, questionStatsMap, flaggedQuestions, deepDiveMap, sm2TimingConfig, setQuestionStatsMap]);
 
-      const timer = setTimeout(() => {
-        if (isSubmittingQuizRef.current || hasSubmittedSessionRef.current) return;
-        handleNextRef.current?.({ fromAutoNext: true });
-      }, 3000);
-      autoNextTimerRef.current = timer;
+  function finishBurst(quality) {
+    setSm2Burst(null);
+    if(quality!==sm2Burst.quality)handleManualSm2Override(quality,false,true);
+    if(!sm2Burst.advance || !autoNextEnabled || showResults || isSubmittingQuizRef.current || hasSubmittedSessionRef.current)return;
+    cancelAutoNext();
+    setAutoNextCountdown(3);
+    autoNextTimerRef.current=setTimeout(()=>{
+      if(!isSubmittingQuizRef.current&&!hasSubmittedSessionRef.current)handleNextRef.current?.({fromAutoNext:true});
+    },3000);
+    countdownIntervalRef.current=setInterval(()=>setAutoNextCountdown(prev=>Math.max(0,prev-1)),1000);
+  }
 
-      countdownIntervalRef.current = setInterval(() => {
-        setAutoNextCountdown(prev => (prev > 0 ? prev - 1 : 0));
-      }, 1000);
-    }
-  }, [setPendingClick, studyMode, autoNextEnabled, showResults, isAnswered, selectedOption, totalTimeSpent, timePerQuestion, questions, currentQuestionIndex, quizProgress, computeSessionStats, setPoints, user?.username, decodedSubject, getQuestionSignals, questionStatsMap, flaggedQuestions, deepDiveMap, sm2TimingConfig, setQuestionStatsMap]);
 
   const handlePrevious = useCallback(() => {
     if (currentQuestionIndex > 0) {
@@ -2050,7 +2047,7 @@ const Quiz = ({ params }) => {
               {hideChoices ? <button type="button" className="mt-4 min-h-12 w-full rounded-xl bg-blue-700 px-4 font-bold text-white" onClick={()=>setRevealedIndex(currentQuestionIndex)}>Hiện các phương án</button> :
                 <QuizOptions question={questions[currentQuestionIndex]} parsedHintData={parseHint(questions[currentQuestionIndex]?.hint_text, questions[currentQuestionIndex])}
                   {...{currentQuestionIndex, markOptionsShown, studyMode, isAnswered, flashcardRevealed, quizProgress, selectedOption, pendingClick, focusedOptionIndex, expandedOptionHints, cancelAutoNext, setExpandedOptionHints, confirmOption, setFocusedOptionIndex, handleAnswer, optionPrefixes, handleStartEditHint, user}} />}
-              {studyMode === "practice" && isAnswered && sm2Burst && <Sm2Feedback {...{autoNextEnabled,sm2Burst,setSm2Burst}} />}
+              {studyMode === "practice" && isAnswered && sm2Burst && <Sm2Feedback {...{autoNextEnabled,sm2Burst}} onFinish={finishBurst} />}
 
               {/* Thẻ đánh giá Auto-SM-2 nổi bật & đổi nhanh bằng phím 1–4 sau khi trả lời */}
               <Sm2Rating {...{
