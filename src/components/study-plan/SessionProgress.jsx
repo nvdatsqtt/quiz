@@ -10,6 +10,7 @@ export default function SessionProgress({view,answered=0,results=false}) {
   return <div className="mb-3 mt-1 flex w-full flex-wrap items-center gap-2 rounded-xl bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-950">
     <Link href="/" className="rounded-lg bg-white px-3 py-3 text-blue-800">← Kế hoạch</Link>
     {slot&&<div className="min-w-0 flex-1">
+      {view.flow?.current&&<span className="block">{view.flow.current.topic}</span>}
       <span>Buổi {timeText(slot.start)}–{timeText(slot.end)} · {finished}/{goal} lượt</span>
       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-blue-100"><div className="h-full bg-blue-600" style={{width:Math.min(100,100*finished/Math.max(1,goal))+"%"}}/></div>
     </div>}

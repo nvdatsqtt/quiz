@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { buildBalancedExamQuestions, buildStudySessionQuestions, computeTopicRepCoverage, filterQuestionsByCriteria, resolveQuickStartCumulativeReview, resolveTopicPracticeTargetCount } from "@/lib/learningPath";
+import { representativeResults, buildBalancedExamQuestions, buildStudySessionQuestions, computeTopicRepCoverage, filterQuestionsByCriteria, resolveQuickStartCumulativeReview, resolveTopicPracticeTargetCount } from "@/lib/learningPath";
 
 /** Chọn câu theo cấu hình hoặc mục tiêu ôn nhanh và khởi tạo phiên. */
 export function usePracticeStart({
@@ -110,6 +110,23 @@ export function usePracticeStart({
           difficultyFilter: "all",
         });
         setSourceFilter("all");
+      }
+
+      if(overrides.isGuidedSession && nextTopics.length===1 && nextStudyMode==="practice"){
+        const scope=rawQuestions.filter(q=>nextChapters.includes(q.chapter)&&nextTopics.includes(q.topic));
+        const reps=representativeResults(scope,questionStatsMap);
+        const missing=reps.filter(q=>!q.correct);
+        if(missing.length){
+          const count=resolveTopicPracticeTargetCount({
+            totalReps:reps.length,unseenReps:missing.length,poolLength:missing.length,
+            sizePref:overrides.topicSizePref??topicPracticeSizePref
+          });
+          const items=missing.slice(0,count).map(q=>q.question);
+          setSelectedQuestionCount(items.length);
+          startConfiguredSession(items,{studyMode:nextStudyMode,practiceMode:nextPracticeMode,
+            selectedChapters:nextChapters,selectedTopics:nextTopics,isGuidedSession:true});
+          return;
+        }
       }
 
       // Tính số câu mục tiêu thông minh theo Phương án A khi luyện tập trung chuyên đề

@@ -98,7 +98,7 @@ export default function GuidedRoadmap({
                         if (!cov || cov.totalReps <= 0) return null;
                         return (
                           <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 tabular-nums">
-                            Đã phủ {cov.seenReps}/{cov.totalReps} câu đại diện
+                            Đúng gần nhất {guidedPath.currentStep.score.correct}/{guidedPath.currentStep.score.total} đại diện · Cần {guidedPath.currentStep.score.minimum}
                           </span>
                         );
                       })()}
@@ -273,7 +273,7 @@ export default function GuidedRoadmap({
                           {tp.topic}
                         </p>
                         <p className="text-[11px] font-medium text-slate-500 mt-0.5">
-                          {tp.isTheoryRead?"Đã đọc":"Chưa đọc"} · {tp.quickCheckPassed?"Đạt kiểm tra":"Chưa đạt kiểm tra"} · {tp.isPracticeDone?"Đã luyện":"Chưa luyện"} · Đã vững {tp.coreMastered}/{tp.coreTotal}
+                          {tp.isTheoryRead?"Đã đọc":"Chưa đọc"} · {tp.quickCheckPassed?"Đạt kiểm tra":"Chưa đạt kiểm tra"} · Đã làm {tp.score.seen}/{tp.score.total} đại diện · Đúng gần nhất {tp.score.correct}/{tp.score.total} · {tp.isPracticeDone?"Đạt mốc":"Cần đúng thêm "+(tp.score.minimum-tp.score.correct)}
                         </p>
                       </div>
                     </div>

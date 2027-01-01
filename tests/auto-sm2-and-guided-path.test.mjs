@@ -200,12 +200,13 @@ test("computeGuidedLearningPath khóa tuần tự từng chuyên đề và mở 
       [makeTopicPracticedKey("Ch1", "T1")]: true,
     },
   });
-  assert.equal(pending.flatTopics[0].isPracticeDone, true);
+  assert.equal(pending.flatTopics[0].isPracticeDone, false);
   assert.equal(pending.flatTopics[0].isCompleted, false);
   assert.equal(pending.currentStep.currentSubStep, "theory_check");
 
   // Khi đã qua kiểm tra và luyện xong, chuyển đề xuất sang T2.
   const p2 = computeGuidedLearningPath({
+    questionStatsMap:{q1:{recentOutcomes:["W","C"]}},
     quickChecksMap: { [makeTopicReadKey("Ch1", "T1")]: { 0: 1 } },
     curriculum,
     rawQuestions,

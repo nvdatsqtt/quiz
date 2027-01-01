@@ -113,18 +113,24 @@ function progress(plan,facts,now,schedule) {
     const key=q.variant?"variant":"rep";
     const attempts=(facts.evidence.get(q.id)?.attempts||[]).filter(a=>!a.instantRepeat && (plan.inherit||Date.parse(a.answeredAt)>=plan.created));
     const proof=masteryEvidence(attempts);
-    if(attempts.length) done[key]++;
-    if(!q.variant && proof.mastered) done.mastery++;
+    const last=attempts.at(-1);
+    const correct=!!last?.isCorrect;
+    // Sang ngày học mới cần xác nhận lại chuỗi đúng chỉ diễn ra trong một ngày.
+    proof.provisional=proof.provisional && learningDay(last.answeredAt)===learningDay(now);
+    if(q.variant?attempts.length:correct) done[key]++;
+    if(!q.variant && (proof.mastered||proof.provisional)) done.mastery++;
     attempts.forEach((a,i)=>{
       const time=Date.parse(a.answeredAt);
       if(time>=plan.created && time<=now) {
-        record(time,i?"review":key);
-        events.push({...a,time,key:i?"review":key});
+        // Một lần sửa sai thành đúng cũng đóng góp vào mục tiêu đại diện.
+        const advances=q.variant?i===0:a.isCorrect&&!attempts[i-1]?.isCorrect;
+        const category=advances?key:"review";
+        record(time,category);
+        events.push({...a,time,key:category});
       }
     });
-    const last=attempts.at(-1);
     const weak=needsReview({...last,recentOutcomes:attempts.slice(-15).map(a=>a.isCorrect?"C":"W")});
-    pool.push({...q,chapter:current.chapter,key,seen:!!last,weak,...proof,last:Date.parse(last?.answeredAt)||0,
+    pool.push({...q,chapter:current.chapter,key,correct,seen:!!last,weak,...proof,last:Date.parse(last?.answeredAt)||0,
       due:!!current.due, reason:last?.reason, quality:last?.quality, type:current.type});
   }
   drift.added=actual.size+topics.size;
@@ -180,7 +186,7 @@ export function planView(plan,facts,now=Date.now()) {
   }
   const reserve=available.reduce((n,s)=>n+Math.min((s.end-Math.max(s.start,now))/60000*.2,duration(s)>=120?30:0),0);
   const workload=remaining.rep*pace("rep")+remaining.variant*pace("variant");
-  const costs=pool.filter(x=>!x.variant&&!x.mastered).map(x=>Math.max(1,3-x.independentCorrect-(x.seen?0:1))).sort((a,b)=>a-b);
+  const costs=pool.filter(x=>!x.variant&&!x.mastered&&!x.provisional).map(x=>Math.max(1,3-x.independentCorrect-(x.correct?0:1))).sort((a,b)=>a-b);
   const confirmations=costs.slice(0,remaining.mastery).reduce((a,b)=>a+b,0);
   const estimate=extra=>Math.ceil(theoryMinutes+reserve+(workload+extra*pace("review"))/60);
   return {done,total,target,remaining,drift,schedule,next,minutes:Math.floor(minutes),seconds,

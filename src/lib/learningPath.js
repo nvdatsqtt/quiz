@@ -1,4 +1,4 @@
-import { needsReview } from "./learningMastery.js";
+import { needsReview, topicScore } from "./learningMastery.js";
 /**
  * Module thuật toán Lộ trình Học Cuốn Chiếu Có Tính Kế Thừa (Sequential & Cumulative Learning Path).
  * Thiết kế thuần JavaScript (không phụ thuộc React/DOM) để kiểm thử tự động độc lập 100%.
@@ -497,15 +497,7 @@ export function computeTopicRepCoverage(
     return { totalReps: 0, seenReps: 0, unseenReps: 0, totalAll: 0 };
   }
 
-  const { groupsByRootId } = indexQuestionGroups(scoped);
-  let totalReps = 0;
-  let seenReps = 0;
-  for (const group of groupsByRootId.values()) {
-    if (!group.all.length) continue;
-    totalReps += 1;
-    const isSeen = group.all.some((item) => getQuestionStat(item, questionStatsMap).countMeet > 0);
-    if (isSeen) seenReps += 1;
-  }
+  const {total:totalReps,seen:seenReps}=topicScore(representativeResults(scoped,questionStatsMap));
 
   return {
     totalReps,
@@ -1224,11 +1216,9 @@ export function computeGuidedLearningPath({
           : Boolean(readTopicsMap?.[readKey]);
 
       const isTheoryAndCheckDone = quickCheckPassed;
-      // Hoàn thành Bước 3 khi đã luyện xong 1 phiên chuyên đề, chuyên đề không có câu hỏi hoặc đã vững từ trước
-      const isPracticeDone =
-        Boolean(readTopicsMap?.[practicedKey]) ||
-        Number(t.totalQuestions || 0) === 0 ||
-        Boolean(t.isMastered);
+      const scope=rawQuestions.filter(q=>makeTopicReadKey(q.chapter,q.topic)===readKey);
+      const score=topicScore(representativeResults(scope,questionStatsMap));
+      const isPracticeDone=score.correct>=score.minimum;
       const isCompleted = isTheoryAndCheckDone && isPracticeDone;
 
       let status = "locked";
@@ -1258,6 +1248,7 @@ export function computeGuidedLearningPath({
         chapter: st.chapter,
         readKey,
         practicedKey,
+        score,
         quickCheckPassed,
         isTheoryAndCheckDone,
         isPracticeDone,
@@ -1304,4 +1295,18 @@ export function computeGuidedLearningPath({
       totalTopicsCount > 0 ? Math.round((completedTopicsCount / totalTopicsCount) * 100) : 0,
     isAllCompleted: totalTopicsCount > 0 && completedTopicsCount === totalTopicsCount,
   };
+}
+
+
+/**
+ * @param {Array} questions Câu hỏi cùng chuyên đề, kể cả biến thể.
+ * @param {object} stats Kết quả độc lập theo mã câu, không suy từ điểm ròng.
+ * @returns {Array} Câu đại diện chưa gặp trước, sau đó là câu sai và câu đúng.
+ */
+export function representativeResults(questions,stats){
+  return questions.filter(q=>!isVariantQuestion(q)).map(question=>{
+    const s=stats[question.id]||{};
+    const last=s.recentOutcomes?.at(-1);
+    return {question,seen:!!(last||s.answered||s.countMeet),correct:last==="C"};
+  }).sort((a,b)=>Number(a.seen)-Number(b.seen)||Number(a.correct)-Number(b.correct));
 }

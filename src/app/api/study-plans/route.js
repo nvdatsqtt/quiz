@@ -29,7 +29,7 @@ export async function GET(request) {
     const row=await find(username,id);
     const facts=await studyFacts(client,username,row.subject);
     return Response.json({id,subject:row.subject,version:row.version,
-      ...publicPlan(row.plan,facts,Date.now(),Number(p.get("minutes"))||0)});
+      ...publicPlan(row.plan,facts,Date.now(),Number(p.get("minutes"))||0,p.get("topic")||"")});
   }catch{return Response.json({error:"Không tải được kế hoạch. Thử lại sau."},{status:500});}
 }
 

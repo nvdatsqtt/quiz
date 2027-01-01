@@ -42,7 +42,9 @@ test("Cố định mẫu số và đếm ID riêng, báo nội dung thay đổi"
   assert.equal(view.target.variant,848);
   assert.deepEqual(view.drift,{added:1,removed:1,changed:1});
   const ids=selectRound(plan,facts,Date.parse("2027-01-01T07:00:00+07:00"),20);
-  assert.equal(new Set(ids).size,20);
+  // Chuyên đề t0 có 21 câu, cần đúng 17 và đã đúng 4.
+  assert.equal(new Set(ids).size,13);
+  assert(ids.every(id=>Number(id)%38===0&&!facts.evidence.has(id)));
   assert(!ids.includes("other"));
 });
 test("Tính lại sau lượt học, không mở lại buổi cũ hay hạ mục tiêu",()=>{
@@ -69,13 +71,13 @@ test("Đợt mới không kế thừa và môn không có lý thuyết hay biế
 
 import {publicPlan} from "../src/lib/studyPlanServer.js";
 
-test("Lượt 30 phút dừng để học lý thuyết, đủ 80% từng chương mới quay lại",()=>{
+test("Lượt 30 phút dừng để học lý thuyết, đúng 80% từng chuyên đề mới quay lại",()=>{
   const topics=["A","B","C"].map(id=>({id,chapter:id,topic:id,passed:false}));
   const questions=Array.from({length:11},(_,i)=>({id:String(i),topicId:i<5?"A":"B",variant:i===10}));
   const facts={topics,questions,evidence:new Map(),seconds:15};
   const plan=createPlan(opts,facts,now);
   const next=()=>publicPlan(plan,facts,now,30);
-  const answer=ids=>ids.forEach(id=>facts.evidence.set(id,{attempts:[{answeredAt:new Date(now).toISOString(),sourceRef:"a",isCorrect:false}]}));
+  const answer=ids=>ids.forEach(id=>facts.evidence.set(id,{attempts:[{answeredAt:new Date(now).toISOString(),sourceRef:"a",isCorrect:true}]}));
   answer(["0"]);
   assert.equal(next().flow.lesson.id,"A");
   topics[0].passed=true;
@@ -87,10 +89,44 @@ test("Lượt 30 phút dừng để học lý thuyết, đủ 80% từng chươn
   answer(next().ids);
   assert.equal(next().flow.lesson.id,"C");
   topics[2].passed=true;
-  assert.deepEqual(next().ids,["4","9"]);
+  assert.deepEqual(next().ids,["4"]);
+  answer(next().ids);
+  assert.deepEqual(next().ids,["9"]);
   answer(next().ids);
   assert.deepEqual(next().ids,["10"]);
   answer(next().ids);
   assert.equal(next().flow.phase,"review");
   assert.equal(next().ids.length,10);
+});
+
+test("Lượt trộn tính riêng từng chuyên đề, sai lại làm giảm tiến độ và ưu tiên câu mới",()=>{
+  const topics=["a","b"].map(id=>({id,chapter:"C",topic:id,passed:true}));
+  const questions=Array.from({length:10},(_,i)=>({id:String(i),topicId:i<5?"a":"b"}));
+  const facts={topics,questions,evidence:new Map(),seconds:30};
+  const plan=createPlan(opts,facts,now);
+  const attempt=(i,isCorrect=true)=>({answeredAt:new Date(now+i*60000).toISOString(),sourceRef:"s"+i,isCorrect});
+  for(const q of questions)if(q.id!=="4")facts.evidence.set(q.id,{attempts:[attempt(0)]});
+  const view=()=>publicPlan(plan,facts,now+600000,30);
+  assert.equal(view().flow.phase,"representatives");
+  facts.evidence.get("1").attempts.push(attempt(1,false),{...attempt(2),instantRepeat:true});
+  assert.equal(view().done.rep,8);
+  assert.equal(view().flow.phase,"coverage");
+  assert.deepEqual(view().ids,["4"]);
+  facts.evidence.get("2").attempts.push(attempt(1,false));
+  assert.deepEqual(view().ids,["4","1"]);
+  assert.equal(view().flow.topics[1].correct,5);
+  facts.evidence.get("5").attempts.push(attempt(1),attempt(2));
+  assert.equal(view().flow.provisional,1);
+  assert.equal(view().done.mastery,1);
+  const tomorrow=now+86400000;
+  assert.equal(publicPlan(plan,facts,tomorrow).done.mastery,0);
+  const confirm={...attempt(3),answeredAt:new Date(tomorrow).toISOString()};
+  facts.evidence.get("5").attempts.push(confirm);
+  assert.equal(publicPlan(plan,facts,tomorrow).done.mastery,1);
+  assert.equal(publicPlan(plan,facts,tomorrow).flow.provisional,0);
+  facts.evidence.get("5").attempts.pop();
+  facts.evidence.get("5").attempts.push(attempt(3,false));
+  assert.equal(view().done.mastery,0);
+  facts.evidence.get("6").attempts.push(attempt(3,false));
+  assert.deepEqual(publicPlan(plan,facts,now+600000,30,"b").ids,["5"]);
 });

@@ -23,7 +23,7 @@ export function useQuizSession({ username,subject,rawQuestions,sessionHydratedRe
       const query=new URLSearchParams({username,subject});
       const remote=fetch("/api/quiz-sessions?"+query,{signal:AbortSignal.timeout(8000)})
         .then(r=>r.ok?r.json():null).catch(()=>null);
-      const plan=planId?fetch("/api/study-plans?"+new URLSearchParams({username,id:planId,minutes:params.get("minutes")||""}))
+      const plan=planId?fetch("/api/study-plans?"+new URLSearchParams({username,id:planId,minutes:params.get("minutes")||"",topic:params.get("topic")||""}))
         .then(r=>r.json()):null;
       const [saved,view]=await Promise.all([remote,plan]);
       if(canceled)return;
@@ -34,7 +34,7 @@ export function useQuizSession({ username,subject,rawQuestions,sessionHydratedRe
       if(planId){
         if(view.error||view.subject.toLowerCase()!==subject.toLowerCase())throw Error("Không tìm thấy kế hoạch cho môn này.");
         if(view.status==="paused")throw Error("Kế hoạch đang tạm dừng.");
-        if(current && params.has("minutes") && !theory){
+        if(current && (params.has("minutes")||params.has("topic")) && !theory){
           if(window.confirm("Bạn có lượt đang học. Thay lượt dở bằng lượt mới theo lộ trình? Chọn Hủy để tiếp tục lượt dở."))current=null;
         }
         const resumedCount = !theory && current && current.session.updatedAt>=view.next?.start ? Object.entries(current.session.quizProgress || {}).filter(([i,x]) => x.isAnswered && !current.session.repeats?.includes(Number(i))).length : 0;
@@ -57,7 +57,8 @@ export function useQuizSession({ username,subject,rawQuestions,sessionHydratedRe
         const questions=(recap?.retry||view.ids).map(id=>bank.get(id)).filter(Boolean);
         if(view.completed&&!recap) return;
         if(!questions.length)throw Error("Chưa có câu cần học. Kiểm tra lại thời hạn và lịch buổi học.");
-        if(recap){
+        if(recap||params.has("topic")){
+          params.delete("topic");
           params.delete("recap");
           window.history.replaceState(window.history.state,"",location.pathname+"?"+params);
         }

@@ -36,7 +36,7 @@ export function Forecast({view}) {
     <p>Lịch cơ sở cần {durationText(view.needed)} gồm nghỉ và sửa sai.</p>
     {view.needed>view.minutes && <p className="font-bold text-rose-800">Thiếu {durationText(view.needed-view.minutes)}. Ưu tiên đại diện và lý thuyết, cân nhắc thêm buổi.</p>}
     {view.fullNeeded>view.minutes && view.remaining.mastery>0 && <p className="font-semibold text-amber-800">Để đạt cả mức vững cần thêm ít nhất {durationText(view.fullNeeded-view.minutes)} so với quỹ giờ hiện có.</p>}
-    {view.remaining.mastery>0 && <p className="text-xs text-slate-600">Đã vững khi đúng ở 3 phiên độc lập qua ít nhất 2 ngày, không đoán hoặc dùng trợ giúp. Dữ liệu cũ chỉ là ước tính.</p>}
+    {view.remaining.mastery>0 && <p className="text-xs text-slate-600">Đúng liên tiếp 3 phiên độc lập, không đoán hay dùng trợ giúp, được tính tạm vững trong ngày. Sang ngày tiếp theo, cần trả lời đúng thêm để xác nhận vững.</p>}
   </div>;
 }
 

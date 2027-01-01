@@ -46,10 +46,10 @@ export async function studyFacts(db,username,subject) {
 }
 
 /** Chỉ trả các số tổng hợp và ID cần cho lượt học, không đưa lịch sử chi tiết lên trang chủ. */
-export function publicPlan(plan,facts,now=Date.now(),minutes=0) {
+export function publicPlan(plan,facts,now=Date.now(),minutes=0,preferred="") {
   const {pool,...view}=planView(plan,facts,now);
   const size=minutes?Math.min(60,Math.max(1,Math.floor(minutes*60/view.seconds))):20;
-  const {items,...flow}=studyFlow(plan,{...view,pool},now);
+  const {items,...flow}=studyFlow(plan,{...view,pool},now,preferred);
   const ids=view.next?items.slice(0,size).map(q=>q.id):[];
   const reasons={};
   for(const item of pool)if(item.reason)reasons[item.reason]=(reasons[item.reason]||0)+1;

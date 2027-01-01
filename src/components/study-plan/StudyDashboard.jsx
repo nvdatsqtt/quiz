@@ -1,4 +1,5 @@
 "use client";
+import PlanRoadmap from "./PlanRoadmap";
 import StudyRecap from "./StudyRecap";
 import { useState, useEffect, useCallback } from "react";
 import { listQuizSessions } from "@/lib/quizSessionStorage";
@@ -80,29 +81,20 @@ export default function StudyDashboard({username,subjects}) {
     {error&&<p role="alert" className="mt-4 text-rose-800">{error} <button className="underline" onClick={()=>load()}>Tải lại</button></p>}
     {view&&<>
       <div className="mt-5 grid gap-6 lg:grid-cols-2">
-        <div className="space-y-4">
-          {Object.entries(view.target).map(([k,n])=>n>0&&<div key={k}>
-            <div className="mb-1.5 flex justify-between gap-2 text-sm"><span>{labels[k]} <span className="text-xs text-slate-500">· {view.goals[k]}%</span></span>
-              <b className="tabular-nums">{view.done[k]} / {n}</b></div>
-            <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-              <div className={`h-full rounded-full ${k==="mastery"?"bg-emerald-500":"bg-blue-600"}`} style={{width:Math.min(100,100*view.done[k]/n)+"%"}}/>
-            </div></div>)}
-          <p className="text-xs text-slate-500">Số đã đạt / mục tiêu · {view.total.rep} đại diện và {view.total.variant} biến thể trong phạm vi đã chốt.</p>
-        </div>
+        <PlanRoadmap view={view} link={link} enabled={slot&&!paused&&!view.completed}/>
         <div className="rounded-2xl bg-blue-50 p-4">
           <h3 className="font-bold text-blue-950">{paused?"Đang tạm dừng":view.completed?"Đã đạt mục tiêu":!slot?"Đã hết thời gian":(slot.start>Date.now()?"Buổi tiếp theo":"Đang trong buổi học")+" · "+dateText(slot.date)+" · "+timeText(slot.start)+"–"+timeText(slot.end)}</h3>
-          {view.flow&&<div className="mt-3 text-sm text-blue-950">
-            <strong>{{coverage:"1 · Học lý thuyết và làm 80% đại diện từng chương",representatives:"2 · Hoàn tất câu đại diện",variants:"3 · Luyện biến thể mới",review:"4 · Ôn để nắm vững",complete:"Hoàn thành"}[view.flow.phase]}</strong>
-            <details><summary className="cursor-pointer py-2">Tiến độ từng chương</summary>
-              {view.flow.chapters.map(c=><p key={c.chapter} className="mb-2">{c.chapter} · <b>{c.seen}/{c.total}</b> đại diện (mốc {c.minimum}) · còn {c.pending} chuyên đề</p>)}
-            </details>
+          {view.flow?.current&&<div className="mt-3 rounded-xl bg-white p-3 text-sm text-blue-950">
+            <p className="text-xs font-semibold">{view.flow.current.chapter}</p>
+            <h4 className="mt-1 text-lg font-bold">{view.flow.current.topic}</h4>
+            <p>Đã làm {view.flow.current.seen}/{view.flow.current.total} đại diện · Đúng gần nhất {view.flow.current.correct}/{view.flow.current.total}</p>
+            <p className="font-semibold">{view.flow.lesson?"Học lý thuyết và hoàn thành kiểm tra nhanh":"Cần đúng thêm "+((view.flow.phase==="coverage"?view.flow.current.minimum:view.flow.current.total)-view.flow.current.correct)+" câu để đạt mốc"}</p>
           </div>}
           {slot&&!paused&&!view.completed&&<>
             <div className="my-3 grid grid-cols-2 gap-2 text-sm text-slate-700">
               {Object.entries(slot.quota).map(([k,n])=><span key={k}>{labels[k]} <b>{slot.actual[k]}/{n}</b></span>)}
             </div>
-            {view.pendingTopics[0]&&!view.flow?.lesson&&<a href={link({theory:"1"})} className="mb-3 block rounded-xl bg-white px-3 py-3 text-sm font-semibold text-blue-800">Đọc và kiểm tra · {view.pendingTopics[0].topic} →</a>}
-            {(resume||view.flow?.lesson||view.ids.length>0)&&<a className={primary+" block text-center"} href={link({})}>{resume?"Tiếp tục lượt học":view.flow?.lesson?"Đọc và kiểm tra · "+view.flow.lesson.topic:"Bắt đầu buổi học · "+view.ids.length+" câu"}</a>}
+            {(resume||view.flow?.lesson||view.ids.length>0)&&<a className={primary+" block text-center"} href={link({})}>{resume?"Tiếp tục lượt học":view.flow?.lesson?"Đọc và kiểm tra · "+view.flow.lesson.topic: "Luyện ngay · "+view.ids.length+" câu"}</a>}
             <p className="mt-2 text-xs">Thời lượng dự kiến. Lượt có thể ngắn hơn khi đến chuyên đề mới.</p>
             <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
               {[5,15,30].map(m=><a key={m} className={button} href={link({minutes:m})}>{m} phút</a>)}
