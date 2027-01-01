@@ -1,4 +1,5 @@
 import { learningDay } from "./learningTime.js";
+import { studyFlow } from "./studyFlow.js";
 import { masteryEvidence, needsReview } from "./learningMastery.js";
 
 export const defaultSlots = [["07:00","10:00"],["11:20","12:00"],["14:00","17:00"],["19:00","21:30"]];
@@ -123,7 +124,7 @@ function progress(plan,facts,now,schedule) {
     });
     const last=attempts.at(-1);
     const weak=needsReview({...last,recentOutcomes:attempts.slice(-15).map(a=>a.isCorrect?"C":"W")});
-    pool.push({...q,key,seen:!!last,weak,...proof,last:Date.parse(last?.answeredAt)||0,
+    pool.push({...q,chapter:current.chapter,key,seen:!!last,weak,...proof,last:Date.parse(last?.answeredAt)||0,
       due:!!current.due, reason:last?.reason, quality:last?.quality, type:current.type});
   }
   drift.added=actual.size+topics.size;
@@ -145,13 +146,6 @@ export function planView(plan,facts,now=Date.now()) {
   const minutes=available.reduce((n,s)=>n+(s.end-Math.max(now,s.start))/60000,0);
   const review=Math.max(0,plan.reviewBudget-events.filter(x=>x.key==="review").length);
   for(const s of schedule)if(s.busy&&s.end>now)s.quota=blank();
-  for(const key of tasks) {
-    const n=key==="review"?review:remaining[key];
-    const weights=available.map(s=>Math.max(0,s.quota[key]-s.actual[key]));
-    const fallback=available.map(s=>s.end-Math.max(now,s.start));
-    const parts=spread(n,weights.some(Boolean)?weights:fallback);
-    available.forEach((s,i)=>{s.quota[key]=s.actual[key]+parts[i];});
-  }
   const next=available[0]||null;
   const samples=events.filter(e=>e.seconds>0 && e.seconds<=600);
   const calibrated=samples.length>=15 && now-Math.min(...samples.map(e=>e.time))>=1200000;
@@ -163,6 +157,27 @@ export function planView(plan,facts,now=Date.now()) {
     return calibrated && rows.length>=5?Math.max(mean(rows),facts.seconds||0):seconds;
   };
   const theoryMinutes=pendingTopics.slice(0,remaining.theory).reduce((n,t)=>n+(t.read?5:10),0);
+  // Phân bổ thời gian theo thứ tự học. Chỉ buổi giao giữa hai giai đoạn mới có cả hai nhóm.
+  const weights=available.map(s=>s.end-Math.max(now,s.start));
+  const stages=[
+    {seconds:theoryMinutes*60+remaining.rep*pace("rep"),counts:{theory:remaining.theory,rep:remaining.rep}},
+    {seconds:remaining.variant*pace("variant"),counts:{variant:remaining.variant}},
+    {seconds:review*pace("review"),counts:{review}}
+  ];
+  const capacity=spread(Math.ceil(stages.reduce((n,x)=>n+x.seconds,0)),weights);
+  for(const stage of stages){
+    let left=stage.seconds;
+    const shares=capacity.map((space,i)=>{
+      const take=Math.min(left,space);
+      left-=take;
+      capacity[i]-=take;
+      return take;
+    });
+    for(const [key,n] of Object.entries(stage.counts)){
+      const parts=spread(n,shares.some(Boolean)?shares:weights);
+      available.forEach((s,i)=>{s.quota[key]=s.actual[key]+parts[i];});
+    }
+  }
   const reserve=available.reduce((n,s)=>n+Math.min((s.end-Math.max(s.start,now))/60000*.2,duration(s)>=120?30:0),0);
   const workload=remaining.rep*pace("rep")+remaining.variant*pace("variant");
   const costs=pool.filter(x=>!x.variant&&!x.mastered).map(x=>Math.max(1,3-x.independentCorrect-(x.seen?0:1))).sort((a,b)=>a-b);
@@ -174,23 +189,8 @@ export function planView(plan,facts,now=Date.now()) {
     completed:goals.every(k=>!remaining[k]), attempts:events.length};
 }
 
-/** Chọn một lượt ngắn theo tỷ lệ còn thiếu, ưu tiên sai, đến hạn và xác nhận khác ngày. */
+/** Chỉ lấy câu cùng giai đoạn, không bù lượt ngắn bằng câu đã làm. */
 export function selectRound(plan,facts,now=Date.now(),size=20) {
-  const v=planView(plan,facts,now);
-  if(!v.next)return [];
-  const {quota,actual}=v.next;
-  const amounts=["rep","variant","review"].map(k=>Math.max(0,quota[k]-actual[k]));
-  const limit=Math.min(size,amounts.reduce((a,b)=>a+b,0)||size);
-  const [rep,variant,review]=spread(limit,amounts);
-  const usedGroups=new Set(v.pool.filter(x=>x.seen&&x.variant).map(x=>x.parent));
-  const unvisited=v.pool.filter(q=>!q.seen);
-  const reps=unvisited.filter(q=>!q.variant).slice(0,v.remaining.rep);
-  const weakGroups=new Set(v.pool.filter(x=>x.weak).map(x=>x.parent||x.id));
-  const variants=unvisited.filter(q=>q.variant).sort((a,b)=>Number(usedGroups.has(a.parent))-Number(usedGroups.has(b.parent))||Number(weakGroups.has(b.parent))-Number(weakGroups.has(a.parent))).slice(0,v.remaining.variant);
-  const weight=q=>Number(q.weak||(q.quality!=null&&q.quality<=3))*8+Number(q.due)*4+Number(!q.mastered&&!q.variant)*2+Number(learningDay(q.last)!==learningDay(now));
-  const reviews=v.pool.filter(x=>x.seen).sort((a,b)=>weight(b)-weight(a)||a.last-b.last);
-  // Lượt ngắn vẫn dành chỗ cho câu yếu bị hoãn, kể cả khi chỉ tiêu ôn làm tròn về 0.
-  const needReview=reviews.some(q=>q.weak||(q.quality!=null&&q.quality<=3));
-  const picks=[...reviews.splice(0,Math.max(review,needReview?1:0)),...reps.splice(0,rep),...variants.splice(0,variant)];
-  return [...picks,...reps,...variants,...reviews].slice(0,limit).map(x=>x.id);
+  const view=planView(plan,facts,now);
+  return view.next ? studyFlow(plan,view,now).items.slice(0,size).map(q=>q.id) : [];
 }

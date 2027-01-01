@@ -147,11 +147,12 @@ export function useTheoryProgress({
   }, [subjectCurriculum, setOrderMode, setSourceFilter]);
 
   // Gom mọi cập nhật readTopicsMap và quickChecksMap vào duy nhất 1 request PUT (tránh race condition ghi đè nhau)
-  const syncTheoryProgressRemote = useCallback((completedTopic = null) => {
+  const writes=useRef(Promise.resolve(true));
+  const syncTheoryProgressRemote = useCallback((completedTopic = null, immediate = false) => {
     if (!user?.username || !decodedSubject) return;
     if (theorySyncTimerRef.current) clearTimeout(theorySyncTimerRef.current);
-    theorySyncTimerRef.current = setTimeout(() => {
-      fetch("/api/theory/progress", {
+    const save=()=>{
+      writes.current=writes.current.then(()=>fetch("/api/theory/progress", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -161,8 +162,11 @@ export function useTheoryProgress({
           readTopicsMap: readTopicsRef.current,
           quickChecksMap: quickChecksRef.current,
         }),
-      }).catch(() => {});
-    }, 150);
+      })).then(r=>r.ok).catch(()=>false);
+      return writes.current;
+    };
+    if(immediate)return save();
+    theorySyncTimerRef.current = setTimeout(save,150);
   }, [user?.username, decodedSubject]);
 
   const handleToggleReadTopic = useCallback(
@@ -280,7 +284,7 @@ export function useTheoryProgress({
   );
 
   return {
-    readTopicsMap, quickChecksMap, handleSaveTheoryOverride, handleResetTheoryOverride,
+    syncTheoryProgressRemote, readTopicsMap, quickChecksMap, handleSaveTheoryOverride, handleResetTheoryOverride,
     decodedSubject, subjectCurriculum, handleToggleReadTopic, handleQuickChecksChange, markTopicPracticeCompleted
   };
 }

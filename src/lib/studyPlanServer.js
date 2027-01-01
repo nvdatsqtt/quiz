@@ -2,7 +2,8 @@ import {studyRecap} from "./studyRecap.js";
 import { createHash } from "node:crypto";
 import { readEvidence } from "./studyEvidence.js";
 import { isQuestionDueToday } from "./spacedRepetition.js";
-import { planView, selectRound } from "./studyPlan.js";
+import { studyFlow } from "./studyFlow.js";
+import { planView } from "./studyPlan.js";
 
 const fingerprint = values => createHash("sha256").update(JSON.stringify(values)).digest("hex").slice(0,16);
 
@@ -36,7 +37,7 @@ export async function studyFacts(db,username,subject) {
   });
   const questions=bank.map(q=>{
     const topic=lookup.get((q.chapter||"").trim()+"|||"+(q.topic||"").trim());
-    return {id:q.id,variant:q.question_role==="variant",parent:q.parent_question_id,topicId:topic?.id,
+    return {id:q.id,chapter:q.chapter,variant:q.question_role==="variant",parent:q.parent_question_id,topicId:topic?.id,
       order:topic?.index??9999,type:q.q_type,nextReviewAt:stats.get(q.id)?.nextReviewAt,due:isQuestionDueToday(stats.get(q.id)),
       fingerprint:fingerprint([q.question,q.options,q.answer,q.question_role,q.parent_question_id])};
   }).sort((a,b)=>a.order-b.order);
@@ -48,10 +49,11 @@ export async function studyFacts(db,username,subject) {
 export function publicPlan(plan,facts,now=Date.now(),minutes=0) {
   const {pool,...view}=planView(plan,facts,now);
   const size=minutes?Math.min(60,Math.max(1,Math.floor(minutes*60/view.seconds))):20;
-  const ids=selectRound(plan,facts,now,size);
+  const {items,...flow}=studyFlow(plan,{...view,pool},now);
+  const ids=view.next?items.slice(0,size).map(q=>q.id):[];
   const reasons={};
   for(const item of pool)if(item.reason)reasons[item.reason]=(reasons[item.reason]||0)+1;
-  return {...view,recap:studyRecap(plan,facts,now),ids, reasons,name:plan.name,status:plan.status,goals:plan.goals,inherit:plan.inherit,
+  return {...view,flow,recap:studyRecap(plan,facts,now),ids, reasons,name:plan.name,status:plan.status,goals:plan.goals,inherit:plan.inherit,
     initial:plan.initial,created:plan.created};
 }
 

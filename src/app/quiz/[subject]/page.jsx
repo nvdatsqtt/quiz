@@ -293,7 +293,7 @@ const Quiz = ({ params }) => {
   }, []);
 
   const {
-    readTopicsMap, quickChecksMap, handleSaveTheoryOverride, handleResetTheoryOverride,
+    syncTheoryProgressRemote, readTopicsMap, quickChecksMap, handleSaveTheoryOverride, handleResetTheoryOverride,
     decodedSubject, subjectCurriculum, handleToggleReadTopic, handleQuickChecksChange, markTopicPracticeCompleted
   } = useTheoryProgress({
     subject, sessionHydratedRef, setSourceFilter, setHubMode, user, setOrderMode
@@ -574,7 +574,7 @@ const Quiz = ({ params }) => {
     cancelAutoNext();
 
     if (studyMode === "practice" && isAnswered) {
-      const updated = scheduleReview(questions,quizProgress,currentQuestionIndex,questionSm2MapRef.current[currentQuestionIndex]?.quality);
+      const updated = activeSessionMeta.planId ? questions : scheduleReview(questions,quizProgress,currentQuestionIndex,questionSm2MapRef.current[currentQuestionIndex]?.quality);
       if (updated !== questions) setQuestions(updated);
       finalizeQuestionSm2(currentQuestionIndex);
     }
@@ -704,7 +704,7 @@ const Quiz = ({ params }) => {
         setIsSubmittingQuiz(false);
       }
     }
-  }, [autoNextCountdown, showResults, cancelAutoNext, studyMode, totalTimeSpent, isAnswered, quizProgress, currentQuestionIndex, timePerQuestion, questions, computeSessionStats, setPoints, withLoading, saveResultToHistory, saveQuestionStats, fetchQuestionStats, submitExamSession, clearActiveSavedSession, getQuestionSignals, recomputeAutoSm2ForIndex, finalizeQuestionSm2, activeSessionMeta.selectedChapters, activeSessionMeta.selectedTopics, markTopicPracticeCompleted]);
+  }, [autoNextCountdown, showResults, cancelAutoNext, studyMode, totalTimeSpent, isAnswered, quizProgress, currentQuestionIndex, timePerQuestion, questions, computeSessionStats, setPoints, withLoading, saveResultToHistory, saveQuestionStats, fetchQuestionStats, submitExamSession, clearActiveSavedSession, getQuestionSignals, recomputeAutoSm2ForIndex, finalizeQuestionSm2, activeSessionMeta.planId, activeSessionMeta.selectedChapters, activeSessionMeta.selectedTopics, markTopicPracticeCompleted]);
 
   // Luôn giữ tham chiếu tới phiên bản handleNext mới nhất cho timer Auto-Next
   handleNextRef.current = handleNext;
@@ -1533,7 +1533,7 @@ const Quiz = ({ params }) => {
             </section>
           )}
 
-          <StudyShortcuts bank={rawQuestions} stats={questionStatsMap} start={handleQuickStartQuiz} recall={recall} onRecall={value=>{
+          <StudyShortcuts username={user?.username} subject={decodedSubject} bank={rawQuestions} stats={questionStatsMap} start={handleQuickStartQuiz} recall={recall} onRecall={value=>{
             setRecall(value);
             localStorage.setItem("quiz:recall:"+user.username,value?"1":"0");
           }}/>
@@ -1614,6 +1614,14 @@ const Quiz = ({ params }) => {
             subject={decodeURIComponent(subject || "")}
           />
           <TheoryStudyModal
+            onContinuePlan={launch.view ? async (chapter,topic) => {
+              const saved=await syncTheoryProgressRemote({chapter,topic},true);
+              if(!saved)return false;
+              const url=new URL(window.location.href);
+              url.searchParams.delete("theory");
+              window.location.assign(url);
+              return true;
+            } : null}
             isOpen={theoryModalState.open}
             onClose={() => setTheoryModalState((prev) => ({ ...prev, open: false }))}
             curriculum={subjectCurriculum || []}

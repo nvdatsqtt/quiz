@@ -30,15 +30,22 @@ export function scoredRound(items, progress) {
   return {questions, answers};
 }
 
-/** Xếp câu yếu, đến hạn, chưa gặp rồi đến các câu còn lại, không lặp ID. */
+/** Học tự do theo nhóm đại diện mới, biến thể mới rồi mới ôn. */
 export function quickRound(items, stats, minutes, now = Date.now()) {
+  const unique=[...new Map(items.map(q=>[q.id,q])).values()];
+  const fresh=unique.filter(q=>{
+    const s=stats[q.id];
+    return !(s?.answered||s?.countMeet||s?.recentOutcomes?.length||s?.lastAnswer||s?.lastQuality!=null);
+  });
+  const reps=fresh.filter(q=>!isVariantQuestion(q));
+  if(fresh.length)return (reps.length?reps:fresh).slice(0,minutes*2);
   function rank(q) {
     const s = stats[q.id] || {};
     if (needsReview(s) || (s.lastQuality!=null && s.lastQuality<=3)) return 0;
     if (Date.parse(s.nextReviewAt) <= now) return 1;
     return s.answered || s.countMeet ? 3 : 2;
   }
-  return [...new Map(items.map(q => [q.id,q])).values()].sort((a,b) => rank(a)-rank(b)).slice(0,minutes*2);
+  return unique.sort((a,b) => rank(a)-rank(b)).slice(0,minutes*2);
 }
 
 /** Chỉ nhận thao tác trên nền, bỏ qua phần điều khiển và nội dung đang đọc. */

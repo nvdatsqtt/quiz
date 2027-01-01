@@ -29,15 +29,19 @@ export function useQuizSession({ username,subject,rawQuestions,sessionHydratedRe
       if(canceled)return;
       const entries=mergeQuizSessionEntries(localValid,(saved?.entries||[]).filter(valid));
       setSavedSessions(entries);
-      const current=entries.find(e=>(e.session.planId||"")===(planId||""));
+      let current=entries.find(e=>(e.session.planId||"")===(planId||""));
       sessionHydratedRef.current=true;
       if(planId){
         if(view.error||view.subject.toLowerCase()!==subject.toLowerCase())throw Error("Không tìm thấy kế hoạch cho môn này.");
         if(view.status==="paused")throw Error("Kế hoạch đang tạm dừng.");
+        if(current && params.has("minutes") && !theory){
+          if(window.confirm("Bạn có lượt đang học. Thay lượt dở bằng lượt mới theo lộ trình? Chọn Hủy để tiếp tục lượt dở."))current=null;
+        }
         const resumedCount = !theory && current && current.session.updatedAt>=view.next?.start ? Object.entries(current.session.quizProgress || {}).filter(([i,x]) => x.isAnswered && !current.session.repeats?.includes(Number(i))).length : 0;
         setLaunch({loading:false,view:{...view,resumedCount}});
-        if(theory){
-          const t=view.pendingTopics[0];
+        if(theory||(!current&&!params.has("recap")&&view.next&&view.flow?.lesson)){
+          const t=theory?view.pendingTopics[0]:view.flow.lesson;
+          if(!curriculum)throw Error("Chưa tải được giáo trình.");
           if(!t) throw Error("Đã hoàn thành phần lý thuyết.");
           actions.current.openTheoryModal(t.chapter,t.topic,"",{guidedMode:false});
           return;
@@ -51,6 +55,7 @@ export function useQuizSession({ username,subject,rawQuestions,sessionHydratedRe
         const recap=params.has("recap")?view.recap?.sessions.find(s=>s.start===Number(params.get("recap"))):null;
         if(params.has("recap")&&!recap?.retry.length)throw Error("Không còn câu cần ôn trong buổi này.");
         const questions=(recap?.retry||view.ids).map(id=>bank.get(id)).filter(Boolean);
+        if(view.completed&&!recap) return;
         if(!questions.length)throw Error("Chưa có câu cần học. Kiểm tra lại thời hạn và lịch buổi học.");
         if(recap){
           params.delete("recap");

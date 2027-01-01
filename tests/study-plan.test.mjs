@@ -20,7 +20,11 @@ test("Lịch ba ngày giữ mục tiêu Admin và chia lại khi bỏ buổi",()
   const view=planView(plan,facts,now);
   assert.deepEqual(view.remaining,{rep:674,variant:711,theory:26,mastery:633});
   assert.equal(view.schedule.length,12);
-  assert.deepEqual(view.schedule[0].quota,{theory:3,rep:95,variant:65,review:15});
+  assert(view.next.quota.theory>0 && view.next.quota.rep>0);
+  assert.equal(view.next.quota.variant,0);
+  assert.equal(view.next.quota.review,0);
+  assert.equal(view.schedule.at(-1).quota.rep,0);
+  assert(view.schedule.at(-1).quota.review>0);
   assert.equal(view.minutes,1650);
   assert.equal(view.schedule.reduce((n,s)=>n+s.quota.review,0),415);
   plan.slots[1].busy=true;
@@ -61,4 +65,32 @@ test("Đợt mới không kế thừa và môn không có lý thuyết hay biế
   assert.equal(v.target.variant,0);
   assert.equal(planView(plan,facts,Date.parse("2027-01-04")).minutes,0);
   assert.throws(()=>dateSlots({...opts,slots:[["07:00","09:00"],["08:00","10:00"]]}));
+});
+
+import {publicPlan} from "../src/lib/studyPlanServer.js";
+
+test("Lượt 30 phút dừng để học lý thuyết, đủ 80% từng chương mới quay lại",()=>{
+  const topics=["A","B","C"].map(id=>({id,chapter:id,topic:id,passed:false}));
+  const questions=Array.from({length:11},(_,i)=>({id:String(i),topicId:i<5?"A":"B",variant:i===10}));
+  const facts={topics,questions,evidence:new Map(),seconds:15};
+  const plan=createPlan(opts,facts,now);
+  const next=()=>publicPlan(plan,facts,now,30);
+  const answer=ids=>ids.forEach(id=>facts.evidence.set(id,{attempts:[{answeredAt:new Date(now).toISOString(),sourceRef:"a",isCorrect:false}]}));
+  answer(["0"]);
+  assert.equal(next().flow.lesson.id,"A");
+  topics[0].passed=true;
+  assert.deepEqual(next().ids,["1","2","3"]);
+  answer(next().ids);
+  assert.equal(next().flow.lesson.id,"B");
+  topics[1].passed=true;
+  assert.deepEqual(next().ids,["5","6","7","8"]);
+  answer(next().ids);
+  assert.equal(next().flow.lesson.id,"C");
+  topics[2].passed=true;
+  assert.deepEqual(next().ids,["4","9"]);
+  answer(next().ids);
+  assert.deepEqual(next().ids,["10"]);
+  answer(next().ids);
+  assert.equal(next().flow.phase,"review");
+  assert.equal(next().ids.length,10);
 });

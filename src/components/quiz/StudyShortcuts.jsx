@@ -8,7 +8,26 @@ const reasons = ["Chưa hiểu","Quên kiến thức","Nhầm khái niệm","Tí
 const button = "min-h-11 rounded-xl border border-blue-200 bg-white px-3 text-sm font-bold text-blue-800 hover:bg-blue-100";
 
 /** Chọn phiên theo thời lượng hoặc luyện lại những câu chưa chắc trong môn. */
-export function StudyShortcuts({bank,stats,start,recall,onRecall}) {
+export function StudyShortcuts({username,subject,bank,stats,start,recall,onRecall}) {
+  const [loading,setLoading]=useState(false);
+  const [error,setError]=useState("");
+  async function timed(minutes){
+    setLoading(true);
+    setError("");
+    try{
+      const response=await fetch("/api/study-plans?"+new URLSearchParams({username}));
+      if(!response.ok)throw Error();
+      const {plans}=await response.json();
+      const active=plans.filter(p=>p.status==="active"&&p.subject.toLowerCase()===subject.toLowerCase());
+      const plan=active.find(p=>p.id===sessionStorage.getItem("current-plan:"+username))||active[0];
+      if(plan){
+        window.location.assign(location.pathname+"?"+new URLSearchParams({plan:plan.id,minutes}));
+        return;
+      }
+      start({practiceMode:"normal",customQuestions:quickRound(bank,stats,minutes)});
+    }catch{setError("Chưa tải được kế hoạch. Hãy thử lại.");}
+    finally{setLoading(false);}
+  }
   const [filter,setFilter]=useState("");
   const weak=bank.filter(q=>needsReview(stats[q.id]) || (stats[q.id]?.lastQuality!=null && stats[q.id].lastQuality<=3));
   const group=q=>stats[q.id]?.guessed?"Đoán đáp án":stats[q.id]?.reason || "Chưa phân loại";
@@ -17,9 +36,10 @@ export function StudyShortcuts({bank,stats,start,recall,onRecall}) {
   return <section className="mb-4 rounded-2xl bg-blue-50 p-3 text-slate-800">
     <div className="flex flex-wrap items-center gap-2">
       <strong className="mr-auto">Học ngay</strong>
-      {[5,15,30].map(m=><button className={button} key={m} disabled={!bank.length} onClick={()=>start({practiceMode:"normal",customQuestions:quickRound(bank,stats,m)})}>{m} phút</button>)}
+      {[5,15,30].map(m=><button className={button} key={m} disabled={loading||!bank.length} onClick={()=>timed(m)}>{m} phút</button>)}
       <button className={button} disabled={!bank.length} onClick={()=>start({studyMode:"exam",practiceMode:"normal",customQuestions:[...bank].sort(()=>Math.random()-.5).slice(0,30)})}>Thi thử · {Math.min(30,bank.length)} câu</button>
     </div>
+    {error&&<p role="alert">{error}</p>}
     <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={recall} onChange={e=>onRecall(e.target.checked)}/>Tự nhớ trước khi hiện đáp án khi luyện</label>
     <details className="rounded-xl bg-white px-3">
       <summary className="cursor-pointer py-3 text-sm font-bold">Sổ sai · {weak.length} câu cần củng cố</summary>

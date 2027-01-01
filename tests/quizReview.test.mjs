@@ -18,9 +18,9 @@ test('Không xô lệch tiến độ, giới hạn hai lần và hoãn lượt n
   assert.equal(twice.length,20);
   assert.equal(scheduleReview(twice,{12:p[0]},12,0),twice);
 });
-test('Học nhanh ưu tiên câu sai và bỏ ID trùng',()=>{
+test('Học nhanh ưu tiên câu mới và bỏ ID trùng',()=>{
   const result=quickRound([...items,...items],{16:{recentOutcomes:['W']}},5);
-  assert.equal(result[0].id,16);
+  assert(!result.some(q=>q.id===16));
   assert.equal(new Set(result).size,10);
 });
 import {sessionInsights} from '../src/lib/sessionInsights.js';
@@ -36,7 +36,7 @@ import {studyRecap} from '../src/lib/studyRecap.js';
 test('Sổ sai chỉ lấy biến thể chưa gặp, tối đa một câu mỗi nhóm đang chọn',()=>{
   const bank=['a','a','a','b','c'].map((parent_question_id,i)=>({id:String(i),question_role:'variant',parent_question_id}));
   assert.deepEqual(transferRound(bank,[{id:'a'},bank[3]],{'0':{answered:true}}),[bank[1]]);
-  assert.equal(quickRound(items,{17:{lastQuality:3,countMeet:1}},5)[0].id,17);
+  assert.equal(quickRound(items,Object.fromEntries(items.map(q=>[q.id,{countMeet:1,lastQuality:q.id===17?3:5}])),5)[0].id,17);
 });
 test('Tổng kết nhiều lượt theo đúng mốc buổi, bỏ lần nhắc tức thì và tính hạn GMT+7',()=>{
   const at=Date.parse('2027-01-01T00:00:00Z');

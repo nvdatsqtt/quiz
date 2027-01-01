@@ -91,12 +91,19 @@ export default function StudyDashboard({username,subjects}) {
         </div>
         <div className="rounded-2xl bg-blue-50 p-4">
           <h3 className="font-bold text-blue-950">{paused?"Đang tạm dừng":view.completed?"Đã đạt mục tiêu":!slot?"Đã hết thời gian":(slot.start>Date.now()?"Buổi tiếp theo":"Đang trong buổi học")+" · "+dateText(slot.date)+" · "+timeText(slot.start)+"–"+timeText(slot.end)}</h3>
+          {view.flow&&<div className="mt-3 text-sm text-blue-950">
+            <strong>{{coverage:"1 · Học lý thuyết và làm 80% đại diện từng chương",representatives:"2 · Hoàn tất câu đại diện",variants:"3 · Luyện biến thể mới",review:"4 · Ôn để nắm vững",complete:"Hoàn thành"}[view.flow.phase]}</strong>
+            <details><summary className="cursor-pointer py-2">Tiến độ từng chương</summary>
+              {view.flow.chapters.map(c=><p key={c.chapter} className="mb-2">{c.chapter} · <b>{c.seen}/{c.total}</b> đại diện (mốc {c.minimum}) · còn {c.pending} chuyên đề</p>)}
+            </details>
+          </div>}
           {slot&&!paused&&!view.completed&&<>
             <div className="my-3 grid grid-cols-2 gap-2 text-sm text-slate-700">
               {Object.entries(slot.quota).map(([k,n])=><span key={k}>{labels[k]} <b>{slot.actual[k]}/{n}</b></span>)}
             </div>
-            {view.pendingTopics[0]&&<a href={link({theory:"1"})} className="mb-3 block rounded-xl bg-white px-3 py-3 text-sm font-semibold text-blue-800">Đọc và kiểm tra · {view.pendingTopics[0].topic} →</a>}
-            {(resume||view.ids.length>0)&&<a className={primary+" block text-center"} href={link({})}>{resume?"Tiếp tục lượt học":"Bắt đầu buổi học · "+view.ids.length+" câu"}</a>}
+            {view.pendingTopics[0]&&!view.flow?.lesson&&<a href={link({theory:"1"})} className="mb-3 block rounded-xl bg-white px-3 py-3 text-sm font-semibold text-blue-800">Đọc và kiểm tra · {view.pendingTopics[0].topic} →</a>}
+            {(resume||view.flow?.lesson||view.ids.length>0)&&<a className={primary+" block text-center"} href={link({})}>{resume?"Tiếp tục lượt học":view.flow?.lesson?"Đọc và kiểm tra · "+view.flow.lesson.topic:"Bắt đầu buổi học · "+view.ids.length+" câu"}</a>}
+            <p className="mt-2 text-xs">Thời lượng dự kiến. Lượt có thể ngắn hơn khi đến chuyên đề mới.</p>
             <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
               {[5,15,30].map(m=><a key={m} className={button} href={link({minutes:m})}>{m} phút</a>)}
             </div>

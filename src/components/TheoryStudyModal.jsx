@@ -46,6 +46,7 @@ export default function TheoryStudyModal({
   initialTopic = "",
   readTopicsMap = {},
   onToggleReadTopic,
+  onContinuePlan,
   onPracticeTopic,
   onStartPracticeTopic,
   inQuizQuickLookup = false,
@@ -92,6 +93,8 @@ export default function TheoryStudyModal({
   const [saveNotice, setSaveNotice] = useState("");
   const [saveError, setSaveError] = useState("");
   // Lưu lựa chọn kiểm tra nhanh theo từng chuyên đề: { [readKey]: { [qIdx]: selectedOptIdx } }
+  const [continuing,setContinuing]=useState(false);
+  const [continueError,setContinueError]=useState(false);
   const [checkSelections, setCheckSelections] = useState({});
   const mainScrollRef = useRef(null);
 
@@ -638,17 +641,33 @@ export default function TheoryStudyModal({
                     <TheoryChecks {...{
                       quickChecks, allChecksPassed, isCurrentTopicRead, correctCheckCount, topicSelections,
                       handleResetQuickChecks, handleSelectQuickCheck, OPTION_LETTERS, inQuizQuickLookup,
-                      onStartPracticeTopic, onPracticeTopic, handleStartTopicNow
+                      onStartPracticeTopic:!onContinuePlan && onStartPracticeTopic, onPracticeTopic:!onContinuePlan && onPracticeTopic, handleStartTopicNow
                     }} />
                   )}
 
                   {/* Thanh điều hướng hành động cuối chuyên đề */}
-                  <TheoryActions {...{
+                  {onContinuePlan ? <div className="border-t py-4">
+                    <button type="button" className="min-h-12 w-full rounded-xl bg-blue-700 px-4 py-3 font-bold text-white disabled:opacity-60"
+                      disabled={continuing}
+                      onClick={async()=>{
+                        if(quickChecks.length&&!allChecksPassed)return scrollToSection("theory-sec-check");
+                        setContinuing(true);
+                        setContinueError(false);
+                        if(!quickChecks.length)onToggleReadTopic(activeStage.chapter,activeTopicData.topic,true);
+                        if(!await onContinuePlan(activeStage.chapter,activeTopicData.topic)){
+                          setContinuing(false);
+                          setContinueError(true);
+                        }
+                      }}>
+                      {continuing?"Đang lưu…":!quickChecks.length?"Đã đọc · Tiếp tục lộ trình →":allChecksPassed?"Tiếp tục lộ trình →":"Hoàn thành kiểm tra nhanh để tiếp tục"}
+                    </button>
+                    {continueError&&<p role="alert">Chưa lưu được tiến độ. Hãy thử lại.</p>}
+                  </div> : <TheoryActions {...{
                     prevStep, canGoPrev, handleNavigateFlat, nextStep, canGoNext, activeStage, inQuizQuickLookup,
                     onStartPracticeTopic, onPracticeTopic, onChangeTopicPracticeSizePref, topicRepCoverageMap,
                     activeTopicData, topicPracticeSizePref, isGuidedLocked, onClose, mustPassQuickCheckFirst,
                     scrollToSection, correctCheckCount, quickChecks, handleStartTopicNow
-                  }} />
+                  }} />}
                     </>
                   )}
                 </>
