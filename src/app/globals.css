@@ -136,7 +136,8 @@ body[data-quiz-focus="true"] main:not(.theory-reader main) {
 .quiz-sheet { container: quiz-sheet / inline-size; }
 .quiz-sheet :is(button,summary), .quiz-setup :is(button,select,summary),
 .theory-reader :is(button,select) { scroll-margin-block: 5rem 9rem; }
-.quiz-setup :is(button,select,summary), .theory-reader :is(button,select),
+/* Loại trừ nút phân đoạn (data-segment) để tránh làm phình bộ chọn số câu trong màn hình cấu hình. */
+.quiz-setup :is(button:not([data-segment]),select,summary), .theory-reader :is(button,select),
 .quiz-toolbar button, .quiz-actionbar button { min-height:44px; min-width:44px; }
 .quiz-sheet :focus-visible, .quiz-setup :focus-visible, .theory-reader :focus-visible {
   outline: 2px solid #2563eb;

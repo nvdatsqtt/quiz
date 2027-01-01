@@ -1,5 +1,5 @@
 import { resolveQuizProgressCorrectness } from "./quizChoiceIdentity.js";
-import { needsReview, topicScore } from "./learningMastery.js";
+import { needsReview, resolveStageSmartTargetCount, topicScore } from "./learningMastery.js";
 /**
  * Module thuật toán Lộ trình Học Cuốn Chiếu Có Tính Kế Thừa (Sequential & Cumulative Learning Path).
  * Thiết kế thuần JavaScript (không phụ thuộc React/DOM) để kiểm thử tự động độc lập 100%.
@@ -513,9 +513,9 @@ export function computeTopicRepCoverage(
  * - `"all"`: lấy toàn bộ số câu đại diện.
  * - `15 | 20 | 30`: lấy đúng mức người dùng chọn (chặn trên bởi `baseTotal` và `poolLength`).
  * - `"smart"` (mặc định):
- *   - Chuyên đề `<= 25` câu đại diện: nạp trọn 100% trong 1 lượt.
- *   - Chuyên đề `> 25`: nếu số câu đại diện chưa gặp còn lại nằm trong `[1..25]` thì làm nốt
- *     đúng số còn lại trong 1 lượt; ngược lại chia phiên vừa sức `20` câu/lượt.
+ *   - Nếu truyền `minimumCorrect` (mục tiêu giai đoạn): áp dụng 2 quy tắc qua `resolveStageSmartTargetCount`
+ *     (`missing <= 25` lấy trọn `missing`; `missing > 25` lấy đúng `minimumCorrect - correctReps`).
+ *   - Nếu không truyền `minimumCorrect`: giữ hành vi tương thích ngược (`<= 25` lấy 100%, `> 25` chia 20 câu/lượt).
  *
  * @param {Object} params
  * @returns {number}
@@ -527,6 +527,8 @@ export function resolveTopicPracticeTargetCount({
   sizePref = "smart",
   smartThreshold = 25,
   smartBatchSize = 20,
+  minimumCorrect = null,
+  correctReps = null,
 } = {}) {
   const safePool = Math.max(0, Number(poolLength) || 0);
   if (safePool === 0) return 0;
@@ -540,7 +542,22 @@ export function resolveTopicPracticeTargetCount({
     return Math.min(numericPref, baseTotal, safePool);
   }
 
-  // Chế độ "smart" mặc định
+  // Chế độ "smart" có mục tiêu giai đoạn (Guided Learning): bám sát ngưỡng 80%
+  if (minimumCorrect !== null && Number.isFinite(Number(minimumCorrect))) {
+    const missingCount = Math.max(0, Number(unseenReps) || safePool);
+    const needToGoal = Math.max(0, Number(minimumCorrect) - Math.max(0, Number(correctReps) || 0));
+    return Math.min(
+      safePool,
+      resolveStageSmartTargetCount({
+        missingCount,
+        needToGoal,
+        smartThreshold,
+        smartBatchSize,
+      })
+    );
+  }
+
+  // Chế độ "smart" mặc định (tương thích ngược khi không có mục tiêu giai đoạn)
   if (baseTotal <= smartThreshold) {
     return Math.min(baseTotal, safePool);
   }

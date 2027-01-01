@@ -42,8 +42,8 @@ test("Cố định mẫu số và đếm ID riêng, báo nội dung thay đổi"
   assert.equal(view.target.variant,848);
   assert.deepEqual(view.drift,{added:1,removed:1,changed:1});
   const ids=selectRound(plan,facts,Date.parse("2027-01-01T07:00:00+07:00"),20);
-  // Chuyên đề t0 có 21 câu, cần đúng 17 và đã đúng 4.
-  assert.equal(new Set(ids).size,13);
+  // Chuyên đề t0 có 21 câu, đã đúng 4 -> còn 17 câu chưa đúng (<= 25) nên lấy trọn 17 câu.
+  assert.equal(new Set(ids).size,17);
   assert(ids.every(id=>Number(id)%38===0&&!facts.evidence.has(id)));
   assert(!ids.includes("other"));
 });
@@ -81,18 +81,16 @@ test("Lượt 30 phút dừng để học lý thuyết, đúng 80% từng chuyê
   answer(["0"]);
   assert.equal(next().flow.lesson.id,"A");
   topics[0].passed=true;
-  assert.deepEqual(next().ids,["1","2","3"]);
+  // A có 5 câu, đúng 1 -> còn 4 câu chưa đúng (<= 25) nên lấy trọn ["1","2","3","4"].
+  assert.deepEqual(next().ids,["1","2","3","4"]);
   answer(next().ids);
   assert.equal(next().flow.lesson.id,"B");
   topics[1].passed=true;
-  assert.deepEqual(next().ids,["5","6","7","8"]);
+  // B có 5 câu, đúng 0 -> còn 5 câu chưa đúng (<= 25) nên lấy trọn ["5","6","7","8","9"].
+  assert.deepEqual(next().ids,["5","6","7","8","9"]);
   answer(next().ids);
   assert.equal(next().flow.lesson.id,"C");
   topics[2].passed=true;
-  assert.deepEqual(next().ids,["4"]);
-  answer(next().ids);
-  assert.deepEqual(next().ids,["9"]);
-  answer(next().ids);
   assert.deepEqual(next().ids,["10"]);
   answer(next().ids);
   assert.equal(next().flow.phase,"review");
@@ -111,9 +109,10 @@ test("Lượt trộn tính riêng từng chuyên đề, sai lại làm giảm ti
   facts.evidence.get("1").attempts.push(attempt(1,false),{...attempt(2),instantRepeat:true});
   assert.equal(view().done.rep,8);
   assert.equal(view().flow.phase,"coverage");
-  assert.deepEqual(view().ids,["4"]);
-  facts.evidence.get("2").attempts.push(attempt(1,false));
+  // Chuyên đề "a" còn 2 câu chưa đúng (<= 25) nên lấy đủ cả ["4","1"].
   assert.deepEqual(view().ids,["4","1"]);
+  facts.evidence.get("2").attempts.push(attempt(1,false));
+  assert.deepEqual(view().ids,["4","1","2"]);
   assert.equal(view().flow.topics[1].correct,5);
   facts.evidence.get("5").attempts.push(attempt(1),attempt(2));
   assert.equal(view().flow.provisional,1);
@@ -128,5 +127,15 @@ test("Lượt trộn tính riêng từng chuyên đề, sai lại làm giảm ti
   facts.evidence.get("5").attempts.push(attempt(3,false));
   assert.equal(view().done.mastery,0);
   facts.evidence.get("6").attempts.push(attempt(3,false));
-  assert.deepEqual(publicPlan(plan,facts,now+600000,30,"b").ids,["5"]);
+  assert.deepEqual(publicPlan(plan,facts,now+600000,30,"b").ids,["5","6"]);
+});
+
+test("studyFlow giới hạn vừa đủ mốc 80% khi chuyên đề có > 25 câu đại diện chưa đúng",()=>{
+  const topics=[{id:"big",chapter:"C",topic:"Chuyên đề lớn",passed:true}];
+  const questions=Array.from({length:35},(_,i)=>({id:"q"+i,topicId:"big"}));
+  const facts={topics,questions,evidence:new Map(),seconds:30};
+  const plan=createPlan(opts,facts,now);
+  const ids=selectRound(plan,facts,Date.parse("2027-01-01T07:00:00+07:00"),40);
+  // 35 câu chưa đúng (> 25) -> chỉ chọn vừa đủ mốc 80% = ceil(35*0.8) = 28 câu.
+  assert.equal(ids.length,28);
 });

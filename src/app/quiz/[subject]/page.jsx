@@ -1582,13 +1582,20 @@ const Quiz = ({ params }) => {
 
     return (
       <div className="min-h-screen bg-slate-50 px-3 py-4 sm:p-6 flex flex-col items-center justify-start">
-        <div className="quiz-setup w-full max-w-4xl bg-white rounded-2xl shadow-lg p-4 sm:p-10 transition-all duration-300">
-          <h1 className="text-2xl sm:text-4xl font-black text-center text-blue-700 mb-2 uppercase tracking-tight">
-            {subjectCurriculum && hubMode === "learn" ? "Học tập theo lộ trình" : "Ôn tập & Luyện thi"}
-          </h1>
-          <p className="text-center text-slate-600 mb-4 sm:mb-6 font-medium">
-            Môn học: <span className="text-blue-900 font-bold">{decodeURIComponent(subject || "")}</span>
-          </p>
+        <div className="quiz-setup w-full max-w-4xl bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-7 transition-all duration-300">
+          <header className="mb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-slate-100 pb-4">
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-blue-600">
+                {subjectCurriculum && hubMode === "learn" ? "Học tập theo lộ trình" : "Ôn tập & Luyện thi"}
+              </p>
+              <h1 className="mt-0.5 text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 capitalize">
+                {decodeURIComponent(subject || "")}
+              </h1>
+            </div>
+            <span className="self-start sm:self-auto inline-flex items-center rounded-full border border-slate-200/80 bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 tabular-nums whitespace-nowrap">
+              {rawQuestions.length} câu hỏi
+            </span>
+          </header>
 
           {launch.error && <p role="alert" className="p-3 text-amber-800">{launch.error}</p>}
           <SessionProgress view={launch.view} />
@@ -1865,8 +1872,8 @@ const Quiz = ({ params }) => {
           </div>
           )}
 
-          <div className="border-t pt-4 text-center">
-            <span className="text-red-600 font-black text-xs bg-red-50 border border-red-200 rounded px-3 py-1.5 uppercase select-none tracking-wider shadow-inner">
+          <div className="border-t border-slate-100 pt-4 text-center">
+            <span className="text-[11px] font-semibold text-slate-400 uppercase select-none tracking-wider">
               Chỉ sử dụng nội bộ
             </span>
           </div>
