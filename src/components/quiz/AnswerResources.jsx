@@ -134,7 +134,7 @@ export default function AnswerResources({
               isOpen={variantPanelOpen}
               isAdmin={user?.role === "Admin"}
               onClose={() => setVariantPanelOpen(false)}
-              onRecordVariantAttempt={(variantQ, isCorrect, selectedText) => {
+              onRecordVariantAttempt={(variantQ, isCorrect, selectedText, attempt) => {
                 // Cập nhật lạc quan thống kê ngay trên client để huy hiệu Đúng/Sai đổi tức thì
                 setQuestionStatsMap((prev) => {
                   const existing = prev[variantQ.id] || {
@@ -163,7 +163,9 @@ export default function AnswerResources({
                       username: user.username,
                       subject: decodedSubject,
                       sourceMode: "variant_panel",
-                      sourceRef: `variant:${sessionHistoryIdRef.current}:${currQ.id}:${Date.now()}`,
+                      // Đặt UUID của lượt làm trước metadata để không va chạm khi source_ref bị giới hạn độ dài.
+                      sourceRef: `variant:${crypto.randomUUID()}:${sessionHistoryIdRef.current}:${currQ.id}`,
+                      answeredAt: new Date().toISOString(),
                       stats: [
                         {
                           id: variantQ.id,
@@ -172,7 +174,10 @@ export default function AnswerResources({
                           isEncountered: true,
                           isCorrect,
                           selectedText,
-                          answeredAt: new Date().toISOString(),
+                          selectedOptionId: attempt?.selectedOptionId ?? null,
+                          questionRevision: attempt?.questionRevision ?? null,
+                          correctOptionId: attempt?.correctOptionId ?? null,
+                          questionSnapshot: attempt?.questionSnapshot ?? null,
                         },
                       ],
                   });

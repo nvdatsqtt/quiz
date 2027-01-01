@@ -11,6 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { createClient } from "@libsql/client";
+import { guardLegacyQuestionWrites } from "./guard-legacy-question-writes.mjs";
 
 const SUBJECT_NAME = "Mạng Máy tính";
 const CHAPTER_NAME = "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng";
@@ -321,6 +322,8 @@ async function main() {
     throw new Error("Thiếu TURSO_DATABASE_URL hoặc TURSO_DATABASE_TURSO_AUTH_TOKEN.");
   }
   const client = createClient({ url, authToken });
+  // Không để script cũ áp dụng một phần lên ngân hàng đã có revision.
+  await guardLegacyQuestionWrites(client, { scriptName: "apply-ch1-audit-fix.mjs" });
 
   // Lấy subject_id
   const subjRes = await client.execute({

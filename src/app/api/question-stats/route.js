@@ -3,9 +3,11 @@ import { readEvidence } from "@/lib/studyEvidence";
 import { NextResponse } from "next/server";
 import client, { initDb } from "@/lib/turso";
 import { computeSm2Update } from "@/lib/spacedRepetition";
+import { parseQuestionRevisionRow } from "@/lib/questionRevisionStore";
 import {
   mergeQuestionStatsWithAttempts,
   normalizeStatInput,
+  validateStatOptionIdentity,
 } from "@/lib/questionStatsUtils";
 
 export const dynamic = 'force-dynamic';
@@ -184,23 +186,61 @@ export async function POST(request) {
       }
     }
 
-    clientStats.forEach((s, idx) => {
-      const normalized = normalizeStatInput(s);
+    // Nạp theo lô đúng các revision người học đã thấy. Không lấy đáp án ngân hàng hiện hành
+    // để chấm lại một lượt offline, và không tải bản hiện hành thay thế khi thiếu revision.
+    const revisionKey = (id, revision) => JSON.stringify([String(id), Number(revision)]);
+    const revisionTargets = new Map();
+    const normalizedStats = clientStats.map((item) => normalizeStatInput(item));
+    clientStats.forEach((item, idx) => {
+      const normalized = normalizedStats[idx];
+      if (normalized.finalizeOnly || !normalized.questionRevision || !item.id) return;
+      const attemptId = `${cleanSourceRef}:${normalized.attemptIndex ?? idx}:${item.id}`;
+      if (cleanSourceRef && existingAttemptIds.has(attemptId)) return;
+      revisionTargets.set(revisionKey(item.id, normalized.questionRevision),
+        [String(item.id), normalized.questionRevision]);
+    });
+    const revisionSnapshots = new Map();
+    const targets = [...revisionTargets.values()];
+    for (let i = 0; i < targets.length; i += 100) {
+      const chunk = targets.slice(i, i + 100);
+      const result = await tx.execute({
+        sql: `SELECT question_id, revision, content_json, content_sha256 FROM question_revisions
+              WHERE ${chunk.map(() => "(question_id = ? AND revision = ?)").join(" OR ")}`,
+        args: chunk.flat(),
+      });
+      for (const row of result.rows) {
+        const snapshot = parseQuestionRevisionRow(row);
+        if (snapshot) revisionSnapshots.set(revisionKey(row.question_id, row.revision), snapshot);
+      }
+    }
+
+    for (const [idx, s] of clientStats.entries()) {
+      const normalized = normalizedStats[idx];
       const cleanStatText = stripHtml(s.question_text || "");
       const qId = s.id || qMap[cleanStatText] || qMap[(s.question_text || "").trim()];
 
       if (!qId) {
+        if (!normalized.finalizeOnly && normalized.identityProvided) {
+          return NextResponse.json({ error: "Thiếu ID câu hỏi cho lượt làm có phiên bản." }, { status: 409 });
+        }
         console.warn(`[Stats Sync Warning]: Không tìm thấy ID cho câu: "${(s.question_text || "").substring(0, 30)}..."`);
-        return;
+        continue;
       }
 
-      // Chặn cộng dồn lặp lại nếu attemptId của lượt làm này đã được ghi nhận trước đó trong user_question_attempts
+      // Chặn cộng dồn lặp lại nếu attemptId của lượt làm này đã được ghi nhận trước đó trong user_question_attempts.
       if (!normalized.finalizeOnly && cleanSourceRef) {
         const checkIdx = normalized.attemptIndex !== null ? normalized.attemptIndex : idx;
         const candidateAttemptId = `${cleanSourceRef}:${checkIdx}:${qId}`;
-        if (existingAttemptIds.has(candidateAttemptId)) {
-          return;
-        }
+        if (existingAttemptIds.has(candidateAttemptId)) continue;
+      }
+
+      const attemptIdentity = validateStatOptionIdentity({
+        rawItem: s, normalized, questionId: qId, sourceMode: cleanSourceMode,
+        revisionSnapshot: revisionSnapshots.get(revisionKey(qId, normalized.questionRevision)) || null,
+      });
+      if (!attemptIdentity.ok) {
+        // Không commit bất kỳ thống kê hay receipt nào nếu cả lô có một identity mâu thuẫn.
+        return NextResponse.json({ error: attemptIdentity.error, conflict: true, questionId: qId }, { status: 409 });
       }
 
       let existingIndex = stats.findIndex(item => item.id === qId);
@@ -226,7 +266,7 @@ export async function POST(request) {
                 (SELECT 1 FROM user_question_attempts WHERE id=? AND username=?)`,
           args: [s.guessed == null ? null : Number(Boolean(s.guessed)), s.reason ?? null, normalized.quality, target, target, canonicalUsername],
         });
-        if (entry.lastAttemptId && entry.lastAttemptId !== target) return;
+        if (entry.lastAttemptId && entry.lastAttemptId !== target) continue;
         if (normalized.quality !== null) {
           const baseForSm2 = entry._sm2Base || entry;
           const sm2 = computeSm2Update(baseForSm2, {
@@ -239,7 +279,7 @@ export async function POST(request) {
           });
           Object.assign(entry, sm2);
         }
-        return;
+        continue;
       }
 
       if (normalized.isAnswered || normalized.isEncountered) {
@@ -284,20 +324,25 @@ export async function POST(request) {
             ? `${cleanSourceRef}:${itemIdx}:${qId}`
             : `live:${Date.now()}:${itemIdx}:${qId}`;
           entry.lastAttemptId = attemptId;
+          // Chặn cả bản ghi trùng ngay trong cùng payload, không chỉ bản ghi đã có trong DB.
+          if (cleanSourceRef) existingAttemptIds.add(attemptId);
           attemptStatements.push({
             sql: `INSERT OR IGNORE INTO user_question_attempts
-                  (id, username, subject, question_id, is_correct, selected_text, source_mode, source_ref, answered_at)
-                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+                  (id, username, subject, question_id, is_correct, selected_text, source_mode, source_ref, answered_at,
+                   selected_option_id, question_revision)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
             args: [
               attemptId,
               canonicalUsername,
               cleanSubject,
               qId,
               normalized.isCorrect ? 1 : 0,
-              normalized.selectedText,
+              attemptIdentity.selectedText,
               cleanSourceMode,
               cleanSourceRef,
               nowIso,
+              attemptIdentity.selectedOptionId,
+              attemptIdentity.questionRevision,
             ],
           });
           attemptStatements.push({
@@ -311,7 +356,7 @@ export async function POST(request) {
       } else if (normalized.isEncountered) {
         entry.skipCount += 1;
       }
-    });
+    }
 
     await tx.execute({
       sql: "UPDATE users SET question_stats = ? WHERE username = ?",

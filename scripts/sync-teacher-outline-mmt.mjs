@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { createClient } from "@libsql/client";
+import { guardLegacyQuestionWrites } from "./guard-legacy-question-writes.mjs";
 import { MMT_CURRICULUM } from "../src/data/mmt-curriculum/index.js";
 
 // Nạp biến môi trường từ .env.local / .env
@@ -220,6 +221,8 @@ function buildHintV3Json(q) {
 }
 
 async function main() {
+  // Không để script cũ áp dụng một phần lên ngân hàng đã có revision.
+  await guardLegacyQuestionWrites(client, { scriptName: "sync-teacher-outline-mmt.mjs" });
   // ===== PHA 1: AUTO-BACKUP TOÀN DIỆN =====
   const existingQRes = await client.execute({
     sql: "SELECT * FROM questions WHERE subject_id = ?",

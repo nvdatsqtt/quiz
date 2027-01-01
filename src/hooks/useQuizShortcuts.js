@@ -95,7 +95,7 @@ export function useQuizShortcuts({
       if (action.type === "answer_option") {
         e.preventDefault();
         if (options[action.index]) {
-          handleAnswer(options[action.index]);
+          handleAnswer(options[action.index], action.index);
           setFocusedOptionIndex(null);
         }
         return;

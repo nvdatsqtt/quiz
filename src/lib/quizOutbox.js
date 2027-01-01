@@ -20,7 +20,8 @@ function notify(user) {
 /** Thử gửi lại theo thứ tự tạo. Chỉ xóa sau khi API xác nhận giao dịch đã hoàn tất. */
 export async function flushQuizOutbox(user, send = fetch) {
   if (!user) return false;
-  if (inFlight.has(user)) return inFlight.get(user);
+  const userKey = user.toLowerCase();
+  if (inFlight.has(userKey)) return inFlight.get(userKey);
   const flush = async () => {
     for (const key of pending(user)) {
       const body = memory.get(key) || localStorage.getItem(key);
@@ -36,10 +37,10 @@ export async function flushQuizOutbox(user, send = fetch) {
     return true;
   };
   const task = flush().catch(() => false).finally(() => {
-    inFlight.delete(user);
+    inFlight.delete(userKey);
     notify(user);
   });
-  inFlight.set(user, task);
+  inFlight.set(userKey, task);
   return task;
 }
 
@@ -49,7 +50,11 @@ export async function queueQuizStats(payload, send = fetch) {
   const { username } = payload;
   const requestId = Date.now() + "-" + String(seq++).padStart(8, "0") + "-" + crypto.randomUUID();
   const key = prefix(username) + requestId;
-  const body = JSON.stringify({ ...payload, requestId, answeredAt: new Date().toISOString() });
+  const answeredAt = payload.answeredAt && Number.isFinite(Date.parse(payload.answeredAt))
+    ? new Date(payload.answeredAt).toISOString() : new Date().toISOString();
+  // Lưu nguyên payload của phiên (text, ID phương án và revision/snapshot) trước khi gửi.
+  // Retry luôn dùng chính chuỗi này và requestId cũ, không tạo lại lựa chọn từ câu đang hiển thị.
+  const body = JSON.stringify({ ...payload, requestId, answeredAt });
   memory.set(key, body);
   try { localStorage.setItem(key, body); } catch {}
   if (await flushQuizOutbox(username, send) && memory.has(key)) await flushQuizOutbox(username, send);

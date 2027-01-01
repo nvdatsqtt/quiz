@@ -8,6 +8,18 @@ import { useRouter } from 'next/navigation';
 import { FaImage, FaLightbulb, FaPen } from 'react-icons/fa';
 import AdminNavTabs from '@/components/AdminNavTabs';
 
+// Form giữ revision đã quan sát; không tự nâng revision của bản nháp khi gặp xung đột.
+const questionToForm = (q) => ({
+  subject_id: q.subject_id,
+  question: q.question,
+  options: [...q.options],
+  answer: q.answer,
+  hint_text: q.hint_text || '',
+  images: Array.isArray(q.images) ? q.images.map(img => ({ ...img })) : [],
+  content_revision: q.content_revision ?? null,
+  content_hash: q.content_hash,
+});
+
 export default function AdminQuestionsManagement() {
   const { user, loading: authLoading } = useAuth();
   const { withLoading } = useLoading();
@@ -118,12 +130,20 @@ export default function AdminQuestionsManagement() {
     try {
       await withLoading(
         async () => {
-          const res = await fetch(`/api/questions/${id}?role=Admin`, { method: 'DELETE' });
+          const current = questions.find(q => q.id === id);
+          const params = new URLSearchParams({ role: 'Admin' });
+          if (current) {
+            params.set('expectedRevision', String(current.content_revision ?? null));
+            if (current.content_hash !== undefined) params.set('expectedContentHash', String(current.content_hash));
+          }
+          const res = await fetch(`/api/questions/${id}?${params.toString()}`, { method: 'DELETE' });
           if (res.ok) {
             feedbackMessage = "Đã xóa câu hỏi thành công!";
             await fetchQuestions();
           } else {
-            feedbackMessage = "Lỗi khi xóa câu hỏi.";
+            const data = await res.json().catch(() => ({}));
+            feedbackMessage = data.error || "Lỗi khi xóa câu hỏi.";
+            if (res.status === 409) await fetchQuestions();
           }
         },
         {
@@ -148,14 +168,28 @@ export default function AdminQuestionsManagement() {
           const res = await fetch('/api/admin/questions', {
             method: 'DELETE',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ role: 'Admin', ids: selectedIds })
+            body: JSON.stringify({
+              role: 'Admin',
+              ids: selectedIds,
+              expectedRevisions: Object.fromEntries(questions
+                .filter(q => selectedIds.includes(q.id))
+                .map(q => [q.id, q.content_revision ?? null])),
+              expectedContentHashes: Object.fromEntries(questions
+                .filter(q => selectedIds.includes(q.id) && q.content_hash !== undefined)
+                .map(q => [q.id, q.content_hash]))
+            })
           });
           if (res.ok) {
             feedbackMessage = "Đã xóa hàng loạt câu hỏi thành công!";
             setSelectedIds([]);
             await fetchQuestions();
           } else {
-            feedbackMessage = "Lỗi khi xóa hàng loạt.";
+            const data = await res.json().catch(() => ({}));
+            feedbackMessage = data.error || "Lỗi khi xóa hàng loạt.";
+            if (res.status === 409) {
+              setSelectedIds([]);
+              await fetchQuestions();
+            }
           }
         },
         {
@@ -187,14 +221,7 @@ export default function AdminQuestionsManagement() {
   const openEditModal = (q) => {
     setModalMode('edit');
     setActiveId(q.id);
-    setFormData({
-      subject_id: q.subject_id,
-      question: q.question,
-      options: [...q.options],
-      answer: q.answer,
-      hint_text: q.hint_text || '',
-      images: Array.isArray(q.images) ? q.images.map(img => ({ ...img })) : []
-    });
+    setFormData(questionToForm(q));
     setIsModalOpen(true);
   };
 
@@ -301,25 +328,38 @@ export default function AdminQuestionsManagement() {
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ role: 'Admin', data: formData })
             });
+            const data = await res.json().catch(() => ({}));
             if (res.ok) {
+              if (data.question) setFormData(questionToForm(data.question));
               feedbackMessage = "Thêm câu hỏi mới thành công!";
               setIsModalOpen(false);
               await fetchQuestions();
             } else {
-              feedbackMessage = "Lỗi khi thêm câu hỏi.";
+              feedbackMessage = data.error || "Lỗi khi thêm câu hỏi.";
             }
           } else {
             const res = await fetch(`/api/questions/${activeId}`, {
               method: 'PUT',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ role: 'Admin', data: formData })
+              body: JSON.stringify({ role: 'Admin', data: formData, expectedRevision: formData.content_revision, expectedContentHash: formData.content_hash })
             });
+            const data = await res.json().catch(() => ({}));
             if (res.ok) {
+              // Luôn dùng dữ liệu canon đã được cấp ID/phiên bản trên server.
+              if (data.question) {
+                setFormData(questionToForm(data.question));
+                setQuestions(current => current.map(q => q.id === data.question.id ? { ...q, ...data.question } : q));
+              }
               feedbackMessage = "Cập nhật câu hỏi thành công!";
               setIsModalOpen(false);
               await fetchQuestions();
             } else {
-              feedbackMessage = "Lỗi khi cập nhật câu hỏi.";
+              feedbackMessage = data.error || "Lỗi khi cập nhật câu hỏi.";
+              if (res.status === 409) {
+                // Làm mới danh sách nhưng giữ bản nháp cũ và CAS cũ; không ghi lại âm thầm.
+                await fetchQuestions();
+                feedbackMessage += "\nDanh sách đã tải lại. Bản nháp đang mở chưa được lưu; hãy đối chiếu bản mới rồi mở lại câu hỏi nếu cần.";
+              }
             }
           }
         },

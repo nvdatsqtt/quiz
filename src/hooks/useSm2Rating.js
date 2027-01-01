@@ -2,10 +2,11 @@ import { useEffect, useCallback } from "react";
 import { computeSm2Update, evaluateAutoSm2Quality, SM2_RATING_META } from "@/lib/spacedRepetition";
 import { applyAdaptiveSm2Feedback } from "@/lib/sm2AdaptiveTiming";
 import { queueQuizStats } from "@/lib/quizOutbox";
+import { resolveQuizProgressCorrectness } from "@/lib/quizChoiceIdentity";
 
 /** Xử lý đánh giá tự động và thủ công theo chỉ số câu. Trả về các thao tác chốt và sửa mức nhớ. */
 export function useSm2Rating({
-    questions, questionSm2MapRef, quizProgress, selectedOption, currentQuestionIndex, getQuestionSignals,
+    questions, questionSm2MapRef, quizProgress, currentQuestionIndex, getQuestionSignals,
     timePerQuestion, questionStatsMap, studyMode, autoNextEnabled, flaggedQuestions,
     deepDiveMap, sm2TimingConfig, setQuestionSm2Map, showSm2TimingModal, isConfigured,
     showResults, isAnswered, user, decodedSubject, sessionHistoryIdRef, setQuestionStatsMap,
@@ -24,11 +25,7 @@ export function useSm2Rating({
       const resolvedCorrect =
         overrideIsCorrect !== null
           ? overrideIsCorrect
-          : prog?.isAnswered
-          ? Boolean(prog.isCorrect)
-          : selectedOption !== null && idx === currentQuestionIndex
-          ? selectedOption === currQ.answer
-          : null;
+          : resolveQuizProgressCorrectness(currQ, prog);
       if (resolvedCorrect === null) return null;
 
       const sig = getQuestionSignals(idx);
@@ -69,8 +66,6 @@ export function useSm2Rating({
     [
       questionSm2MapRef, setQuestionSm2Map, questions,
       quizProgress,
-      selectedOption,
-      currentQuestionIndex,
       getQuestionSignals,
       timePerQuestion,
       questionStatsMap,
@@ -100,6 +95,8 @@ export function useSm2Rating({
       const sm2State = questionSm2MapRef.current[idx];
       const prog = quizProgress[idx];
       if (!currQ?.id || !sm2State || !prog?.isAnswered) return;
+      const isCorrect = resolveQuizProgressCorrectness(currQ, prog);
+      if (isCorrect === null) return;
       if (sm2State.syncedQuality === sm2State.quality) return;
 
       const sig = getQuestionSignals(idx);
@@ -121,7 +118,7 @@ export function useSm2Rating({
             {
               id: currQ.id,
               question_text: currQ.question,
-              isCorrect: Boolean(prog.isCorrect),
+              isCorrect,
               isAnswered: true,
               isEncountered: true,
               quality: nextQuality,
@@ -134,7 +131,7 @@ export function useSm2Rating({
       setQuestionStatsMap((prev) => {
         const old = prev[currQ.id] || prev[currQ.question] || {};
         const sm2Updated = computeSm2Update(old, {
-          isCorrect: Boolean(prog.isCorrect),
+          isCorrect,
           quality: nextQuality,
           guardSameDay: true,
         });
@@ -157,6 +154,8 @@ export function useSm2Rating({
       const prog = quizProgress[idx];
       const meta = SM2_RATING_META[quality];
       if (!currQ || !meta || !prog?.isAnswered) return;
+      const isCorrect = resolveQuizProgressCorrectness(currQ, prog);
+      if (isCorrect === null) return;
 
       cancelAutoNext();
       const sig = getQuestionSignals(idx);
@@ -224,7 +223,7 @@ export function useSm2Rating({
               {
                 id: currQ.id,
                 question_text: currQ.question,
-                isCorrect: Boolean(prog.isCorrect),
+                isCorrect,
                 isAnswered: true,
                 isEncountered: true,
                 quality,
@@ -237,7 +236,7 @@ export function useSm2Rating({
         setQuestionStatsMap((prev) => {
           const old = prev[currQ.id] || prev[currQ.question] || {};
           const sm2Updated = computeSm2Update(old, {
-            isCorrect: Boolean(prog.isCorrect),
+            isCorrect,
             quality,
             guardSameDay: true,
           });

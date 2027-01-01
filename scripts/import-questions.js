@@ -38,7 +38,8 @@ function loadTursoEnv() {
 
 /**
  * Phân tích tham số dòng lệnh cho script import nhiều đợt an toàn.
- * Hỗ trợ: --file=<path>, --subject="<tên>", --dry-run, --prune, --skip-backup
+ * Hỗ trợ: --file=<path>, --subject="<tên>", --dry-run, --prune (chỉ database legacy).
+ * --skip-backup đã bị vô hiệu hóa cho thao tác ghi.
  */
 function parseCliArgs(argv) {
   const opts = {
@@ -151,34 +152,33 @@ async function ensureSchema(client) {
 /**
  * Sao lưu bảng subjects và questions ra thư mục backups/ trước khi ghi dữ liệu mới.
  */
-async function backupBeforeWrite(client) {
+async function backupBeforeWrite(client, backupDir = path.resolve(__dirname, '../backups')) {
   console.log('Đang thực hiện auto-backup Turso DB trước khi import...');
-  const tablesRes = await client.execute("SELECT name FROM sqlite_master WHERE type='table';");
-  const tableNames = tablesRes.rows.map((r) => r.name);
+  const snapshot = await client.transaction('read');
+  const payloadObj = { timestamp: new Date().toISOString() };
+  try {
+    const tablesRes = await snapshot.execute("SELECT name FROM sqlite_master WHERE type='table';");
+    const tableNames = new Set(tablesRes.rows.map((r) => r.name));
+    // Chỉ sao lưu bảng câu hỏi và liên kết chịu tác động; không đọc tài khoản/secret.
+    for (const name of ['subjects', 'questions', 'question_theory_links', 'question_revisions', 'question_identity_tombstones']) {
+      payloadObj[name] = tableNames.has(name) ? (await snapshot.execute(`SELECT * FROM ${name}`)).rows : [];
+    }
+    await snapshot.commit();
+  } catch (error) {
+    try { await snapshot.rollback(); } catch { /* Giao dịch có thể đã đóng. */ }
+    throw error;
+  } finally { snapshot.close(); }
 
-  const subjects = tableNames.includes('subjects')
-    ? (await client.execute('SELECT * FROM subjects')).rows
-    : [];
-  const questions = tableNames.includes('questions')
-    ? (await client.execute('SELECT * FROM questions')).rows
-    : [];
-
-  const backupDir = path.resolve(__dirname, '../backups');
-  if (!fs.existsSync(backupDir)) {
-    fs.mkdirSync(backupDir, { recursive: true });
-  }
-
-  const payload = JSON.stringify(
-    { timestamp: new Date().toISOString(), subjects, questions },
-    null,
-    2
-  );
-  const backupPath = path.join(backupDir, `db_backup_pre_import_${Date.now()}.json`);
-  const tempPath = path.join(backupDir, 'db_temp.json');
-
-  fs.writeFileSync(backupPath, payload, 'utf-8');
-  fs.writeFileSync(tempPath, payload, 'utf-8');
-  console.log(`Đã sao lưu (${subjects.length} môn, ${questions.length} câu) -> ${backupPath}`);
+  fs.mkdirSync(backupDir, { recursive: true, mode: 0o700 });
+  const payload = JSON.stringify(payloadObj, null, 2);
+  const backupPath = path.join(backupDir, `db_backup_pre_import_${Date.now()}_${crypto.randomUUID()}.json`);
+  const hash = crypto.createHash('sha256').update(payload).digest('hex');
+  // Không ghi đè db_temp.json hoặc bất kỳ backup có sẵn nào.
+  fs.writeFileSync(backupPath, payload, { encoding: 'utf-8', mode: 0o600, flag: 'wx' });
+  fs.writeFileSync(`${backupPath}.sha256`, `${hash}  ${path.basename(backupPath)}\n`, { encoding: 'utf-8', mode: 0o600, flag: 'wx' });
+  if (crypto.createHash('sha256').update(fs.readFileSync(backupPath)).digest('hex') !== hash) throw new Error('Backup không khớp checksum; dừng import.');
+  console.log(`Đã sao lưu (${payloadObj.subjects.length} môn, ${payloadObj.questions.length} câu) -> ${backupPath}`);
+  return backupPath;
 }
 
 /**
@@ -226,40 +226,46 @@ function serializeImages(q) {
 /**
  * Hàm chính thực thi import/upsert theo từng môn và bảo toàn ID câu hỏi hiện có.
  */
-async function importData() {
-  const opts = parseCliArgs(process.argv);
-  if (!fs.existsSync(opts.file)) {
-    console.error(`Không tìm thấy file dữ liệu đầu vào: ${opts.file}`);
-    process.exit(1);
-  }
-
-  const rawContent = JSON.parse(fs.readFileSync(opts.file, 'utf-8'));
-  const subjectsList = Array.isArray(rawContent.subjects) ? rawContent.subjects : [];
-  if (subjectsList.length === 0) {
-    console.log('File JSON không có mục subjects nào để import.');
-    return;
-  }
-
-  const { url, authToken } = loadTursoEnv();
-  const client = createClient({ url, authToken });
-
-  try {
-    if (!opts.dryRun) {
-      await ensureSchema(client);
-      if (!opts.skipBackup) {
-        await backupBeforeWrite(client);
-      }
+async function importSubjects(client, subjectsList, opts = {}, backupDir) {
+  const { hasQuestionRevisionSchema } = await import('./guard-legacy-question-writes.mjs');
+  const active = await hasQuestionRevisionSchema(client);
+  if (!opts.dryRun && opts.skipBackup) throw new Error('Không cho phép --skip-backup khi ghi dữ liệu.');
+  // Prune hàng loạt có thể mất liên kết/lịch sử, không thực thi trên schema revision
+  // trước khi có quy trình xác nhận riêng; dry-run vẫn cho người vận hành thấy số câu.
+  if (active && opts.prune && !opts.dryRun) throw new Error('Prune bị khóa trên ngân hàng có revision ID; dùng chức năng xóa có revision đã được duyệt riêng.');
+  const schema = await client.execute("SELECT name FROM sqlite_master WHERE type='table'");
+  const names = new Set(schema.rows.map((item) => item.name));
+  let revisionStore = null;
+  if (active) {
+    const columns = new Set((await client.execute('PRAGMA table_info(questions)')).rows.map((row) => row.name));
+    if (!['option_ids','correct_option_id','content_revision'].every((column) => columns.has(column)) || !names.has('question_identity_tombstones')) {
+      throw new Error('Schema revision chưa đầy đủ; dừng trước khi ghi.');
     }
+    revisionStore = await import('../src/lib/questionRevisionStore.js');
+  }
+  if (opts.prune && subjectsList.some((subject) => (!opts.subjectFilter || subject.name?.toLowerCase() === opts.subjectFilter.toLowerCase()) &&
+      (!Array.isArray(subject.questions) || subject.questions.some((q) => !q?.question || !Array.isArray(q.options) || !q.options.length || !q.answer || !q.options.includes(q.answer))))) {
+    throw new Error('File prune có câu thiếu hoặc đáp án không hợp lệ; không xóa vì dữ liệu đầu vào chưa đầy đủ.');
+  }
+  let backupPath = null;
+  if (!opts.dryRun) {
+    // Backup trước cả thay đổi schema. Không tự migration ID từ script import.
+    backupPath = await backupBeforeWrite(client, backupDir);
+    if (!active) await ensureSchema(client);
+  }
+  const hasSubjects = !opts.dryRun || names.has('subjects');
+  const hasQuestions = !opts.dryRun || names.has('questions');
+  const summary = { activeRevisionSchema: active, dryRun: Boolean(opts.dryRun), backupPath, subjects: [] };
 
     for (const subjectData of subjectsList) {
       if (opts.subjectFilter && subjectData.name.toLowerCase() !== opts.subjectFilter.toLowerCase()) {
         continue;
       }
 
-      const existingSubject = await client.execute({
+      const existingSubject = hasSubjects ? await client.execute({
         sql: 'SELECT id, image FROM subjects WHERE LOWER(name) = LOWER(?)',
         args: [subjectData.name],
-      });
+      }) : { rows: [] };
 
       let subjectId;
       if (existingSubject.rows.length > 0) {
@@ -285,7 +291,7 @@ async function importData() {
       }
 
       // Tải toàn bộ câu hỏi hiện có của môn (dùng SELECT * để tương thích cả khi --dry-run trên DB chưa migrate)
-      const existingRowsRes = existingSubject.rows.length > 0
+      const existingRowsRes = hasQuestions && existingSubject.rows.length > 0
         ? await client.execute({
             sql: 'SELECT * FROM questions WHERE subject_id = ?',
             args: [subjectId],
@@ -311,7 +317,8 @@ async function importData() {
           continue;
         }
         if (!q.options.includes(q.answer)) {
-          console.warn(`Cảnh báo: Đáp án không khớp chính xác trong options tại câu ${q.external_key || q.question.slice(0, 40)}`);
+          console.warn(`Bỏ qua câu có đáp án không khớp chính xác (${q.external_key || 'no-key'}).`);
+          continue;
         }
 
         const extKey = q.external_key ? String(q.external_key).trim() : null;
@@ -332,9 +339,49 @@ async function importData() {
         const hintSerialized = serializeHint(q);
         // Nếu file đợt đầu chưa có hint nhưng DB đã có hint (do user/admin chỉnh tay), giữ lại hint cũ trong DB
         const finalHintText = hintSerialized !== null ? hintSerialized : (matchedRow?.hint_text || null);
-        const finalHintStatus = q.hint_status || (hintSerialized ? 'done' : (matchedRow?.hint_status || null));
-        const imagesSerialized = serializeImages(q);
+        const finalHintStatus = q.hint_status || (hintSerialized && hintSerialized !== matchedRow?.hint_text ? 'done' : (matchedRow?.hint_status || (hintSerialized ? 'done' : null)));
+        // File nhập từng đợt không có media/metadata thì không gỡ hay đổi phân loại cũ.
+        const imagesSerialized = q.images !== undefined || q.image !== undefined ? serializeImages(q) : matchedRow?.images ?? '[]';
+        const chapter = q.chapter ?? matchedRow?.chapter ?? '';
+        const topic = q.topic ?? matchedRow?.topic ?? '';
+        const difficulty = q.difficulty ?? matchedRow?.difficulty ?? 'medium';
+        const sourceTier = q.source_tier ?? matchedRow?.source_tier ?? 'tier1';
+        const qType = q.q_type ?? matchedRow?.q_type ?? 'theory';
 
+        if (active) {
+          const patch = {
+            question: q.question,
+            options: q.options,
+            answer: q.answer,
+            hint_text: finalHintText,
+            hint_status: finalHintStatus,
+            chapter,
+            topic,
+            difficulty,
+            source_tier: sourceTier,
+            q_type: qType,
+            external_key: extKey ?? matchedRow?.external_key ?? null,
+            images: imagesSerialized,
+          };
+          if (matchedRow?.hint_pending_text && finalHintStatus !== matchedRow.hint_status) {
+            throw new Error(`Câu ${qId} có hint chờ duyệt; không đổi trạng thái qua import.`);
+          }
+          const saved = matchedRow
+            ? await revisionStore.writeQuestionRevision(client, {
+              id: qId,
+              patch,
+              expectedRevision: matchedRow.content_revision ?? null,
+              expectedContentHash: revisionStore.questionContentHash(matchedRow),
+              expectedPendingHintText: matchedRow.hint_pending_text ?? null,
+              expectedHintStatus: matchedRow.hint_status ?? null,
+              // File nhập không có chứng cứ mapping ngữ nghĩa; store chỉ giữ ID khi exact text khớp.
+            })
+            : await revisionStore.createQuestionWithIdentity(client, { id:qId, subject_id:subjectId, ...patch });
+          if (saved.external_key) byExtKey.set(saved.external_key, saved);
+          if (normQ) byNormQuestion.set(normQ, saved);
+          continue;
+        }
+        // Database trước migration vẫn dùng đường nhập legacy, không tự đổi schema ID.
         await client.execute({
           sql: `INSERT INTO questions (
                   id, subject_id, question, options, answer, hint_text, hint_status,
@@ -361,11 +408,11 @@ async function importData() {
             q.answer,
             finalHintText,
             finalHintStatus,
-            q.chapter || '',
-            q.topic || '',
-            q.difficulty || 'medium',
-            q.source_tier || 'tier1',
-            q.q_type || 'theory',
+            chapter,
+            topic,
+            difficulty,
+            sourceTier,
+            qType,
             extKey,
             imagesSerialized,
           ],
@@ -391,13 +438,26 @@ async function importData() {
 
       const prefix = opts.dryRun ? '[DRY-RUN] ' : '';
       console.log(
-        `${prefix}Môn '${subjectData.name}': +${insertedCount} thêm mới, ~${updatedCount} cập nhật (giữ nguyên ID), -${prunedCount} đã xóa (prune=${opts.prune}).`
+        `${prefix}Môn '${subjectData.name}': +${insertedCount} thêm mới, ~${updatedCount} cập nhật (giữ nguyên ID), -${prunedCount} ${opts.dryRun ? 'dự kiến xóa' : 'đã xóa'} (prune=${opts.prune}).`
       );
+      summary.subjects.push({ name:subjectData.name, insertedCount, updatedCount, prunedCount });
     }
-  } catch (error) {
-    console.error('Lỗi khi import dữ liệu:', error);
-    process.exit(1);
-  }
+  return summary;
 }
 
-importData();
+/** Entrypoint CLI; unit test gọi importSubjects bằng client SQLite file, không đọc .env. */
+async function importData() {
+  const opts = parseCliArgs(process.argv);
+  if (!fs.existsSync(opts.file)) throw new Error(`Không tìm thấy file dữ liệu đầu vào: ${opts.file}`);
+  const rawContent = JSON.parse(fs.readFileSync(opts.file, 'utf-8'));
+  const subjectsList = Array.isArray(rawContent.subjects) ? rawContent.subjects : [];
+  if (!subjectsList.length) { console.log('File JSON không có mục subjects nào để import.'); return; }
+  const { url, authToken } = loadTursoEnv();
+  const client = createClient({ url, authToken });
+  try { await importSubjects(client, subjectsList, opts); } finally { client.close(); }
+}
+
+module.exports = { importSubjects, backupBeforeWrite, parseCliArgs };
+if (require.main === module) {
+  importData().catch(error => { console.error('Lỗi khi import dữ liệu:', error.message); process.exitCode = 1; });
+}

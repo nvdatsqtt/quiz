@@ -1,5 +1,14 @@
 import client, { initDb } from "@/lib/turso";
-import crypto from "crypto";
+import crypto from "node:crypto";
+import { createQuestionRevision, deleteQuestionsWithRevisions } from "@/lib/questionRevisionStore";
+import {
+  formatQuestionApiRow,
+  parseExpectedQuestionRevision,
+  parseExpectedQuestionContentHash,
+  questionApiError,
+  questionJson,
+  savedQuestionResponse,
+} from "@/lib/questionApiUtils";
 
 export const dynamic = 'force-dynamic';
 
@@ -54,19 +63,10 @@ export async function GET(request) {
     args.push(limit, offset);
 
     const questionsResult = await client.execute({ sql: query, args });
-    const questions = questionsResult.rows.map(q => {
-      let parsedImages = [];
-      try {
-        parsedImages = q.images ? JSON.parse(q.images) : [];
-        if (!Array.isArray(parsedImages)) parsedImages = [];
-      } catch (e) {
-        parsedImages = [];
-      }
-      return {
-        ...q,
-        options: JSON.parse(q.options),
-        images: parsedImages,
-      };
+    const questions = questionsResult.rows.map((q) => {
+      const formatted = formatQuestionApiRow(q);
+      // GET quản trị cũ giữ theory_refs dạng JSON trong khi metadata ID là mảng.
+      return { ...formatted, theory_refs: q.theory_refs };
     });
 
     return new Response(JSON.stringify({ 
@@ -91,15 +91,10 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    await initDb();
     const body = await request.json();
-
-    if (body.role !== 'Admin') {
-      return new Response(JSON.stringify({ error: "Không có quyền thực hiện." }), { 
-        status: 403, headers: { "Content-Type": "application/json" } 
-      });
+    if (body?.role !== "Admin") {
+      return questionJson({ error: "Không có quyền thực hiện." }, 403);
     }
-
     const {
       subject_id,
       question,
@@ -113,88 +108,75 @@ export async function POST(request) {
       q_type,
       external_key,
       images,
-    } = body.data;
+    } = body.data || {};
 
-    if (!subject_id || !question || !options || !answer) {
-      return new Response(JSON.stringify({ error: "Thiếu dữ liệu bắt buộc." }), { 
-        status: 400, headers: { "Content-Type": "application/json" } 
-      });
+    if (!subject_id || !question || !Array.isArray(options) || !answer) {
+      return questionJson({ error: "Thiếu dữ liệu bắt buộc hoặc danh sách phương án không hợp lệ." }, 400);
     }
-
+    await initDb();
     const newId = crypto.randomUUID();
-    const imagesJson = Array.isArray(images) ? JSON.stringify(images) : "[]";
-
-    await client.execute({
-      sql: `INSERT INTO questions (
-              id, subject_id, question, options, answer, hint_text, hint_status,
-              chapter, topic, difficulty, source_tier, q_type, external_key, images
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [
-        newId, 
-        subject_id, 
-        question, 
-        JSON.stringify(options), 
-        answer, 
-        hint_text || "", 
-        "approved",
-        chapter || "",
-        topic || "",
-        difficulty || "medium",
-        source_tier || "tier1",
-        q_type || "theory",
-        external_key || null,
-        imagesJson,
-      ]
+    // UUID phương án do writer tạo; không nhận lại identity từ request tạo mới.
+    const created = await createQuestionRevision(client, {
+      id: newId,
+      patch: {
+        subject_id,
+        question,
+        options,
+        answer,
+        hint_text: hint_text || "",
+        hint_status: "approved",
+        chapter: chapter || "",
+        topic: topic || "",
+        difficulty: difficulty || "medium",
+        source_tier: source_tier || "tier1",
+        q_type: q_type || "theory",
+        external_key: external_key || null,
+        images: Array.isArray(images) ? images : [],
+      },
     });
-
-    return new Response(JSON.stringify({ success: true, id: newId }), { 
-      status: 200, headers: { "Content-Type": "application/json" } 
-    });
-
+    return savedQuestionResponse(created, { id: newId });
   } catch (error) {
-    console.error("Lỗi khi thêm mới câu hỏi:", error);
-    return new Response(JSON.stringify({ error: "Lỗi máy chủ nội bộ." }), { 
-      status: 500, headers: { "Content-Type": "application/json" } 
-    });
+    return questionApiError(error, "Lỗi khi thêm mới câu hỏi:");
   }
 }
 
 export async function DELETE(request) {
   try {
-    await initDb();
     const body = await request.json();
-
-    if (body.role !== 'Admin') {
-      return new Response(JSON.stringify({ error: "Không có quyền thực hiện." }), { 
-        status: 403, headers: { "Content-Type": "application/json" } 
-      });
+    if (body?.role !== "Admin") {
+      return questionJson({ error: "Không có quyền thực hiện." }, 403);
     }
-
-    const { ids } = body;
-
-    if (!ids || !Array.isArray(ids) || ids.length === 0) {
-      return new Response(JSON.stringify({ error: "Danh sách ID không hợp lệ." }), { 
-        status: 400, headers: { "Content-Type": "application/json" } 
-      });
+    const { ids, expectedRevisions, expectedContentHashes } = body;
+    if (!Array.isArray(ids) || ids.length === 0 || ids.some((id) => typeof id !== "string" || !id.trim())) {
+      return questionJson({ error: "Danh sách ID không hợp lệ." }, 400);
     }
-
-    // Thực hiện Hard Delete hàng loạt
-    // SQLite không trực tiếp dùng array binding đơn giản trong raw execute của libsql, 
-    // chúng ta sẽ tạo các placeholders ?, ?, ? cho câu lệnh SQL.
-    const placeholders = ids.map(() => "?").join(",");
-    await client.execute({
-      sql: `DELETE FROM questions WHERE id IN (${placeholders})`,
-      args: ids
-    });
-
-    return new Response(JSON.stringify({ success: true }), { 
-      status: 200, headers: { "Content-Type": "application/json" } 
-    });
-
+    let revisions;
+    if (expectedRevisions !== undefined) {
+      if (!expectedRevisions || typeof expectedRevisions !== "object" || Array.isArray(expectedRevisions)) {
+        return questionJson({ error: "Danh sách phiên bản nội dung không hợp lệ." }, 400);
+      }
+      const entries = Object.entries(expectedRevisions);
+      if (entries.some(([id]) => !ids.includes(id))) {
+        return questionJson({ error: "Phiên bản nội dung không thuộc danh sách câu hỏi được chọn." }, 400);
+      }
+      revisions = Object.fromEntries(entries.map(([id, revision]) => [id, parseExpectedQuestionRevision(revision)]));
+    }
+    let hashes;
+    if (expectedContentHashes !== undefined) {
+      if (!expectedContentHashes || typeof expectedContentHashes !== "object" || Array.isArray(expectedContentHashes)) {
+        return questionJson({ error: "Danh sách dấu vân tay nội dung không hợp lệ." }, 400);
+      }
+      const entries = Object.entries(expectedContentHashes);
+      if (entries.some(([id]) => !ids.includes(id))) {
+        return questionJson({ error: "Dấu vân tay không thuộc danh sách câu hỏi được chọn." }, 400);
+      }
+      hashes = Object.fromEntries(entries.map(([id, hash]) => [id, parseExpectedQuestionContentHash(hash)]));
+    }
+    await initDb();
+    // Một giao dịch cho cả lô: phải chụp revision cuối trước khi xóa câu khỏi ngân hàng.
+    const result = await deleteQuestionsWithRevisions(client, { ids, expectedRevisions: revisions, expectedContentHashes: hashes });
+    return questionJson({ success: true, deletedIds: result.deletedIds });
   } catch (error) {
-    console.error("Lỗi xóa câu hỏi hàng loạt:", error);
-    return new Response(JSON.stringify({ error: "Lỗi máy chủ nội bộ." }), { 
-      status: 500, headers: { "Content-Type": "application/json" } 
-    });
+    return questionApiError(error, "Lỗi xóa câu hỏi hàng loạt:");
   }
 }

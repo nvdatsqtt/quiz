@@ -10,6 +10,7 @@ import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 import { createClient } from "@libsql/client";
+import { guardLegacyQuestionWrites } from "./guard-legacy-question-writes.mjs";
 import { MMT_CURRICULUM, getTopicTheory } from "../src/data/mmt-curriculum/index.js";
 import { selectBestPrinciple } from "../src/lib/principleMatcher.js";
 
@@ -379,6 +380,8 @@ async function run() {
     process.exit(1);
   }
   const client = createClient({ url, authToken });
+  // Không để script cũ áp dụng một phần lên ngân hàng đã có revision.
+  await guardLegacyQuestionWrites(client, { scriptName: "upgrade-mmt-bank.mjs" });
 
   // --- PHA 1: AUTO-BACKUP TOÀN BỘ 4 BẢNG & KIỂM CHỨNG CHECKSUM ---
   console.log("[Pha 1] Đang sao lưu toàn bộ 4 bảng từ Turso DB...");

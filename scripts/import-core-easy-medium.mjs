@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { createClient } from "@libsql/client";
+import { guardLegacyQuestionWrites } from "./guard-legacy-question-writes.mjs";
 
 const envPath = path.resolve(".env.local");
 if (fs.existsSync(envPath)) {
@@ -44,6 +45,8 @@ function buildHintV3Json(q) {
 }
 
 async function main() {
+  // Không để script cũ áp dụng một phần lên ngân hàng đã có revision.
+  await guardLegacyQuestionWrites(client, { scriptName: "import-core-easy-medium.mjs" });
   // Pha 1: Auto-Backup toàn bộ câu hỏi hiện có của môn Mạng Máy tính
   const existingRes = await client.execute({
     sql: "SELECT id, subject_id, external_key, question, options, answer, hint_text, chapter, topic, difficulty, source_tier, q_type FROM questions WHERE subject_id = ?",

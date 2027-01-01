@@ -1,3 +1,4 @@
+import { isOptionCorrect, readOptionIdentity } from "@/lib/questionOptionIds";
 import { parseHint } from "@/lib/hintUtils";
 import { FaBookOpen, FaRobot } from "react-icons/fa";
 
@@ -88,7 +89,8 @@ export default function HintEditor({
       {/* 2. Phần 4 Options & 4 Textareas */}
       <div className="space-y-6">
         {questions[currentQuestionIndex]?.options?.map((option, index) => {
-          const isCorrect = option === questions[currentQuestionIndex].answer;
+          const current = questions[currentQuestionIndex];
+          const isCorrect = isOptionCorrect(current, option, readOptionIdentity(current)?.optionIds[index]);
           const parsedData = parseHint(questions[currentQuestionIndex]?.hint_text, questions[currentQuestionIndex]);
           return (
             <div key={option} className="flex flex-col gap-3 p-4 bg-white border border-slate-200 rounded-2xl shadow-sm relative">

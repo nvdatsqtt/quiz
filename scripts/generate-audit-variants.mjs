@@ -19,6 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { createClient } from "@libsql/client";
+import { guardLegacyQuestionWrites } from "./guard-legacy-question-writes.mjs";
 import { parseSseLine, resolveAiConfig } from "../src/lib/aiClient.js";
 import { buildHintV3FromVariant } from "../src/lib/questionGroupUtils.js";
 import {
@@ -317,6 +318,8 @@ async function runStage(client, subjectId, opts) {
 }
 
 async function runApply(client, subjectId) {
+  // Không để script cũ áp dụng một phần lên ngân hàng đã có revision.
+  await guardLegacyQuestionWrites(client, { scriptName: "generate-audit-variants.mjs" });
   const stagingMap = readStagingMap();
   const staging = [...stagingMap.values()];
   if (!staging.length) {

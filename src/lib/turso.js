@@ -1,4 +1,5 @@
 import { studySchema } from "./studySchema.js";
+import { ensureQuestionIdentitySchema } from "./questionRevisionStore.js";
 /**
  * Tác giả: Nguyễn Văn Đạt | Email: nguyenvandatsqtt@gmail.com
  * Mô tả: Cấu hình kết nối cơ sở dữ liệu Turso libSQL Database thông qua thư viện @libsql/client.
@@ -359,6 +360,9 @@ export async function initDb() {
       await client.execute(
         "CREATE INDEX IF NOT EXISTS idx_uqa_user_ref ON user_question_attempts(username, source_ref);"
       );
+
+      // Metadata ID phương án và kho revision bất biến, chỉ migration schema additive.
+      await ensureQuestionIdentitySchema(client);
 
       // Bảng lưu các bộ đề ôn luyện cá nhân do AI tạo theo điểm yếu của từng tài khoản
       await client.execute(`

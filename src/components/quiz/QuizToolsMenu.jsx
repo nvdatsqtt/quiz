@@ -75,7 +75,7 @@ export default function QuizToolsMenu({
               onClick={(e) => {
                 e.stopPropagation();
                 setMobileToolsOpen(false);
-                handleDeleteQuestion(currQ.id);
+                handleDeleteQuestion(currQ);
               }}
               className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-red-100 px-2.5 font-bold text-red-700"
             >

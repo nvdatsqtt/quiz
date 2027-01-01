@@ -33,7 +33,7 @@ export default function QuizHistoryDetail({ params }) {
   const [loading, setLoading] = useState(true);
   const [accessError, setAccessError] = useState('');
   const [expandedHints, setExpandedHints] = useState({});
-  const [filterMode, setFilterMode] = useState('all'); // 'all' | 'wrong' | 'skipped' | 'correct'
+  const [filterMode, setFilterMode] = useState('all'); // 'all' | 'wrong' | 'skipped' | 'correct' | 'unknown'
   const [allHintsOpen, setAllHintsOpen] = useState(false);
 
   // Kiểm tra đăng nhập
@@ -89,31 +89,23 @@ export default function QuizHistoryDetail({ params }) {
     };
   }, [user?.username, id]);
 
-  // Tính toán trạng thái đúng/sai/bỏ qua cho từng câu hỏi và thống kê bộ lọc
+  // Trạng thái do server đối chiếu với revision/snapshot; không chấm lại bằng ngân hàng hiện tại.
   const enrichedQuestions = useMemo(() => {
     return questions.map((q, idx) => {
-      if (q.is_deleted) {
-        return { q, idx, status: 'deleted', rightChoiceIndex: -1, userChoiceIndex: -1 };
-      }
-      const userChoiceIndex = q.user_selected;
-      const rightChoiceIndex = Array.isArray(q.options) ? q.options.indexOf(q.answer) : -1;
-      const isSkipped = userChoiceIndex === -1;
-      const isCorrect = !isSkipped && userChoiceIndex === rightChoiceIndex;
-      const status = isSkipped ? 'skipped' : isCorrect ? 'correct' : 'wrong';
-      return { q, idx, status, rightChoiceIndex, userChoiceIndex };
+      const status = ['correct', 'wrong', 'skipped'].includes(q.answer_status)
+        ? q.answer_status : 'unknown';
+      return {
+        q, idx, status,
+        rightChoiceIndex: Number.isInteger(q.historical_correct_index) ? q.historical_correct_index : -1,
+        userChoiceIndex: Number.isInteger(q.user_selected) ? q.user_selected : -1,
+      };
     });
   }, [questions]);
 
   const counts = useMemo(() => {
-    let wrong = 0;
-    let skipped = 0;
-    let correct = 0;
-    enrichedQuestions.forEach((item) => {
-      if (item.status === 'wrong') wrong += 1;
-      else if (item.status === 'skipped') skipped += 1;
-      else if (item.status === 'correct') correct += 1;
-    });
-    return { all: enrichedQuestions.length, wrong, skipped, correct };
+    const result = { all: enrichedQuestions.length, wrong: 0, skipped: 0, correct: 0, unknown: 0 };
+    enrichedQuestions.forEach(({ status }) => { result[status] += 1; });
+    return result;
   }, [enrichedQuestions]);
 
   const visibleItems = useMemo(() => {
@@ -356,6 +348,7 @@ export default function QuizHistoryDetail({ params }) {
                   { key: 'wrong', label: `Câu sai (${counts.wrong})`, active: 'bg-rose-600 text-white' },
                   { key: 'skipped', label: `Bỏ qua (${counts.skipped})`, active: 'bg-amber-500 text-white' },
                   { key: 'correct', label: `Câu đúng (${counts.correct})`, active: 'bg-emerald-600 text-white' },
+                  { key: 'unknown', label: `Chưa xác định (${counts.unknown})`, active: 'bg-indigo-600 text-white' },
                 ].map((tab) => (
                   <button
                     key={tab.key}
@@ -413,26 +406,12 @@ export default function QuizHistoryDetail({ params }) {
             </div>
           ) : (
             visibleItems.map(({ q, idx, status, rightChoiceIndex, userChoiceIndex }) => {
-              if (status === 'deleted') {
-                return (
-                  <div
-                    id={`history-q-${idx}`}
-                    key={q.id || idx}
-                    className="scroll-mt-28 bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex items-center gap-3"
-                  >
-                    <FaExclamationCircle className="text-rose-500 text-lg shrink-0" />
-                    <div>
-                      <span className="text-xs text-rose-600 block font-black">Câu hỏi {idx + 1}</span>
-                      <p className="text-slate-600 text-sm">Nội dung câu hỏi này đã bị xóa khỏi ngân hàng đề.</p>
-                    </div>
-                  </div>
-                );
-              }
-
               const parsed = parseHint(q.hint_text, q);
               const isCorrect = status === 'correct';
               const isSkipped = status === 'skipped';
-              const hasAnyExplanation = parsed.options.some((o) => o.hint && o.hint.trim());
+              const isUnknown = status === 'unknown';
+              // Hint hiện hành hoặc baseline chỉ là tham chiếu, không gán giải thích mới cho lượt thi cũ.
+              const hasAnyExplanation = Boolean(q.has_historical_content) && parsed.options.some((o) => o.hint && o.hint.trim());
               const qKey = q.id || idx;
               const isExpanded = Boolean(expandedHints[qKey]);
 
@@ -441,7 +420,9 @@ export default function QuizHistoryDetail({ params }) {
                   id={`history-q-${idx}`}
                   key={qKey}
                   className={`scroll-mt-28 bg-white border rounded-2xl p-4 sm:p-5 shadow-sm transition ${
-                    isSkipped
+                    isUnknown
+                      ? 'border-indigo-200'
+                      : isSkipped
                       ? 'border-amber-200'
                       : isCorrect
                       ? 'border-emerald-200'
@@ -450,7 +431,11 @@ export default function QuizHistoryDetail({ params }) {
                 >
                   <div className="flex justify-between items-center gap-3 mb-3 border-b border-slate-100 pb-2.5">
                     <span className="text-sm font-black text-blue-700 uppercase">Câu hỏi {idx + 1}</span>
-                    {isSkipped ? (
+                    {isUnknown ? (
+                      <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-xs font-bold">
+                        Chưa xác định đúng/sai
+                      </span>
+                    ) : isSkipped ? (
                       <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
                         Bỏ qua
                       </span>
@@ -465,13 +450,28 @@ export default function QuizHistoryDetail({ params }) {
                     )}
                   </div>
 
+                  {!q.has_historical_content && (
+                    <p className="mb-2 text-xs text-indigo-700 font-medium">
+                      {q.history_provenance === 'pre_migration_baseline'
+                        ? 'Nội dung tham chiếu trước chuyển đổi; chưa xác minh trùng với đề lúc làm bài.'
+                        : q.is_deleted
+                        ? 'Câu hỏi đã bị xóa; không còn bản nội dung của lượt này.'
+                        : 'Chưa xác minh được bản nội dung của lượt này.'}
+                    </p>
+                  )}
+                  {userChoiceIndex < 0 && q.user_selected_text && (
+                    <div className="mb-3 rounded-lg border border-indigo-200 bg-indigo-50 p-2 text-sm text-indigo-900">
+                      <span className="block font-bold text-xs">Phương án đã lưu nguyên văn:</span>
+                      <RichContent as="div" content={q.user_selected_text} />
+                    </div>
+                  )}
                   <RichContent
                     as="div"
-                    content={parsed.question_highlight}
+                    content={q.has_historical_content ? parsed.question_highlight : q.question}
                     className="font-normal text-slate-900 mb-4 leading-relaxed text-[15px] sm:text-base"
                   />
                   <QuestionImageGallery images={q.images} placement="question" dark={false} />
-                  <QuestionImageGallery images={q.images} placement="hint" dark={false} />
+                  {q.has_historical_content && <QuestionImageGallery images={q.images} placement="hint" dark={false} />}
 
                   <div className="space-y-2 mb-3">
                     {parsed.options.map((opt, oIdx) => {
@@ -486,6 +486,9 @@ export default function QuizHistoryDetail({ params }) {
                         optCls = 'bg-emerald-50 border-emerald-400 text-emerald-950';
                         badgeCls = 'bg-emerald-600 text-white';
                         checkIcon = <FaCheckCircle className="text-emerald-600 shrink-0 text-sm" />;
+                      } else if (isUserChoice && (!q.has_historical_content || isUnknown)) {
+                        optCls = 'bg-indigo-50 border-indigo-400 text-indigo-950';
+                        badgeCls = 'bg-indigo-600 text-white';
                       } else if (isUserChoice && !isCorrect) {
                         optCls = 'bg-rose-50 border-rose-400 text-rose-950';
                         badgeCls = 'bg-rose-600 text-white';
@@ -500,7 +503,7 @@ export default function QuizHistoryDetail({ params }) {
                           <span className={`h-6 w-6 rounded-md font-black font-mono text-xs flex items-center justify-center shrink-0 ${badgeCls}`}>
                             {String.fromCharCode(65 + oIdx)}
                           </span>
-                          <RichContent as="div" content={opt.text} className="flex-1 font-normal" />
+                          <RichContent as="div" content={q.has_historical_content ? opt.text : q.options[oIdx]} className="flex-1 font-normal" />
                           {checkIcon}
                         </div>
                       );

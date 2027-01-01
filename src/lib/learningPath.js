@@ -1,3 +1,4 @@
+import { resolveQuizProgressCorrectness } from "./quizChoiceIdentity.js";
 import { needsReview, topicScore } from "./learningMastery.js";
 /**
  * Module thuật toán Lộ trình Học Cuốn Chiếu Có Tính Kế Thừa (Sequential & Cumulative Learning Path).
@@ -1053,6 +1054,7 @@ export function buildHierarchicalBreakdown(questions = [], quizProgress = {}, cu
         correct: 0,
         wrong: 0,
         unattempted: 0,
+        unresolved: 0,
         hasCumulativeReview: false,
         primaryCount: 0,
         topicsMap: new Map(),
@@ -1072,6 +1074,7 @@ export function buildHierarchicalBreakdown(questions = [], quizProgress = {}, cu
         correct: 0,
         wrong: 0,
         unattempted: 0,
+        unresolved: 0,
         hasCumulativeReview: false,
         primaryCount: 0,
       });
@@ -1084,12 +1087,16 @@ export function buildHierarchicalBreakdown(questions = [], quizProgress = {}, cu
 
     const p = quizProgress?.[idx];
     if (p && p.isAnswered) {
-      if (p.selectedOption === q.answer) {
+      const result = resolveQuizProgressCorrectness(q, p);
+      if (result === true) {
         chEntry.correct += 1;
         tpEntry.correct += 1;
-      } else {
+      } else if (result === false) {
         chEntry.wrong += 1;
         tpEntry.wrong += 1;
+      } else {
+        chEntry.unresolved += 1;
+        tpEntry.unresolved += 1;
       }
     } else {
       chEntry.unattempted += 1;
@@ -1107,7 +1114,8 @@ export function buildHierarchicalBreakdown(questions = [], quizProgress = {}, cu
           correct: tp.correct,
           wrong: tp.wrong,
           unattempted: tp.unattempted,
-          accuracy: tp.total > 0 ? Math.round((tp.correct / tp.total) * 100) : 0,
+          unresolved: tp.unresolved,
+          accuracy: tp.total > tp.unresolved ? Math.round((tp.correct / (tp.total - tp.unresolved)) * 100) : 0,
           hasCumulativeReview: tp.hasCumulativeReview,
           primaryCount: tp.primaryCount,
         }))
@@ -1126,7 +1134,8 @@ export function buildHierarchicalBreakdown(questions = [], quizProgress = {}, cu
         correct: chEntry.correct,
         wrong: chEntry.wrong,
         unattempted: chEntry.unattempted,
-        accuracy: chEntry.total > 0 ? Math.round((chEntry.correct / chEntry.total) * 100) : 0,
+        unresolved: chEntry.unresolved,
+        accuracy: chEntry.total > chEntry.unresolved ? Math.round((chEntry.correct / (chEntry.total - chEntry.unresolved)) * 100) : 0,
         hasCumulativeReview: chEntry.hasCumulativeReview,
         isPrimaryChapter: chEntry.primaryCount > 0,
         topics,

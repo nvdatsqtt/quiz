@@ -25,6 +25,7 @@ import HistorySection from "@/components/HistorySection";
 import AssessmentExportModal from "@/components/AssessmentExportModal";
 import RichContent from "@/components/RichContent";
 import { parseHint } from "@/lib/hintUtils";
+import { resolveQuizProgressCorrectness } from "@/lib/quizChoiceIdentity";
 import { useAuth } from "@/context/AuthContext";
 import SessionProgress from "./study-plan/SessionProgress";
 
@@ -74,7 +75,9 @@ const Results = ({
     questions.forEach((q, idx) => {
       const p = quizProgress?.[idx];
       const isAnswered = Boolean(p && p.isAnswered && p.selectedOption);
-      const isCorrect = isAnswered && p.selectedOption === q.answer;
+      const outcome = resolveQuizProgressCorrectness(q, p);
+      if (isAnswered && outcome === null) return; // Không đánh dấu sai khi thiếu bằng chứng về lựa chọn.
+      const isCorrect = isAnswered && outcome === true;
       if (!isCorrect) {
         list.push({
           idx,

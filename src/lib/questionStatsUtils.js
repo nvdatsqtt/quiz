@@ -5,6 +5,36 @@
  */
 
 import { computeSm2Update } from "./spacedRepetition.js";
+import { readOptionIdentity, makeQuestionSnapshot, hasQuestionIdentityMetadata, readQuestionChoices } from "./questionOptionIds.js";
+
+const OPTION_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Kiểm tra các bí danh trong giai đoạn chuyển tiếp, không im lặng chọn một giá trị khi chúng mâu thuẫn.
+function readAlias(item, names) {
+  const values = names.map((name) => item?.[name]).filter((value) => value !== undefined);
+  const value = values.length ? values[0] : null;
+  return { value, conflict: values.some((other) => other !== value) };
+}
+
+function readStatIdentity(rawItem) {
+  const selected = readAlias(rawItem, ["selectedOptionId", "selected_option_id"]);
+  const correct = readAlias(rawItem, ["correctOptionId", "correct_option_id"]);
+  const revision = readAlias(rawItem, ["questionRevision", "contentRevision", "question_revision", "content_revision"]);
+  const selectedOptionId = typeof selected.value === "string" && OPTION_UUID.test(selected.value) ? selected.value : null;
+  const correctOptionId = typeof correct.value === "string" && OPTION_UUID.test(correct.value) ? correct.value : null;
+  const questionRevision = Number.isSafeInteger(revision.value) && revision.value > 0 ? revision.value : null;
+  return {
+    selectedOptionId,
+    correctOptionId,
+    questionRevision,
+    identityProvided: selected.value !== null || correct.value !== null || revision.value !== null ||
+      selected.conflict || correct.conflict || revision.conflict,
+    identityMalformed: selected.conflict || correct.conflict || revision.conflict ||
+      (selected.value !== null && selectedOptionId === null) ||
+      (correct.value !== null && correctOptionId === null) ||
+      (revision.value !== null && questionRevision === null),
+  };
+}
 
 /**
  * Chuẩn hóa một bản ghi thống kê câu hỏi gửi từ client lên `POST /api/question-stats`.
@@ -17,6 +47,11 @@ import { computeSm2Update } from "./spacedRepetition.js";
  *   isCorrect: boolean|null,
  *   attemptIndex: number|null,
  *   selectedText: string,
+ *   selectedOptionId: string|null,
+ *   correctOptionId: string|null,
+ *   questionRevision: number|null,
+ *   identityProvided: boolean,
+ *   identityMalformed: boolean,
  * }}
  */
 export function normalizeStatInput(rawItem = {}) {
@@ -61,9 +96,91 @@ export function normalizeStatInput(rawItem = {}) {
     isCorrect,
     attemptIndex,
     selectedText: String(rawItem?.selectedText ?? "").slice(0, 400),
+    ...readStatIdentity(rawItem),
     quality,
     thinkingSeconds,
     finalizeOnly: Boolean(rawItem?.finalizeOnly),
+  };
+}
+
+/**
+ * Xác thực định danh của một lượt trả lời theo đúng bản nội dung bất biến đã hiển thị.
+ * Không dùng vị trí lựa chọn hoặc text của ngân hàng hiện hành để suy ra ID lịch sử.
+ * @param {Object} params
+ * @param {Object} params.rawItem Lượt trả lời trước khi rút gọn selectedText.
+ * @param {Object} params.normalized Kết quả normalizeStatInput.
+ * @param {string} params.questionId ID câu do lượt trả lời chỉ định.
+ * @param {Object|null} params.revisionSnapshot Bản nội dung đọc từ kho revision đã xác thực hash.
+ * @param {string} params.sourceMode Chế độ làm bài; flashcard là tự đánh giá, không chọn phương án.
+ * @returns {{ok: boolean, selectedOptionId?: string|null, questionRevision?: number|null, selectedText?: string, error?: string}}
+ */
+export function validateStatOptionIdentity({
+  rawItem = {}, normalized = normalizeStatInput(rawItem),
+  questionId = "", revisionSnapshot = null, sourceMode = "quiz",
+} = {}) {
+  const { selectedOptionId, correctOptionId, questionRevision, identityProvided,
+    identityMalformed, isAnswered, isCorrect, selectedText, finalizeOnly } = normalized;
+  const conflict = (error) => ({ ok: false, error });
+  // Lượt đánh giá bổ sung không được ghi đè identity/text/outcome của attempt đã ghi.
+  if (finalizeOnly || !identityProvided) {
+    return { ok: true, selectedOptionId: null, questionRevision: null, selectedText };
+  }
+  if (identityMalformed || !questionRevision || !rawItem.id || String(rawItem.id) !== String(questionId)) {
+    return conflict("Định danh phương án hoặc phiên bản câu hỏi không hợp lệ.");
+  }
+  const identity = readOptionIdentity(revisionSnapshot);
+  if (!identity || String(revisionSnapshot.id) !== String(questionId) || identity.revision !== questionRevision) {
+    return conflict("Không xác minh được phiên bản câu hỏi đã làm.");
+  }
+  if (correctOptionId !== null && correctOptionId !== identity.correctOptionId) {
+    return conflict("Định danh đáp án đúng không khớp phiên bản câu hỏi đã làm.");
+  }
+  if (!isAnswered || sourceMode === "flashcard") {
+    if (selectedOptionId !== null) {
+      return conflict("Lượt bỏ qua hoặc tự đánh giá không được ghi nhận một phương án đã chọn.");
+    }
+    return { ok: true, selectedOptionId: null, questionRevision, selectedText };
+  }
+  if (selectedOptionId === null) {
+    return conflict("Thiếu định danh phương án đã chọn của phiên bản câu hỏi.");
+  }
+  const selectedIndex = identity.optionIds.indexOf(selectedOptionId);
+  if (selectedIndex < 0) return conflict("Phương án không tồn tại trong phiên bản câu hỏi đã làm.");
+  const versionText = identity.options[selectedIndex];
+  // So khớp toàn bộ text trước khi rút gọn cho nhật ký; không dùng prefix hay index của đề đã shuffle.
+  if (typeof rawItem.selectedText !== "string" || rawItem.selectedText !== versionText) {
+    return conflict("Nội dung phương án đã chọn không khớp phiên bản câu hỏi đã làm.");
+  }
+  if (isCorrect !== (selectedOptionId === identity.correctOptionId)) {
+    return conflict("Kết quả lượt làm không khớp đáp án đúng của phiên bản câu hỏi.");
+  }
+  return { ok: true, selectedOptionId, questionRevision, selectedText };
+}
+
+/**
+ * Ghi nhận lựa chọn từ chính câu biến thể đang hiển thị, giữ cặp text-ID và revision.
+ * Dữ liệu legacy/bản AI tạm chưa có ID chỉ được dùng text duy nhất, không tự tạo UUID.
+ * @param {Object} question Câu biến thể đang hiển thị.
+ * @param {number} index Vị trí người dùng vừa chọn trên chính câu này.
+ * @returns {Object|null} Định danh lựa chọn và kết quả, null khi dữ liệu không đủ nhất quán.
+ */
+export function buildVariantAttempt(question, index) {
+  const options = Array.isArray(question?.options) ? question.options : [];
+  if (!question?.id || !Number.isInteger(index) || index < 0 || index >= options.length) return null;
+  const selectedText = options[index];
+  if (typeof selectedText !== "string") return null;
+  const identity = readOptionIdentity(question);
+  if (hasQuestionIdentityMetadata(question) && !identity) return null;
+  if (!identity && !readQuestionChoices(question)) return null;
+  const selectedOptionId = identity ? identity.optionIds[index] : null;
+  if (identity && (!OPTION_UUID.test(selectedOptionId) || !OPTION_UUID.test(identity.correctOptionId))) return null;
+  return {
+    selectedText,
+    selectedOptionId,
+    questionRevision: identity?.revision ?? null,
+    correctOptionId: identity?.correctOptionId ?? null,
+    questionSnapshot: identity ? makeQuestionSnapshot(question) : null,
+    isCorrect: identity ? selectedOptionId === identity.correctOptionId : selectedText === question.answer,
   };
 }
 

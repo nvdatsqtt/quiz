@@ -15,6 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { createClient } from "@libsql/client";
+import { guardLegacyQuestionWrites } from "./guard-legacy-question-writes.mjs";
 import { MMT_CURRICULUM } from "../src/data/mmt-curriculum/index.js";
 import { makeTheoryOverrideId } from "../src/lib/theorySync.js";
 import { extractTopicAnchors } from "../src/lib/theoryAnchorUtils.js";
@@ -63,6 +64,8 @@ async function main() {
     throw new Error("Thiếu TURSO_DATABASE_URL hoặc TURSO_DATABASE_TURSO_AUTH_TOKEN.");
   }
   const client = createClient({ url, authToken });
+  // Không để script cũ áp dụng một phần lên ngân hàng đã có revision.
+  await guardLegacyQuestionWrites(client, { scriptName: "apply-mmt-p0-p1-p2.mjs" });
   const pack = JSON.parse(fs.readFileSync(PACK_PATH, "utf8"));
   const subjectId = pack.meta.subjectId;
 

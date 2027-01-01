@@ -7,6 +7,8 @@ import {
   parseVariantQuestionJson,
 } from "@/lib/aiPrompts";
 import { buildHintV3FromVariant } from "@/lib/questionGroupUtils";
+import { createQuestionRevision } from "@/lib/questionRevisionStore";
+import { questionIdentityFields } from "@/lib/questionApiUtils";
 
 export const dynamic = "force-dynamic";
 
@@ -152,29 +154,28 @@ export async function POST(request) {
                   parsedTheoryRefs = [];
                 }
 
-                await client.execute({
-                  sql: `INSERT INTO questions (
-                          id, subject_id, question, options, answer, hint_text, hint_status, hint_updated_by,
-                          chapter, topic, difficulty, source_tier, q_type, external_key, images, theory_refs,
-                          question_role, parent_question_id, concept_tag
-                        ) VALUES (?, ?, ?, ?, ?, ?, 'done', 'muse-variant-ai', ?, ?, ?, ?, ?, ?, '[]', ?, 'variant', ?, ?)`,
-                  args: [
-                    newId,
-                    String(rootRow.subject_id),
-                    variant.question,
-                    JSON.stringify(variant.options),
-                    answerText,
-                    hintJson,
-                    String(rootRow.chapter || chapter),
-                    String(rootRow.topic || topic),
-                    String(rootRow.difficulty || "medium"),
-                    String(rootRow.source_tier || "tier1"),
-                    String(rootRow.q_type || qType),
-                    externalKey,
-                    theoryRefsStr,
-                    trueRootId,
-                    String(rootRow.concept_tag || ""),
-                  ],
+                const created = await createQuestionRevision(client, {
+                  id: newId,
+                  patch: {
+                    subject_id: String(rootRow.subject_id),
+                    question: variant.question,
+                    options: variant.options,
+                    answer: answerText,
+                    hint_text: hintJson,
+                    hint_status: "done",
+                    hint_updated_by: "muse-variant-ai",
+                    chapter: String(rootRow.chapter || chapter),
+                    topic: String(rootRow.topic || topic),
+                    difficulty: String(rootRow.difficulty || "medium"),
+                    source_tier: String(rootRow.source_tier || "tier1"),
+                    q_type: String(rootRow.q_type || qType),
+                    external_key: externalKey,
+                    images: [],
+                    theory_refs: parsedTheoryRefs,
+                    question_role: "variant",
+                    parent_question_id: trueRootId,
+                    concept_tag: String(rootRow.concept_tag || ""),
+                  },
                 });
 
                 savedQuestion = {
@@ -197,6 +198,7 @@ export async function POST(request) {
                   question_role: "variant",
                   parent_question_id: trueRootId,
                   concept_tag: String(rootRow.concept_tag || ""),
+                  ...questionIdentityFields(created),
                 };
                 saved = true;
               }

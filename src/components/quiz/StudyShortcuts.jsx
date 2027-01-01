@@ -1,3 +1,4 @@
+import { isOptionCorrect } from "@/lib/questionOptionIds";
 import {useState} from "react";
 import {quickRound,transferRound} from "@/lib/quizReview";
 import {needsReview} from "@/lib/learningMastery";
@@ -57,8 +58,8 @@ export function StudyShortcuts({username,subject,bank,stats,start,recall,onRecal
 }
 
 /** Ghi lý do độc lập với điểm. Chỉ mở công cụ tự giải thích khi cần. */
-export function Reflect({question,selected,hints,onReason,cancel,subject,username,reason}) {
-  const wrong=selected!==question.answer;
+export function Reflect({question,selected,selectedOptionId,hints,onReason,cancel,subject,username,reason}) {
+  const wrong=!isOptionCorrect(question, selected, selectedOptionId);
   const explanation=option=>hints.options[question.options.indexOf(option)]?.hint;
   return <div data-reflection className="mt-3 space-y-2 text-sm text-slate-800">
     {wrong && <>

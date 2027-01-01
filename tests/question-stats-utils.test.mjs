@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   normalizeStatInput,
+  validateStatOptionIdentity,
+  buildVariantAttempt,
   mergeQuestionStatsWithAttempts,
   reconcileUserStatsFromAttempts,
   rebuildAffectedUserStatsAfterDeletion,
@@ -162,4 +164,128 @@ test("rebuildAffectedUserStatsAfterDeletion: xóa câu không còn attempt, tín
   assert.equal(rebuilt.regressedCount, 1);
   assert.deepEqual(rebuilt.recentOutcomes, ["C", "W"]);
   assert.ok(rebuilt.nextReviewAt);
+});
+
+
+// Các UUID này là fixture, không lấy dữ liệu người dùng hay ngân hàng thật.
+const OPTION_A = "11111111-1111-4111-8111-111111111111";
+const OPTION_B = "22222222-2222-4222-8222-222222222222";
+const OPTION_C = "33333333-3333-4333-8333-333333333333";
+const OPTION_D = "44444444-4444-4444-8444-444444444444";
+const oldRevision = {
+  id: "q-old", question: "Bản đề trước khi viết lại?",
+  options: ["Nhiễu cũ A", "Đúng cũ", "Nhiễu cũ C"],
+  answer: "Đúng cũ", option_ids: [OPTION_A, OPTION_B, OPTION_C],
+  correct_option_id: OPTION_B, content_revision: 1, hint_text: null,
+};
+const newRevision = {
+  ...oldRevision, question: "Bản đề đã diễn đạt lại?",
+  options: ["Đúng đã viết lại", "Nhiễu mới", "Nhiễu cũ C"],
+  answer: "Đúng đã viết lại", option_ids: [OPTION_B, OPTION_D, OPTION_C],
+  content_revision: 2,
+};
+
+test("normalizeStatInput chấp nhận ID/revision nullable, bí danh nhất quán, phát hiện xung đột", () => {
+  const legacy = normalizeStatInput({ isCorrect: false, selectedText: "Nội dung cũ", selected: 2 });
+  assert.equal(legacy.selectedOptionId, null);
+  assert.equal(legacy.questionRevision, null);
+  assert.equal(legacy.identityProvided, false);
+  assert.equal(normalizeStatInput({
+    selectedOptionId: OPTION_B, selected_option_id: OPTION_B,
+    contentRevision: 1, questionRevision: 1, correctOptionId: OPTION_B,
+  }).identityMalformed, false);
+  assert.equal(normalizeStatInput({ selectedOptionId: OPTION_B, selected_option_id: OPTION_C }).identityMalformed, true);
+  const conflictingNull = normalizeStatInput({ selectedOptionId: null, selected_option_id: OPTION_C });
+  assert.equal(conflictingNull.identityProvided, true);
+  assert.equal(conflictingNull.identityMalformed, true);
+  assert.equal(normalizeStatInput({ questionRevision: 1, contentRevision: 2 }).identityMalformed, true);
+  assert.equal(normalizeStatInput({ selectedOptionId: "A" }).identityMalformed, true);
+  assert.equal(normalizeStatInput({ contentRevision: 0 }).identityMalformed, true);
+});
+
+function validate(rawItem, revisionSnapshot = oldRevision, sourceMode = "practice") {
+  return validateStatOptionIdentity({ rawItem, questionId: oldRevision.id, revisionSnapshot, sourceMode });
+}
+
+test("Lượt offline dùng revision cũ giữ ID/text đúng dù đáp án đã đổi chữ và vị trí", () => {
+  const raw = {
+    id: oldRevision.id, selected: 0, selectedText: "Đúng cũ", selectedOptionId: OPTION_B,
+    contentRevision: 1, correctOptionId: OPTION_B, isAnswered: true, isCorrect: true,
+  };
+  assert.deepEqual(validate(raw), {
+    ok: true, selectedOptionId: OPTION_B, questionRevision: 1, selectedText: "Đúng cũ",
+  });
+  // Không được chấm lại text cũ bằng revision hiện tại, kể cả option ID đúng vẫn được giữ.
+  assert.equal(validate(raw, newRevision).ok, false);
+  assert.equal(validate(raw, null).ok, false);
+  assert.equal(validate({ ...raw, selectedText: "Đúng đã viết lại" }).ok, false);
+  assert.equal(validate({ ...raw, isCorrect: false }).ok, false);
+  assert.equal(validate({ ...raw, correctOptionId: OPTION_A }).ok, false);
+  assert.equal(validate({ ...raw, selectedOptionId: OPTION_D }).ok, false);
+  assert.equal(validate({ ...raw, id: undefined }).ok, false);
+  assert.equal(validate({ ...raw, selectedOptionId: null }).ok, false);
+  // ID từng được retire vẫn hợp lệ khi người học nhìn thấy chính revision cũ.
+  assert.equal(validate({
+    ...raw, selectedText: "Nhiễu cũ A", selectedOptionId: OPTION_A, isCorrect: false,
+  }).ok, true);
+});
+
+test("So khớp toàn văn trước khi lưu text rút gọn; không dùng tiền tố", () => {
+  const longer = "A".repeat(400) + " phần quyết định đúng";
+  const revision = { ...oldRevision, options: [longer, "Nhiễu khác"], answer: longer,
+    option_ids: [OPTION_A, OPTION_B], correct_option_id: OPTION_A };
+  const raw = { id: revision.id, selectedText: longer, selectedOptionId: OPTION_A,
+    questionRevision: 1, isCorrect: true };
+  assert.equal(validate(raw, revision).ok, true);
+  assert.equal(validate(raw, revision).selectedText.length, 400);
+  assert.equal(validate({ ...raw, selectedText: longer.slice(0, 400) }, revision).ok, false);
+});
+
+test("Lượt legacy, flashcard và bỏ qua không bịa ID từ index hay text", () => {
+  assert.deepEqual(validate({ id: oldRevision.id, selected: 1, selectedText: "Nội dung đã cũ", isCorrect: false }, newRevision), {
+    ok: true, selectedOptionId: null, questionRevision: null, selectedText: "Nội dung đã cũ",
+  });
+  assert.deepEqual(validate({
+    id: oldRevision.id, selectedText: "Khó", isCorrect: true, selectedOptionId: null,
+    questionRevision: 1,
+  }, oldRevision, "flashcard"), {
+    ok: true, selectedOptionId: null, questionRevision: 1, selectedText: "Khó",
+  });
+  assert.equal(validate({
+    id: oldRevision.id, selectedText: "Khó", isCorrect: true, questionRevision: 1,
+  }, oldRevision, "practice").ok, false);
+  assert.equal(validate({
+    id: oldRevision.id, selectedText: null, isAnswered: false, isEncountered: true,
+    questionRevision: 1, selectedOptionId: null,
+  }).ok, true);
+  assert.equal(validate({
+    id: oldRevision.id, selectedText: null, isAnswered: false, questionRevision: 1, selectedOptionId: OPTION_A,
+  }).ok, false);
+  assert.equal(validate({
+    id: oldRevision.id, isCorrect: true, finalizeOnly: true, selectedOptionId: OPTION_A, questionRevision: 1,
+  }).ok, true);
+});
+
+test("Panel biến thể ghi nhận ID theo đúng cặp trên đề xáo trộn, không theo index canonical", () => {
+  const shuffled = {
+    ...oldRevision, options: ["Đúng cũ", "Nhiễu cũ C", "Nhiễu cũ A"],
+    option_ids: [OPTION_B, OPTION_C, OPTION_A],
+  };
+  const attempt = buildVariantAttempt(shuffled, 0);
+  assert.equal(attempt.selectedOptionId, OPTION_B);
+  assert.equal(attempt.selectedText, "Đúng cũ");
+  assert.equal(attempt.isCorrect, true);
+  assert.equal(attempt.questionRevision, 1);
+  assert.equal(attempt.questionSnapshot.option_ids[0], OPTION_B);
+  assert.equal(validate({ ...attempt, id: shuffled.id }, oldRevision).ok, true);
+  assert.equal(buildVariantAttempt(shuffled, 2).isCorrect, false);
+  assert.equal(buildVariantAttempt({ ...shuffled, option_ids: [OPTION_A, OPTION_C, OPTION_B] }, 0), null);
+  assert.equal(buildVariantAttempt({ ...shuffled, option_ids: null, correct_option_id: null, content_revision: null, identity_status: "invalid" }, 0), null);
+  const ephemeral = buildVariantAttempt({
+    id: "temporary-question", question: "Câu AI tạm?", options: ["A", "B"], answer: "A",
+  }, 0);
+  assert.equal(ephemeral.isCorrect, true);
+  assert.equal(ephemeral.selectedOptionId, null);
+  assert.equal(ephemeral.questionRevision, null);
+  assert.equal(ephemeral.questionSnapshot, null);
 });

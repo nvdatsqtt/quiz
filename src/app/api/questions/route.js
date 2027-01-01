@@ -1,4 +1,5 @@
 import client, { initDb } from "@/lib/turso";
+import { questionIdentityFields } from "@/lib/questionApiUtils";
 
 export const dynamic = 'force-dynamic'; // Luôn lấy dữ liệu mới nhất từ Turso DB
 
@@ -9,6 +10,7 @@ function formatQuestionRow(q) {
   let parsedOptions = [];
   try {
     parsedOptions = JSON.parse(q.options);
+    if (!Array.isArray(parsedOptions)) parsedOptions = [];
   } catch (e) {
     parsedOptions = [];
   }
@@ -49,6 +51,7 @@ function formatQuestionRow(q) {
     question_role: q.question_role || 'representative',
     parent_question_id: q.parent_question_id || null,
     concept_tag: q.concept_tag || '',
+    ...questionIdentityFields(q),
   };
 }
 

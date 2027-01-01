@@ -1,8 +1,9 @@
 import { useEffect, useCallback, useState } from "react";
+import { canEditQuizQuestion } from "@/lib/quizChoiceIdentity";
 
 /** Tải câu hỏi, nhật ký và đánh dấu theo môn. Trả về thao tác quản lý câu hỏi. */
 export function useQuestionBank({
-    user, subject, setSelectedQuestionCount, isConfigured, withLoading, setQuestions,
+    user, subject, setSelectedQuestionCount, isConfigured, withLoading,
     editingQuestion, setEditingQuestion
 }) {
   const [rawQuestions, setRawQuestions] = useState([]);
@@ -141,18 +142,27 @@ export function useQuestionBank({
 
 
   // --- Admin Handlers ---
-  const handleDeleteQuestion = async (id) => {
-    if (!window.confirm("Bạn có chắc chắn muốn xóa câu hỏi này không?")) return;
+  const handleDeleteQuestion = async (currentQuestion) => {
+    const canonical = rawQuestions.find(q => q.id === currentQuestion?.id);
+    if (!canEditQuizQuestion(currentQuestion, canonical)) {
+      alert("Câu hỏi đã thay đổi trong ngân hàng. Hãy mở phiên học mới trước khi xóa.");
+      return;
+    }
+    const id = canonical.id;
+    if (!window.confirm("Bạn có chắc chắn muốn xóa câu hỏi khỏi ngân hàng? Phiên đang học sẽ giữ bản đã tải.")) return;
     let errorMessage = "";
     try {
       await withLoading(
         async () => {
-          const res = await fetch(`/api/questions/${id}?role=Admin`, { method: "DELETE" });
+          const query = new URLSearchParams({ role: "Admin", expectedRevision: String(canonical.content_revision ?? "null") });
+          if (canonical.content_hash) query.set("expectedContentHash", canonical.content_hash);
+          const res = await fetch(`/api/questions/${id}?${query}`, { method: "DELETE" });
           if (res.ok) {
-            setQuestions((prev) => prev.filter((q) => q.id !== id));
+            // Không xóa khỏi phiên hiện tại: lịch sử sẽ cần đúng câu hỏi đã được tải.
             setRawQuestions((prev) => prev.filter((q) => q.id !== id));
           } else {
-            errorMessage = "Xóa thất bại!";
+            const data = await res.json().catch(() => ({}));
+            errorMessage = data.error || "Xóa thất bại!";
           }
         },
         {
@@ -175,21 +185,25 @@ export function useQuestionBank({
     try {
       await withLoading(
         async () => {
+          // Không gửi ID cũ như mapping ngữ nghĩa khi người dùng sửa văn bản.
+          const draft = { ...editingQuestion };
+          delete draft.option_ids;
+          delete draft.correct_option_id;
           const res = await fetch(`/api/questions/${editingQuestion.id}`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ role: "Admin", data: editingQuestion }),
+            body: JSON.stringify({ role: "Admin", data: draft, expectedRevision: editingQuestion.content_revision ?? null, expectedContentHash: editingQuestion.content_hash }),
           });
-          if (res.ok) {
-            setQuestions((prev) =>
-              prev.map((q) => (q.id === editingQuestion.id ? { ...q, ...editingQuestion } : q))
-            );
+          const saved = await res.json().catch(() => ({}));
+          if (res.ok && saved.question?.id === editingQuestion.id) {
+            // Ngân hàng nhận bản canonical đã ghi thật. Phiên luyện vẫn dùng snapshot gốc.
             setRawQuestions((prev) =>
-              prev.map((q) => (q.id === editingQuestion.id ? { ...q, ...editingQuestion } : q))
+              prev.map((q) => (q.id === editingQuestion.id ? { ...q, ...saved.question } : q))
             );
             setEditingQuestion(null);
+            alert("Đã lưu vào ngân hàng. Phiên đang học giữ nguyên nội dung ban đầu; mở phiên mới để xem bản sửa.");
           } else {
-            errorMessage = "Cập nhật thất bại!";
+            errorMessage = saved.error || "Chưa xác minh được phiên bản đã lưu. Hãy tải lại ngân hàng.";
           }
         },
         {

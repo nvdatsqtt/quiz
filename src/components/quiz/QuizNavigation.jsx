@@ -1,10 +1,11 @@
+import { resolveQuizProgressCorrectness } from "@/lib/quizChoiceIdentity";
 import { FaChevronLeft, FaChevronRight, FaStopCircle, FaQuestionCircle, FaTimes } from "react-icons/fa";
 
 export default function QuizNavigation({
     currentQuestionIndex, isSubmittingQuiz, quizProgress, questionSm2Map, studyMode, flaggedQuestions,
     handlePrevious, handleForceFinish, handleNext, questions, isAnswered, autoNextCountdown,
     shortcutHintVisible, shortcutHelpRef, shortcutHelpOpen, setShortcutHelpOpen, handleSetShortcutHintVisible,
-    selectedOption, toolbarState, applyHighlight, clearHighlight
+    toolbarState, applyHighlight, clearHighlight
 }) {
   const finalQuestion=studyMode!=="flashcard" && currentQuestionIndex===questions.length-1;
   return (
@@ -28,7 +29,7 @@ export default function QuizNavigation({
               };
               if (studyMode === "practice") {
                 if (prevProg?.isAnswered) {
-                  const ok = Boolean(prevProg.isCorrect);
+                  const ok = resolveQuizProgressCorrectness(questions[prevIdx], prevProg) === true;
                   const sm2Label = prevSm2?.shortLabel || (ok ? "Ổn" : "Quên");
                   const tone = prevSm2?.tone || (ok ? "blue" : "rose");
                   prevPill = {
@@ -278,7 +279,7 @@ export default function QuizNavigation({
         </div>
       )}
       <p className="sr-only" role="status">
-        {autoNextCountdown !== null ? `Đang tự chuyển câu sau ${autoNextCountdown} giây.` : isAnswered && selectedOption !== questions[currentQuestionIndex]?.answer ? "Trả lời sai. Bấm Tiếp để tiếp tục." : ""}
+        {autoNextCountdown !== null ? `Đang tự chuyển câu sau ${autoNextCountdown} giây.` : isAnswered && resolveQuizProgressCorrectness(questions[currentQuestionIndex], quizProgress[currentQuestionIndex]) === false ? "Trả lời sai. Bấm Tiếp để tiếp tục." : ""}
       </p>
 
       {/* Floating Selection Toolbar (Fixed Position) — chỉ hiển thị khi KHÔNG ở chế độ edit hint */}

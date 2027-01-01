@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { createQuizSessionSnapshot, quizSessionStorageKey, saveQuizSession } from "@/lib/quizSessionStorage";
+import { createQuizSessionSnapshot, parseQuizSession, quizSessionStorageKey, saveQuizSessionDetailed } from "@/lib/quizSessionStorage";
 
 /** Đồng bộ ảnh chụp phiên khi tiến độ thay đổi. Hủy bộ hẹn khi rời phiên. */
 export function useSessionSync({
@@ -9,7 +9,7 @@ export function useSessionSync({
     sourceFilter, qTypeFilter, difficultyFilter, orderMode, cumulativeReview, autoNextEnabled,
     currentQuestionIndex, selectedOption, isAnswered, quizProgress, flaggedQuestions,
     flashcardRevealed, points, correctAnswers, wrongAnswers, unattemptedQuestions, totalTimeSpent,
-    timePerQuestion, examTotalDuration, examTimeLeft, sessionWriter
+    timePerQuestion, examTotalDuration, examTimeLeft, sessionWriter, onSessionConflict
 }) {
   const previous=useRef({});
   useEffect(()=>{
@@ -34,8 +34,27 @@ export function useSessionSync({
     });
     activeSessionKeyRef.current = key;
     if (!activeSessionIdRef.current) activeSessionIdRef.current = `${Date.now()}`;
+    const sessionId=activeSessionIdRef.current;
+    const old=previous.current;
+    let storage, stored;
+    try {
+      storage=window.localStorage;
+      stored=parseQuizSession(storage.getItem(key));
+    } catch {
+      // Khi bộ nhớ thiết bị không truy cập được vẫn thử lưu máy chủ.
+    }
+    const sameLocal=old.key===key&&old.sessionId===sessionId;
+    if(sameLocal&&stored&&stored.sessionId===sessionId&&stored.updatedAt>old.updatedAt){
+      sessionWriter.cancelPending?.();
+      onSessionConflict?.("Phiên cục bộ đã được thay đổi ở cửa sổ khác. Bản lưu trước được giữ để đối chiếu.");
+      return;
+    }
+    // Hai thay đổi trong cùng mili giây phải có thứ tự lưu riêng. Chỉ neo thời gian
+    // vào đúng phiên đang tiếp tục, tuyệt đối không dùng timestamp của một phiên khác.
+    const stamp=Math.max(Date.now(),sameLocal?old.updatedAt+1:0,
+      stored&&(!stored.sessionId||stored.sessionId===sessionId)?stored.updatedAt+1:0);
     const snapshot = createQuizSessionSnapshot({
-      sessionId: activeSessionIdRef.current,
+      sessionId,
       planId: activeSessionMeta.planId,
       ratingMap: questionSm2Map,
       historyId: sessionHistoryIdRef.current,
@@ -67,17 +86,34 @@ export function useSessionSync({
       timePerQuestion,
       examTotalDuration,
       examTimeLeft,
-    });
-    if (snapshot) {
-      saveQuizSession(window.localStorage, key, snapshot);
-      const old=previous.current;
-      const priority=old.key!==key || old.index!==currentQuestionIndex || old.progress!==quizProgress ||
-        old.rating!==questionSm2Map || old.flags!==flaggedQuestions;
-      previous.current={key,index:currentQuestionIndex,progress:quizProgress,rating:questionSm2Map,flags:flaggedQuestions};
-      sessionWriter.schedule({key,username:user.username,subject:decodedSubject,session:snapshot},priority);
+    },stamp);
+    if (!snapshot) {
+      sessionWriter.cancelPending?.();
+      onSessionConflict?.("Không tạo được snapshot nhất quán của phiên. Bản lưu trước đó chưa bị thay thế.");
+      return;
     }
+    const local=saveQuizSessionDetailed(storage,key,snapshot);
+    if(local.status==="conflict"||local.status==="invalid"){
+      sessionWriter.cancelPending?.();
+      onSessionConflict?.(local.reason);
+      return;
+    }
+    const localSaved=local.status==="saved"||local.status==="idempotent";
+    if(!localSaved)onSessionConflict?.("Chưa lưu được phiên trên thiết bị; đang thử lưu máy chủ.");
+    const priority=old.key!==key || old.sessionId!==sessionId || old.index!==currentQuestionIndex ||
+      old.progress!==quizProgress || old.rating!==questionSm2Map || old.flags!==flaggedQuestions;
+    previous.current={key,sessionId,updatedAt:stamp,index:currentQuestionIndex,progress:quizProgress,rating:questionSm2Map,flags:flaggedQuestions};
+    sessionWriter.schedule({key,username:user.username,subject:decodedSubject,session:snapshot,
+      onResult:({status})=>{
+        // Một phản hồi đến trễ của phiên trước không được sửa cảnh báo phiên mới.
+        if(activeSessionIdRef.current!==sessionId||activeSessionKeyRef.current!==key||
+            previous.current.updatedAt!==stamp)return;
+        if(status==="conflict")onSessionConflict?.("Máy chủ có bản phiên khác hoặc mới hơn. Bản cục bộ chưa bị xóa; hãy tải lại để đối chiếu.");
+        else if(status==="saved")onSessionConflict?.(localSaved?"":"Đã lưu trên máy chủ, nhưng chưa lưu được bản offline trên thiết bị.");
+        else onSessionConflict?.(localSaved?"Đã lưu trên thiết bị, chưa đồng bộ được máy chủ.":"Chưa lưu được phiên trên thiết bị hoặc máy chủ.");
+      }},priority);
   }, [
-    sessionHydratedRef, activeSessionKeyRef, activeSessionIdRef, sessionHistoryIdRef, sessionWriter,
+    sessionHydratedRef, activeSessionKeyRef, activeSessionIdRef, sessionHistoryIdRef, sessionWriter, onSessionConflict,
     activeSessionMeta.planId, questionSm2Map, isConfigured, showResults, questions, user?.username, decodedSubject, studyMode,
     practiceMode, selectedQuestionCount, selectedChapters, selectedTopics, sourceFilter, qTypeFilter,
     difficultyFilter, orderMode, cumulativeReview, autoNextEnabled, currentQuestionIndex, selectedOption, isAnswered, quizProgress,

@@ -20,6 +20,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { createClient } from "@libsql/client";
+import { guardLegacyQuestionWrites } from "./guard-legacy-question-writes.mjs";
 
 const SUBJECT_NAME = "Mạng Máy tính";
 const CH1 = "Chủ đề 1: Tổng quan Mạng & Kiến trúc Phân tầng";
@@ -237,6 +238,8 @@ async function main() {
   }
 
   const client = createClient({ url, authToken });
+  // Không để script cũ áp dụng một phần lên ngân hàng đã có revision.
+  await guardLegacyQuestionWrites(client, { scriptName: "apply-q2-refinement.mjs" });
   const subjRes = await client.execute({
     sql: "SELECT id FROM subjects WHERE LOWER(name) = LOWER(?)",
     args: [SUBJECT_NAME],

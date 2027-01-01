@@ -1,10 +1,9 @@
 import { useCallback } from "react";
-import { parseHint } from "@/lib/hintUtils";
 
 /** Tạo và lưu lời giải theo nội dung câu đang chỉnh. */
 export function useHintEditor({
     questions, currentQuestionIndex, aiGeneratingHint, setAiGeneratingHint, setAiHintError,
-    withLoading, subject, user, setHintInputs, setIsSubmittingHint, hintInputs, setQuestions,
+    withLoading, subject, user, setHintInputs, setIsSubmittingHint, hintInputs,
     setRawQuestions, setIsEditingHint
 }) {
   const handleGenerateAiHintV3 = useCallback(async () => {
@@ -99,9 +98,15 @@ export function useHintEditor({
           });
 
           // 2. Đóng gói JSON v3 chuẩn
+          let previousSummary = "";
+          try {
+            const previous = JSON.parse(currentQ.hint_text || "{}");
+            if (typeof previous?.theory_summary === "string") previousSummary = previous.theory_summary;
+          } catch {}
           const updatedHintObj = {
             question_highlight: questionHighlight,
-            options: updatedOptions
+            options: updatedOptions,
+            ...(previousSummary ? { theory_summary: previousSummary } : {}),
           };
           const updatedHintString = JSON.stringify(updatedHintObj);
 
@@ -112,7 +117,9 @@ export function useHintEditor({
             body: JSON.stringify({
               role: user?.isAdmin ? "Admin" : "User",
               new_hint: updatedHintString,
-              username: user?.username || "Guest"
+              username: user?.username || "Guest",
+              expectedRevision: currentQ.content_revision ?? null,
+              expectedContentHash: currentQ.content_hash,
             })
           });
 
@@ -121,17 +128,13 @@ export function useHintEditor({
             throw new Error(data.error || "Gặp lỗi khi gửi gợi ý giải thích.");
           }
 
-          // Admin hoặc người dùng đóng góp tự động phê duyệt -> cập nhật ngay React states
-          if (user?.isAdmin || !parseHint(currentQ.hint_text, currentQ).options.some(o => o.hint)) {
-            setQuestions(prev => prev.map((q, idx) =>
-              idx === currentQuestionIndex ? { ...q, hint_text: updatedHintString } : q
-            ));
-            setRawQuestions(prev => prev.map(q =>
-              q.id === currentQ.id ? { ...q, hint_text: updatedHintString } : q
-            ));
+          // Chỉ thay cache ngân hàng bằng nội dung canonical trả về. Không thay lời giải của phiên đã bắt đầu.
+          if (data.question?.id !== currentQ.id) {
+            throw new Error("Chưa xác minh được phiên bản gợi ý đã lưu; hãy tải lại ngân hàng.");
           }
+          setRawQuestions(prev => prev.map(q => q.id === currentQ.id ? { ...q, ...data.question } : q));
+          alert((data.message || "Đã gửi gợi ý.") + " Phiên hiện tại vẫn giữ phiên bản ban đầu.");
 
-          // Tự động tắt chế độ chỉnh sửa gợi ý và quay trở lại màn hình câu hỏi ngay lập tức mà không hiển thị popup thông báo (giúp UX mượt mà hơn)
           setIsEditingHint(false);
         },
         {
@@ -148,6 +151,6 @@ export function useHintEditor({
     if (errorMessage) {
       alert(errorMessage);
     }
-  }, [questions, currentQuestionIndex, hintInputs, user, withLoading, setIsSubmittingHint, setIsEditingHint, setQuestions, setRawQuestions]);
+  }, [questions, currentQuestionIndex, hintInputs, user, withLoading, setIsSubmittingHint, setIsEditingHint, setRawQuestions]);
   return { handleGenerateAiHintV3, handleSubmitHint };
 }

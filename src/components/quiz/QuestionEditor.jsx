@@ -8,6 +8,7 @@ export default function QuestionEditor({
       <h3 className="font-bold text-lg mb-4 text-blue-800 flex items-center gap-2">
         <FaPen /> Chỉnh sửa Câu hỏi (Admin)
       </h3>
+      <p className="mb-4 text-sm text-amber-800">Các thay đổi chỉ áp dụng cho ngân hàng và lượt học mới. Nếu sửa phương án/đáp án ảnh hưởng lời giải hiện có, hãy cập nhật gợi ý tương ứng trong trình quản lý câu hỏi.</p>
       <div className="space-y-4">
         <textarea
           className="w-full p-3 border rounded-lg bg-slate-50 text-black font-medium focus:ring-2 focus:ring-blue-400 outline-none"

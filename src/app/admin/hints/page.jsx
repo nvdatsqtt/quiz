@@ -189,6 +189,7 @@ export default function AdminHintsReview() {
   const { withLoading } = useLoading();
   const router = useRouter();
   const [hints, setHints] = useState([]);
+  const [editingReviewBasis, setEditingReviewBasis] = useState(null);
   const [loading, setLoading] = useState(true);
   
   // State phục vụ việc chỉnh sửa nhanh của Admin
@@ -222,7 +223,13 @@ export default function AdminHintsReview() {
     }
   };
 
-  const handleAction = async (questionId, action, hintStatus, updatedText = null) => {
+  const handleAction = async (questionId, action, hintStatus, updatedText = null, reviewBasis = null) => {
+    const observed = reviewBasis || hints.find(h => h.id === questionId);
+    if (!observed) {
+      alert("Gợi ý không còn trong danh sách. Hãy tải lại trước khi xử lý.");
+      await fetchHints();
+      return;
+    }
     let feedbackMessage = '';
     try {
       await withLoading(
@@ -235,15 +242,25 @@ export default function AdminHintsReview() {
               questionId,
               action,
               hintStatus,
-              updatedHintText: updatedText
+              updatedHintText: updatedText,
+              expectedRevision: observed.content_revision ?? null,
+              expectedContentHash: observed.content_hash,
+              expectedPendingHintText: observed.hint_pending_text ?? null,
+              expectedHintStatus: observed.hint_status,
             })
           });
           if (res.ok) {
             feedbackMessage = action === 'approve' ? 'Đã duyệt gợi ý thành công' : 'Đã từ chối gợi ý';
             setEditingId(null);
+            setEditingReviewBasis(null);
             await fetchHints();
           } else {
-            feedbackMessage = 'Lỗi khi thực hiện hành động';
+            const data = await res.json().catch(() => ({}));
+            feedbackMessage = data.error || 'Lỗi khi thực hiện hành động';
+            if (res.status === 409) {
+              await fetchHints();
+              feedbackMessage += "\nDanh sách đã tải lại; hãy kiểm tra nội dung hiện tại trước khi duyệt.";
+            }
           }
         },
         {
@@ -262,12 +279,13 @@ export default function AdminHintsReview() {
     const data = parseHint(hint.hint_pending_text || hint.hint_text, hint);
     setEditData(data);
     setEditingId(hint.id);
+    setEditingReviewBasis(hint);
   };
 
   const handleSaveEdit = () => {
-    if (!editData) return;
+    if (!editData || !editingReviewBasis || editingReviewBasis.id !== editingId) return;
     const jsonStr = JSON.stringify(editData);
-    handleAction(editingId, 'approve', hints.find(h => h.id === editingId).hint_status, jsonStr);
+    handleAction(editingId, 'approve', editingReviewBasis.hint_status, jsonStr, editingReviewBasis);
   };
 
   const updateEditOptionHint = (idx, val) => {

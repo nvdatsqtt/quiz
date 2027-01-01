@@ -3,6 +3,7 @@ import { scoredRound } from "@/lib/quizReview";
 import { evaluateAutoSm2Quality } from "@/lib/spacedRepetition";
 import { serializeAttemptQuestions } from "@/lib/historyUtils";
 import { queueQuizStats } from "@/lib/quizOutbox";
+import { calculateQuizSessionStats, quizAttemptIdentity, resolveQuizProgressCorrectness } from "@/lib/quizChoiceIdentity";
 
 /** Tính điểm phiên và lưu lịch sử cùng nhật ký từng câu. */
 export function useQuizScoring({
@@ -14,7 +15,10 @@ export function useQuizScoring({
     if (!user) return; // Bảo vệ nếu user chưa được tải
 
     const effectiveProgress = overrideProgress || quizProgress;
-    // Lưu kèm selectedText để xem lại lịch sử đối chiếu chính xác với mảng options gốc trên DB
+    if (calculateQuizSessionStats(questions, effectiveProgress).invalid.length) {
+      throw new Error("Không thể xác minh phương án đã chọn, giữ lại tiến trình để đối chiếu.");
+    }
+    // Lưu ID, text và revision từ nội dung phiên, không dựa vào vị trí canonical hiện tại.
     const graded = scoredRound(questions,effectiveProgress);
     const list_questions = serializeAttemptQuestions(graded.questions, graded.answers);
 
@@ -44,10 +48,11 @@ export function useQuizScoring({
       });
 
       if (!res.ok) {
-        console.error("[Turso Database]: Gặp lỗi khi lưu kết quả thi lên Server.");
+        throw new Error("Chưa lưu lịch sử làm bài lên máy chủ.");
       }
     } catch (err) {
       console.error("[Turso Database Error]: Lỗi mạng khi cố gắng lưu lịch sử thi:", err);
+      throw err;
     }
   }, [user, subject, points, questions, quizProgress, correctAnswers, wrongAnswers, unattemptedQuestions, totalTimeSpent]);
 
@@ -56,11 +61,18 @@ export function useQuizScoring({
     if (!user || !subject || questions.length === 0) return;
 
     const effectiveProgress = overrideProgress || quizProgress;
+    if (calculateQuizSessionStats(questions, effectiveProgress).invalid.length) {
+      throw new Error("Không thể xác minh phương án đã chọn, giữ lại tiến trình để đối chiếu.");
+    }
     // Tổng hợp tiến trình từng câu, bỏ qua các câu đã đồng bộ tức thì trong phiên practice để tránh cộng trùng
     const stats = [];
     questions.forEach((q, idx) => {
       if (syncedAnswersRef.current.has(idx)) return;
       const progress = effectiveProgress[idx];
+      const isCorrect = resolveQuizProgressCorrectness(q, progress);
+      if (progress?.isAnswered && isCorrect === null) {
+        throw new Error("Không thể xác minh phương án đã chọn để cập nhật thống kê.");
+      }
       let quality = undefined;
       let thinkingSeconds = undefined;
       if (progress?.isAnswered) {
@@ -72,9 +84,9 @@ export function useQuizScoring({
         } else {
           const oldStat = questionStatsMap[q.id] || questionStatsMap[q.question] || {};
           const recent = Array.isArray(oldStat.recentOutcomes) ? oldStat.recentOutcomes : [];
-          const wasRegressed = !progress.isCorrect && recent[recent.length - 1] === "C";
+          const wasRegressed = !isCorrect && recent[recent.length - 1] === "C";
           const evalRes = evaluateAutoSm2Quality({
-            isCorrect: Boolean(progress.isCorrect),
+            isCorrect,
             thinkingSeconds,
             question: q,
             studyMode: meta?.sourceMode || studyMode || "practice",
@@ -95,10 +107,11 @@ export function useQuizScoring({
       stats.push({
         id: q.id, // Gửi kèm UUID câu hỏi trực tiếp lên API để đối chiếu an toàn tuyệt đối
         question_text: q.question,
-        isCorrect: progress ? progress.isCorrect : null, // true nếu đúng, false nếu sai, null nếu chưa làm/bỏ qua
+        isCorrect, // true nếu đúng, false nếu sai, null nếu chưa làm/bỏ qua
         isAnswered: progress ? progress.isAnswered : false, // true nếu đã chọn đáp án, false nếu bỏ qua
         isEncountered: progress !== undefined, // Đánh dấu đã gặp nếu người dùng đã thực sự đi qua câu hỏi này (làm hoặc bỏ qua)
         selectedText: progress?.selectedOption ?? null,
+        ...quizAttemptIdentity(q, progress?.selectedOptionId),
         assisted: Boolean(questionSignalsRef.current[idx]?.openedTheory || questionSignalsRef.current[idx]?.openedAiTutor),
         instantRepeat: Boolean(q.instantRepeat),
         attemptIndex: idx,
@@ -120,31 +133,18 @@ export function useQuizScoring({
         });
 
       if (!res) {
-        console.error("[Turso Database]: Gặp lỗi khi lưu thống kê câu hỏi lên Server.");
+        throw new Error("Chưa xác nhận đồng bộ thống kê câu hỏi.");
       }
     } catch (err) {
       console.error("[Turso Database Error]: Lỗi mạng khi cố gắng lưu thống kê câu hỏi:", err);
+      throw err;
     }
   }, [user, subject, questions, quizProgress, studyMode, questionStatsMap, autoNextEnabled, flaggedQuestions, deepDiveMap, sm2TimingConfig, syncedAnswersRef, questionSignalsRef, questionSm2MapRef]);
 
   // Tính toán nhất quán số câu Đúng / Sai / Bỏ qua và Điểm trực tiếp từ quizProgress
   const computeSessionStats = useCallback(
     (progressObj) => {
-      let correct = 0;
-      let wrong = 0;
-      let unattempted = 0;
-      questions.forEach((q, idx) => {
-        if (q.instantRepeat) return;
-        const p = progressObj?.[idx];
-        if (!p || !p.isAnswered || !p.selectedOption) {
-          unattempted += 1;
-        } else if (p.selectedOption === q.answer) {
-          correct += 1;
-        } else {
-          wrong += 1;
-        }
-      });
-      return { correct, wrong, unattempted, score: correct * 4 };
+      return calculateQuizSessionStats(questions, progressObj);
     },
     [questions]
   );

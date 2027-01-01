@@ -16,6 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { createClient } from "@libsql/client";
+import { guardLegacyQuestionWrites } from "./guard-legacy-question-writes.mjs";
 import { parseSseLine, resolveAiConfig } from "../src/lib/aiClient.js";
 import { parseTheorySuggestionJson } from "../src/lib/aiPrompts.js";
 import { makeTheoryOverrideId } from "../src/lib/theorySync.js";
@@ -471,6 +472,8 @@ async function runApply(opts) {
   }
 
   const client = createTursoClient();
+  // Không để script cũ áp dụng một phần lên ngân hàng đã có revision.
+  await guardLegacyQuestionWrites(client, { scriptName: "curate-mmt-with-muse.mjs" });
 
   // --- PHA 1: AUTO-BACKUP TOÀN BỘ 5 BẢNG TURSO DB + SHA-256 ---
   console.log("[APPLY] Đang Auto-Backup toàn bộ 5 bảng Turso DB...");

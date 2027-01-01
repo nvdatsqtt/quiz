@@ -1,5 +1,6 @@
 import {getQuestionGroupRootId,isVariantQuestion} from "./questionGroupUtils.js";
 import { needsReview } from "./learningMastery.js";
+import { shuffleQuestionOptions } from "./questionOptionIds.js";
 
 /** Nhận danh sách, tiến độ, vị trí và mức SM-2. Chỉ chèn vào phần chưa đi qua. */
 export function scheduleReview(items, progress, index, quality) {
@@ -11,12 +12,15 @@ export function scheduleReview(items, progress, index, quality) {
   if (new Set(tail.slice(0,gap).map(q => q.id)).size < 4 ||
       Object.keys(progress).some(key => Number(key) > index)) return items;
   const pos = index + gap + 1;
-  const options = [...item.options];
-  for (let i = options.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [options[i], options[j]] = [options[j], options[i]];
-  }
-  return [...items.slice(0,pos), {...item, options, instantRepeat:true}, ...items.slice(pos)];
+  const repeated = shuffleQuestionOptions(item, (choices) => {
+    const shuffled = [...choices];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled;
+  });
+  return [...items.slice(0,pos), {...repeated, instantRepeat:true}, ...items.slice(pos)];
 }
 
 /** Nhận lượt học đầy đủ, trả về các câu tính điểm cùng chỉ số tiến độ tương ứng. */

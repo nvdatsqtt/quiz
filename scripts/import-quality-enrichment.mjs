@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { createClient } from "@libsql/client";
+import { guardLegacyQuestionWrites } from "./guard-legacy-question-writes.mjs";
 
 const envPath = path.resolve(".env.local");
 if (fs.existsSync(envPath)) {
@@ -44,6 +45,8 @@ function buildHintV3Json(q) {
 }
 
 async function main() {
+  // Không để script cũ áp dụng một phần lên ngân hàng đã có revision.
+  await guardLegacyQuestionWrites(client, { scriptName: "import-quality-enrichment.mjs" });
   const existingRes = await client.execute({
     sql: "SELECT id, external_key FROM questions WHERE subject_id = ? AND external_key IS NOT NULL",
     args: [SUBJECT_ID],

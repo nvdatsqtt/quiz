@@ -1,9 +1,13 @@
 import RichContent from "@/components/RichContent";
 import {FaChevronDown,FaPen,FaBookOpen} from "react-icons/fa";
 import QuestionImageGallery from "@/components/QuestionImageGallery";
+import { readOptionIdentity, isOptionCorrect } from "@/lib/questionOptionIds";
+import { resolveQuizChoice } from "@/lib/quizChoiceIdentity";
 
 export default function QuizOptions({question,parsedHintData,
   currentQuestionIndex, markOptionsShown, studyMode, isAnswered, flashcardRevealed, quizProgress, selectedOption, pendingClick, focusedOptionIndex, expandedOptionHints, cancelAutoNext, setExpandedOptionHints, confirmOption, setFocusedOptionIndex, handleAnswer, optionPrefixes, handleStartEditHint, user}) {
+  const identity = readOptionIdentity(question);
+  const selectedProgress = quizProgress[currentQuestionIndex];
   return (
     <div
       key={`${currentQuestionIndex}:${question?.id}`}
@@ -11,10 +15,16 @@ export default function QuizOptions({question,parsedHintData,
       className="mt-3 space-y-3 [&_button]:min-h-11"
     >
       {question?.options?.map((option, index) => {
-        const isCorrect = option === question.answer;
+        const optionId = identity?.optionIds[index] ?? null;
+        const choice = resolveQuizChoice(question, option, index);
+        const isCorrect = isOptionCorrect(question, option, optionId);
+        // Dữ liệu đã có ID chỉ hiển thị đã chọn khi cả ID và nội dung khớp, không fallback index.
+        const isPicked = identity
+          ? selectedProgress?.selectedOptionId === optionId && selectedProgress?.selectedOption === option
+          : selectedOption === option && Boolean(choice);
 
         const showReveal = (studyMode === "practice" && isAnswered) || (studyMode === "flashcard" && flashcardRevealed);
-        const isExamPicked = studyMode === "exam" && (quizProgress[currentQuestionIndex]?.selectedOption === option || selectedOption === option);
+        const isExamPicked = studyMode === "exam" && isPicked;
         const isPending = pendingClick?.index === index && !showReveal;
         const isKeyboardFocused =
           focusedOptionIndex === index &&
@@ -33,13 +43,14 @@ export default function QuizOptions({question,parsedHintData,
         };
 
         return (
-          <div key={option} className="flex flex-col gap-1.5">
+          <div key={optionId ?? option} className="flex flex-col gap-1.5">
             <button
               type="button"
               data-keyboard-focused={isKeyboardFocused ? "true" : undefined}
-              aria-pressed={isPending || selectedOption === option || isExamPicked}
+              aria-pressed={isPending || isPicked || isExamPicked}
               aria-expanded={canExpandHint ? isHintOpen : undefined}
               onClick={(e) => {
+                if (!choice) return;
                 if (canExpandHint) {
                   toggleOptionHint(e);
                 } else if (studyMode === "exam" || (studyMode === "practice" && !isAnswered)) {
@@ -47,12 +58,12 @@ export default function QuizOptions({question,parsedHintData,
                     setFocusedOptionIndex(null);
                     return;
                   }
-                  handleAnswer(option);
+                  handleAnswer(option, index);
                 }
               }}
               className={`relative flex min-h-[52px] w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-[15px] font-normal leading-snug transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 sm:min-h-[50px] sm:gap-3 sm:px-4 sm:py-2.5 sm:text-base ${showReveal && isCorrect
                   ? "bg-green-600 text-white border-green-600 shadow-green-100"
-                  : showReveal && option === selectedOption
+                  : showReveal && isPicked
                     ? "bg-red-600 text-white border-red-600 shadow-red-100"
                     : isExamPicked
                       ? `bg-purple-600 text-white border-purple-600 shadow-purple-100${isKeyboardFocused ? " ring-2 ring-blue-500 ring-offset-2" : ""}`
@@ -63,7 +74,7 @@ export default function QuizOptions({question,parsedHintData,
             >
               <span className={`inline-flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full border text-sm font-black transition ${showReveal && isCorrect
                   ? "bg-white text-green-600 border-white font-extrabold"
-                  : showReveal && option === selectedOption
+                  : showReveal && isPicked
                     ? "bg-white text-red-600 border-white font-extrabold"
                     : isExamPicked
                       ? "bg-white text-purple-600 border-white font-extrabold"
@@ -91,7 +102,7 @@ export default function QuizOptions({question,parsedHintData,
               {canExpandHint && (
                 <span
                   className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] font-bold transition ${
-                    showReveal && (isCorrect || option === selectedOption)
+                    showReveal && (isCorrect || isPicked)
                       ? "bg-white/20 text-white"
                       : "bg-slate-200/80 text-slate-600"
                   }`}

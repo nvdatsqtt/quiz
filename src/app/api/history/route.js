@@ -10,9 +10,10 @@ import client, { initDb } from "@/lib/turso";
 import {
   isDuplicateHistorySubmission,
   resolveHistoryAccessScope,
-  resolveHistoryChoiceIndex,
+  resolveHistoryDetail,
   resolveHistoryDeleteScope,
 } from "@/lib/historyUtils";
+import { historyRevisionKey, loadHistoryCurrentMap, loadHistoryRevisionMap } from "@/lib/historyRevisionServer";
 import { rebuildAffectedUserStatsAfterDeletion } from "@/lib/questionStatsUtils";
 
 export const dynamic = "force-dynamic";
@@ -94,53 +95,28 @@ export async function GET(request) {
           listQuestions = [];
         }
 
-        if (listQuestions.length > 0) {
-          // Lấy tất cả câu hỏi tương ứng trong CSDL
-          const placeholders = listQuestions.map(() => "?").join(",");
-          const ids = listQuestions.map(item => item.id);
-
-          const qResult = await client.execute({
-            sql: `SELECT * FROM questions WHERE id IN (${placeholders})`,
-            args: ids
-          });
-
-          const questionsMap = {};
-          qResult.rows.forEach(q => {
-            let parsedImages = [];
-            try {
-              parsedImages = q.images ? JSON.parse(q.images) : [];
-              if (!Array.isArray(parsedImages)) parsedImages = [];
-            } catch (e) {
-              parsedImages = [];
-            }
-            questionsMap[q.id] = {
-              ...q,
-              options: JSON.parse(q.options),
-              images: parsedImages,
-            };
-          });
-
-          // Lắp ghép chi tiết và ánh xạ ngược phương án đã chọn theo đúng mảng options gốc từ DB
-          detailedQuestions = listQuestions.map(item => {
-            const qDetail = questionsMap[item.id];
-            if (qDetail) {
-              return {
-                ...qDetail,
-                user_selected: resolveHistoryChoiceIndex(qDetail.options, item),
-                user_selected_text: item.selectedText ?? null,
-              };
-            } else {
-              // Xử lý Hard Delete: Câu hỏi đã bị xoá khỏi CSDL
-              return {
-                id: item.id,
-                question: "Câu hỏi này đã bị xoá khỏi ngân hàng đề.",
-                options: [],
-                answer: "",
-                user_selected: -1,
-                user_selected_text: item.selectedText ?? null,
-                is_deleted: true
-              };
-            }
+        if (Array.isArray(listQuestions) && listQuestions.length > 0) {
+          // Kiểm tra quyền trước khi đọc kho bản nội dung bất biến và nhật ký đã chấm.
+          const sourceRef = `history:${record.id}`;
+          const [questionsMap, revisionMap, attemptsResult] = await Promise.all([
+            loadHistoryCurrentMap(client, listQuestions),
+            loadHistoryRevisionMap(client, listQuestions),
+            client.execute({
+              sql: `SELECT id, question_id, is_correct, selected_text, selected_option_id, question_revision
+                    FROM user_question_attempts
+                    WHERE LOWER(username) = LOWER(?) AND source_ref = ?`,
+              args: [record.username, sourceRef],
+            }),
+          ]);
+          const attempts = new Map(attemptsResult.rows.map(row => [String(row.id), row]));
+          detailedQuestions = listQuestions.map((item, idx) => {
+            const qid = String(item?.id ?? "");
+            return resolveHistoryDetail(
+              item,
+              questionsMap.get(qid) || null,
+              revisionMap.get(historyRevisionKey(item)) || null,
+              attempts.get(`${sourceRef}:${idx}:${qid}`) || null,
+            );
           });
         }
       }

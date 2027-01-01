@@ -22,6 +22,9 @@ import {
 } from "react-icons/fa";
 import RichContent from "@/components/RichContent";
 import { getQuestionGroupRootId, resolveAttemptCounts } from "@/lib/questionGroupUtils";
+import { readOptionIdentity } from "@/lib/questionOptionIds";
+import { buildVariantAttempt } from "@/lib/questionStatsUtils";
+import { parseHint } from "@/lib/hintUtils";
 
 const OPTION_LETTERS = ["A", "B", "C", "D"];
 
@@ -31,21 +34,13 @@ const OPTION_LETTERS = ["A", "B", "C", "D"];
 function getCorrectExplanation(qObj) {
   if (!qObj) return "";
   if (qObj.explanation) return String(qObj.explanation);
-  try {
-    const parsed = typeof qObj.hint_text === "string" ? JSON.parse(qObj.hint_text || "{}") : qObj.hint_text;
-    const opts = Array.isArray(qObj.options) ? qObj.options : [];
-    const ansIdx = opts.indexOf(qObj.answer);
-    if (ansIdx >= 0 && parsed?.options?.[ansIdx]?.hint) {
-      return String(parsed.options[ansIdx].hint);
-    }
-    const found = (parsed?.options || []).find((o) => /^đúng/i.test(String(o?.hint || "").trim()));
-    if (found?.hint) return String(found.hint);
-  } catch {
-    // Bỏ qua nếu hint không phải JSON
-  }
-  return typeof qObj.hint_text === "string" && !qObj.hint_text.trim().startsWith("{")
-    ? qObj.hint_text
-    : "";
+  const opts = Array.isArray(qObj.options) ? qObj.options : [];
+  const identity = readOptionIdentity(qObj);
+  const ansIdx = identity ? identity.optionIds.indexOf(identity.correctOptionId) : opts.indexOf(qObj.answer);
+  if (ansIdx < 0) return "";
+  // parseHint ghép gợi ý theo ID/text thay vì mặc định index của bản gợi ý cũ.
+  const rawHint = typeof qObj.hint_text === "string" ? qObj.hint_text : JSON.stringify(qObj.hint_text || "");
+  return String(parseHint(rawHint, qObj)?.options?.[ansIdx]?.hint || "");
 }
 
 export default function QuestionVariantPanel({
@@ -70,6 +65,7 @@ export default function QuestionVariantPanel({
   const [progressChars, setProgressChars] = useState(0);
   const [error, setError] = useState("");
   const [pickedByQid, setPickedByQid] = useState({});
+  const pickedGuardRef = useRef(new Set());
   const [savedNotice, setSavedNotice] = useState("");
   const [deletingId, setDeletingId] = useState(null);
   const abortRef = useRef(null);
@@ -94,6 +90,7 @@ export default function QuestionVariantPanel({
       setError("");
       setSavedNotice("");
       setPickedByQid({});
+      pickedGuardRef.current.clear();
       setSelectedId(siblingQuestions[0]?.id || null);
     } else if (!selectedId && siblingQuestions.length > 0) {
       setSelectedId(siblingQuestions[0].id);
@@ -104,9 +101,12 @@ export default function QuestionVariantPanel({
   useEffect(() => () => stopStream(), [stopStream]);
 
   const activeQuestion = useMemo(() => {
-    if (!selectedId) return siblingQuestions[0] || null;
-    return siblingQuestions.find((q) => q.id === selectedId) || siblingQuestions[0] || null;
-  }, [siblingQuestions, selectedId]);
+    const question = selectedId
+      ? siblingQuestions.find((q) => q.id === selectedId) || siblingQuestions[0] || null
+      : siblingQuestions[0] || null;
+    // Giữ phiên bản người học vừa làm khi kho câu cập nhật, không chuyển đáp án review sang revision mới.
+    return question ? pickedByQid[question.id]?.displayQuestion || question : null;
+  }, [siblingQuestions, selectedId, pickedByQid]);
 
   const generateAndSaveVariant = useCallback(async () => {
     if (!questionObj?.question) return;
@@ -204,13 +204,23 @@ export default function QuestionVariantPanel({
   }, [questionObj, siblingQuestions, subject, username, fullName, onVariantCreated, stopStream]);
 
   const handlePickOption = (qObj, optIndex) => {
-    if (!qObj || pickedByQid[qObj.id] !== undefined) return;
-    const opts = Array.isArray(qObj.options) ? qObj.options : [];
-    const selectedText = String(opts[optIndex] ?? "");
-    const isCorrect = selectedText === qObj.answer;
-
-    setPickedByQid((prev) => ({ ...prev, [qObj.id]: optIndex }));
-    onRecordVariantAttempt?.(qObj, isCorrect, selectedText);
+    if (!qObj || pickedGuardRef.current.has(qObj.id)) return;
+    const attempt = buildVariantAttempt(qObj, optIndex);
+    if (!attempt) {
+      setError("Không xác minh được phương án của phiên bản câu hỏi này. Vui lòng tải lại câu.");
+      return;
+    }
+    // Khóa ngay để hai thao tác nhanh trước lần React render kế tiếp không ghi trùng attempt.
+    pickedGuardRef.current.add(qObj.id);
+    const displayQuestion = {
+      ...qObj,
+      options: [...qObj.options],
+      option_ids: Array.isArray(qObj.option_ids) ? [...qObj.option_ids] : qObj.option_ids,
+    };
+    setPickedByQid((prev) => ({ ...prev, [qObj.id]: {
+      ...attempt, index: optIndex, displayQuestion,
+    } }));
+    onRecordVariantAttempt?.(displayQuestion, attempt.isCorrect, attempt.selectedText, attempt);
   };
 
   const handleDelete = async (qObj) => {
@@ -242,10 +252,14 @@ export default function QuestionVariantPanel({
   if (!isOpen) return null;
 
   const activeOptions = Array.isArray(activeQuestion?.options) ? activeQuestion.options : [];
-  const pickedIndex = activeQuestion ? pickedByQid[activeQuestion.id] : undefined;
-  const isAnsweredVariant = pickedIndex !== undefined;
-  const correctIndex = activeQuestion ? activeOptions.indexOf(activeQuestion.answer) : -1;
-  const isVariantCorrect = isAnsweredVariant && pickedIndex === correctIndex;
+  const pickedAttempt = activeQuestion ? pickedByQid[activeQuestion.id] : undefined;
+  const pickedIndex = pickedAttempt?.index;
+  const isAnsweredVariant = pickedAttempt !== undefined;
+  const activeIdentity = readOptionIdentity(activeQuestion);
+  const correctIndex = activeIdentity
+    ? activeIdentity.optionIds.indexOf(activeIdentity.correctOptionId)
+    : activeQuestion ? activeOptions.indexOf(activeQuestion.answer) : -1;
+  const isVariantCorrect = isAnsweredVariant && pickedAttempt.isCorrect;
   const explanationText = getCorrectExplanation(activeQuestion);
 
   return (

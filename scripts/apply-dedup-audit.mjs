@@ -15,6 +15,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createClient } from "@libsql/client";
+import { guardLegacyQuestionWrites } from "./guard-legacy-question-writes.mjs";
 
 const SUBJECT_NAME = "Mạng Máy tính";
 
@@ -24,6 +25,8 @@ async function main() {
   if (!url || !authToken) throw new Error("Thiếu cấu hình Turso DB.");
 
   const client = createClient({ url, authToken });
+  // Không để script cũ áp dụng một phần lên ngân hàng đã có revision.
+  await guardLegacyQuestionWrites(client, { scriptName: "apply-dedup-audit.mjs" });
   const subjRes = await client.execute({
     sql: "SELECT id FROM subjects WHERE LOWER(name) = LOWER(?)",
     args: [SUBJECT_NAME],

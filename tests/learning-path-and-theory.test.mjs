@@ -500,10 +500,10 @@ test("buildHierarchicalBreakdown gom đúng 2 cấp Chương -> Chuyên đề v�
   const t2b = ch2.topics[1].topic;
 
   const sessionQuestions = [
-    { id: "rev1", chapter: ch1.chapter, topic: t1a, answer: "A", _isCumulativeReview: true },
-    { id: "q1", chapter: ch2.chapter, topic: t2a, answer: "B" },
-    { id: "q2", chapter: ch2.chapter, topic: t2a, answer: "C" },
-    { id: "q3", chapter: ch2.chapter, topic: t2b, answer: "D" },
+    { id: "rev1", chapter: ch1.chapter, topic: t1a, options: ["A", "X"], answer: "A", _isCumulativeReview: true },
+    { id: "q1", chapter: ch2.chapter, topic: t2a, options: ["B", "X"], answer: "B" },
+    { id: "q2", chapter: ch2.chapter, topic: t2a, options: ["C", "X"], answer: "C" },
+    { id: "q3", chapter: ch2.chapter, topic: t2b, options: ["D", "X"], answer: "D" },
   ];
   const progress = {
     0: { isAnswered: true, selectedOption: "A" },
