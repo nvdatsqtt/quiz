@@ -5,7 +5,7 @@ import QuestionImageGallery from "@/components/QuestionImageGallery";
 import TheoryMiniLab from "@/components/TheoryMiniLab";
 
 export default function TheoryQuickView({
-    activeTopicData, highlightedAnchor, hasMiniLab, hasDiagramOrImages
+    activeTopicData, highlightedAnchor, hasMiniLab, hasDiagramOrImages, headerImage, otherImages = []
 }) {
   return (
     <div className="space-y-4">
@@ -66,11 +66,12 @@ export default function TheoryQuickView({
           <h5 className="text-xs font-black uppercase text-slate-700 tracking-wide flex items-center gap-2">
             <FaProjectDiagram className="text-blue-600" /> Sơ đồ &amp; Hình minh họa
           </h5>
+          {headerImage && <QuestionImageGallery images={[headerImage]} placement="question" />}
           {activeTopicData.diagramKey && (
             <TheoryDiagram diagramKey={activeTopicData.diagramKey} />
           )}
-          {Array.isArray(activeTopicData.images) && activeTopicData.images.length > 0 && (
-            <QuestionImageGallery images={activeTopicData.images} placement="question" />
+          {otherImages.length > 0 && (
+            <QuestionImageGallery images={otherImages} placement="question" />
           )}
         </section>
       )}

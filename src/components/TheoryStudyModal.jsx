@@ -164,8 +164,7 @@ export default function TheoryStudyModal({
     !isEditingTheory &&
     Boolean(activeTopicData);
   // Gắn hình theo chuyên đề để cả giáo trình đóng gói và bản tải từ máy chủ cùng hiển thị.
-  const headerImage = activeTopicData?.topic === "TCP: segment, số thứ tự và cờ điều khiển"
-    ? TCP_HEADER_IMAGE : null;
+  const headerImage = HEADER_IMAGES.get(activeTopicData?.topic);
   const otherImages = (Array.isArray(activeTopicData?.images) ? activeTopicData.images : [])
     .filter(image => image?.url !== headerImage?.url);
   const hasDiagramOrImages = Boolean(
@@ -513,7 +512,7 @@ export default function TheoryStudyModal({
                   {/* Chế độ Quick-Lookup Drawer trong lúc làm Quiz: ưu tiên Công thức 15s & Bẫy thi lên đầu (0px cuộn) */}
                   {isDrawerMode && !isEditingTheory ? (
                     <TheoryQuickView {...{
-                      activeTopicData, highlightedAnchor, hasMiniLab, hasDiagramOrImages
+                      activeTopicData, highlightedAnchor, hasMiniLab, hasDiagramOrImages, headerImage, otherImages
                     }} />
                   ) : (
                     <>
@@ -705,9 +704,21 @@ export default function TheoryStudyModal({
   );
 }
 
-const TCP_HEADER_IMAGE = {
+const HEADER_IMAGES = new Map([
+  ["Header IPv4 & phân mảnh", {
+    url: "/images/questions/mmt/ipv4-header-mmt-5-15.png",
+    alt: "Tiêu đề IPv4 gồm năm hàng 32 bit bắt buộc và tối đa 40 byte tùy chọn và đệm.",
+    caption: "Hình 5.15. Cấu trúc gói tin IPv4 (MMT.pdf, trang in 194). HLEN (IHL) đếm số từ 32 bit. Ví dụ, HLEN = 6 nghĩa là tiêu đề dài 24 byte. Nếu Total Length = 1.500 byte thì dữ liệu chiếm 1.476 byte.",
+  }],
+  ["IPv6 & chuyển đổi IPv4/IPv6", {
+    url: "/images/questions/mmt/ipv6-header-rfc8200.svg",
+    alt: "Tiêu đề IPv6 gồm Version, Traffic Class, Flow Label, Payload Length, Next Header, Hop Limit và hai địa chỉ 128 bit.",
+    caption: "Tiêu đề cơ bản IPv6 theo RFC 8200, mục 3. Payload Length tính cả tiêu đề mở rộng nhưng loại trừ 40 byte tiêu đề cơ bản. Gói dài 1.500 byte có Payload Length = 1.460 byte. Next Header cho biết ngay sau tiêu đề này là tiêu đề mở rộng hay giao thức tầng trên như TCP hoặc UDP.",
+  }],
+  ["TCP: segment, số thứ tự và cờ điều khiển", {
   url: "/images/questions/mmt/tcp-header-mmt-6-11.png",
   placement: "question",
   alt: "Tiêu đề TCP gồm cổng nguồn và đích, số thứ tự, số xác nhận, HLEN, vùng dự phòng, sáu cờ, cửa sổ, checksum, con trỏ khẩn và tuỳ chọn.",
   caption: "Hình 6.11. Cấu trúc gói tin TCP (MMT.pdf, tr. 255). HLEN là Data Offset. Tiêu đề dài 20–60 byte, mỗi hàng rộng 32 bit.",
-};
+  }],
+]);
