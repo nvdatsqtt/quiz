@@ -101,7 +101,7 @@ test("resolveQuizKeyAction giữ nguyên hành vi Space và Enter khi chưa focu
   );
 });
 
-test("resolveQuizKeyAction bỏ qua phím mũi tên khi đã trả lời practice, flashcard hoặc giữ phím bổ trợ", () => {
+test("resolveQuizKeyAction bỏ qua phím mũi tên khi đã trả lời practice hoặc giữ phím bổ trợ", () => {
   assert.deepEqual(
     resolveQuizKeyAction({
       key: "ArrowDown",
@@ -109,17 +109,6 @@ test("resolveQuizKeyAction bỏ qua phím mũi tên khi đã trả lời practic
       focusedOptionIndex: null,
       studyMode: "practice",
       isAnswered: true,
-    }),
-    { type: "none" }
-  );
-
-  assert.deepEqual(
-    resolveQuizKeyAction({
-      key: "ArrowUp",
-      optionsCount: 4,
-      focusedOptionIndex: null,
-      studyMode: "flashcard",
-      isAnswered: false,
     }),
     { type: "none" }
   );
@@ -183,7 +172,7 @@ test("resolveQuizKeyAction tương thích ngược đầy đủ với các phím
   );
 });
 
-test("resolveQuizKeyAction cho phép bấm 1-4 đánh giá lại SM-2 sau khi trả lời hoặc lật Flashcard", () => {
+test("resolveQuizKeyAction cho phép bấm 1-4 đánh giá lại SM-2 sau khi trả lời", () => {
   assert.deepEqual(
     resolveQuizKeyAction({
       key: "1",
@@ -201,37 +190,5 @@ test("resolveQuizKeyAction cho phép bấm 1-4 đánh giá lại SM-2 sau khi tr
       isAnswered: true,
     }),
     { type: "rate_sm2", quality: 3 }
-  );
-  assert.deepEqual(
-    resolveQuizKeyAction({
-      key: "3",
-      optionsCount: 4,
-      studyMode: "flashcard",
-      isAnswered: false,
-      flashcardRevealed: true,
-    }),
-    { type: "rate_sm2", quality: 4 }
-  );
-  assert.deepEqual(
-    resolveQuizKeyAction({
-      key: "4",
-      optionsCount: 4,
-      studyMode: "flashcard",
-      isAnswered: false,
-      flashcardRevealed: true,
-    }),
-    { type: "rate_sm2", quality: 5 }
-  );
-
-  // Khi chưa lật thẻ Flashcard, phím 1-4 không kích hoạt đánh giá SM-2
-  assert.deepEqual(
-    resolveQuizKeyAction({
-      key: "2",
-      optionsCount: 4,
-      studyMode: "flashcard",
-      isAnswered: false,
-      flashcardRevealed: false,
-    }),
-    { type: "none" }
   );
 });

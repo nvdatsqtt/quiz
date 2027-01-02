@@ -4,7 +4,7 @@
  */
 
 /**
- * Ánh xạ phím tắt `1–4` sang mức chất lượng SM-2 sau khi đã trả lời câu hỏi hoặc đã lật Flashcard.
+ * Ánh xạ phím tắt `1–4` sang mức chất lượng SM-2 sau khi đã trả lời câu hỏi.
  */
 export const SM2_SHORTCUT_QUALITY_MAP = {
   1: 1, // Quên
@@ -56,9 +56,8 @@ export function getNextFocusedOptionIndex(currentIndex, key, optionsCount) {
  * @param {boolean} [params.altKey] Trạng thái giữ Alt
  * @param {number} params.optionsCount Số lượng phương án của câu hiện tại
  * @param {number|null} params.focusedOptionIndex Chỉ số phương án đang được trỏ bằng bàn phím
- * @param {string} params.studyMode Chế độ học: `"practice"` | `"exam"` | `"flashcard"`
+ * @param {string} params.studyMode Chế độ học: `"practice"` | `"exam"`
  * @param {boolean} [params.isAnswered] Trạng thái đã trả lời câu hỏi hiện tại
- * @param {boolean} [params.flashcardRevealed] Trạng thái đã lật đáp án ở chế độ Flashcard
  * @param {number|null} params.autoNextCountdown Số giây đếm ngược tự chuyển câu (hoặc null)
  * @param {boolean} [params.isInteractiveElementFocused] Có đang focus button/link/select trên DOM hay không
  * @returns {{ type: "none" | "focus_option" | "answer_option" | "rate_sm2" | "cancel_auto_next" | "next" | "previous", index?: number, quality?: number, checkSelection?: boolean }}
@@ -73,7 +72,6 @@ export function resolveQuizKeyAction({
   focusedOptionIndex = null,
   studyMode = "practice",
   isAnswered = false,
-  flashcardRevealed = false,
   autoNextCountdown = null,
   isInteractiveElementFocused = false,
 }) {
@@ -138,9 +136,7 @@ export function resolveQuizKeyAction({
 
   const lowerKey = String(key).toLowerCase();
 
-  const canRateSm2 =
-    (studyMode === "practice" && isAnswered) ||
-    (studyMode === "flashcard" && flashcardRevealed);
+  const canRateSm2 = studyMode === "practice" && isAnswered;
 
   if (["1", "2", "3", "4"].includes(lowerKey) && canRateSm2) {
     return {

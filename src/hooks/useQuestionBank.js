@@ -9,12 +9,16 @@ export function useQuestionBank({
 }) {
   const [rawQuestions, setRawQuestions] = useState([]);
   const [questionStatsMap, setQuestionStatsMap] = useState({});
-  const [statsLoading, setStatsLoading] = useState(false); // Trạng thái tải thống kê từ database
+  const [bankError, setBankError] = useState("");
+  const [retryCount, setRetryCount] = useState(0);
+  const retryBank = () => {
+    setBankError("");
+    setRetryCount(count => count + 1);
+  };
   const [deepDiveMap, setDeepDiveMap] = useState({}); // Danh sách ID câu hỏi được gắn nhãn "Cần tìm hiểu thêm"
 
   const fetchQuestionStats = useCallback(async () => {
     if (!user || !subject) return;
-    setStatsLoading(true);
     try {
       const decodedSubject = decodeURIComponent(subject || "");
       const res = await fetch(
@@ -53,35 +57,37 @@ export function useQuestionBank({
       }
     } catch (err) {
       console.error("[Turso Database Error]: Lỗi mạng khi tải thống kê câu hỏi:", err);
-    } finally {
-      setStatsLoading(false);
     }
   }, [user, subject]);
 
   // 2. Tải ngân hàng câu hỏi gốc của đúng môn học hiện tại khi mount
   useEffect(() => {
+    const controller = new AbortController();
+    setBankError("");
+    setRawQuestions([]);
     const fetchQuestions = async () => {
       try {
-        const decodedSubjectName = decodeURIComponent(subject || "").trim();
-        const res = await fetch(`/api/questions?subject=${encodeURIComponent(decodedSubjectName)}`);
-        if (!res.ok) throw new Error("Lỗi mạng khi lấy câu hỏi");
+        const name = decodeURIComponent(subject || "").trim();
+        const res = await fetch(`/api/questions?subject=${encodeURIComponent(name)}`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) throw new Error("Không tải được câu hỏi");
         const data = await res.json();
-
-        const subjectData = data.subjects?.find(
-          (s) => s.name.toLowerCase() === decodedSubjectName.toLowerCase()
-        ) || data.subjects?.[0];
-
-        if (subjectData) {
-          setRawQuestions(subjectData.questions || []);
-          const count = subjectData.questions.length;
-          setSelectedQuestionCount(count > 20 ? 20 : count);
+        if (controller.signal.aborted) return;
+        const bank = data.subjects?.find(item => item.name.toLowerCase() === name.toLowerCase());
+        if (!Array.isArray(bank?.questions) || !bank.questions.length) {
+          setBankError("Môn này chưa có câu hỏi.");
+          return;
         }
-      } catch (err) {
-        console.error("Lỗi tải trang cấu hình:", err);
+        setRawQuestions(bank.questions);
+        setSelectedQuestionCount(Math.min(20, bank.questions.length));
+      } catch {
+        if (!controller.signal.aborted) setBankError("Không tải được câu hỏi. Hãy kiểm tra kết nối rồi thử lại.");
       }
     };
     fetchQuestions();
-  }, [subject, setSelectedQuestionCount]);
+    return () => controller.abort();
+  }, [subject, setSelectedQuestionCount, retryCount]);
 
   useEffect(() => {
     if (user && !isConfigured) {
@@ -237,7 +243,7 @@ export function useQuestionBank({
     }
   };
   return {
-    rawQuestions, setRawQuestions, questionStatsMap, setQuestionStatsMap, statsLoading, deepDiveMap,
+    rawQuestions, setRawQuestions, questionStatsMap, setQuestionStatsMap, bankError, retryBank, deepDiveMap,
     fetchQuestionStats, handleToggleDeepDive, handleDeleteQuestion, handleSaveEdit
   };
 }

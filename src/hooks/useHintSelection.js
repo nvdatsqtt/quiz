@@ -2,7 +2,7 @@ import { useEffect, useCallback } from "react";
 
 /** Theo dõi vùng chọn và định dạng nội dung khi sửa lời giải. */
 export function useHintSelection({
-    setToolbarState, setShowHint, setShowHintForm, setHintInput, setIsEditingHint, setSelectedOptionForEdit,
+    setToolbarState, setIsEditingHint, setSelectedOptionForEdit,
     currentQuestionIndex, isConfigured, showResults, isEditingHint, questions
 }) {
   const applyHighlight = useCallback((styleType) => {
@@ -61,13 +61,10 @@ export function useHintSelection({
   };
 
   useEffect(() => {
-    setShowHint(false);
-    setShowHintForm(false);
-    setHintInput("");
     setIsEditingHint(false); // Reset chế độ sửa gợi ý khi đổi câu hỏi
     setSelectedOptionForEdit(null);
     setToolbarState({ show: false, top: 0, left: 0, targetType: "", optionIndex: -1 });
-  }, [currentQuestionIndex, setHintInput, setIsEditingHint, setSelectedOptionForEdit, setShowHint, setShowHintForm, setToolbarState]);
+  }, [currentQuestionIndex, setIsEditingHint, setSelectedOptionForEdit, setToolbarState]);
 
   // Lắng nghe sự kiện kết thúc bôi đen (mouseup/keyup) trong chế độ Chỉnh sửa Gợi ý & Highlight V3
   // Giúp tối ưu hóa hiệu năng, triệt tiêu hoàn toàn re-render liên tục gây mất selection và nhảy con trỏ chuột

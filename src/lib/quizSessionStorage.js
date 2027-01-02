@@ -3,7 +3,7 @@ import { makeQuestionSnapshot, readOptionIdentity } from "./questionOptionIds.js
 export const QUIZ_SESSION_VERSION = 2;
 export const QUIZ_SESSION_PREFIX = "quiz-progress-v1";
 
-const STUDY_MODES = new Set(["practice", "exam", "flashcard"]);
+const STUDY_MODES = new Set(["practice", "exam"]);
 const PRACTICE_MODES = new Set(["normal", "unseen", "wrong", "deep_dive", "due_today"]);
 const SOURCE_FILTERS = new Set(["all", "core", "tier1", "tier1_2", "tier2", "tier3", "tier4"]);
 const Q_TYPE_FILTERS = new Set(["all", "theory", "calculation", "packet_analysis", "scenario_cli"]);
@@ -201,7 +201,6 @@ export function sanitizeQuizSession(value) {
     isAnswered: value.isAnswered === true,
     quizProgress: sanitizeProgress(value.quizProgress, questionCount),
     flaggedQuestions: sanitizeFlagged(value.flaggedQuestions, questionCount),
-    flashcardRevealed: value.flashcardRevealed === true,
     points: asFiniteNumber(value.points),
     correctAnswers: asNonNegativeInt(value.correctAnswers),
     wrongAnswers: asNonNegativeInt(value.wrongAnswers),
@@ -254,7 +253,6 @@ export function createQuizSessionSnapshot(state, now = Date.now()) {
     isAnswered: state.isAnswered,
     quizProgress: state.quizProgress,
     flaggedQuestions: state.flaggedQuestions,
-    flashcardRevealed: state.flashcardRevealed,
     points: state.points,
     correctAnswers: state.correctAnswers,
     wrongAnswers: state.wrongAnswers,
@@ -428,7 +426,7 @@ export function reconcileSessionWrite(existing, incoming, options = {}) {
     return refuse("conflict", "Không còn đủ câu và thứ tự đã lưu của phiên trước.");
   }
   // Hai thiết bị cùng mở một phiên không được làm mất đáp án đã ghi.
-  // Thi thử cho phép đổi lựa chọn hợp lệ; luyện tập/flashcard đã chấm thì bất biến.
+  // Thi thử cho phép đổi lựa chọn hợp lệ; luyện tập đã chấm thì bất biến.
   for (const [oldIndex, prior] of Object.entries(before.quizProgress)) {
     if (!prior.isAnswered) continue;
     const next = clean.quizProgress[indexMap.get(Number(oldIndex))];

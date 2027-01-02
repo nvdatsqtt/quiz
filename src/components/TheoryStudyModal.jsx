@@ -25,7 +25,6 @@ import TheoryDiagram from "@/components/TheoryDiagram";
 import QuestionImageGallery from "@/components/QuestionImageGallery";
 
 import TheoryMiniLab from "@/components/TheoryMiniLab";
-import FeynmanCheckBox from "@/components/FeynmanCheckBox";
 import { makeTopicReadKey } from "@/lib/learningPath";
 import { useChatWidth } from "@/hooks/useChatWidth";
 
@@ -622,20 +621,6 @@ export default function TheoryStudyModal({
                     </ul>
                   </section>
 
-                  {/* Khối 3.5: Kiểm tra hiểu sâu Feynman */}
-                  <FeynmanCheckBox
-                    subject={subject}
-                    title={activeTopicData.topic}
-                    referenceContent={[
-                      activeTopicData.contextIntro || "",
-                      ...(activeTopicData.corePrinciples || []),
-                      activeTopicData.quickFormulas || "",
-                      ...(activeTopicData.examTraps || []),
-                    ].join("\n")}
-                    username={username}
-                    fullName={fullName}
-                  />
-
                   {/* Khối 4: Kiểm tra nhanh xác nhận nắm vững (thay thế nút bấm thụ động) */}
                   {quickChecks.length > 0 && (
                     <TheoryChecks {...{
@@ -675,7 +660,7 @@ export default function TheoryStudyModal({
             </div>
           </main>
 
-          {/* Cột Ghim Công thức & Bẫy thi bên phải (chống Yo-Yo Scrolling khi làm Lab/Feynman/Quick Check) */}
+          {/* Cột Ghim Công thức & Bẫy thi bên phải (chống Yo-Yo Scrolling khi làm Lab/Quick Check) */}
           {showPinnedFormulaCol && (
             <FormulaSidebar {...{
               setPinnedFormulaOpen, activeTopicData, setShowChapterMasterSheet, setAiPanelOpen

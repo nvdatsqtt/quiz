@@ -4,10 +4,10 @@ import { resolveQuizKeyAction } from "@/lib/quizKeyboardUtils";
 /** Gắn phím tắt theo trạng thái câu hỏi và gỡ khi đóng phiên. */
 export function useQuizShortcuts({
     mobileToolsOpen, setMobileToolsOpen, hideChoices, setVariantPanelOpen, isSubmittingQuiz, isSubmittingQuizRef, hasSubmittedSessionRef,
-    showResults, isConfigured, showHintForm, selectedOptionForEdit, isEditingHint, theoryModalState,
+    showResults, isConfigured, selectedOptionForEdit, isEditingHint, theoryModalState,
     variantPanelOpen, cheatSheetOpen, showSm2TimingModal, questions, currentQuestionIndex,
-    focusedOptionIndex, studyMode, isAnswered, flashcardRevealed, autoNextCountdown,
-    handleManualSm2Override, handleFlashcardRateRef, setPendingClick, setFocusedOptionIndex,
+    focusedOptionIndex, studyMode, isAnswered, autoNextCountdown,
+    handleManualSm2Override, setPendingClick, setFocusedOptionIndex,
     handleAnswer, cancelAutoNext, getQuestionSignals, recomputeAutoSm2ForIndex, handleNext,
     handlePrevious, selectedOptionId
 }) {
@@ -28,7 +28,7 @@ export function useQuizShortcuts({
       // Giữ thao tác bàn phím mặc định trên điều khiển đang có tiêu điểm.
       if (["Enter"," "].includes(e.key) && e.target?.closest?.("button,a,summary,select")) return;
       // Khóa phím tắt hoàn toàn khi đang nộp bài, đã nộp xong, form sửa gợi ý đang hiển thị, chưa cấu hình, đang ở trang kết quả, mở Lightbox ảnh hoặc mở biến thể AI
-      if (isSubmittingQuiz || isSubmittingQuizRef.current || hasSubmittedSessionRef.current || showResults || !isConfigured || showHintForm || selectedOptionForEdit !== null || isEditingHint || theoryModalState.open || variantPanelOpen || cheatSheetOpen || showSm2TimingModal || document.querySelector('[data-image-lightbox="true"]')) return;
+      if (isSubmittingQuiz || isSubmittingQuizRef.current || hasSubmittedSessionRef.current || showResults || !isConfigured || selectedOptionForEdit !== null || isEditingHint || theoryModalState.open || variantPanelOpen || cheatSheetOpen || showSm2TimingModal || document.querySelector('[data-image-lightbox="true"]')) return;
 
       // Khóa phím tắt khi đang nhập liệu trong bất kỳ input, textarea, math-field, cửa sổ nổi hoặc phần tử contenteditable nào khác
       const activeEl = document.activeElement;
@@ -61,7 +61,6 @@ export function useQuizShortcuts({
         focusedOptionIndex,
         studyMode,
         isAnswered,
-        flashcardRevealed,
         autoNextCountdown,
         isInteractiveElementFocused,
       });
@@ -75,8 +74,6 @@ export function useQuizShortcuts({
         e.preventDefault();
         if (studyMode === "practice") {
           handleManualSm2Override(action.quality);
-        } else if (studyMode === "flashcard") {
-          handleFlashcardRateRef.current?.(action.quality);
         }
         return;
       }
@@ -139,12 +136,12 @@ export function useQuizShortcuts({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
-    mobileToolsOpen, setMobileToolsOpen, handleFlashcardRateRef, hasSubmittedSessionRef, isSubmittingQuizRef, setFocusedOptionIndex, setVariantPanelOpen,
+    mobileToolsOpen, setMobileToolsOpen, hasSubmittedSessionRef, isSubmittingQuizRef, setFocusedOptionIndex, setVariantPanelOpen,
     hideChoices, setPendingClick, isSubmittingQuiz, isConfigured, showResults, currentQuestionIndex, questions,
-    autoNextCountdown, isAnswered, flashcardRevealed, selectedOptionId, focusedOptionIndex, studyMode,
+    autoNextCountdown, isAnswered, selectedOptionId, focusedOptionIndex, studyMode,
     variantPanelOpen, cheatSheetOpen,
     handleAnswer, handleNext, handlePrevious, cancelAutoNext, handleManualSm2Override,
     getQuestionSignals, recomputeAutoSm2ForIndex,
-    showHintForm, selectedOptionForEdit, isEditingHint, theoryModalState.open, showSm2TimingModal
+    selectedOptionForEdit, isEditingHint, theoryModalState.open, showSm2TimingModal
   ]);
 }

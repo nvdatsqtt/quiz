@@ -40,10 +40,8 @@ async function checkHistoryEvidence(tx,winner,loser){
     for(const a of attempts){
       const i=expectedAttempts.get(String(a.id)),q=questions[i],p=winner.quizProgress?.[i];
       const rating=winner.ratingMap?.[i]?.quality;
-      const flash=winner.studyMode==="flashcard"&&a.provenance==="flashcard"&&Number.isFinite(rating)&&a.selected_option_id==null&&
-        (rating>=3)===(Number(a.is_correct)===1);
       const answered=Boolean(p?.isAnswered&&!p.isSkipped&&(a.selected_option_id??null)===(p.selectedOptionId??null)&&p.isCorrect===(Number(a.is_correct)===1));
-      if(i===undefined||(!answered&&!flash)||q.id!==a.question_id||Number(a.question_revision)!==q.content_revision||
+      if(i===undefined||!answered||q.id!==a.question_id||Number(a.question_revision)!==q.content_revision||
          (a.quality!==null&&a.quality!==undefined&&Number(rating)!==Number(a.quality))){
         return fail("Lựa chọn, revision, thứ tự lượt hoặc đánh giá SM-2 mâu thuẫn với lượt đã ghi. Không sửa điểm/lịch sử.","SESSION_RECORDED_DIVERGENCE");
       }

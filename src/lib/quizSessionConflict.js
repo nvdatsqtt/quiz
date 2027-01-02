@@ -26,8 +26,7 @@ export function uniqueInstanceMap(before,after){
 }
 const state=(s,i)=>s.quizProgress?.[i]??{};
 const answerState=p=>[p.selectedOptionId??null,p.isAnswered===true,p.isCorrect??null,p.isSkipped===true];
-const progressCount=s=>s?.studyMode==="flashcard"?
-  Object.values(s.ratingMap||{}).filter(r=>Number.isFinite(r?.quality)).length:
+const progressCount=s=>
   Object.values(s?.quizProgress||{}).filter(p=>p?.isAnswered===true).length;
 const sameState=(s,t,i,j)=>conflictEqual(answerState(state(s,i)),answerState(state(t,j)));
 /** Chỉ ưu tiên bản mới hơn, tiến độ trả lời tăng thật, không đổi lựa chọn, kết quả, skip, rating hay flag đã ghi. */
@@ -54,7 +53,7 @@ export function strictlyDominatesSession(before,after,{journalCausal=false,allow
   if(before.selectedOptionId!=null&&before.selectedOptionId!==state(after,index).selectedOptionId&&
     !(after.currentQuestionIndex===index&&before.selectedOptionId===after.selectedOptionId))return false;
   if(after.currentQuestionIndex===index){
-    if(before.isAnswered&&!after.isAnswered||before.flashcardRevealed&&!after.flashcardRevealed||after.timePerQuestion<before.timePerQuestion)return false;
+    if(before.isAnswered&&!after.isAnswered||after.timePerQuestion<before.timePerQuestion)return false;
   }
   if(after.totalTimeSpent<before.totalTimeSpent||after.points<before.points||after.correctAnswers<before.correctAnswers||after.wrongAnswers<before.wrongAnswers)return false;
   return true;

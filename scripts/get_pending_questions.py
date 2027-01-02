@@ -10,10 +10,10 @@ def main():
     args = parser.parse_args()
 
     try:
-        with open("public/data/questions.json", "r", encoding="utf-8") as f:
+        with open("scripts/data/questions.json", "r", encoding="utf-8") as f:
             data = json.load(f)
     except FileNotFoundError:
-        print("Không tìm thấy file public/data/questions.json")
+        print("Không tìm thấy file scripts/data/questions.json")
         sys.exit(1)
 
     subject_idx = -1

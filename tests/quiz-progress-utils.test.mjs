@@ -62,26 +62,3 @@ test("computeProgressSegments dồn câu đã chọn vào otherCount ở chế �
   assert.equal(res.answeredCount, 2);
   assert.equal(res.otherPct, 25);
 });
-
-test("computeProgressSegments tính theo currentQuestionIndex ở chế độ flashcard", () => {
-  const res = computeProgressSegments({
-    totalQuestions: 5,
-    quizProgress: {},
-    studyMode: "flashcard",
-    currentQuestionIndex: 2,
-  });
-  assert.equal(res.correctCount, 0);
-  assert.equal(res.wrongCount, 0);
-  assert.equal(res.otherCount, 3);
-  assert.equal(res.answeredCount, 3);
-  assert.equal(res.otherPct, 60);
-
-  const clamped = computeProgressSegments({
-    totalQuestions: 5,
-    quizProgress: {},
-    studyMode: "flashcard",
-    currentQuestionIndex: 99,
-  });
-  assert.equal(clamped.otherCount, 5);
-  assert.equal(clamped.otherPct, 100);
-});

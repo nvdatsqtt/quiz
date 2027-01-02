@@ -9,8 +9,6 @@ import {
 import {
   buildHintV3Messages,
   parseHintV3Json,
-  buildFeynmanEvalMessages,
-  parseFeynmanEvalJson,
 } from "../src/lib/aiPrompts.js";
 
 test("safeEvalMathExpression tính chính xác biểu thức an toàn và chặn ký tự nguy hiểm", () => {
@@ -82,28 +80,4 @@ test("buildHintV3Messages và parseHintV3Json kiểm tra đủ số lượng ph�
     optionHints: ["Sai 1", "Sai 2", "Sai 3", "Đúng ở tầng 4"],
   });
   assert.equal(parseHintV3Json(JSON.stringify({ optionHints: ["A", "B"] }), 4), null);
-});
-
-test("buildFeynmanEvalMessages và parseFeynmanEvalJson chuẩn hóa điểm 0-100", () => {
-  const msgs = buildFeynmanEvalMessages({
-    subject: "Mạng máy tính",
-    title: "ARP",
-    referenceContent: "ARP ánh xạ IP sang MAC bằng Broadcast Request và Unicast Reply.",
-    userExplanation: "ARP giúp tìm địa chỉ MAC từ IP trong cùng mạng LAN.",
-  });
-  assert.ok(msgs[0].content.includes("Feynman"));
-
-  const raw = "```json\n" + JSON.stringify({
-    score: 108,
-    verdict: "Hiểu tốt ý chính.",
-    strengths: ["Nêu đúng ánh xạ IP sang MAC"],
-    missingPoints: ["Chưa nhắc Broadcast Request / Unicast Reply"],
-    conciseSummary: "ARP ánh xạ IP -> MAC trong LAN.",
-  }) + "\n```";
-  const parsed = parseFeynmanEvalJson(raw);
-  assert.ok(parsed);
-  assert.equal(parsed.score, 100);
-  assert.equal(parsed.strengths.length, 1);
-  assert.equal(parsed.missingPoints.length, 1);
-  assert.equal(parseFeynmanEvalJson("not json"), null);
 });

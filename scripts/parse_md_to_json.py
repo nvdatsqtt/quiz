@@ -74,4 +74,4 @@ def parse_md_to_json(md_path, json_path):
     print(f"Đã xử lý thành công {len(questions)} câu hỏi và lưu vào {json_path}")
 
 if __name__ == "__main__":
-    parse_md_to_json("backups/Doan-thanh-nien-output.md", "public/data/questions.json")
+    parse_md_to_json("backups/Doan-thanh-nien-output.md", "scripts/data/questions.json")

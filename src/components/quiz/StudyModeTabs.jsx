@@ -31,7 +31,7 @@ export default function StudyModeTabs({
           <span className="block text-sm sm:text-base font-extrabold leading-tight">
             Học tập từng bước
           </span>
-          <span className="block mt-0.5 text-[11px] sm:text-xs font-medium text-slate-500 tabular-nums">
+          <span className="block mt-0.5 text-xs font-medium leading-relaxed text-slate-600 tabular-nums">
             Lý thuyết → Kiểm tra nhanh → Luyện chuyên đề ({guidedPath.completedTopicsCount}/{guidedPath.totalTopicsCount})
           </span>
         </span>
@@ -59,8 +59,8 @@ export default function StudyModeTabs({
           <span className="block text-sm sm:text-base font-extrabold leading-tight">
             Ôn tập tự do
           </span>
-          <span className="block mt-0.5 text-[11px] sm:text-xs font-medium text-slate-500 tabular-nums">
-            Bộ lọc, Ôn thông minh, SM-2 ({dueTodayQuestionsList.length}), Cần củng cố ({wrongQuestionsList.length}), Thi thử
+          <span className="block mt-0.5 text-xs font-medium leading-relaxed text-slate-600 tabular-nums">
+            {dueTodayQuestionsList.length} câu đến hạn · {wrongQuestionsList.length} câu cần củng cố · Thi thử
           </span>
         </span>
       </button>

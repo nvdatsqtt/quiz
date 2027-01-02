@@ -4,7 +4,7 @@ import QuestionImageGallery from "@/components/QuestionImageGallery";
 import { resolveQuizChoice } from "@/lib/quizChoiceIdentity";
 
 export default function QuizOptions({question,parsedHintData,
-  currentQuestionIndex, markOptionsShown, studyMode, isAnswered, flashcardRevealed, quizProgress, selectedOptionId, pendingClick, focusedOptionIndex, expandedOptionHints, cancelAutoNext, setExpandedOptionHints, confirmOption, setFocusedOptionIndex, handleAnswer, optionPrefixes, handleStartEditHint, user}) {
+  currentQuestionIndex, markOptionsShown, studyMode, isAnswered, quizProgress, selectedOptionId, pendingClick, focusedOptionIndex, expandedOptionHints, cancelAutoNext, setExpandedOptionHints, confirmOption, setFocusedOptionIndex, handleAnswer, optionPrefixes, handleStartEditHint, user}) {
   const selectedProgress = quizProgress[currentQuestionIndex];
   return (
     <div
@@ -18,7 +18,7 @@ export default function QuizOptions({question,parsedHintData,
         const isCorrect = choice?.isCorrect === true;
         const isPicked = Boolean(choice) && (selectedProgress?.selectedOptionId ?? selectedOptionId) === optionId;
 
-        const showReveal = (studyMode === "practice" && isAnswered) || (studyMode === "flashcard" && flashcardRevealed);
+        const showReveal = studyMode === "practice" && isAnswered;
         const isExamPicked = studyMode === "exam" && isPicked;
         const isPending = pendingClick?.index === index && !showReveal;
         const isKeyboardFocused =
@@ -57,9 +57,9 @@ export default function QuizOptions({question,parsedHintData,
                 }
               }}
               className={`relative flex min-h-[52px] w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-[15px] font-normal leading-snug transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 sm:min-h-[50px] sm:gap-3 sm:px-4 sm:py-2.5 sm:text-base ${showReveal && isCorrect
-                  ? "bg-green-600 text-white border-green-600 shadow-green-100"
+                  ? "bg-green-800 text-white border-green-800"
                   : showReveal && isPicked
-                    ? "bg-red-600 text-white border-red-600 shadow-red-100"
+                    ? "bg-red-800 text-white border-red-800"
                     : isExamPicked
                       ? `bg-purple-600 text-white border-purple-600 shadow-purple-100${isKeyboardFocused ? " ring-2 ring-blue-500 ring-offset-2" : ""}`
                       : isKeyboardFocused || isPending
@@ -68,9 +68,9 @@ export default function QuizOptions({question,parsedHintData,
                 }`}
             >
               <span className={`inline-flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full border text-sm font-black transition ${showReveal && isCorrect
-                  ? "bg-white text-green-600 border-white font-extrabold"
+                  ? "bg-white text-green-800 border-white font-extrabold"
                   : showReveal && isPicked
-                    ? "bg-white text-red-600 border-white font-extrabold"
+                    ? "bg-white text-red-800 border-white font-extrabold"
                     : isExamPicked
                       ? "bg-white text-purple-600 border-white font-extrabold"
                       : isKeyboardFocused || isPending
@@ -86,6 +86,14 @@ export default function QuizOptions({question,parsedHintData,
                   <RichContent content={option.text} hideHighlights={true} />
                 )}
               </span>
+              {showReveal && (isCorrect || isPicked) && (
+                <span className="inline-flex shrink-0 items-center gap-1 font-bold">
+                  <svg aria-hidden="true" className="h-5 w-5" viewBox="0 0 20 20" fill="none">
+                    <path d={isCorrect ? "M3 10l5 5 9-10" : "M5 5l10 10M15 5L5 15"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  <span className="sr-only sm:not-sr-only">{isCorrect ? "Đúng" : "Sai"}</span>
+                </span>
+              )}
               {isPending && (
                 <span className="absolute right-2 -top-2.5 rounded-full bg-blue-700 px-2 py-0.5 text-center text-[11px] font-bold text-white" role="status">Chạm lại để xác nhận</span>
               )}
@@ -98,7 +106,7 @@ export default function QuizOptions({question,parsedHintData,
                 <span
                   className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] font-bold transition ${
                     showReveal && (isCorrect || isPicked)
-                      ? "bg-white/20 text-white"
+                      ? "bg-black/15 text-white"
                       : "bg-slate-200/80 text-slate-600"
                   }`}
                   title={isHintOpen ? "Thu gọn giải thích" : "Mở xem giải thích"}

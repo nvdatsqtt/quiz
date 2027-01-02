@@ -28,6 +28,7 @@ import GuidedRoadmap from "@/components/quiz/GuidedRoadmap";
 import PracticeFilters from "@/components/quiz/PracticeFilters";
 import PracticeScope from "@/components/quiz/PracticeScope";
 import QuestionCount from "@/components/quiz/QuestionCount";
+import QuizProgressBar from "@/components/quiz/QuizProgressBar";
 import QuizToolbar from "@/components/quiz/QuizToolbar";
 import QuizToolsMenu from "@/components/quiz/QuizToolsMenu";
 import ExamMap from "@/components/quiz/ExamMap";
@@ -47,12 +48,15 @@ import Sm2Feedback from "@/components/quiz/Sm2Feedback";
 import QuizOptions from "@/components/quiz/QuizOptions";
 import {scheduleReview,scoredRound,isQuizBackground} from "@/lib/quizReview";
 import { readOptionIdentity, shuffleQuestionOptions } from "@/lib/questionOptionIds";
-import { canEditQuizQuestion, computeAutoExpandedOptionHints, correctOptionText, quizAttemptIdentity, resolveQuizChoice, resolveQuizProgressCorrectness } from "@/lib/quizChoiceIdentity";
+import { canEditQuizQuestion, computeAutoExpandedOptionHints, quizAttemptIdentity, resolveQuizChoice, resolveQuizProgressCorrectness } from "@/lib/quizChoiceIdentity";
 import { usePoints } from "@/context/PointsContext";
 import { useAuth } from "@/context/AuthContext";
 import { useLoading } from "@/context/LoadingContext";
 
-import Results from "@/components/Results";
+import dynamic from "next/dynamic";
+const Results = dynamic(() => import("@/components/Results"), {
+  loading: () => <p role="status" className="p-6 text-center">Đang mở kết quả…</p>,
+});
 import Login from "@/components/Login";
 
 import RichContent from "@/components/RichContent";
@@ -64,11 +68,9 @@ import AiTutorDrawer from "@/components/AiTutorDrawer";
 
 
 import CheatSheetScratchpadDrawer from "@/components/CheatSheetScratchpadDrawer";
-import FeynmanCheckBox from "@/components/FeynmanCheckBox";
 import Sm2TimingSettingsModal from "@/components/Sm2TimingSettingsModal";
-import { computeSm2Update, evaluateAutoSm2Quality, SM2_RATING_META } from "@/lib/spacedRepetition";
+import { computeSm2Update, evaluateAutoSm2Quality } from "@/lib/spacedRepetition";
 import {
-  applyAdaptiveSm2Feedback,
 } from "@/lib/sm2AdaptiveTiming";
 import { parseHint } from "@/lib/hintUtils";
 
@@ -86,7 +88,7 @@ import { applySkipIfUnanswered, computeProgressSegments } from "@/lib/quizProgre
 
 import { useQuizPreferences } from "@/hooks/useQuizPreferences";
 
-import { FaSlidersH, FaPlay, FaBookOpen, FaEye, FaEyeSlash, FaChartBar, FaTimes } from "react-icons/fa";
+import { FaSlidersH, FaPlay, FaBookOpen, FaChartBar, FaTimes } from "react-icons/fa";
 
 // Component chỉnh sửa nội dung tối ưu hóa hiệu năng, triệt tiêu hoàn toàn re-render khi bôi đen
 // Tác giả: Nguyễn Văn Đạt | Giúp bảo toàn selection và cursor của trình duyệt
@@ -122,7 +124,7 @@ const Quiz = ({ params }) => {
   
   // Các state mới hỗ trợ Thống kê câu hỏi & Bộ lọc + Chế độ ôn tập
   const [practiceMode, setPracticeMode] = useState("normal"); // "normal" | "unseen" | "wrong" | "deep_dive" | "due_today"
-  const [studyMode, setStudyMode] = useState("practice"); // "practice" | "exam" | "flashcard"
+  const [studyMode, setStudyMode] = useState("practice"); // "practice" | "exam"
   const {
     autoNextEnabled, setAutoNextEnabled, shortcutHintVisible, topicPracticeSizePref,
     handleToggleAutoNext, handleSetShortcutHintVisible, handleChangeTopicPracticeSizePref,
@@ -159,11 +161,8 @@ const Quiz = ({ params }) => {
   const [flaggedQuestions, setFlaggedQuestions] = useState({}); // Đánh dấu câu nghi ngờ khi thi thử
   const [examTimeLeft, setExamTimeLeft] = useState(0); // Số giây còn lại của phiên thi thử
   const [examTotalDuration, setExamTotalDuration] = useState(0); // Tổng thời lượng ban đầu của phiên thi thử
-  const [flashcardRevealed, setFlashcardRevealed] = useState(false); // Lật thẻ ở chế độ Flashcard
-  const [flashcardRatedQuality, setFlashcardRatedQuality] = useState(null); // Lưu mức SM-2 vừa chọn để highlight trong 1.2s chờ chuyển thẻ
   const [showAssessmentModal, setShowAssessmentModal] = useState(false); // Modal xuất báo cáo đánh giá cho AI Tutor
   const [metadataExpanded, setMetadataExpanded] = useState(false);
-  const [roadmapExpanded, setRoadmapExpanded] = useState(false);
   const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [examMapExpanded, setExamMapExpanded] = useState(false);
 
@@ -182,9 +181,6 @@ const Quiz = ({ params }) => {
   const { pendingClick, setPendingClick, markOptionsShown, confirmOption } = useAnswerGuard();
   
   // State quản lý Gợi ý (Hint)
-  const [showHint, setShowHint] = useState(false);
-  const [showHintForm, setShowHintForm] = useState(false);
-  const [hintInput, setHintInput] = useState("");
   const [isSubmittingHint, setIsSubmittingHint] = useState(false);
 
   // --- HỆ THỐNG STATE HINT & HIGHLIGHT V3 (TOÀN DIỆN MỚI) ---
@@ -258,7 +254,6 @@ const Quiz = ({ params }) => {
     setMobileToolsOpen(false);
     setTheoryQuickOpen(false);
     setFocusedOptionIndex(null);
-    setFlashcardRatedQuality(null);
     setSm2Burst(null);
   }, [currentQuestionIndex]);
 
@@ -295,20 +290,19 @@ const Quiz = ({ params }) => {
 
   const autoNextTimerRef = useRef(null);
   const handleNextRef = useRef(null);
-  const handleFlashcardRateRef = useRef(null);
   const countdownIntervalRef = useRef(null);
 
   // Helper xử lý highlight và phân tách hint đã được đưa về src/lib/hintUtils.js để dùng chung.
 
   // Áp dụng bôi đen Highlight tạm thời trên các thẻ contentEditable của V3
   const { applyHighlight, clearHighlight } = useHintSelection({
-    setToolbarState, setShowHint, setShowHintForm, setHintInput, setIsEditingHint, setSelectedOptionForEdit,
+    setToolbarState, setIsEditingHint, setSelectedOptionForEdit,
     currentQuestionIndex, isConfigured, showResults, isEditingHint, questions
   });
 
   // 1. Hàm tải thống kê câu hỏi từ API Turso Database (bảo mật Server-side)
   const {
-    rawQuestions, setRawQuestions, questionStatsMap, setQuestionStatsMap, statsLoading, deepDiveMap,
+    rawQuestions, setRawQuestions, questionStatsMap, setQuestionStatsMap, bankError, retryBank, deepDiveMap,
     fetchQuestionStats, handleToggleDeepDive, handleDeleteQuestion, handleSaveEdit
   } = useQuestionBank({
     user, subject, setSelectedQuestionCount, isConfigured, withLoading,
@@ -538,7 +532,6 @@ const Quiz = ({ params }) => {
     );
     setQuizProgress(restoredProgress);
     setFlaggedQuestions(saved.flaggedQuestions);
-    setFlashcardRevealed(saved.flashcardRevealed);
     setCorrectAnswers(saved.correctAnswers);
     setWrongAnswers(saved.wrongAnswers);
     setUnattemptedQuestions(saved.unattemptedQuestions);
@@ -565,7 +558,7 @@ const Quiz = ({ params }) => {
     questionSm2Map, sessionHistoryIdRef, selectedQuestionCount, selectedChapters, selectedTopics,
     sourceFilter, qTypeFilter, difficultyFilter, orderMode, cumulativeReview, autoNextEnabled,
     currentQuestionIndex, selectedOptionId, isAnswered, quizProgress, flaggedQuestions,
-    flashcardRevealed, points: sessionScore, correctAnswers, wrongAnswers, unattemptedQuestions, totalTimeSpent,
+    points: sessionScore, correctAnswers, wrongAnswers, unattemptedQuestions, totalTimeSpent,
     timePerQuestion, examTotalDuration, examTimeLeft, sessionWriter,
     onSessionConflict: setSessionSyncWarning,
     onSessionSuperseded: markSessionSuperseded
@@ -744,19 +737,6 @@ const Quiz = ({ params }) => {
       finalizeQuestionSm2(currentQuestionIndex);
     }
 
-    if (studyMode === "flashcard") {
-      if (currentQuestionIndex + 1 < questions.length) {
-        setCurrentQuestionIndex(currentQuestionIndex + 1);
-        setFlashcardRevealed(false);
-        setSelectedOptionId(null);
-        setIsAnswered(false);
-      } else {
-        clearActiveSavedSession();
-        setIsConfigured(false);
-      }
-      return;
-    }
-
     if (studyMode === "exam") {
       // Lưu tích lũy thời gian suy nghĩ thực tế cho câu đang rời
       const sig = getQuestionSignals(currentQuestionIndex);
@@ -891,7 +871,6 @@ const Quiz = ({ params }) => {
   handleNextRef.current = handleNext;
 
   const handleAnswer = useCallback((optionId) => {
-    if (studyMode === "flashcard") return;
     setPendingClick(null);
     setFocusedOptionIndex(null);
     const currQ = questions[currentQuestionIndex];
@@ -1084,13 +1063,6 @@ const Quiz = ({ params }) => {
       const prevIndex = currentQuestionIndex - 1;
       setCurrentQuestionIndex(prevIndex);
 
-      if (studyMode === "flashcard") {
-        setFlashcardRevealed(false);
-        setSelectedOptionId(null);
-        setIsAnswered(false);
-        return;
-      }
-
       const savedState = quizProgress[prevIndex];
       if (savedState) {
         setSelectedOptionId(savedState.selectedOptionId);
@@ -1117,11 +1089,6 @@ const Quiz = ({ params }) => {
 
 
   const handleForceFinish = async () => {
-    if (studyMode === "flashcard") {
-      clearActiveSavedSession();
-      setIsConfigured(false);
-      return;
-    }
     if (studyMode === "exam") {
       await submitExamSession();
       return;
@@ -1237,7 +1204,6 @@ const Quiz = ({ params }) => {
     setCurrentQuestionIndex(0);
     setQuizProgress({});
     setFlaggedQuestions({});
-    setFlashcardRevealed(false);
     setExamTimeLeft(0);
     setExamTotalDuration(0);
     setCorrectAnswers(0);
@@ -1278,10 +1244,10 @@ const Quiz = ({ params }) => {
   useQuizShortcuts({
     mobileToolsOpen, setMobileToolsOpen,
     hideChoices, setVariantPanelOpen, isSubmittingQuiz, isSubmittingQuizRef, hasSubmittedSessionRef,
-    showResults, isConfigured, showHintForm, selectedOptionForEdit, isEditingHint, theoryModalState,
+    showResults, isConfigured, selectedOptionForEdit, isEditingHint, theoryModalState,
     variantPanelOpen, cheatSheetOpen, showSm2TimingModal, questions, currentQuestionIndex,
-    focusedOptionIndex, studyMode, isAnswered, flashcardRevealed, autoNextCountdown,
-    handleManualSm2Override, handleFlashcardRateRef, setPendingClick, setFocusedOptionIndex,
+    focusedOptionIndex, studyMode, isAnswered, autoNextCountdown,
+    handleManualSm2Override, setPendingClick, setFocusedOptionIndex,
     handleAnswer, cancelAutoNext, getQuestionSignals, recomputeAutoSm2ForIndex, handleNext,
     handlePrevious, selectedOptionId
   });
@@ -1453,7 +1419,6 @@ const Quiz = ({ params }) => {
       calibratedQuestionsRef.current = new Set();
       setQuestionSm2Map({});
       setSm2Burst(null);
-      setFlashcardRatedQuality(null);
       setUnlockedNextTopicInSession(false);
       setIsTimerPaused(false);
       setSessionSuperseded({ stopped: false, reason: "" });
@@ -1516,7 +1481,6 @@ const Quiz = ({ params }) => {
             isAnswered: false,
             quizProgress: {},
             flaggedQuestions: {},
-            flashcardRevealed: false,
             points: 0,
             correctAnswers: 0,
             wrongAnswers: 0,
@@ -1562,7 +1526,6 @@ const Quiz = ({ params }) => {
       setSessionScore(0);
       setQuizProgress({});
       setFlaggedQuestions({});
-      setFlashcardRevealed(false);
       setExamMapExpanded(false);
       setExamTotalDuration(totalSecs);
       setExamTimeLeft(totalSecs);
@@ -1579,134 +1542,6 @@ const Quiz = ({ params }) => {
     setOrderMode, setSourceFilter, topicPracticeSizePref, setSelectedQuestionCount
   });
 
-  // Tự chấm 4 mức SM-2 ngay trên thẻ Flashcard (Quên=1, Khó=3, Ổn=4, Dễ=5), chờ 1.2s rồi tự chuyển thẻ
-  const handleFlashcardRate = useCallback(
-    async (ratingInput) => {
-      const idx = currentQuestionIndex;
-      const currQ = questions[idx];
-      const quality =
-        typeof ratingInput === "number"
-          ? ratingInput
-          : ratingInput
-          ? 4
-          : 1;
-      const isRemembered = quality >= 3;
-      const meta = SM2_RATING_META[quality] || SM2_RATING_META[isRemembered ? 4 : 1];
-      if (!currQ) {
-        handleNext();
-        return;
-      }
-
-      cancelAutoNext();
-      setFlashcardRatedQuality(quality);
-      const alreadySynced = syncedAnswersRef.current.has(idx);
-      const thinkingSecs = Math.max(0, Number(timePerQuestion || 0));
-
-      // Học thích nghi ở Flashcard khi người dùng chọn mức khác với mức gợi ý (1 lần/thẻ/phiên)
-      let adaptiveNote = "";
-      if (!calibratedQuestionsRef.current.has(idx) && quality >= 3) {
-        const fcSig = questionSignalsRef.current[idx] || {};
-        const suggestedFc = evaluateAutoSm2Quality({
-          isCorrect: true,
-          thinkingSeconds: thinkingSecs,
-          question: currQ,
-          studyMode: "flashcard",
-          openedTheory: Boolean(fcSig.openedTheory),
-          openedAiTutor: Boolean(fcSig.openedAiTutor),
-          markedDeepDive: Boolean(deepDiveMap[currQ.id]),
-          timingConfig: sm2TimingConfigRef.current,
-        });
-        if (suggestedFc.quality >= 3 && suggestedFc.quality !== quality) {
-          calibratedQuestionsRef.current.add(idx);
-          const adaptRes = applyAdaptiveSm2Feedback(sm2TimingConfigRef.current, {
-            autoQuality: suggestedFc.quality,
-            manualQuality: quality,
-            thinkingSeconds: thinkingSecs,
-            thresholds: suggestedFc.thresholds,
-            hasNonTimeSignal: Boolean(fcSig.openedTheory || fcSig.openedAiTutor || deepDiveMap[currQ.id]),
-          });
-          if (adaptRes.adjusted) {
-            updateSm2TimingConfig(adaptRes.config);
-            adaptiveNote = adaptRes.summary;
-          }
-        }
-      }
-
-      setQuestionSm2Map((prev) => ({
-        ...prev,
-        [idx]: {
-          ...meta,
-          reason: "Bạn tự đánh giá",
-          adaptiveNote,
-          isManualOverride: true,
-          syncedQuality: quality,
-        },
-      }));
-
-      if (user?.username) {
-        if (!alreadySynced) {
-          syncedAnswersRef.current.add(idx);
-        }
-        const historyId = sessionHistoryIdRef.current || Date.now().toString();
-        sessionHistoryIdRef.current = historyId;
-        queueQuizStats({
-            username: user.username,
-            subject: decodedSubject,
-            sourceMode: "flashcard",
-            sourceRef: `history:${historyId}`,
-            sessionId: activeSessionIdRef.current,
-          sessionGeneration:activeSessionGenerationRef.current,
-            stats: [
-              {
-                id: currQ.id,
-                question_text: currQ.question,
-                isAnswered: true,
-                isCorrect: isRemembered,
-                isEncountered: true,
-                ...quizAttemptIdentity(currQ),
-                quality,
-                thinkingSeconds: thinkingSecs,
-                attemptIndex: idx,
-                finalizeOnly: alreadySynced,
-              },
-            ],
-        }).catch(() => {});
-
-        setQuestionStatsMap((prev) => {
-          const old = prev[currQ.id] || { countMeet: 0, countCorrect: 0, appears_count: 0, wrong_count: 0 };
-          const nextCorrect = alreadySynced
-            ? old.countCorrect || 0
-            : (old.countCorrect || 0) + (isRemembered ? 1 : -1);
-          const sm2Updated = computeSm2Update(old, {
-            isCorrect: isRemembered,
-            quality,
-            guardSameDay: true,
-          });
-          return {
-            ...prev,
-            [currQ.id]: {
-              ...old,
-              ...sm2Updated,
-              countMeet: alreadySynced ? old.countMeet || 0 : (old.countMeet || 0) + 1,
-              appears_count: alreadySynced ? old.appears_count || 0 : (old.appears_count || 0) + 1,
-              countCorrect: nextCorrect,
-              wrong_count: nextCorrect < 0 ? -nextCorrect : 0,
-            },
-          };
-        });
-      }
-
-      // Chờ tối thiểu 1.2 giây để người dùng thấy rõ mức SM-2 vừa chọn trước khi chuyển sang thẻ tiếp theo
-      setAutoNextCountdown(1);
-      autoNextTimerRef.current = setTimeout(() => {
-        handleNextRef.current?.({ fromAutoNext: true });
-      }, 1200);
-    },
-    [questions, currentQuestionIndex, user?.username, decodedSubject, handleNext, timePerQuestion, cancelAutoNext, deepDiveMap, updateSm2TimingConfig, sm2TimingConfigRef, setQuestionStatsMap]
-  );
-
-  // Luôn giữ tham chiếu tới phiên bản handleFlashcardRate mới nhất cho listener phím tắt 1–4
-  handleFlashcardRateRef.current = handleFlashcardRate;
 
   // Hàm chuyển đổi chế độ làm bài và điều chỉnh slider tương ứng cho đủ cả 5 chế độ
   const handleModeChange = (mode) => {
@@ -1744,6 +1579,16 @@ const Quiz = ({ params }) => {
     },
   });
 
+  const progressSeg = useMemo(
+    () => computeProgressSegments({ totalQuestions: questions.length, quizProgress, studyMode }),
+    [questions.length, quizProgress, studyMode]
+  );
+  const activeQuestion = questions[currentQuestionIndex];
+  const currentHints = useMemo(
+    () => activeQuestion ? parseHint(activeQuestion.hint_text, activeQuestion) : null,
+    [activeQuestion]
+  );
+
   if (authLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -1756,12 +1601,23 @@ const Quiz = ({ params }) => {
     return <Login />;
   }
 
+  if (bankError && !isConfigured && !savedSessions.length) {
+    return (
+      <main className="mx-auto max-w-md px-5 py-16 text-center text-slate-800">
+        <p role="alert">{bankError}</p>
+        <button type="button" onClick={retryBank} className="mt-5 min-h-11 rounded-xl bg-blue-700 px-6 font-bold text-white hover:bg-blue-800">
+          Thử lại
+        </button>
+      </main>
+    );
+  }
+
   if ((rawQuestions.length === 0 && !isConfigured && !savedSessions.length) || launch.loading) {
     return (
       <div className="p-4 sm:p-6 bg-slate-50 min-h-screen flex items-center justify-center">
         <div className="text-center bg-white p-8 rounded-2xl shadow-xl max-w-md w-full">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
-          <p className="text-lg text-gray-500 animate-pulse">Đang tải ngân hàng câu hỏi...</p>
+          <p role="status" className="text-base text-slate-700">Đang tải ngân hàng câu hỏi...</p>
         </div>
       </div>
     );
@@ -1801,7 +1657,7 @@ const Quiz = ({ params }) => {
                 {savedSessions.slice(0, 1).map((entry) => (
                   <div key={entry.entryId || entry.key} className="flex flex-wrap items-center gap-2 rounded-xl bg-blue-50 px-3 py-2.5">
                     <p className="min-w-0 flex-1 text-sm font-semibold text-slate-700">
-                      {entry.session.studyMode === "exam" ? "Thi thử" : entry.session.studyMode === "flashcard" ? "Flashcard" : "Ôn luyện"} · Câu {entry.session.currentQuestionIndex + 1}/{entry.session.questionKeys.length} · Đã chọn {Object.values(entry.session.quizProgress||{}).filter((item) => item.isAnswered).length} câu
+                      {entry.session.studyMode === "exam" ? "Thi thử" : "Ôn luyện"} · Câu {entry.session.currentQuestionIndex + 1}/{entry.session.questionKeys.length} · Đã chọn {Object.values(entry.session.quizProgress||{}).filter((item) => item.isAnswered).length} câu
                     </p>
                     {entry.restoreStatus && entry.restoreStatus !== "ready" && (
                       <p role="alert" className="w-full text-sm font-semibold text-amber-800">
@@ -2024,8 +1880,6 @@ const Quiz = ({ params }) => {
                   <span>
                     {studyMode === "exam"
                       ? "Thi thử bấm giờ"
-                      : studyMode === "flashcard"
-                      ? "Thẻ ghi nhớ"
                       : "Luyện tập nhanh"}
                   </span>
                   {!(studyMode === "exam" && subjectCurriculum) && (
@@ -2053,10 +1907,8 @@ const Quiz = ({ params }) => {
                 >
                   <FaPlay className="text-xs" />{" "}
                   {studyMode === "exam"
-                    ? "BẮT ĐẦU THI THỬ"
-                    : studyMode === "flashcard"
-                    ? "MỞ BỘ THẺ"
-                    : "BẮT ĐẦU NGAY"}
+                    ? "Bắt đầu thi thử"
+                    : "Bắt đầu luyện tập"}
                 </button>
               </div>
             </div>
@@ -2115,19 +1967,11 @@ const Quiz = ({ params }) => {
         </div>
       )}
       {!showResults ? (() => {
-        const progressSeg = computeProgressSegments({
-          totalQuestions: questions.length,
-          quizProgress,
-          studyMode,
-          currentQuestionIndex,
-        });
         const currQ = questions[currentQuestionIndex];
         const progressTitle =
           studyMode === "practice"
             ? `Câu ${currentQuestionIndex + 1}/${questions.length} · Đúng: ${progressSeg.correctCount} · Sai: ${progressSeg.wrongCount}${progressSeg.otherCount > 0 ? ` · Bỏ qua: ${progressSeg.otherCount}` : ""}`
-            : studyMode === "exam"
-              ? `Câu ${currentQuestionIndex + 1}/${questions.length} · Đã chọn: ${progressSeg.otherCount}`
-              : `Thẻ ${currentQuestionIndex + 1}/${questions.length}`;
+            : `Câu ${currentQuestionIndex + 1}/${questions.length} · Đã chọn: ${progressSeg.otherCount}`;
         const topicLabel = [currQ?.chapter, currQ?.topic].filter(Boolean).join(" · ") || "Chủ đề và phân loại";
 
         return (
@@ -2138,41 +1982,7 @@ const Quiz = ({ params }) => {
         >
         <div className="quiz-sheet relative w-full min-w-0 flex-1 rounded-2xl border border-slate-200 bg-white px-3 pb-3 pt-3.5 shadow-sm transition-all duration-300 sm:px-6 sm:pb-4 sm:pt-4 sm:shadow-lg">
           {activeSessionMeta.planId && <SessionProgress view={launch.view} answered={progressSeg.answeredCount} />}
-          {/* Thanh tiến trình mảnh đa màu: xanh lá = đúng, đỏ = sai, xám/tím = bỏ qua/đã chọn */}
-          <div
-            className="absolute top-0 left-0 right-0 h-2 bg-slate-100 rounded-t-2xl overflow-hidden flex"
-            title={progressTitle}
-            aria-label={progressTitle}
-            role="progressbar"
-            aria-valuenow={progressSeg.answeredCount}
-            aria-valuemin={0}
-            aria-valuemax={Math.max(1, questions.length)}
-          >
-            {progressSeg.correctPct > 0 && (
-              <div
-                className="h-full bg-emerald-500 transition-all duration-300"
-                style={{ width: `${progressSeg.correctPct}%` }}
-              />
-            )}
-            {progressSeg.wrongPct > 0 && (
-              <div
-                className="h-full bg-rose-500 transition-all duration-300"
-                style={{ width: `${progressSeg.wrongPct}%` }}
-              />
-            )}
-            {progressSeg.otherPct > 0 && (
-              <div
-                className={`h-full transition-all duration-300 ${
-                  studyMode === "exam"
-                    ? "bg-indigo-500"
-                    : studyMode === "flashcard"
-                      ? "bg-teal-500"
-                      : "bg-slate-300"
-                }`}
-                style={{ width: `${progressSeg.otherPct}%` }}
-              />
-            )}
-          </div>
+          <QuizProgressBar segments={progressSeg} studyMode={studyMode} title={progressTitle} />
 
           {/* Thanh công cụ tự xuống hàng khi khung học thu hẹp */}
           <QuizToolbar {...{
@@ -2180,9 +1990,9 @@ const Quiz = ({ params }) => {
             cancelAutoNext, examTimeLeft, flaggedQuestions, setFlaggedQuestions, isEditingHint,
             currQ, metadataExpanded, setMetadataExpanded, topicLabel, isAiTutorOpen, getQuestionSignals,
             isAnswered, setIsAiTutorOpen, subjectCurriculum, setCheatSheetOpen, openTheoryModal,
-            deepDiveMap, handleToggleDeepDive, setTimePerQuestion, flashcardRevealed, activeSessionIdRef,
+            deepDiveMap, handleToggleDeepDive, setTimePerQuestion, activeSessionIdRef,
             questionSignalsRef, quizProgress, restoredNotice, timePerQuestion, theoryModalState,
-            editingQuestion, showHintForm, showAssessmentModal, showSm2TimingModal, handleTimerPauseChange,
+            editingQuestion, showAssessmentModal, showSm2TimingModal, handleTimerPauseChange,
             mobileToolsOpen, setMobileToolsOpen
           }} />
 
@@ -2267,9 +2077,9 @@ const Quiz = ({ params }) => {
               <div className="relative mb-2.5 select-text border-b border-slate-200 pb-2.5 text-left leading-relaxed group">
                 <div className="text-[15px] leading-6 sm:text-lg sm:leading-snug">
                   <span className="mr-1.5 select-none font-black text-slate-950">Câu {currentQuestionIndex + 1}:</span>
-                  {(studyMode === "practice" && isAnswered) || (studyMode === "flashcard" && flashcardRevealed) ? (
+                  {studyMode === "practice" && isAnswered ? (
                     <RichContent
-                      content={parseHint(questions[currentQuestionIndex]?.hint_text, questions[currentQuestionIndex]).question_highlight}
+                      content={currentHints.question_highlight}
                       className="text-blue-950 font-normal"
                     />
                   ) : (
@@ -2286,97 +2096,10 @@ const Quiz = ({ params }) => {
                 />
               </div>
 
-              {studyMode === "flashcard" && (
-                <div className="mb-3">
-                  <button
-                    type="button"
-                    onClick={() => setFlashcardRevealed((prev) => !prev)}
-                    className="min-h-12 w-full py-3 px-4 rounded-xl bg-teal-700 hover:bg-teal-700 text-white font-black text-sm sm:text-base shadow flex items-center justify-center gap-2 transition"
-                  >
-                    {flashcardRevealed ? <FaEyeSlash /> : <FaEye />}
-                    {flashcardRevealed ? "Ẩn đáp án & giải thích" : "Lật xem đáp án và giải thích"}
-                  </button>
-                  {flashcardRevealed && questions[currentQuestionIndex] && (() => {
-                    const currFcQ = questions[currentQuestionIndex];
-                    const fcSig = questionSignalsRef.current[currentQuestionIndex] || {};
-                    const suggestedFc = evaluateAutoSm2Quality({
-                      isCorrect: true,
-                      thinkingSeconds: Number(timePerQuestion || 0),
-                      question: currFcQ,
-                      studyMode: "flashcard",
-                      openedTheory: Boolean(fcSig.openedTheory),
-                      openedAiTutor: Boolean(fcSig.openedAiTutor),
-                      markedDeepDive: Boolean(deepDiveMap[currFcQ.id]),
-                      timingConfig: sm2TimingConfig,
-                    });
-                    const fcOptions = [
-                      { keyNum: "1", quality: 1, label: "Quên", sub: "1 ngày", cls: "border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800", activeCls: "bg-rose-600 border-rose-700 text-white shadow-md ring-2 ring-rose-400 ring-offset-1" },
-                      { keyNum: "2", quality: 3, label: "Khó", sub: "Chậm nhịp", cls: "border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900", activeCls: "bg-amber-500 border-amber-600 text-slate-950 shadow-md ring-2 ring-amber-400 ring-offset-1" },
-                      { keyNum: "3", quality: 4, label: "Ổn", sub: "Chuẩn SM-2", cls: "border-blue-300 bg-blue-50 hover:bg-blue-100 text-blue-800", activeCls: "bg-blue-600 border-blue-700 text-white shadow-md ring-2 ring-blue-400 ring-offset-1" },
-                      { keyNum: "4", quality: 5, label: "Dễ", sub: "Nhớ nhanh", cls: "border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800", activeCls: "bg-emerald-600 border-emerald-700 text-white shadow-md ring-2 ring-emerald-400 ring-offset-1" },
-                    ];
-                    return (
-                      <div className="mt-2.5 space-y-1.5" data-sm2-bar="true">
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                          {fcOptions.map((opt) => {
-                            const isSelected = flashcardRatedQuality === opt.quality;
-                            const isSuggested = flashcardRatedQuality === null && suggestedFc.quality === opt.quality;
-                            return (
-                              <button
-                                key={opt.quality}
-                                type="button"
-                                aria-pressed={isSelected}
-                                onClick={() => handleFlashcardRate(opt.quality)}
-                                className={`relative min-h-14 rounded-xl border-2 px-2.5 py-2 text-center transition flex flex-col items-center justify-center ${
-                                  isSelected ? opt.activeCls : opt.cls
-                                } ${isSuggested ? "ring-2 ring-offset-1 ring-indigo-500 shadow-sm" : ""}`}
-                              >
-                                {isSuggested && (
-                                  <span className="absolute -top-2.5 rounded-full bg-indigo-600 px-1.5 py-0.5 text-[9px] font-black uppercase text-white shadow-sm">
-                                    Gợi ý
-                                  </span>
-                                )}
-                                <kbd className={`absolute left-1.5 top-1.5 rounded px-1 py-0.2 text-[10px] font-black border ${
-                                  isSelected ? "bg-white/20 border-white/40 text-inherit" : "bg-white/80 border-slate-300 text-slate-600"
-                                }`}>
-                                  {opt.keyNum}
-                                </kbd>
-                                <span className="font-black text-xs sm:text-sm leading-tight">{opt.label}</span>
-                                <span className="text-[10px] font-semibold opacity-85">
-                                  {isSelected ? "Đang chuyển..." : opt.sub}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                        {flashcardRatedQuality !== null && (
-                          <p className="text-center text-[11px] font-bold text-indigo-700">
-                            Đã ghi nhận đánh giá · đang chuyển thẻ sau 1 giây... (bấm 1–4 để đổi mức)
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })()}
-                  {questions[currentQuestionIndex] && (
-                    <FeynmanCheckBox
-                      compact
-                      subject={decodedSubject}
-                      title={questions[currentQuestionIndex].question_text || questions[currentQuestionIndex].question || ""}
-                      referenceContent={[
-                        `Đáp án đúng: ${correctOptionText(questions[currentQuestionIndex])}`,
-                        questions[currentQuestionIndex].hint_text || "",
-                      ].join("\n")}
-                      username={user?.username || "guest"}
-                      fullName={user?.fullName || ""}
-                    />
-                  )}
-                </div>
-              )}
-
               {questions[currentQuestionIndex]?.instantRepeat && <p className="my-2 font-bold text-indigo-700">Ôn lại · Không tính điểm</p>}
               {hideChoices ? <button type="button" className="mt-4 min-h-12 w-full rounded-xl bg-blue-700 px-4 font-bold text-white" onClick={()=>setRevealedIndex(currentQuestionIndex)}>Hiện các phương án</button> :
-                <QuizOptions question={questions[currentQuestionIndex]} parsedHintData={parseHint(questions[currentQuestionIndex]?.hint_text, questions[currentQuestionIndex])}
-                  {...{currentQuestionIndex, markOptionsShown, studyMode, isAnswered, flashcardRevealed, quizProgress, selectedOptionId, pendingClick, focusedOptionIndex, expandedOptionHints, cancelAutoNext, setExpandedOptionHints, confirmOption, setFocusedOptionIndex, handleAnswer, optionPrefixes, handleStartEditHint, user}} />}
+                <QuizOptions question={questions[currentQuestionIndex]} parsedHintData={currentHints}
+                  {...{currentQuestionIndex, markOptionsShown, studyMode, isAnswered, quizProgress, selectedOptionId, pendingClick, focusedOptionIndex, expandedOptionHints, cancelAutoNext, setExpandedOptionHints, confirmOption, setFocusedOptionIndex, handleAnswer, optionPrefixes, handleStartEditHint, user}} />}
               {studyMode === "practice" && isAnswered && sm2Burst && <Sm2Feedback {...{autoNextEnabled,sm2Burst}} onFinish={finishBurst} />}
 
               {/* Thẻ đánh giá Auto-SM-2 nổi bật & đổi nhanh bằng phím 1–4 sau khi trả lời */}
@@ -2387,8 +2110,7 @@ const Quiz = ({ params }) => {
 
               {studyMode==="practice" && isAnswered && <Reflect key={currentQuestionIndex}
                 question={questions[currentQuestionIndex]} selectedOptionId={quizProgress[currentQuestionIndex]?.selectedOptionId} cancel={cancelAutoNext}
-                hints={parseHint(questions[currentQuestionIndex]?.hint_text,questions[currentQuestionIndex])}
-                subject={decodedSubject} username={user.username}
+                hints={currentHints}
                 reason={getQuestionSignals(currentQuestionIndex).reason}
                 onReason={reason=>{
                   const id=questions[currentQuestionIndex].id;
@@ -2399,7 +2121,7 @@ const Quiz = ({ params }) => {
                 }}/>}
               {/* Nút & Panel Lý thuyết liên quan + AI Sinh câu hỏi biến thể tức thì */}
               <AnswerResources {...{
-                studyMode, isAnswered, flashcardRevealed, isEditingHint, questions, currentQuestionIndex,
+                studyMode, isAnswered, isEditingHint, questions, currentQuestionIndex,
                 selectedOptionId, subjectCurriculum, rawQuestions, questionStatsMap, cancelAutoNext,
                 setTheoryQuickOpen, theoryQuickOpen, setVariantPanelOpen, variantPanelOpen, openTheoryModal,
                 decodedSubject, recall, user, setQuestionStatsMap, sessionHistoryIdRef,activeSessionIdRef,activeSessionGenerationRef,setRawQuestions

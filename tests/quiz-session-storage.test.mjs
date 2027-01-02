@@ -226,3 +226,7 @@ test("Journal phục hồi phiên có kế hoạch, không đọc nhầm kế ho
  assert.equal(restored.length,2);
  assert.ok(restored.every(e=>e.conflict));
 });
+
+test("Không chuyển phiên thẻ cũ thành lượt luyện tập", () => {
+  assert.equal(parseQuizSession(JSON.stringify({...snapshot(), studyMode:"flashcard"})), null);
+});

@@ -7,7 +7,7 @@ export default function QuizNavigation({
     shortcutHintVisible, shortcutHelpRef, shortcutHelpOpen, setShortcutHelpOpen, handleSetShortcutHintVisible,
     toolbarState, applyHighlight, clearHighlight
 }) {
-  const finalQuestion=studyMode!=="flashcard" && currentQuestionIndex===questions.length-1;
+  const finalQuestion=currentQuestionIndex===questions.length-1;
   return (
     <div className="quiz-actionbar select-none">
       <div className="flex items-center gap-2">
@@ -46,13 +46,6 @@ export default function QuizNavigation({
                     title: `Câu ${prevIdx + 1}: Đã bỏ qua`,
                   };
                 }
-              } else if (studyMode === "flashcard" && prevSm2) {
-                prevPill = {
-                  cls: toneClsMap[prevSm2.tone] || toneClsMap.slate,
-                  short: prevSm2.shortLabel,
-                  full: prevSm2.shortLabel,
-                  title: `Thẻ ${prevIdx + 1}: ${prevSm2.shortLabel}`,
-                };
               } else if (studyMode === "exam") {
                 if (flaggedQuestions[prevIdx]) {
                   prevPill = {
@@ -99,24 +92,24 @@ export default function QuizNavigation({
             type="button"
             onClick={handleForceFinish}
             disabled={isSubmittingQuiz}
-            aria-label={studyMode === "exam" ? "Nộp bài và chấm điểm" : studyMode === "flashcard" ? "Thoát bộ thẻ" : "Kết thúc ôn tập"}
-            title={studyMode === "exam" ? "Nộp bài & Chấm điểm" : studyMode === "flashcard" ? "Thoát bộ thẻ" : "Kết thúc ôn tập"}
+            aria-label={studyMode === "exam" ? "Nộp bài và chấm điểm" : "Kết thúc ôn tập"}
+            title={studyMode === "exam" ? "Nộp bài & Chấm điểm" : "Kết thúc ôn tập"}
             className="flex h-11 min-w-0 items-center justify-center gap-1 rounded-xl border border-red-200 bg-white px-2 text-sm font-black text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 sm:text-base"
           >
             <FaStopCircle aria-hidden="true" className="shrink-0" />
-            <span className="truncate">{studyMode === "exam" ? "Nộp" : studyMode === "flashcard" ? "Thoát" : "Kết thúc"}</span>
+            <span className="truncate">{studyMode === "exam" ? "Nộp" : "Kết thúc"}</span>
           </button>}
           <button
             type="button"
             onClick={handleNext}
             disabled={isSubmittingQuiz}
-            aria-label={studyMode === "flashcard" ? (currentQuestionIndex === questions.length - 1 ? "Hoàn tất bộ thẻ" : "Thẻ tiếp theo") : studyMode === "exam" ? (currentQuestionIndex === questions.length - 1 ? "Nộp bài thi" : "Câu tiếp theo") : isAnswered ? (currentQuestionIndex === questions.length - 1 ? "Nộp bài và xem kết quả" : autoNextCountdown !== null ? `Đang chuyển câu tiếp theo (${autoNextCountdown} giây)` : "Câu hỏi tiếp theo") : (currentQuestionIndex === questions.length - 1 ? "Bỏ qua và xem kết quả" : "Bỏ qua và câu tiếp theo")}
+            aria-label={studyMode === "exam" ? (currentQuestionIndex === questions.length - 1 ? "Nộp bài thi" : "Câu tiếp theo") : isAnswered ? (currentQuestionIndex === questions.length - 1 ? "Nộp bài và xem kết quả" : autoNextCountdown !== null ? `Đang chuyển câu tiếp theo (${autoNextCountdown} giây)` : "Câu hỏi tiếp theo") : (currentQuestionIndex === questions.length - 1 ? "Bỏ qua và xem kết quả" : "Bỏ qua và câu tiếp theo")}
             title={finalQuestion?"Nộp bài":"Câu tiếp theo"}
             className="flex h-11 min-w-0 items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-2 text-sm font-black text-white shadow-md transition hover:from-blue-600 hover:to-indigo-700 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 sm:text-base"
           >
             <span className="truncate">
               {currentQuestionIndex === questions.length - 1
-                ? (studyMode === "flashcard" ? "Hoàn tất" : "Nộp bài")
+                ? "Nộp bài"
                 : autoNextCountdown !== null
                   ? `Tiếp (${autoNextCountdown}s)`
                   : isAnswered || studyMode !== "practice"

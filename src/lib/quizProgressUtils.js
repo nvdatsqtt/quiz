@@ -61,8 +61,7 @@ export function applySkipIfUnanswered({
  * @param {object} params
  * @param {number} params.totalQuestions - Tổng số câu hỏi trong phiên.
  * @param {Record<number, object>} params.quizProgress - Bản đồ tiến trình theo chỉ số câu hỏi.
- * @param {"practice"|"exam"|"flashcard"} params.studyMode - Chế độ học tập hiện tại.
- * @param {number} params.currentQuestionIndex - Chỉ số câu hỏi hiện tại (0-based).
+ * @param {"practice"|"exam"} params.studyMode - Chế độ học tập hiện tại.
  * @returns {{
  *   correctCount: number,
  *   wrongCount: number,
@@ -78,7 +77,6 @@ export function computeProgressSegments({
   totalQuestions = 0,
   quizProgress = {},
   studyMode = "practice",
-  currentQuestionIndex = 0,
 }) {
   const total = Math.max(0, Number(totalQuestions) || 0);
   if (total === 0) {
@@ -99,11 +97,7 @@ export function computeProgressSegments({
   let otherCount = 0;
   let answeredCount = 0;
 
-  if (studyMode === "flashcard") {
-    const safeIndex = Math.max(0, Number(currentQuestionIndex) || 0);
-    otherCount = Math.min(total, safeIndex + 1);
-    answeredCount = otherCount;
-  } else if (studyMode === "exam") {
+  if (studyMode === "exam") {
     for (let i = 0; i < total; i += 1) {
       if (quizProgress?.[i]?.isAnswered) {
         otherCount += 1;

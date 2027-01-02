@@ -121,7 +121,7 @@ def main():
     with open("questions.json", "w", encoding="utf-8") as f:
         json.dump(output_data, f, ensure_ascii=False, indent=2)
         
-    print("Hoàn tất! Hãy copy file questions.json đè vào public/data/questions.json")
+    print("Hoàn tất! Hãy copy file questions.json đè vào scripts/data/questions.json")
 
 
 if __name__ == "__main__":

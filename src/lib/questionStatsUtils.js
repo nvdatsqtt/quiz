@@ -109,7 +109,7 @@ export function normalizeStatInput(rawItem = {}) {
  * @param {Object} params.normalized Kết quả normalizeStatInput.
  * @param {string} params.questionId ID câu do lượt trả lời chỉ định.
  * @param {Object|null} params.revisionSnapshot Bản nội dung đọc từ kho revision đã xác thực hash.
- * @param {string} params.sourceMode Chế độ làm bài; flashcard là tự đánh giá, không chọn phương án.
+ * @param {string} params.sourceMode Chế độ làm bài.
  * @returns {{ok: boolean, selectedOptionId?: string|null, questionRevision?: number|null, provenance?: string, error?: string}}
  */
 export function validateStatOptionIdentity({
@@ -131,15 +131,13 @@ export function validateStatOptionIdentity({
   if (correctOptionId !== null && correctOptionId !== identity.correctOptionId) {
     return conflict("Định danh đáp án đúng không khớp phiên bản câu hỏi đã làm.");
   }
-  if (!isAnswered || sourceMode === "flashcard") {
+  if (sourceMode === "flashcard") return conflict("Chế độ học này đã ngừng hỗ trợ.");
+  if (!isAnswered) {
     if (selectedOptionId !== null) {
-      return conflict("Lượt bỏ qua hoặc tự đánh giá không được ghi nhận một phương án đã chọn.");
-    }
-    if (sourceMode === "flashcard" && isAnswered && isCorrect === null) {
-      return conflict("Thiếu kết quả tự đánh giá thẻ.");
+      return conflict("Lượt bỏ qua không được ghi nhận một phương án đã chọn.");
     }
     return { ok: true, selectedOptionId: null, questionRevision,
-      provenance: isAnswered ? "flashcard" : "explicit_skip" };
+      provenance: "explicit_skip" };
   }
   if (selectedOptionId === null || !identity.optionIds.includes(selectedOptionId)) {
     return conflict("Phương án không tồn tại trong phiên bản câu hỏi đã làm.");

@@ -6,14 +6,14 @@ import { resolveQuestionTheoryRefs } from "@/lib/theoryAnchorUtils";
 import { FaBookOpen, FaBolt, FaExpandAlt } from "react-icons/fa";
 
 export default function AnswerResources({
-    studyMode, isAnswered, flashcardRevealed, isEditingHint, questions, currentQuestionIndex,
+    studyMode, isAnswered, isEditingHint, questions, currentQuestionIndex,
     selectedOptionId, subjectCurriculum, rawQuestions, questionStatsMap, cancelAutoNext,
     setTheoryQuickOpen, theoryQuickOpen, setVariantPanelOpen, variantPanelOpen, openTheoryModal,
     decodedSubject, recall, user, setQuestionStatsMap, sessionHistoryIdRef, activeSessionIdRef, activeSessionGenerationRef,setRawQuestions
 }) {
   return (
     <>
-    {((studyMode === "practice" && isAnswered) || (studyMode === "flashcard" && flashcardRevealed)) && !isEditingHint && questions[currentQuestionIndex] && (() => {
+    {(studyMode === "practice" && isAnswered) && !isEditingHint && questions[currentQuestionIndex] && (() => {
       const currQ = questions[currentQuestionIndex];
       const isCalc = currQ.q_type === "calculation";
       const isWrong = selectedOptionId && selectedOptionId !== currQ.correct_option_id;

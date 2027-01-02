@@ -29,7 +29,7 @@ export function resolveQuizProgressCorrectness(question, progress) {
   return choice.isCorrect;
 }
 
-/** Metadata attempt đủ cho lịch sử/đồng bộ. Flashcard tự đánh giá và bỏ qua không mang ID phương án chọn. */
+/** Metadata attempt đủ cho lịch sử/đồng bộ. Lượt bỏ qua không mang ID phương án chọn. */
 export function quizAttemptIdentity(question, selectedOptionId = null) {
   const identity = readOptionIdentity(question);
   return {

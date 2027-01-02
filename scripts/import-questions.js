@@ -43,7 +43,7 @@ function loadTursoEnv() {
  */
 function parseCliArgs(argv) {
   const opts = {
-    file: path.resolve(__dirname, '../public/data/questions.json'),
+    file: path.resolve(__dirname, 'data/questions.json'),
     subjectFilter: null,
     dryRun: false,
     prune: false,

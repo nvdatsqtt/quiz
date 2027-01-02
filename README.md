@@ -1,92 +1,28 @@
-# Quiz App
+# Quiz cá nhân
 
-This **Quiz App** is built with **Next.js** and **Tailwind CSS**, providing a dynamic and engaging quiz experience. The app features a variety of interactive elements such as real-time scoring, a timer for each question, answer validation, and detailed results upon completion. The user interface is fully responsive and the quiz data is loaded from JSON files.
+Ứng dụng ôn tập bằng Next.js 14, React 18 và Tailwind CSS. Chọn **Luyện tập nhanh** để xem giải thích từng câu hoặc **Thi thử bấm giờ** để nhận điểm khi nộp bài. Môn có đề cương hỗ trợ học theo từng chuyên đề, kiểm tra nhanh và ôn lại câu đến hạn.
 
-## Live Demo
-[Click Here to Try the Quiz App](https://quiz-app-aman-kumar-sinha.vercel.app/)
+## Chạy cục bộ
 
-## Features
+1. Cài phụ thuộc bằng `npm ci` với Node.js 22.
+2. Cấu hình `TURSO_DATABASE_URL` và `TURSO_DATABASE_TURSO_AUTH_TOKEN` trong `.env.local` cho cơ sở dữ liệu thử nghiệm đã chuẩn bị. Giữ tệp này ngoài Git.
+3. Kiểm tra cổng 3000 rồi chạy `npm run dev`. Mở [ứng dụng cục bộ](http://localhost:3000).
+4. Kiểm tra mã bằng `npm run lint` và `node --test tests/*.test.mjs`. Dùng `npm run test:session` để kiểm tra riêng việc lưu và khôi phục phiên.
 
-### 1. **Subject Selection**
-- Choose a subject from the home page.
-- Questions are dynamically loaded from JSON files located in the `/public/data` folder for each subject.
+Nhánh `main` liên kết với Vercel. Đẩy mã lên nhánh này sẽ kích hoạt triển khai.
 
-### 2. **Timed Quiz**
-- Each question has a countdown timer of **10 seconds**.
-- If the timer runs out, the question is marked as unattempted.
+## Cấu trúc và dữ liệu
 
-### 3. **Answer Validation**
-- Selected answers turn **green** if correct, **red** if incorrect, and the correct answer is highlighted in green for immediate feedback.
+| Thư mục | Trách nhiệm |
+| --- | --- |
+| `src/app/quiz/[subject]` | Điều phối chọn môn, cấu hình lượt học, làm bài và xem kết quả |
+| `src/components/{quiz,theory,results}` | Hiển thị câu hỏi, lý thuyết và phản hồi |
+| `src/hooks` | Tải dữ liệu, xử lý phím tắt, hẹn giờ và đồng bộ phiên |
+| `src/lib` | Chấm theo ID phương án, tính lịch ôn, khôi phục và đối chiếu phiên |
+| `src/app/api` | Truy xuất ngân hàng câu hỏi, lịch sử và kế hoạch học qua Turso |
+| `src/data/mmt-curriculum` | Đề cương và học liệu Mạng máy tính |
+| `scripts/data` | Dữ liệu đầu vào ngoại tuyến cho công cụ nhập câu hỏi |
 
-### 4. **Scoring System**
-- Earn **4 points** for each correct answer, with the score displayed at the top throughout the quiz.
+Trang làm bài đọc `/api/questions`. Việc chỉnh tệp JSON trong `scripts/data` không thay đổi ngân hàng đang dùng. Trước khi nhập dữ liệu cần sao lưu, chạy thử và kiểm tra đúng cơ sở dữ liệu đích.
 
-### 5. **Post-Quiz Results**
-- **Detailed Results Page**: After completing the quiz, users receive a comprehensive performance breakdown:
-  - Total Points
-  - Points Earned
-  - Correct Answers
-  - Wrong Answers
-  - Unattempted Questions
-  - Percentage
-  - Total Time Spent
-  - Average Time Per Question
-- The results page features icons and colors for improved readability, along with a celebratory **confetti** effect.
-
-### 6. **Responsive Design**
-- Fully responsive, ensuring seamless functionality across all devices, including mobile and desktop.
-
-## Technologies Used
-
-- **Next.js**: For server-side rendering and static site generation.
-- **Tailwind CSS**: A utility-first CSS framework for styling.
-- **React Icons**: For scalable icons.
-- **Confetti**: For celebratory effects on the results page.
-- **react-use**: For handling window sizes, particularly for the confetti effect.
-- **JavaScript/ES6**: For component building and quiz logic.
-
-## How to Run the Project
-
-### 1. Clone the Repository
-```bash
-git clone https://github.com/AmanKumarSinhaGitHub/Quiz-App-in-NextJS.git
-```
-
-### 2. Navigate to the Project Folder
-```bash
-cd quiz-app
-```
-
-### 3. Install Dependencies
-```bash
-npm install
-```
-
-### 4. Run the Development Server
-```bash
-npm run dev
-```
-Open your browser and go to `http://localhost:3000` to see the app in action.
-
-## Project Structure
-
-- `public/data/`: Contains JSON files for questions.
-- `components/Results.jsx`: Displays the quiz results.
-- `components/QuestionTimer.jsx`: Manages the countdown timer for questions.
-- `components/SubjectCard.jsx`: Displays the subjects available for selection.
-- `pages/index.js`: Home page listing available subjects.
-- `pages/quiz/[subject].js`: Quiz page for each subject.
-- `public/images`: Contains static assets like images.
-- `context/PointsContext.js`: Context for managing points state.
-- `layout.js`: Includes header and footer components.
-
-## Future Improvements
-
-- **Backend Integration**: To allow dynamic question loading, user authentication, and real-time leaderboard updates.
-- **User Authentication**: Implement login and signup features to track user progress and performance.
-- **Difficulty Levels**: Add multiple difficulty levels for each subject to enhance the quiz experience.
-- **Question Bank Expansion**: Expand the quiz by adding more subjects and questions.
-
-## Contributions
-
-Feel free to fork the repository and submit pull requests for any improvements or features you'd like to add. Contributions are welcome!
+Xem [quy tắc định danh phương án](docs/option-id-migration.md), [xử lý xung đột phiên](docs/quiz-session-conflict.md) và [báo cáo giao diện](docs/QuizApp-Guide/attempt_ui-ux.html).

@@ -7,9 +7,9 @@ export default function QuizToolbar({
     cancelAutoNext, examTimeLeft, flaggedQuestions, setFlaggedQuestions, isEditingHint,
     currQ, metadataExpanded, setMetadataExpanded, topicLabel, isAiTutorOpen, getQuestionSignals,
     isAnswered, setIsAiTutorOpen, subjectCurriculum, setCheatSheetOpen, openTheoryModal,
-    deepDiveMap, handleToggleDeepDive, setTimePerQuestion, flashcardRevealed, activeSessionIdRef,
+    deepDiveMap, handleToggleDeepDive, setTimePerQuestion, activeSessionIdRef,
     questionSignalsRef, quizProgress, restoredNotice, timePerQuestion, theoryModalState,
-    editingQuestion, showHintForm, showAssessmentModal, showSm2TimingModal, handleTimerPauseChange,
+    editingQuestion, showAssessmentModal, showSm2TimingModal, handleTimerPauseChange,
     mobileToolsOpen, setMobileToolsOpen
 }) {
   return (
@@ -47,7 +47,7 @@ export default function QuizToolbar({
             Tự động chuyển câu sau 3s: {autoNextEnabled ? "Đang bật (bấm để tắt)" : "Đang tắt (bấm để bật)"}
           </span>
         </div>
-      ) : studyMode === "exam" ? (
+      ) : (
         <div className="flex shrink-0 items-center gap-1">
           <span
             className={`inline-flex h-8 sm:h-9 items-center gap-1 rounded-full border px-2 text-xs font-black tabular-nums ${
@@ -78,10 +78,6 @@ export default function QuizToolbar({
             <FaFlag aria-hidden="true" />
           </button>
         </div>
-      ) : (
-        <span className="hidden sm:inline-flex h-9 shrink-0 items-center rounded-full border border-teal-200 bg-teal-50 px-2.5 text-[11px] font-black text-teal-800">
-          Thẻ ghi nhớ
-        </span>
       )}
 
       {/* Pill Chủ đề trên PC (giãn đầy khoảng giữa 1 hàng ngang) */}
@@ -199,7 +195,7 @@ export default function QuizToolbar({
         <QuestionTimer
           compact={true}
           setTimePerQuestion={setTimePerQuestion}
-          isAnswered={studyMode === "practice" ? isAnswered : studyMode === "flashcard" ? flashcardRevealed : false}
+          isAnswered={studyMode === "practice" && isAnswered}
           resetTimer={`${activeSessionIdRef.current}-${currentQuestionIndex}`}
           initialSeconds={
             studyMode === "exam"
@@ -211,7 +207,6 @@ export default function QuizToolbar({
             isAiTutorOpen ||
             isEditingHint ||
             editingQuestion ||
-            showHintForm ||
             showAssessmentModal ||
             showSm2TimingModal
           )}

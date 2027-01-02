@@ -224,10 +224,8 @@ test("Lượt offline chấm bằng ID đúng revision, không bằng text hoặ
 
 test("Legacy thiếu ID bị từ chối, flashcard và skip không bịa lựa chọn", () => {
   assert.equal(validate({ id: oldRevision.id, selected: 1, selectedText: "Đúng cũ", isCorrect: true }).ok, false);
-  assert.deepEqual(validate({ id: oldRevision.id, isCorrect: true, selectedOptionId: null,
-    questionRevision: 1 }, oldRevision, "flashcard"), {
-    ok: true, selectedOptionId: null, questionRevision: 1, provenance: "flashcard",
-  });
+  assert.equal(validate({ id: oldRevision.id, isCorrect: true, selectedOptionId: null,
+    questionRevision: 1 }, oldRevision, "flashcard").ok, false);
   assert.equal(validate({id: oldRevision.id, isCorrect: true, questionRevision: 1 }).ok, false);
   assert.deepEqual(validate({id: oldRevision.id, isAnswered: false, isEncountered:true,
     questionRevision: 1, selectedOptionId: null}), {

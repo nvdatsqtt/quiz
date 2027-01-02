@@ -13,7 +13,7 @@ export const MS_PER_DAY = 86_400_000;
 
 /**
  * Siêu dữ liệu hiển thị cho các mức chất lượng SM-2 (0–5).
- * Dùng thống nhất giữa bộ chấm Auto-SM-2, badge sửa nhanh 1 chạm và Flashcard 4 nút.
+ * Dùng thống nhất giữa bộ chấm Auto-SM-2, badge sửa nhanh 1 chạm.
  */
 export const SM2_RATING_META = {
   0: {
@@ -117,7 +117,7 @@ export function computeDynamicTimeThresholds(question = null, timingConfig = nul
 
 /**
  * Đánh giá tự động điểm chất lượng SM-2 (0–5) dựa trên kết quả trả lời và các tín hiệu hành vi.
- * Hỗ trợ đầy đủ cả chế độ Luyện tập (`practice`), Thi thử (`exam`) và gợi ý mức cho `flashcard`.
+ * Hỗ trợ đầy đủ cả chế độ Luyện tập (`practice`), Thi thử (`exam`).
  * @param {Object} signals Tập tín hiệu hành vi trên câu hỏi hiện tại.
  * @returns {{quality: number, key: string, label: string, shortLabel: string, tone: string, reason: string, thresholds: {fastMax: number, mediumMax: number, wordCount: number}}}
  */
@@ -126,7 +126,6 @@ export function evaluateAutoSm2Quality(signals = {}) {
     isCorrect = false,
     thinkingSeconds = 0,
     question = null,
-    studyMode = "practice",
     openedTheory = false,
     openedAiTutor = false,
     answerChangeCount = 0,
@@ -187,10 +186,7 @@ export function evaluateAutoSm2Quality(signals = {}) {
   }
 
   const meta = SM2_RATING_META[5];
-  const easyReason =
-    studyMode === "flashcard"
-      ? `Nhớ nhanh (${safeSeconds}s)`
-      : `Đúng nhanh (${safeSeconds}s), không cần trợ giúp`;
+  const easyReason = `Đúng nhanh (${safeSeconds}s), không cần trợ giúp`;
   return { ...meta, reason: easyReason, thresholds };
 }
 

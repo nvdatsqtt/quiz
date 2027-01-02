@@ -4,7 +4,7 @@ import sys
 import re
 
 def main():
-    parser = argparse.ArgumentParser(description="Áp dụng hints từ file Markdown hoặc JSON vào public/data/questions.json")
+    parser = argparse.ArgumentParser(description="Áp dụng hints từ file Markdown hoặc JSON vào scripts/data/questions.json")
     parser.add_argument("input_file", type=str, help="File chứa dữ liệu hint (Markdown chứa block JSON hoặc file JSON thuần)")
     parser.add_argument("--subject", type=str, default="Hội thi ĐTN", help="Tên chủ đề")
     args = parser.parse_args()
@@ -40,10 +40,10 @@ def main():
 
     # Đọc questions.json
     try:
-        with open("public/data/questions.json", "r", encoding="utf-8") as f:
+        with open("scripts/data/questions.json", "r", encoding="utf-8") as f:
             data = json.load(f)
     except FileNotFoundError:
-        print("Không tìm thấy file public/data/questions.json")
+        print("Không tìm thấy file scripts/data/questions.json")
         sys.exit(1)
 
     subject_idx = -1
@@ -73,7 +73,7 @@ def main():
             print(f"Cấu trúc cập nhật không hợp lệ: {update}")
 
     # Ghi lại file
-    with open("public/data/questions.json", "w", encoding="utf-8") as f:
+    with open("scripts/data/questions.json", "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
 
     print(f"Đã cập nhật thành công {updated_count} câu hỏi.")
