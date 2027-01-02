@@ -9,6 +9,7 @@ import { queueQuizStats } from "@/lib/quizOutbox";
  * @returns {Function} Nhận ID phương án, lưu lựa chọn khi thi hoặc chấm và đồng bộ khi luyện.
  */
 export function useQuizAnswer({
+    onPlanAnswer,
     questions, currentQuestionIndex, studyMode, quizProgress, isAnswered, selectedOptionId,
     timePerQuestion, totalTimeSpent, getQuestionSignals, questionStatsMap, flaggedQuestions,
     deepDiveMap, sm2TimingConfig, autoNextEnabled, setSm2Burst, computeSessionStats,
@@ -152,6 +153,7 @@ export function useQuizAnswer({
       });
 
       if (currQ.instantRepeat) return;
+      onPlanAnswer?.(historyRef, currentQuestionIndex, Date.parse(answeredAt));
       setQuestionStatsMap((prev) => {
         const old = prev[currQ.id] || prev[currQ.question] || {
           countMeet: 0,
@@ -192,6 +194,7 @@ export function useQuizAnswer({
     }
 
   }, [
+    onPlanAnswer,
     questions, currentQuestionIndex, studyMode, quizProgress, isAnswered, selectedOptionId,
     timePerQuestion, totalTimeSpent, getQuestionSignals, questionStatsMap, flaggedQuestions,
     deepDiveMap, sm2TimingConfig, autoNextEnabled, setSm2Burst, computeSessionStats,

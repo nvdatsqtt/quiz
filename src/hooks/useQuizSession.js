@@ -121,13 +121,7 @@ export function useQuizSession({
         !view.error &&
         typeof view.subject === "string" &&
         view.subject.toLowerCase() === subject.toLowerCase();
-      const resumedCount =
-        planReady && !theory && current && current.session.updatedAt >= view.next?.start
-          ? Object.entries(current.session.quizProgress || {}).filter(
-              ([i, x]) => x.isAnswered && !current.session.repeats?.includes(Number(i))
-            ).length
-          : 0;
-      const launchView = planReady ? { ...view, resumedCount } : undefined;
+      const launchView = planReady ? view : undefined;
       const warn = (error) => setLaunch({ loading: false, view: launchView, error });
       setLaunch({ loading: false, view: launchView });
 

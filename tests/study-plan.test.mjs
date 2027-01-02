@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { sessionSummary } from "../src/lib/sessionSummary.js";
+import { studyRecap } from "../src/lib/studyRecap.js";
 import { nextPlanUrl, studyFlow } from "../src/lib/studyFlow.js";
 
 test("Sau lý thuyết giữ buổi ôn, ưu tiên đúng chuyên đề và bỏ chế độ xem lại", () => {
@@ -23,6 +25,65 @@ test("Sau lý thuyết giữ buổi ôn, ưu tiên đúng chuyên đề và bỏ
 import { planView, createPlan, adminSchedule, defaultSlots, dateSlots, selectRound } from "../src/lib/studyPlan.js";
 
 const now = Date.parse("2026-12-31T22:00:00+07:00");
+
+test("Lượt ngoài giờ giảm phần còn học, không làm tăng số lượt buổi chính hoặc đếm lặp",()=>{
+  const facts=fixture(), plan=createPlan(opts,facts,now);
+  const start=plan.slots[0].start;
+  plan.slots[1].busy=true;
+  const times=[start-1,start,plan.slots[0].end,plan.slots[1].start];
+  times.forEach((t,i)=>facts.evidence.set(String(120+i),{attempts:[
+    {answeredAt:new Date(t).toISOString(),isCorrect:true},
+    {answeredAt:new Date(t+1).toISOString(),instantRepeat:true,isCorrect:true}
+  ]}));
+  const snapshot=JSON.stringify(plan);
+  const view=planView(plan,facts,times.at(-1)+1);
+  assert.equal(view.attempts,4);
+  assert.equal(view.outsideAttempts,3);
+  assert.equal(view.remaining.rep,670);
+  assert.equal(view.schedule[0].actual.rep,1);
+  assert.equal(view.schedule[1].actual.rep,0);
+  assert.equal(view.schedule.slice(2).reduce((n,s)=>n+s.quota.rep,0),670);
+  assert.equal(JSON.stringify(plan),snapshot);
+  assert.equal(sessionSummary(view,[],times.at(-1)).outside,3);
+  assert.deepEqual(studyRecap(plan,facts,times.at(-1)+1).sessions.map(s=>s.answered),[1]);
+});
+
+test("Sau khi tải lại, câu sai ngoài giờ và câu đúng trong giờ không mất hoặc nhân đôi",()=>{
+  const facts=fixture(), plan=createPlan(opts,facts,now);
+  const start=plan.slots[0].start;
+  const original=planView(plan,facts,start-2000);
+  const times=[start-1000,start+1000];
+  const live=sessionSummary(original,times,start+2000);
+  facts.evidence.set("120",{attempts:times.map((time,i)=>({
+    answeredAt:new Date(time).toISOString(),isCorrect:i===1,sourceRef:"history:"+i
+  }))});
+  const restored=planView(plan,facts,start+2000);
+  const summary=sessionSummary(restored,[],start+2000);
+  assert.deepEqual([live.outside,live.finished],[1,1]);
+  assert.deepEqual([summary.outside,summary.finished],[1,1]);
+  assert.equal(restored.attempts,2);
+  assert.equal(restored.remaining.rep,original.remaining.rep-1);
+  assert.equal(restored.review,original.review-1);
+});
+
+test("Bài qua giờ bắt đầu, kết thúc, buổi bận và hết lịch chỉ cộng câu mới đúng khung",()=>{
+  const slot={start:100,end:200,actual:{rep:1,variant:0,review:0},quota:{rep:2,variant:0,review:0}};
+  const view={schedule:[slot,{...slot,start:210,end:220,busy:true}],outsideAttempts:4};
+  const before=sessionSummary(view,[99],99);
+  assert.equal(before.outside,5);
+  assert.equal(before.next,slot);
+  assert.equal(before.current,null);
+  const at=sessionSummary(view,[99,100],100);
+  assert.equal(at.finished,2);
+  assert.equal(at.complete,true);
+  assert.equal(at.extra,0);
+  assert.equal(sessionSummary(view,[99,100,199],199).extra,1);
+  const after=sessionSummary(view,[99,100,199,200,210],220);
+  assert.equal(after.outside,7);
+  assert.equal(after.next,null);
+  assert.equal(after.current,null);
+  assert.equal(sessionSummary({schedule:[{...slot,quota:{rep:0}}]},[],101).complete,false);
+});
 const opts = {name:"Ôn tập", start:"2027-01-01", end:"2027-01-03", slots:defaultSlots,
   goals:{ rep:100, variant:80, mastery:80, theory:100 }, inherit:true };
 function fixture() {

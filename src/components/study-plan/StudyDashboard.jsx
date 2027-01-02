@@ -80,6 +80,9 @@ export default function StudyDashboard({username,subjects}) {
     </div>
     {error&&<p role="alert" className="mt-4 text-rose-800">{error} <button className="underline" onClick={()=>load()}>Tải lại</button></p>}
     {view&&<>
+      {view.outsideAttempts>0&&<p className="mt-3 text-sm font-semibold text-teal-800">
+        Đã học ngoài giờ {view.outsideAttempts} lượt trong kế hoạch này. Kết quả đã được tính khi phân bổ phần còn lại.
+      </p>}
       <div className="mt-5 grid gap-6 lg:grid-cols-2">
         <PlanRoadmap view={view} link={link} enabled={slot&&!paused&&!view.completed}/>
         <div className="rounded-2xl bg-blue-50 p-4">

@@ -9,7 +9,7 @@ const empty=()=>({answered:0,correct:0,fixed:0,relapsed:0,uncertain:0,newlyMaste
  * Trả về các buổi đã học cùng chênh lệch so với buổi gần nhất có số câu lệch tối đa 20%.
  */
 export function studyRecap(plan,facts,now=Date.now()){
-  const slots=plan.slots.filter(s=>s.start<=now).map(s=>({start:s.start,end:s.end,...empty()}));
+  const slots=plan.slots.filter(s=>!s.busy && s.start<=now).map(s=>({start:s.start,end:s.end,...empty()}));
   const tomorrow=learningDay(now+86400000);
   const due=new Set(facts.questions.filter(q=>q.nextReviewAt && learningDay(q.nextReviewAt)===tomorrow).map(q=>q.id));
   let dueTomorrow=0;

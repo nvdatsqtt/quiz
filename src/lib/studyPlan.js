@@ -91,7 +91,7 @@ function progress(plan,facts,now,schedule) {
   const pendingTopics=[],pool=[],events=[];
   const before=new Set(plan.baselinePassed);
   const record=(time,key)=>{
-    const slot=schedule.find(s=>s.start<=time && time<s.end);
+    const slot=schedule.find(s=>!s.busy && s.start<=time && time<s.end);
     if(slot)slot.actual[key]++;
   };
   for(const t of plan.topics) {
@@ -189,7 +189,9 @@ export function planView(plan,facts,now=Date.now()) {
   const costs=pool.filter(x=>!x.variant&&!x.mastered&&!x.provisional).map(x=>Math.max(1,3-x.independentCorrect-(x.correct?0:1))).sort((a,b)=>a-b);
   const confirmations=costs.slice(0,remaining.mastery).reduce((a,b)=>a+b,0);
   const estimate=extra=>Math.ceil(theoryMinutes+reserve+(workload+extra*pace("review"))/60);
-  return {done,total,target,remaining,drift,schedule,next,minutes:Math.floor(minutes),seconds,
+  // Lượt ngoài giờ vẫn góp vào độ phủ và giảm phần còn học, không trừ chỉ tiêu lần hai.
+  const scheduledAttempts=schedule.reduce((n,{actual})=>n+actual.rep+actual.variant+actual.review,0);
+  return {done,total,target,remaining,drift,schedule,next,outsideAttempts:events.length-scheduledAttempts,minutes:Math.floor(minutes),seconds,
     needed:estimate(review), fullNeeded:estimate(Math.max(review,confirmations)), review, pool,
     pendingTopics:pendingTopics.slice(0,remaining.theory),
     completed:goals.every(k=>!remaining[k]), attempts:events.length};

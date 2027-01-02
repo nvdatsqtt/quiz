@@ -840,7 +840,17 @@ const Quiz = ({ params }) => {
   // Luôn giữ tham chiếu tới phiên bản handleNext mới nhất cho timer Auto-Next
   handleNextRef.current = handleNext;
 
+  // Chỉ giữ mốc mới trong bộ nhớ. Câu khôi phục đã được tính từ nhật ký của kế hoạch.
+  const [planAnswers, setPlanAnswers] = useState(null);
+  const onPlanAnswer = useCallback((history, index, time) => {
+    setPlanAnswers(previous => {
+      const times = previous?.history === history ? previous.times : {};
+      if (Object.hasOwn(times, index)) return previous;
+      return { history, times: { ...times, [index]: time } };
+    });
+  }, []);
   const handleAnswer = useQuizAnswer({
+    onPlanAnswer: activeSessionMeta.planId ? onPlanAnswer : undefined,
     questions, currentQuestionIndex, studyMode, quizProgress, isAnswered, selectedOptionId,
     timePerQuestion, totalTimeSpent, getQuestionSignals, questionStatsMap, flaggedQuestions,
     deepDiveMap, sm2TimingConfig, autoNextEnabled, setSm2Burst, computeSessionStats,
@@ -1300,6 +1310,10 @@ const Quiz = ({ params }) => {
     },
   });
 
+  const history = showResults ? completedSession.current : sessionHistoryIdRef.current;
+  const sessionView = launch.view && activeSessionMeta.planId === launch.view.id
+    ? { ...launch.view, liveTimes: planAnswers?.history === `history:${history}` ? Object.values(planAnswers.times) : [] }
+    : null;
   const resultPlan = showResults && activeSessionMeta.planId
     ? (launch.view?.id === activeSessionMeta.planId ? launch.view : { id: activeSessionMeta.planId })
     : null;
@@ -1705,7 +1719,7 @@ const Quiz = ({ params }) => {
           }`}
         >
         <div className="quiz-sheet relative w-full min-w-0 flex-1 rounded-2xl border border-slate-200 bg-white px-3 pb-3 pt-3.5 shadow-sm transition-all duration-300 sm:px-6 sm:pb-4 sm:pt-4 sm:shadow-lg">
-          {activeSessionMeta.planId && <SessionProgress view={launch.view} answered={progressSeg.answeredCount} />}
+          {activeSessionMeta.planId && <SessionProgress view={sessionView} />}
           <QuizProgressBar segments={progressSeg} studyMode={studyMode} title={progressTitle} />
 
           {/* Thanh công cụ tự xuống hàng khi khung học thu hẹp */}
@@ -1902,7 +1916,7 @@ const Quiz = ({ params }) => {
           {...{ questions, quizProgress, questionSm2Map, subjectCurriculum, activeSessionMeta,
             topicRepCoverageMap, totalTimeSpent }}
           sessionId={completedSession.current}
-          planView={activeSessionMeta.planId ? launch.view : null}
+          planView={sessionView}
           score={sessionScore}
           correctAnswers={correctAnswers}
           wrongAnswers={wrongAnswers}

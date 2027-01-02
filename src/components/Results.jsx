@@ -128,7 +128,7 @@ const Results = ({
   return (
     <div className="w-full max-w-5xl mx-auto flex flex-col items-center">
       <SessionInsights username={username} subject={subject} session={sessionId} percentage={percentage}/>
-      <SessionProgress view={planView} answered={correctAnswers+wrongAnswers} results />
+      <SessionProgress view={planView} results />
       {/* Hiệu ứng pháo hoa chúc mừng nếu đạt điểm số tốt (>= 50%) */}
       {showConfetti && percentage >= 50 && (
         <Confetti width={width} height={height} numberOfPieces={350} recycle={false} />
