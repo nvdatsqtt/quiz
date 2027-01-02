@@ -4,6 +4,10 @@ import { rankDueQuestions } from "@/lib/spacedRepetition";
 import { filterQuestionsByCriteria } from "@/lib/learningPath";
 import { needsReview } from "@/lib/learningMastery";
 
+function hasAnswer(stat) {
+  return stat?.answered ?? Boolean(stat?.recentOutcomes?.length || stat?.countMeet);
+}
+
 /** Lọc câu theo tiêu chí luyện tập, trả về nhóm câu theo trạng thái. */
 export function usePracticePool({
     rawQuestions, sourcePool, sourceGroups, selectedChapters, selectedTopics, qTypeFilter, difficultyFilter,
@@ -64,8 +68,7 @@ export function usePracticePool({
     return filteredQuestions.filter((q) => {
       // Chế độ "Chưa gặp" chỉ lấy câu đại diện trừ khi người học chủ động lọc riêng biến thể
       if (practiceStage !== "variant" && isVariantQuestion(q)) return false;
-      const countMeet = (questionStatsMap[q.id] || questionStatsMap[q.question])?.countMeet || 0;
-      return countMeet === 0;
+      return !hasAnswer(questionStatsMap[q.id] || questionStatsMap[q.question]);
     });
   }, [filteredQuestions, questionStatsMap, practiceStage]);
 
@@ -74,15 +77,14 @@ export function usePracticePool({
       let seenGroups = 0;
       for (const group of filteredGroupsMap.values()) {
         const hasSeen = group.all.some(
-          (m) => ((questionStatsMap[m.id] || questionStatsMap[m.question])?.countMeet || 0) > 0
+          (m) => hasAnswer(questionStatsMap[m.id] || questionStatsMap[m.question])
         );
         if (hasSeen) seenGroups += 1;
       }
       return seenGroups;
     }
     return filteredQuestions.filter((q) => {
-      const countMeet = (questionStatsMap[q.id] || questionStatsMap[q.question])?.countMeet || 0;
-      return countMeet > 0;
+      return hasAnswer(questionStatsMap[q.id] || questionStatsMap[q.question]);
     }).length;
   }, [filteredQuestions, filteredGroupsMap, questionStatsMap, practiceStage]);
 

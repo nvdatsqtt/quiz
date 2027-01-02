@@ -1,3 +1,4 @@
+import TopicProgress from "../TopicProgress";
 import { makeTopicReadKey } from "@/lib/learningPath";
 import { FaCheckCircle, FaSlidersH, FaPlay, FaBookOpen, FaChartBar } from "react-icons/fa";
 
@@ -145,11 +146,7 @@ export default function GuidedRoadmap({
                     {(() => {
                       const cov = topicRepCoverageMap[makeTopicReadKey(guidedPath.currentStep.chapter, guidedPath.currentStep.topic)];
                       if (!cov || cov.totalReps <= 0) return <span />;
-                      return (
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-600 tabular-nums whitespace-nowrap">
-                          Đúng gần nhất {guidedPath.currentStep.score.correct}/{guidedPath.currentStep.score.total} đại diện · Cần {guidedPath.currentStep.score.minimum}
-                        </span>
-                      );
+                      return <TopicProgress progress={cov.progress} />;
                     })()}
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">

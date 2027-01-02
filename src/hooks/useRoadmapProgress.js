@@ -102,15 +102,10 @@ export function useRoadmapProgress({
   const topicRepCoverageMap = useMemo(() => {
     const map = {};
     if (!subjectCurriculum || rawQuestions.length === 0) return map;
-    const pool = filterQuestionsByCriteria(rawQuestions, {
-      sourceFilter: sourceFilter === "tier4" ? "tier1_2" : sourceFilter,
-      qTypeFilter: "all",
-      difficultyFilter: "all",
-    });
     for (const stage of subjectCurriculum) {
       for (const tp of stage.topics || []) {
         map[makeTopicReadKey(stage.chapter, tp.topic)] = computeTopicRepCoverage(
-          pool,
+          rawQuestions,
           stage.chapter,
           tp.topic,
           questionStatsMap
@@ -118,7 +113,7 @@ export function useRoadmapProgress({
       }
     }
     return map;
-  }, [subjectCurriculum, rawQuestions, sourceFilter, questionStatsMap]);
+  }, [subjectCurriculum, rawQuestions, questionStatsMap]);
 
   const guidedPath = useMemo(() => {
     if (!subjectCurriculum) return null;

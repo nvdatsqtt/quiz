@@ -38,10 +38,14 @@ export default function QuizResults({
 
   // Xác định phạm vi phiên vừa làm (Ôn Chuyên đề / Ôn toàn Chương / Thi thử) và bước học lý thuyết tiếp theo
   const sessionScopeInfo = useMemo(() => {
+    const first=questions[0];
+    const oneTopic=activeSessionMeta.planId && first?.topic && questions.every(
+      q=>q.chapter===first.chapter && q.topic===first.topic
+    );
     return resolveSessionScopeAndNextStep({
       curriculum: subjectCurriculum,
-      selectedChapters: activeSessionMeta.selectedChapters,
-      selectedTopics: activeSessionMeta.selectedTopics,
+      selectedChapters: oneTopic ? [first.chapter] : activeSessionMeta.selectedChapters,
+      selectedTopics: oneTopic ? [first.topic] : activeSessionMeta.selectedTopics,
       studyMode: activeSessionMeta.studyMode,
       practiceMode: activeSessionMeta.practiceMode,
       questions,
@@ -54,8 +58,13 @@ export default function QuizResults({
     return topicRepCoverageMap[key] || null;
   }, [sessionScopeInfo, topicRepCoverageMap]);
 
+  const progress=activeResultTopicCoverage?.progress;
+  const continueTopic=progress && progress.correct<progress.minimum;
   return (
     <Results {...actions}
+      onPracticeRemainingUnseenTopic={activeSessionMeta.planId ? null : actions.onPracticeRemainingUnseenTopic}
+      recommendedStep={continueTopic ? {...sessionScopeInfo.scope,currentSubStep:"practice"} : actions.recommendedStep}
+      unlockedNextTopic={!continueTopic && actions.unlockedNextTopic}
       correctAnswers={correctAnswers}
       timeSpent={totalTimeSpent}
       totalQuestions={graded.questions.length}
@@ -65,8 +74,8 @@ export default function QuizResults({
       questions={graded.questions}
       quizProgress={graded.answers}
       sessionScope={sessionScopeInfo.scope}
-      nextTheoryStep={sessionScopeInfo.nextTheoryStep}
-      isCurriculumEnd={sessionScopeInfo.isCurriculumEnd}
+      nextTheoryStep={continueTopic ? null : sessionScopeInfo.nextTheoryStep}
+      isCurriculumEnd={!continueTopic && sessionScopeInfo.isCurriculumEnd}
       sm2Summary={sm2SessionSummary}
       topicCoverage={activeResultTopicCoverage}
     />

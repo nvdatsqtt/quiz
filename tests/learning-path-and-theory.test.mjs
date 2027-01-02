@@ -17,6 +17,7 @@ import {
   buildStudySessionQuestions,
   computeRoadmapProgress,
   computeTopicRepCoverage,
+  topicRound,
   filterQuestionsByCriteria,
   makeTopicReadKey,
   resolveQuickStartCumulativeReview,
@@ -654,7 +655,8 @@ test("computeTopicRepCoverage, resolveTopicPracticeTargetCount và preferUnseenG
 
   // Ban đầu chưa gặp nhóm nào
   const cov0 = computeTopicRepCoverage(all, ch2, "DNS", {});
-  assert.deepEqual(cov0, { totalReps: 28, seenReps: 0, unseenReps: 28, totalAll: 29 });
+  assert.deepEqual(cov0, { totalReps: 28, seenReps: 0, unseenReps: 28, totalAll: 29,
+    progress:{total:28,seen:0,correct:0,minimum:23,groupsTotal:28,groupsSeen:0,variants:1,variantsSeen:0,mastered:0,provisional:0} });
 
   // Chế độ smart với 28 đại diện (> 25) -> lượt 1 lấy 20
   assert.equal(

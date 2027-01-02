@@ -1,11 +1,12 @@
 import { resolveQuizProgressCorrectness } from "./quizChoiceIdentity.js";
-import { needsReview, resolveStageSmartTargetCount, topicScore } from "./learningMastery.js";
+import { needsReview, resolveStageSmartTargetCount, topicScore, topicProgress, stageCandidates } from "./learningMastery.js";
 /**
  * Module thuật toán Lộ trình Học Cuốn Chiếu Có Tính Kế Thừa (Sequential & Cumulative Learning Path).
  * Thiết kế thuần JavaScript (không phụ thuộc React/DOM) để kiểm thử tự động độc lập 100%.
  */
 
-import { rankDueQuestions } from "./spacedRepetition.js";
+import { learningDay } from "./learningTime.js";
+import { isQuestionDueToday, rankDueQuestions } from "./spacedRepetition.js";
 import {
   getQuestionGroupRootId,
   indexQuestionGroups,
@@ -498,13 +499,14 @@ export function computeTopicRepCoverage(
     return { totalReps: 0, seenReps: 0, unseenReps: 0, totalAll: 0 };
   }
 
-  const {total:totalReps,seen:seenReps}=topicScore(representativeResults(scoped,questionStatsMap));
+  const progress=topicProgress(topicEvidence(scoped,questionStatsMap));
+  const {total:totalReps,seen:seenReps}=progress;
 
   return {
     totalReps,
     seenReps,
     unseenReps: Math.max(0, totalReps - seenReps),
-    totalAll: scoped.length,
+    totalAll: scoped.length, progress,
   };
 }
 
@@ -1346,9 +1348,49 @@ export function resolveRecommendedNextStep({ guidedPath = null, roadmapProgress 
  * @returns {Array} Câu đại diện chưa gặp trước, sau đó là câu sai và câu đúng.
  */
 export function representativeResults(questions,stats){
-  return questions.filter(q=>!isVariantQuestion(q)).map(question=>{
+  return topicEvidence(questions,stats).filter(q=>!q.variant)
+    .sort((a,b)=>Number(a.seen)-Number(b.seen)||Number(a.correct)-Number(b.correct));
+}
+
+/**
+ * @param {Array} questions Câu hỏi gốc và biến thể.
+ * @param {object} stats Lịch sử theo mã câu, ưu tiên bằng chứng trả lời thay vì lượt bỏ qua.
+ * @returns {Array} Dữ liệu đọc dùng chung với bộ chọn của kế hoạch.
+ */
+function topicEvidence(questions,stats){
+  const now=Date.now();
+  return questions.map(question=>{
     const s=stats[question.id]||{};
-    const last=s.recentOutcomes?.at(-1);
-    return {question,seen:!!(last||s.answered||s.countMeet),correct:last==="C"};
-  }).sort((a,b)=>Number(a.seen)-Number(b.seen)||Number(a.correct)-Number(b.correct));
+    const outcome=s.recentOutcomes?.at(-1);
+    const last=Date.parse(s.lastAnswer||s.lastReviewedAt)||0;
+    return {question,id:question.id,parent:getQuestionGroupRootId(question),variant:isVariantQuestion(question),
+      seen:s.answered??Boolean(outcome||s.countMeet),correct:outcome==="C",last,
+      mastered:s.mastered,provisional:s.provisional&&learningDay(last)===learningDay(now),
+      due:isQuestionDueToday(s,now),weak:needsReview(s),quality:s.lastQuality};
+  });
+}
+
+/**
+ * @param {Array} questions Ngân hàng của một chuyên đề.
+ * @param {object} stats Thống kê theo mã câu.
+ * @param {object} options Cỡ lượt và yêu cầu luyện riêng câu gốc chưa gặp.
+ * @returns {Array} Câu hỏi của một giai đoạn, không bù bằng biến thể khi chưa đạt mốc.
+ */
+export function topicRound(questions,stats,{size="smart",unseenOnly=false}={}){
+  const pool=topicEvidence(questions,stats);
+  const score=topicProgress(pool);
+  let items=stageCandidates(pool,"coverage");
+  const coverage=score.correct<score.minimum;
+  if(unseenOnly) items=items.filter(q=>!q.seen);
+  else if(!coverage){
+    const variants=stageCandidates(pool,"variants");
+    if(variants.length) items=variants;
+    else if(!items.length) {
+      items=stageCandidates(pool,"review");
+      if(!items.length) items=pool.filter(q=>q.seen).sort((a,b)=>a.last-b.last);
+    }
+  }
+  const count=resolveTopicPracticeTargetCount({totalReps:items.length,unseenReps:items.length,
+    poolLength:items.length,sizePref:size,minimumCorrect:coverage?score.minimum:null,correctReps:score.correct});
+  return items.slice(0,count).map(q=>q.question);
 }

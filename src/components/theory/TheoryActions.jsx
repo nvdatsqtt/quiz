@@ -1,3 +1,4 @@
+import TopicProgress from "../TopicProgress";
 import { FaArrowLeft, FaArrowRight, FaLock, FaPlay } from "react-icons/fa";
 import { makeTopicReadKey } from "@/lib/learningPath";
 
@@ -40,11 +41,7 @@ export default function TheoryActions({
               {(() => {
                 const cov = topicRepCoverageMap?.[makeTopicReadKey(activeStage.chapter, activeTopicData.topic)];
                 if (!cov || cov.totalReps <= 0) return null;
-                return (
-                  <span className="rounded-md bg-slate-100 px-2 py-0.5 font-bold text-slate-600 tabular-nums">
-                    Đã phủ {cov.seenReps}/{cov.totalReps} đại diện
-                  </span>
-                );
+                return <TopicProgress progress={cov.progress} />;
               })()}
               <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5">
                 {[

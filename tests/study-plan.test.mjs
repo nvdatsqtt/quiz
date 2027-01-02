@@ -12,6 +12,12 @@ test("Sau lý thuyết giữ buổi ôn, ưu tiên đúng chuyên đề và bỏ
   const flow = studyFlow({topics,goals:{rep:100}},
     {pool,pendingTopics:[topics[0]],remaining:{rep:2}},Date.now(),params.get("topic"));
   assert.equal(flow.items[0].id,"B");
+  pool[1].correct=true;
+  pool.push({id:"v",parent:"B",topicId:1,variant:true});
+  const expanded=studyFlow({topics,goals:{rep:100}},
+    {pool,pendingTopics:[topics[0]],remaining:{rep:1,variant:1}},Date.now(),params.get("topic"));
+  assert.equal(expanded.phase,"variants");
+  assert.deepEqual(expanded.items.map(q=>q.id),["v"]);
   assert.equal(nextPlanUrl(href,view,"C","TCP").searchParams.has("topic"),false);
 });
 import { planView, createPlan, adminSchedule, defaultSlots, dateSlots, selectRound } from "../src/lib/studyPlan.js";
@@ -152,4 +158,56 @@ test("studyFlow giới hạn vừa đủ mốc 80% khi chuyên đề có > 25 c�
   const ids=selectRound(plan,facts,Date.parse("2027-01-01T07:00:00+07:00"),40);
   // 35 câu chưa đúng (> 25) -> chỉ chọn vừa đủ mốc 80% = ceil(35*0.8) = 28 câu.
   assert.equal(ids.length,28);
+});
+
+import { topicRound, computeTopicRepCoverage } from "../src/lib/learningPath.js";
+
+test("TCP: 22 lượt, 19 nhóm, 7 đại diện, 12 biến thể và 3 lần làm lại",()=>{
+  const topics=[{id:"tcp",topic:"RTT",chapter:"TCP",passed:true}];
+  const questions=Array.from({length:65},(_,i)=>({
+    id:String(i),chapter:"TCP",topic:"RTT",topicId:"tcp",
+    variant:i>=21,question_role:i>=21?"variant":"representative",
+    parent:i>=21?String((i-14)%21):null,parent_question_id:i>=21?String((i-14)%21):null,
+  }));
+  // Một nhóm ngoài chuyên đề đã gặp, một nhóm khác chưa luyện.
+  for(const i of [21,64])questions[i].parent=questions[i].parent_question_id="outside-"+i;
+  const facts={topics,questions,evidence:new Map(),seconds:30};
+  const plan=createPlan(opts,facts,now);
+  const stats={};
+  const answer=(id,ok=true,repeat=false)=>{
+    const attempts=[{isCorrect:ok,answeredAt:new Date(now).toISOString(),sourceRef:"s"}];
+    if(repeat) attempts.push({...attempts[0],isCorrect:true,instantRepeat:true});
+    facts.evidence.set(String(id),{attempts});
+    stats[id]={answered:true,recentOutcomes:[ok?"C":"W"],countMeet:1,nextReviewAt:"2099-01-01"};
+  };
+  for(let i=0;i<7;i++)answer(i);
+  for(let i=21;i<33;i++)answer(i,i<29,i>=29&&i<32);
+  stats[7]={answered:false,countMeet:1};
+  const original=structuredClone(stats);
+  const view=()=>publicPlan(plan,facts,now,30);
+  const progress=computeTopicRepCoverage(questions,"TCP","RTT",stats).progress;
+  assert.deepEqual(progress,{groupsSeen:19,groupsTotal:23,total:21,seen:7,correct:7,minimum:17,
+    variants:44,variantsSeen:12,mastered:0,provisional:0});
+  const data=view();
+  for(const key of Object.keys(progress))assert.equal(data.flow.current[key],progress[key]);
+  assert.equal(data.attempts,19);
+  const round=()=>topicRound(questions,stats);
+  assert.deepEqual(round().map(q=>q.id),data.ids);
+  assert.equal(round().length,14);
+  assert.ok(round().every(q=>!q.variant));
+  assert.deepEqual(stats,original);
+  for(let i=7;i<17;i++)answer(i);
+  assert.equal(view().flow.phase,"variants");
+  assert.ok(view().ids.every(id=>Number(id)>=33));
+  assert.ok(round().length && round().every(q=>q.variant&&!stats[q.id]));
+  assert.equal(topicRound(questions,stats,{unseenOnly:true}).length,4);
+});
+
+test("Ưu tiên ôn biến thể đến hạn, không thay đổi lịch SM-2",()=>{
+  const questions=[{id:"a"},{id:"b",question_role:"variant",parent_question_id:"a"}];
+  const stats={a:{recentOutcomes:["C"],countMeet:1,nextReviewAt:"2099-01-01"},
+    b:{recentOutcomes:["W"],countMeet:1,nextReviewAt:"2020-01-01"}};
+  const before=structuredClone(stats);
+  assert.equal(topicRound(questions,stats,{size:1})[0].id,"b");
+  assert.deepEqual(stats,before);
 });

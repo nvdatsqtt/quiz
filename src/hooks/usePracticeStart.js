@@ -1,6 +1,5 @@
 import { useCallback } from "react";
-import { representativeResults, buildBalancedExamQuestions, buildStudySessionQuestions, computeTopicRepCoverage, filterQuestionsByCriteria, resolveQuickStartCumulativeReview, resolveTopicPracticeTargetCount } from "@/lib/learningPath";
-import { topicScore } from "@/lib/learningMastery";
+import { topicRound, buildBalancedExamQuestions, buildStudySessionQuestions, computeTopicRepCoverage, filterQuestionsByCriteria, resolveQuickStartCumulativeReview, resolveTopicPracticeTargetCount } from "@/lib/learningPath";
 
 /** Chọn câu theo cấu hình hoặc mục tiêu ôn nhanh và khởi tạo phiên. */
 export function usePracticeStart({
@@ -13,6 +12,14 @@ export function usePracticeStart({
   const handleStartQuiz = () => {
     if (filteredQuestions.length === 0) {
       alert("Không có câu hỏi nào khớp với bộ lọc hiện tại.");
+      return;
+    }
+
+    if(studyMode==="practice" && practiceMode==="normal" && practiceStage==="auto" && selectedTopics.length===1){
+      const items=topicRound(filteredQuestions,questionStatsMap,{size:selectedQuestionCount});
+      if(!items.length) return alert("Không còn câu phù hợp trong chuyên đề này.");
+      setSelectedQuestionCount(items.length);
+      startConfiguredSession(items,{studyMode,practiceMode,selectedChapters,selectedTopics});
       return;
     }
 
@@ -113,23 +120,20 @@ export function usePracticeStart({
         setSourceFilter("all");
       }
 
-      if(overrides.isGuidedSession && nextTopics.length===1 && nextStudyMode==="practice"){
-        const scope=rawQuestions.filter(q=>nextChapters.includes(q.chapter)&&nextTopics.includes(q.topic));
-        const reps=representativeResults(scope,questionStatsMap);
-        const missing=reps.filter(q=>!q.correct);
-        if(missing.length){
-          const score=topicScore(reps);
-          const count=resolveTopicPracticeTargetCount({
-            totalReps:reps.length,unseenReps:missing.length,poolLength:missing.length,
-            sizePref:overrides.topicSizePref??topicPracticeSizePref,
-            minimumCorrect:score.minimum,correctReps:score.correct,
-          });
-          const items=missing.slice(0,count).map(q=>q.question);
-          setSelectedQuestionCount(items.length);
-          startConfiguredSession(items,{studyMode:nextStudyMode,practiceMode:nextPracticeMode,
-            selectedChapters:nextChapters,selectedTopics:nextTopics,isGuidedSession:true});
-          return;
-        }
+      if(nextTopics.length===1 && nextStudyMode==="practice" && nextPracticeMode==="normal"){
+        const scope=filterQuestionsByCriteria(rawQuestions,{
+          selectedChapters:nextChapters,selectedTopics:nextTopics,sourceFilter:"all",
+          qTypeFilter:"all",difficultyFilter:"all",
+        });
+        const items=topicRound(scope,questionStatsMap,{
+          size:overrides.questionCount??overrides.topicSizePref??topicPracticeSizePref,
+          unseenOnly:Boolean(overrides.preferUnseenGroups),
+        });
+        if(!items.length) return alert("Không còn câu phù hợp trong chuyên đề này.");
+        setSelectedQuestionCount(items.length);
+        startConfiguredSession(items,{studyMode:nextStudyMode,practiceMode:nextPracticeMode,
+          selectedChapters:nextChapters,selectedTopics:nextTopics,isGuidedSession:Boolean(overrides.isGuidedSession)});
+        return;
       }
 
       // Tính số câu mục tiêu thông minh theo Phương án A khi luyện tập trung chuyên đề

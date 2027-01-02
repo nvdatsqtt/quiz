@@ -1,4 +1,5 @@
 "use client";
+import TopicProgress from "../TopicProgress";
 import PlanRoadmap from "./PlanRoadmap";
 import StudyRecap from "./StudyRecap";
 import { useState, useEffect, useCallback } from "react";
@@ -86,8 +87,8 @@ export default function StudyDashboard({username,subjects}) {
           {view.flow?.current&&<div className="mt-3 rounded-xl bg-white p-3 text-sm text-blue-950">
             <p className="text-xs font-semibold">{view.flow.current.chapter}</p>
             <h4 className="mt-1 text-lg font-bold">{view.flow.current.topic}</h4>
-            <p>Đã làm {view.flow.current.seen}/{view.flow.current.total} đại diện · Đúng gần nhất {view.flow.current.correct}/{view.flow.current.total}</p>
-            <p className="font-semibold">{view.flow.lesson?"Học lý thuyết và hoàn thành kiểm tra nhanh":"Cần đúng thêm "+((view.flow.phase==="coverage"?view.flow.current.minimum:view.flow.current.total)-view.flow.current.correct)+" câu để đạt mốc"}</p>
+            <TopicProgress progress={view.flow.current} />
+            <p className="font-semibold">{view.flow.lesson?"Học lý thuyết và hoàn thành kiểm tra nhanh":view.flow.phase==="variants"?"Luyện biến thể chưa làm":"Cần đúng thêm "+((view.flow.phase==="coverage"?view.flow.current.minimum:view.flow.current.total)-view.flow.current.correct)+" câu để đạt mốc"}</p>
           </div>}
           {slot&&!paused&&!view.completed&&<>
             <div className="my-3 grid grid-cols-2 gap-2 text-sm text-slate-700">

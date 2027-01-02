@@ -41,6 +41,43 @@ export function topicScore(reps,percent=80){
 }
 
 /**
+ * @param {Array} pool Câu trong chuyên đề, mỗi câu mang kết quả độc lập gần nhất.
+ * @param {number} threshold Tỷ lệ đúng đại diện để mở biến thể.
+ * @returns {object} Độ phủ nhóm và từng loại câu, không chuyển điểm giữa các mã câu.
+ */
+export function topicProgress(pool, threshold=80) {
+  const reps=pool.filter(q=>!q.variant);
+  const variants=pool.filter(q=>q.variant);
+  const roots=new Set();
+  const covered=new Set();
+  for(const q of pool) {
+    // Biến thể có thể thuộc chuyên đề khác câu gốc. Chỉ đếm nhóm, không cấp điểm cho gốc.
+    const root=q.variant && q.parent ? q.parent : q.id;
+    roots.add(root);
+    if(q.seen) covered.add(root);
+  }
+  return {...topicScore(reps,threshold),groupsTotal:roots.size,groupsSeen:covered.size,
+    variants:variants.length,variantsSeen:variants.filter(q=>q.seen).length,
+    mastered:reps.filter(q=>q.mastered).length,provisional:reps.filter(q=>q.provisional).length};
+}
+
+/**
+ * @param {Array} pool Kết quả của các câu trong phạm vi được phép luyện.
+ * @param {string} phase Giai đoạn học.
+ * @returns {Array} Danh sách mới theo ưu tiên, không thay đổi lịch ôn.
+ */
+export function stageCandidates(pool,phase) {
+  if(phase==="variants") return pool.filter(q=>q.variant&&!q.seen);
+  if(phase==="review") {
+    const weight=q=>Number(q.due)*4+Number(q.weak||(q.quality!=null&&q.quality<=3))*2+Number(!q.mastered);
+    return pool.filter(q=>q.seen && (q.due || (!q.variant&&!q.mastered&&!q.provisional)))
+      .sort((a,b)=>weight(b)-weight(a)||a.last-b.last);
+  }
+  return pool.filter(q=>!q.variant&&!q.correct)
+    .sort((a,b)=>Number(a.seen)-Number(b.seen)||a.last-b.last);
+}
+
+/**
  * Xác định số câu mục tiêu cho chế độ luyện tập thông minh theo mục tiêu giai đoạn:
  * - Quy tắc 1: nếu số câu đại diện chưa đúng <= smartThreshold (25), chọn đủ toàn bộ câu chưa đúng
  *   để tránh tạo phiên quá ngắn khi chỉ còn thiếu 1-3 câu để chạm mốc.
