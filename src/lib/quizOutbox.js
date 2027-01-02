@@ -52,7 +52,7 @@ export async function flushQuizOutbox(user, send = fetch) {
         signal: AbortSignal.timeout(15000),
       });
       const response=await res.json();
-      if(res.status===409&&response.code==="SESSION_GENERATION_RETIRED"){
+      if(res.status===409&&["SESSION_GENERATION_RETIRED","REVIEW_CONFLICT"].includes(response.code)){
         // Giữ nguyên payload cũ trong vùng đối chiếu, không thử lại lên generation mới.
         // Nếu không thể xác nhận đã lưu backup thì tuyệt đối không xóa pending.
         try{

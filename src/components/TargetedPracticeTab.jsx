@@ -7,6 +7,7 @@
  * - Tích hợp sẵn giao diện làm bài ngay trong tab, chấm điểm tức thì và lưu kỷ lục.
  */
 
+import { queueQuizStats } from "@/lib/quizOutbox";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   FaArrowLeft,
@@ -55,6 +56,10 @@ export default function TargetedPracticeTab({
   const [activeQuiz, setActiveQuiz] = useState(null);
   const [qIdx, setQIdx] = useState(0);
   const [answersMap, setAnswersMap] = useState({}); // {questionId: selectedOptionId}
+  const chosen = useRef(new Map());
+  const shownAt = useRef(0);
+  const [ratings, setRatings] = useState([]);
+  useEffect(() => { shownAt.current = performance.now(); }, [qIdx, activeQuiz]);
   const attemptRequestId = useRef(null);
   const [submitError, setSubmitError] = useState("");
   const [submittingQuiz, setSubmittingQuiz] = useState(false);
@@ -119,6 +124,9 @@ export default function TargetedPracticeTab({
       return;
     }
     attemptRequestId.current = crypto.randomUUID();
+    chosen.current.clear();
+    shownAt.current = performance.now();
+    setRatings([]);
     setSubmitError("");
     setActiveQuiz(quizObj);
     setQIdx(0);
@@ -238,6 +246,20 @@ export default function TargetedPracticeTab({
     }
   };
 
+  // Khóa đồng bộ trước khi React vẽ lại và dùng cùng mã khi nộp hoặc gửi lại.
+  function choose(q, selectedOptionId) {
+    if (chosen.current.has(q.id) || submittingQuiz) return;
+    const seconds = Math.max(0, Math.round((performance.now() - shownAt.current) / 1000));
+    const answeredAt = new Date().toISOString();
+    const answer = { questionId: q.id, questionRevision: q.revision, selectedOptionId, seconds, answeredAt };
+    chosen.current.set(q.id, answer);
+    setAnswersMap(prev => ({ ...prev, [q.id]: selectedOptionId }));
+    queueQuizStats({
+      username: user.username, subject: activeQuiz.subject, answeredAt, stats: [],
+      supplement: { kind: "custom", quizId: activeQuiz.id, run: attemptRequestId.current, answer, seconds },
+    });
+  }
+
   const handleFinishQuiz = async () => {
     if (!activeQuiz || submittingQuiz) return;
     setSubmittingQuiz(true);
@@ -251,7 +273,7 @@ export default function TargetedPracticeTab({
             id: activeQuiz.id,
             username: user?.username,
             requestId: attemptRequestId.current,
-            answers: activeQuiz.questions.map(q=>({
+            answers: activeQuiz.questions.map(q => chosen.current.get(q.id) || ({
               questionId:q.id,
               questionRevision:q.revision,
               selectedOptionId:answersMap[q.id] ?? null,
@@ -260,6 +282,7 @@ export default function TargetedPracticeTab({
         });
         const result = await res.json().catch(()=>({}));
         if (!res.ok || result.ok !== true) throw new Error(result.error || "Chưa xác nhận lưu điểm.");
+        setRatings(result.ratings || []);
         setFinished(true);
         await loadSavedQuizzes();
       }, { message:"Đang nộp bài & lưu điểm...", description:"Máy chủ chấm theo ID phương án và phiên bản câu hỏi" });
@@ -287,6 +310,9 @@ export default function TargetedPracticeTab({
               <FaTrophy className="text-2xl" />
             </span>
             <h3 className="text-xl font-black text-slate-900">{activeQuiz.title}</h3>
+            {ratings.length > 0 && <p className="text-sm text-slate-700">
+              SM-2 · {ratings.filter(q => q >= 4).length} câu nhớ tốt · {ratings.filter(q => q < 4).length} câu cần củng cố
+            </p>}
             <p className="text-sm font-bold text-slate-600">
               Kết quả:{" "}
               <span className={pct >= 80 ? "text-emerald-600" : pct >= 50 ? "text-amber-600" : "text-rose-600"}>
@@ -359,8 +385,8 @@ export default function TargetedPracticeTab({
               <button
                 key={opt.id}
                 type="button"
-                disabled={isAnswered}
-                onClick={() => setAnswersMap((prev) => ({ ...prev, [q.id]: opt.id }))}
+                disabled={isAnswered || submittingQuiz}
+                onClick={() => choose(q, opt.id)}
                 className={`flex items-start gap-2.5 rounded-xl border p-3 text-left text-xs sm:text-sm transition ${cls}`}
               >
                 <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-black text-slate-700">

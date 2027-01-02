@@ -7,6 +7,7 @@
  * và xác nhận nắm vững chủ động thông qua câu hỏi trực tiếp ngay sau mỗi phần lý thuyết.
  */
 
+import { queueQuizStats } from "@/lib/quizOutbox";
 import ReadingProgress from "@/components/theory/ReadingProgress";
 import TheoryQuickView from "@/components/theory/TheoryQuickView";
 import TheoryChatPane from "@/components/theory/TheoryChatPane";
@@ -95,6 +96,7 @@ export default function TheoryStudyModal({
   const [continuing,setContinuing]=useState(false);
   const [continueError,setContinueError]=useState(false);
   const [checkSelections, setCheckSelections] = useState({});
+  const recordedChecks = useRef(new Set());
   const mainScrollRef = useRef(null);
 
   // Đồng bộ lựa chọn kiểm tra nhanh khi dữ liệu từ Turso DB được tải về
@@ -207,6 +209,22 @@ export default function TheoryStudyModal({
   // Xử lý khi học viên chọn đáp án cho một câu hỏi kiểm tra nhanh
   const handleSelectQuickCheck = (qIdx, optIdx) => {
     if (!currentReadKey) return;
+    const check = quickChecks[qIdx];
+    const key = JSON.stringify([username, subject, currentReadKey, qIdx]);
+    // Sau khi hiện giải thích, sửa lựa chọn chỉ cập nhật điều kiện qua bài.
+    if (username && subject && topicSelections[qIdx] === undefined && !recordedChecks.current.has(key)) {
+      recordedChecks.current.add(key);
+      queueQuizStats({
+        username, subject, stats: [],
+        supplement: {
+          kind: "quick_check", run: crypto.randomUUID(),
+          answer: {
+            topicKey: currentReadKey, question: check.question, options: check.options,
+            answerIndex: check.answerIndex, selected: optIdx,
+          },
+        },
+      });
+    }
     const nextTopicSel = { ...topicSelections, [qIdx]: optIdx };
     const nextChecks = { ...checkSelections, [currentReadKey]: nextTopicSel };
     setCheckSelections(nextChecks);
@@ -231,12 +249,13 @@ export default function TheoryStudyModal({
 
   const handleResetQuickChecks = () => {
     if (!currentReadKey) return;
-    setCheckSelections((prev) => {
-      const next = { ...prev };
-      delete next[currentReadKey];
-      if (onQuickChecksChange) onQuickChecksChange(next);
-      return next;
+    quickChecks.forEach((_, idx) => {
+      recordedChecks.current.delete(JSON.stringify([username, subject, currentReadKey, idx]));
     });
+    const next = { ...checkSelections };
+    delete next[currentReadKey];
+    setCheckSelections(next);
+    onQuickChecksChange?.(next);
   };
 
   const openEditorWithData = (sourceData, changeSummary = "") => {

@@ -1,3 +1,4 @@
+import { customAnswer, recordSupplement } from "@/lib/supplementalReview";
 import { NextResponse } from "next/server";
 import client, { initDb } from "@/lib/turso";
 import { gradeCustomQuizAnswers, validateCustomQuizQuestions } from "@/lib/customQuizIdentity";
@@ -126,6 +127,37 @@ export async function PUT(request) {
       args: [String(row.username).toLowerCase(), `custom-quiz:${id}:${requestId.toLowerCase()}`, nowIso],
     });
     const duplicate = receipt.rowsAffected === 0;
+    // Cùng khóa với lần chọn trực tiếp để nộp bài chỉ bù những câu chưa đến máy chủ.
+    const ratings = [];
+    if (duplicate) {
+      // Mã nộp cũ chỉ được đọc lại, không được biến câu bỏ qua thành câu mới.
+      const logged = await tx.execute({
+        sql: `SELECT item_key,selected,quality FROM study_extra_reviews
+              WHERE username=? AND subject=? AND kind='custom' AND run_id=?`,
+        args: [row.username, row.subject, requestId.toLowerCase()],
+      });
+      const attempts = new Map(logged.rows.map(item => [item.item_key, item]));
+      for (const choice of body.answers) {
+        const q = questions.find(item => item.id === choice.questionId);
+        const attempt = attempts.get(JSON.stringify([id, q.id, q.revision]));
+        if ((attempt?.selected ?? null) !== choice.selectedOptionId) {
+          return NextResponse.json({error:"Lần nộp trước có lựa chọn khác."}, {status:409});
+        }
+        if (attempt) ratings.push(attempt.quality);
+      }
+    } else {
+      for (const choice of body.answers) {
+        if (choice.selectedOptionId === null) continue;
+        const answer = customAnswer({ id, questions }, choice);
+        const saved = await recordSupplement(tx, {
+          username: row.username, subject: row.subject, kind: "custom", run: requestId.toLowerCase(),
+          answer, at: Number.isFinite(Date.parse(choice.answeredAt)) ? new Date(choice.answeredAt).toISOString() : nowIso,
+          seconds: Number.isFinite(choice.seconds) ? choice.seconds : null,
+        });
+        if (saved.conflict) return NextResponse.json({error:"Lượt này đã ghi lựa chọn khác."}, {status:409});
+        ratings.push(saved.schedule.lastQuality);
+      }
+    }
     const scorePct = Math.round((grade.correctCount / grade.totalCount) * 100);
     const nextAttempts = Number(row.attempts_count || 0) + (duplicate ? 0 : 1);
     const nextBest = duplicate ? Number(row.best_score_pct || 0) : Math.max(Number(row.best_score_pct || 0), scorePct);
@@ -136,6 +168,7 @@ export async function PUT(request) {
     await tx.commit();
     return NextResponse.json({
       ...grade,
+      ratings,
       duplicate,
       attemptsCount: nextAttempts,
       bestScorePct: nextBest,

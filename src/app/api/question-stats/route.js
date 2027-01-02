@@ -1,13 +1,14 @@
+import { customAnswer, theoryAnswer, recordSupplement } from "@/lib/supplementalReview";
 import {checkHistoryGeneration} from "@/lib/quizSessionConflictServer";
 import { randomUUID } from "node:crypto";
 import {sessionInsights} from "@/lib/sessionInsights";
 import { readEvidence } from "@/lib/studyEvidence";
 import { NextResponse } from "next/server";
 import client, { initDb } from "@/lib/turso";
-import { computeSm2Update } from "@/lib/spacedRepetition";
 import { parseQuestionRevisionRow } from "@/lib/questionRevisionStore";
 import {
   mergeQuestionStatsWithAttempts,
+  reviewUpdate, reviseReview,
   normalizeStatInput,
   validateStatOptionIdentity,
 } from "@/lib/questionStatsUtils";
@@ -99,7 +100,8 @@ export async function GET(request) {
       return NextResponse.json({...sessionInsights(exactAttemptsMap,"history:"+session,statsResponse),previous});
     }
     return NextResponse.json(statsResponse.map(item => {
-      const { attempts, ...evidence } = exactAttemptsMap.get(item.id) || { answered: false };
+      const evidence = { ...(exactAttemptsMap.get(item.id) || { answered: false }) };
+      delete evidence.attempts;
       return { ...item, ...evidence };
     }));
   } catch (error) {
@@ -132,13 +134,16 @@ export async function POST(request) {
       );
     }
 
-    if (clientStats.length === 0) {
+    if (!data.supplement && clientStats.length === 0) {
       return NextResponse.json({ success: true, message: "Không có thống kê để cập nhật." });
     }
 
     const cleanSubject = String(subject || "").trim().slice(0, 120);
     const cleanSourceMode = String(sourceMode || "quiz").trim().slice(0, 40) || "quiz";
     const cleanSourceRef = String(sourceRef || "").trim().slice(0, 120);
+    if (!data.supplement && !cleanSourceRef && !data.requestId) {
+      return NextResponse.json({error:"Thiếu mã lượt làm để chống ghi trùng."}, {status:400});
+    }
     const nowIso = data.answeredAt && Number.isFinite(Date.parse(data.answeredAt))
       ? new Date(data.answeredAt).toISOString() : new Date().toISOString();
     const attemptStatements = [];
@@ -154,6 +159,30 @@ export async function POST(request) {
     }
 
     const canonicalUsername = String(userRow.username || username);
+    if (data.supplement) {
+      const { kind, run, quizId, answer, seconds } = data.supplement;
+      if (!cleanSubject || !run || !["quick_check", "custom"].includes(kind) || clientStats.length) {
+        return NextResponse.json({error:"Thiếu thông tin lượt ôn."}, {status:400});
+      }
+      let item;
+      if (kind === "custom") {
+        const quiz = (await tx.execute({
+          sql: "SELECT questions_json FROM user_custom_quizzes WHERE id=? AND lower(username)=lower(?) AND lower(subject)=lower(?)",
+          args: [quizId, canonicalUsername, cleanSubject],
+        })).rows[0];
+        if (quiz) item = customAnswer({id: quizId, questions: JSON.parse(quiz.questions_json)}, answer);
+      } else {
+        item = theoryAnswer(answer);
+      }
+      if (!item) return NextResponse.json({error:"Không xác minh được câu ôn.",code:"REVIEW_CONFLICT"}, {status:409});
+      const result = await recordSupplement(tx, {
+        username: canonicalUsername, subject: cleanSubject, kind, run, answer: item,
+        at: nowIso, seconds: Number.isFinite(seconds) ? seconds : null,
+      });
+      if (result.conflict) return NextResponse.json({error:"Lượt ôn đã có lựa chọn khác.",code:"REVIEW_CONFLICT"}, {status:409});
+      await tx.commit();
+      return NextResponse.json({success:true, ...result});
+    }
     // Cùng transaction với receipt, attempt và SM-2; thế hệ cũ không thể ghi sau khi chọn phiên.
     const sourceHistory=cleanSourceRef.startsWith("history:")?cleanSourceRef.slice("history:".length):
       cleanSourceRef.startsWith("variant:")?cleanSourceRef.split(":")[2]:"";
@@ -180,7 +209,7 @@ export async function POST(request) {
     const hasNonFinalizeItem = clientStats.some((item) => !normalizeStatInput(item).finalizeOnly);
     if (cleanSourceRef && hasNonFinalizeItem) {
       const existingAttRes = await tx.execute({
-        sql: "SELECT id,question_id,is_correct,selected_option_id,question_revision FROM user_question_attempts WHERE LOWER(username) = LOWER(?) AND source_ref = ?",
+        sql: "SELECT a.id,a.question_id,a.is_correct,a.selected_option_id,a.question_revision,f.instant_repeat FROM user_question_attempts a LEFT JOIN study_feedback f ON f.attempt_id=a.id WHERE LOWER(a.username) = LOWER(?) AND a.source_ref = ?",
         args: [canonicalUsername, cleanSourceRef],
       });
       for (const row of existingAttRes.rows) {
@@ -233,6 +262,7 @@ export async function POST(request) {
           const prior=existingAttemptRows.get(candidateAttemptId);
           if(!prior||!normalized.isAnswered||normalized.identityMalformed||prior.question_id!==qId||
              Number(prior.question_revision)!==normalized.questionRevision||
+             Boolean(prior.instant_repeat)!==(s.instantRepeat === true)||
              (prior.selected_option_id??null)!==normalized.selectedOptionId||
              (Number(prior.is_correct)===1)!==normalized.isCorrect){
             return NextResponse.json({error:"Lượt làm cùng ID đã ghi với lựa chọn/kết quả khác. Giữ lại để đối chiếu.",code:"ATTEMPT_DIVERGENCE",conflict:true},{status:409});
@@ -257,6 +287,8 @@ export async function POST(request) {
       }
 
       const entry = stats[existingIndex];
+      entry.countMeet = Number(entry.countMeet || 0);
+      entry.countCorrect = Number(entry.countCorrect || 0);
       if (!Array.isArray(entry.recentOutcomes)) entry.recentOutcomes = [];
       entry.correctCount = Number(entry.correctCount || 0);
       entry.wrongCount = Number(entry.wrongCount || 0);
@@ -268,7 +300,7 @@ export async function POST(request) {
       if (normalized.finalizeOnly) {
         const target = `${cleanSourceRef}:${normalized.attemptIndex ?? idx}:${qId}`;
         const original = await tx.execute({
-          sql: "SELECT is_correct FROM user_question_attempts WHERE id=? AND username=?",
+          sql: "SELECT a.is_correct, f.instant_repeat FROM user_question_attempts a LEFT JOIN study_feedback f ON f.attempt_id=a.id WHERE a.id=? AND a.username=?",
           args: [target, canonicalUsername],
         });
         const recordedOutcome = original.rows[0]?.is_correct;
@@ -281,15 +313,10 @@ export async function POST(request) {
                 (SELECT 1 FROM user_question_attempts WHERE id=? AND username=?)`,
           args: [s.guessed == null ? null : Number(Boolean(s.guessed)), s.reason ?? null, normalized.quality, target, target, canonicalUsername],
         });
-        if (entry.lastAttemptId && entry.lastAttemptId !== target) continue;
-        if (normalized.quality !== null) {
-          const baseForSm2 = entry._sm2Base || entry;
-          const sm2 = computeSm2Update(baseForSm2, {
-            isCorrect: recordedOutcome === 1,
-            quality: normalized.quality,
-            guardSameDay: true, now: nowIso,
-          });
-          Object.assign(entry, sm2);
+        if (!original.rows[0].instant_repeat) {
+          Object.assign(entry, reviseReview(entry, {
+            id: target, isCorrect: recordedOutcome === 1, quality: normalized.quality,
+          }));
         }
         continue;
       }
@@ -301,84 +328,59 @@ export async function POST(request) {
         });
         if (!skipReceipt.rowsAffected) continue;
       }
-      if (normalized.isAnswered || normalized.isEncountered) {
-        entry.countMeet += 1;
+      const instantRepeat = s.instantRepeat === true;
+      if (!instantRepeat && normalized.isEncountered) entry.countMeet += 1;
+      if (!normalized.isAnswered) {
+        if (!instantRepeat) entry.skipCount += 1;
+        continue;
       }
 
-      if (normalized.isAnswered) {
-        if (normalized.isCorrect === true) {
-          entry.countCorrect += 1;
-          entry.correctCount += 1;
-          entry.recentOutcomes.push("C");
-        } else if (normalized.isCorrect === false) {
-          const prevOutcome = entry.recentOutcomes[entry.recentOutcomes.length - 1];
-          if (prevOutcome === "C") entry.regressedCount += 1;
-          entry.countCorrect -= 1;
-          entry.wrongCount += 1;
-          entry.recentOutcomes.push("W");
-        }
-        entry.recentOutcomes = entry.recentOutcomes.slice(-15);
-
-        // Cập nhật lịch lặp lại ngắt quãng SM-2 ngay trong object JSON của câu hỏi
-        if (normalized.isCorrect === true || normalized.isCorrect === false) {
-          // Lưu lại snapshot SM-2 nền trước lượt trả lời để Pha 2 (finalizeOnly) tái tính chính xác
-          entry._sm2Base = {
-            repetitions: entry.repetitions,
-            intervalDays: entry.intervalDays,
-            easeFactor: entry.easeFactor,
-            lastReviewedAt: entry.lastReviewedAt,
-            nextReviewAt: entry.nextReviewAt,
-            countCorrect: entry.countCorrect,
-          };
-          const sm2 = computeSm2Update(entry, {
-            isCorrect: normalized.isCorrect,
-            quality: normalized.quality ?? undefined,
-            guardSameDay: true, now: nowIso,
-          });
-          Object.assign(entry, sm2);
-
-          // Dùng attemptIndex tường minh (khi gửi từng câu rời) để khớp khóa chính chống trùng lúc nộp bài
-          const itemIdx = normalized.attemptIndex !== null ? normalized.attemptIndex : idx;
-          const attemptId = cleanSourceRef
-            ? `${cleanSourceRef}:${itemIdx}:${qId}`
-            : `live:${randomUUID()}:${itemIdx}:${qId}`;
-          entry.lastAttemptId = attemptId;
-          // Chặn cả bản ghi trùng ngay trong cùng payload, không chỉ bản ghi đã có trong DB.
-          if(cleanSourceRef){
-            existingAttemptIds.add(attemptId);
-            existingAttemptRows.set(attemptId,{question_id:qId,question_revision:attemptIdentity.questionRevision,
-              selected_option_id:attemptIdentity.selectedOptionId,is_correct:normalized.isCorrect?1:0});
-          }
-          attemptStatements.push({
-            sql: `INSERT INTO user_question_attempts
-                  (id, username, subject, question_id, is_correct, source_mode, source_ref, answered_at,
-                   selected_option_id, question_revision, provenance)
-                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
-            args: [
-              attemptId,
-              canonicalUsername,
-              cleanSubject,
-              qId,
-              normalized.isCorrect ? 1 : 0,
-              cleanSourceMode,
-              cleanSourceRef,
-              nowIso,
-              attemptIdentity.selectedOptionId,
-              attemptIdentity.questionRevision,
-              attemptIdentity.provenance,
-            ],
-          });
-          attemptStatements.push({
-            sql: `INSERT OR IGNORE INTO study_feedback
-              (attempt_id,assisted,guessed,instant_repeat,reason,seconds,quality)
-              VALUES (?,?,?,?,?,?,?)`,
-            args: [attemptId, Number(Boolean(s.assisted)), Number(Boolean(s.guessed)), Number(Boolean(s.instantRepeat)),
-              String(s.reason || "").slice(0,80), normalized.thinkingSeconds || 0, normalized.quality],
-          });
-        }
-      } else if (normalized.isEncountered) {
-        entry.skipCount += 1;
+      const itemIdx = normalized.attemptIndex ?? idx;
+      const attemptId = cleanSourceRef
+        ? `${cleanSourceRef}:${itemIdx}:${qId}`
+        : `live:${randomUUID()}`;
+      if (!instantRepeat) {
+        const isCorrect = normalized.isCorrect;
+        Object.assign(entry, reviewUpdate(entry, {
+          id: attemptId, isCorrect, quality: normalized.quality, now: nowIso,
+        }));
+        if (!isCorrect && entry.recentOutcomes.at(-1) === "C") entry.regressedCount += 1;
+        entry.countCorrect += isCorrect ? 1 : -1;
+        entry[isCorrect ? "correctCount" : "wrongCount"] += 1;
+        entry.recentOutcomes = [...entry.recentOutcomes, isCorrect ? "C" : "W"].slice(-15);
       }
+      // Chặn cả bản ghi trùng ngay trong cùng payload, không chỉ bản ghi đã có trong DB.
+      if(cleanSourceRef){
+        existingAttemptIds.add(attemptId);
+        existingAttemptRows.set(attemptId,{instant_repeat:instantRepeat,question_id:qId,question_revision:attemptIdentity.questionRevision,
+          selected_option_id:attemptIdentity.selectedOptionId,is_correct:normalized.isCorrect?1:0});
+      }
+      attemptStatements.push({
+        sql: `INSERT INTO user_question_attempts
+              (id, username, subject, question_id, is_correct, source_mode, source_ref, answered_at,
+               selected_option_id, question_revision, provenance)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+        args: [
+          attemptId,
+          canonicalUsername,
+          cleanSubject,
+          qId,
+          normalized.isCorrect ? 1 : 0,
+          cleanSourceMode,
+          cleanSourceRef,
+          nowIso,
+          attemptIdentity.selectedOptionId,
+          attemptIdentity.questionRevision,
+          attemptIdentity.provenance,
+        ],
+      });
+      attemptStatements.push({
+        sql: `INSERT OR IGNORE INTO study_feedback
+          (attempt_id,assisted,guessed,instant_repeat,reason,seconds,quality)
+          VALUES (?,?,?,?,?,?,?)`,
+        args: [attemptId, Number(Boolean(s.assisted)), Number(Boolean(s.guessed)), Number(instantRepeat),
+          String(s.reason || "").slice(0,80), normalized.thinkingSeconds || 0, normalized.quality],
+      });
     }
 
     await tx.execute({

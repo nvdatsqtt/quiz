@@ -22,5 +22,6 @@ export function useAnswerGuard() {
     setPendingClick({ index, at: now });
     return false;
   }
-  return { pendingClick, setPendingClick, markOptionsShown, confirmOption };
+  const elapsedSeconds = () => Math.max(0, Math.round((performance.now() - shownAt.current) / 1000));
+  return { elapsedSeconds, pendingClick, setPendingClick, markOptionsShown, confirmOption };
 }

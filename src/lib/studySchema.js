@@ -1,5 +1,14 @@
 /** Bảng bổ sung độc lập với câu hỏi và lịch sử gốc. Không đổi dữ liệu của phiên cũ. */
 export const studySchema = [
+  `CREATE TABLE IF NOT EXISTS study_extra_reviews (
+    username TEXT NOT NULL COLLATE NOCASE, subject TEXT NOT NULL COLLATE NOCASE,
+    kind TEXT NOT NULL, item_key TEXT NOT NULL, run_id TEXT NOT NULL,
+    answered_at TEXT NOT NULL, selected TEXT NOT NULL, correct INTEGER NOT NULL,
+    quality INTEGER NOT NULL, schedule TEXT NOT NULL,
+    PRIMARY KEY(username,subject,kind,item_key,run_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_extra_review_time ON study_extra_reviews
+    (username,subject,kind,item_key,answered_at,run_id)`,
   "CREATE TABLE IF NOT EXISTS study_topic_checks (username TEXT COLLATE NOCASE, topic_id TEXT, completed_at INTEGER NOT NULL, PRIMARY KEY(username,topic_id))",
   `CREATE TABLE IF NOT EXISTS study_plans (
     id TEXT PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE, subject TEXT NOT NULL,

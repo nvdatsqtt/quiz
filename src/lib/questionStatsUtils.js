@@ -291,7 +291,7 @@ export function reconcileUserStatsFromAttempts(
   // Gom nhóm attempt theo question_id nhưng giữ thứ tự thời gian tăng dần
   const attemptsByQid = new Map();
   for (const row of Array.isArray(attemptRows) ? attemptRows : []) {
-    if (!row || !row.question_id) continue;
+    if (!row?.question_id || row.instant_repeat || row.source_mode === "flashcard") continue;
     const qid = String(row.question_id);
     if (!attemptsByQid.has(qid)) attemptsByQid.set(qid, []);
     attemptsByQid.get(qid).push(row);
@@ -325,6 +325,9 @@ export function reconcileUserStatsFromAttempts(
 
     for (const row of rows) {
       const isCorrect = Number(row.is_correct) === 1;
+      const update = reviewUpdate(rebuilt, {
+        id: row.id, isCorrect, quality: row.quality, now: row.answered_at || new Date(),
+      });
       rebuilt.countMeet += 1;
       if (isCorrect) {
         rebuilt.countCorrect += 1;
@@ -341,10 +344,7 @@ export function reconcileUserStatsFromAttempts(
         rebuilt.recentOutcomes = rebuilt.recentOutcomes.slice(-15);
       }
 
-      const sm2Date = row.answered_at ? new Date(row.answered_at) : new Date();
-      const sm2Now = Number.isNaN(sm2Date.getTime()) ? new Date() : sm2Date;
-      const sm2 = computeSm2Update(rebuilt, { isCorrect, now: sm2Now });
-      Object.assign(rebuilt, sm2);
+      Object.assign(rebuilt, update);
     }
 
     if (existingIdx !== undefined) {
@@ -405,7 +405,7 @@ export function rebuildAffectedUserStatsAfterDeletion(
   // Gom các dòng attempt còn lại theo từng question_id giữ thứ tự thời gian tăng dần
   const remainingByQid = new Map();
   for (const row of Array.isArray(remainingAttemptRows) ? remainingAttemptRows : []) {
-    if (!row || !row.question_id) continue;
+    if (!row?.question_id || row.instant_repeat || row.source_mode === "flashcard") continue;
     const qid = String(row.question_id);
     if (!affectedSet.has(qid)) continue;
     if (!remainingByQid.has(qid)) remainingByQid.set(qid, []);
@@ -441,6 +441,9 @@ export function rebuildAffectedUserStatsAfterDeletion(
 
     for (const row of rows) {
       const isCorrect = Number(row.is_correct) === 1;
+      const update = reviewUpdate(rebuilt, {
+        id: row.id, isCorrect, quality: row.quality, now: row.answered_at || new Date(),
+      });
       rebuilt.countMeet += 1;
       if (isCorrect) {
         rebuilt.countCorrect += 1;
@@ -457,10 +460,7 @@ export function rebuildAffectedUserStatsAfterDeletion(
         rebuilt.recentOutcomes = rebuilt.recentOutcomes.slice(-15);
       }
 
-      const sm2Date = row.answered_at ? new Date(row.answered_at) : new Date();
-      const sm2Now = Number.isNaN(sm2Date.getTime()) ? new Date() : sm2Date;
-      const sm2 = computeSm2Update(rebuilt, { isCorrect, now: sm2Now });
-      Object.assign(rebuilt, sm2);
+      Object.assign(rebuilt, update);
     }
 
     nextStats.push(rebuilt);
@@ -468,4 +468,40 @@ export function rebuildAffectedUserStatsAfterDeletion(
   }
 
   return { nextStats, removedCount, rebuiltCount };
+}
+
+/**
+ * Chụp riêng dữ liệu cần để chấm lại một lượt mà không lồng các bản chụp cũ.
+ * @param {object} entry Thống kê trước khi cộng kết quả.
+ * @returns {object} Trạng thái SM-2 gốc dùng chung cho máy chủ và giao diện.
+ */
+export function reviewBase(entry) {
+  const { repetitions, intervalDays, easeFactor, lastReviewedAt, nextReviewAt, countCorrect } = entry;
+  return { repetitions, intervalDays, easeFactor, lastReviewedAt, nextReviewAt, countCorrect };
+}
+
+/**
+ * @param {object} entry Thống kê cần cập nhật.
+ * @param {object} event Kết quả đã chấm và thời điểm trả lời.
+ * @returns {object} Trường lịch ôn mới. Lượt lặp tức thì chỉ lưu trong nhật ký.
+ */
+export function reviewUpdate(entry, {id, isCorrect, quality, now, instantRepeat}) {
+  if (instantRepeat) return {};
+  const base = reviewBase(entry);
+  return {
+    _sm2Base: base, lastAttemptId: id,
+    ...computeSm2Update(base, {isCorrect, quality: quality ?? undefined, now, guardSameDay: true}),
+  };
+}
+
+/**
+ * @param {object} entry Trạng thái sau khi đã ghi lần đầu.
+ * @param {object} event Mã lượt gốc và mức thay thế.
+ * @returns {object} Chỉ thay lịch của lượt mới nhất, không cộng thêm lần ôn.
+ */
+export function reviseReview(entry, {id, isCorrect, quality}) {
+  if (!id || id !== entry.lastAttemptId || !entry._sm2Base || quality == null) return {};
+  return computeSm2Update(entry._sm2Base, {
+    isCorrect, quality, guardSameDay: true, now: entry.lastReviewedAt,
+  });
 }

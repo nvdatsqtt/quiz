@@ -523,10 +523,10 @@ export async function DELETE(request) {
             const chunk = qIdArray.slice(i, i + 200);
             const placeholders = chunk.map(() => "?").join(",");
             const remRes = await client.execute({
-              sql: `SELECT question_id, is_correct, answered_at
-                    FROM user_question_attempts
-                    WHERE LOWER(username) = LOWER(?) AND question_id IN (${placeholders})
-                    ORDER BY answered_at ASC`,
+              sql: `SELECT a.id, a.question_id, a.is_correct, a.answered_at, a.source_mode, f.quality, f.instant_repeat
+                    FROM user_question_attempts a LEFT JOIN study_feedback f ON f.attempt_id=a.id
+                    WHERE LOWER(a.username) = LOWER(?) AND a.question_id IN (${placeholders})
+                    ORDER BY a.answered_at, a.rowid`,
               args: [ownerUsername, ...chunk],
             });
             remRes.rows.forEach((r) => remainingRows.push(r));

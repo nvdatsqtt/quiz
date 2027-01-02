@@ -56,7 +56,7 @@ export default function QuestionVariantPanel({
   username = "",
   fullName = "",
 }) {
-  const {pendingClick,markOptionsShown,confirmOption}=useAnswerGuard();
+  const {pendingClick,markOptionsShown,confirmOption,elapsedSeconds}=useAnswerGuard();
   const [revealed,setRevealed]=useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -210,6 +210,8 @@ export default function QuestionVariantPanel({
     }
     // Khóa ngay để hai thao tác nhanh trước lần React render kế tiếp không ghi trùng attempt.
     pickedGuardRef.current.add(qObj.id);
+    attempt.run = crypto.randomUUID();
+    attempt.thinkingSeconds = elapsedSeconds();
     const identity = readOptionIdentity(qObj);
     const displayQuestion = {
       ...qObj,

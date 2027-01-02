@@ -1,5 +1,6 @@
+import { reviseReview } from "@/lib/questionStatsUtils";
 import { useEffect, useCallback } from "react";
-import { computeSm2Update, evaluateAutoSm2Quality, SM2_RATING_META } from "@/lib/spacedRepetition";
+import { evaluateAutoSm2Quality, SM2_RATING_META } from "@/lib/spacedRepetition";
 import { applyAdaptiveSm2Feedback } from "@/lib/sm2AdaptiveTiming";
 import { queueQuizStats } from "@/lib/quizOutbox";
 import { resolveQuizProgressCorrectness } from "@/lib/quizChoiceIdentity";
@@ -130,10 +131,10 @@ export function useSm2Rating({
 
       setQuestionStatsMap((prev) => {
         const old = prev[currQ.id] || prev[currQ.question] || {};
-        const sm2Updated = computeSm2Update(old, {
+        const sm2Updated = reviseReview(old, {
+          id: `${historyRef}:${idx}:${currQ.id}`,
           isCorrect,
           quality: nextQuality,
-          guardSameDay: true,
         });
         const payload = { ...old, ...sm2Updated };
         return {
@@ -173,7 +174,7 @@ export function useSm2Rating({
       // Tự động co/giãn ngưỡng thời gian SM-2 khi người dùng đổi mức khác với gợi ý hệ thống (1 lần/câu/phiên)
       let adaptiveNote = prevEntry?.adaptiveNote || "";
       if (
-        !guessed && !calibratedQuestionsRef.current.has(idx) &&
+        !currQ.instantRepeat && !guessed && !calibratedQuestionsRef.current.has(idx) &&
         autoQuality !== null &&
         autoQuality !== quality
       ) {
@@ -233,12 +234,12 @@ export function useSm2Rating({
             ],
           });
 
-        setQuestionStatsMap((prev) => {
+        if (!currQ.instantRepeat) setQuestionStatsMap((prev) => {
           const old = prev[currQ.id] || prev[currQ.question] || {};
-          const sm2Updated = computeSm2Update(old, {
+          const sm2Updated = reviseReview(old, {
+            id: `${historyRef}:${idx}:${currQ.id}`,
             isCorrect,
             quality,
-            guardSameDay: true,
           });
           const payload = { ...old, ...sm2Updated, guessed:Boolean(sig.guessed), reason:sig.reason };
           return {

@@ -85,7 +85,8 @@ export function useQuizScoring({
         const sig = questionSignalsRef.current[idx] || {};
         thinkingSeconds = Number(sig.thinkingSeconds || progress.timeSpent || 0);
         const existingSm2 = questionSm2MapRef.current[idx];
-        if (existingSm2?.isManualOverride) {
+        // Lượt luyện đã chấm trước khi đóng trang phải giữ mức gốc khi gửi bù.
+        if (studyMode === "practice" && Number.isInteger(existingSm2?.quality)) {
           quality = existingSm2.quality;
         } else {
           const oldStat = questionStatsMap[q.id] || questionStatsMap[q.question] || {};

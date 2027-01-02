@@ -26,3 +26,11 @@ Nhánh `main` liên kết với Vercel. Đẩy mã lên nhánh này sẽ kích h
 Trang làm bài đọc `/api/questions`. Việc chỉnh tệp JSON trong `scripts/data` không thay đổi ngân hàng đang dùng. Trước khi nhập dữ liệu cần sao lưu, chạy thử và kiểm tra đúng cơ sở dữ liệu đích.
 
 Xem [quy tắc định danh phương án](docs/option-id-migration.md), [xử lý xung đột phiên](docs/quiz-session-conflict.md) và [báo cáo giao diện](docs/QuizApp-Guide/attempt_ui-ux.html).
+
+## Ghi nhận lượt học và SM-2
+
+- Luyện tập, ôn câu sai, học theo kế hoạch và câu biến thể ghi khi chốt lựa chọn. Thi thử ghi lựa chọn cuối khi nộp. Bỏ qua không đổi lịch ôn.
+- Gửi lại cùng lượt không tăng thống kê. Đổi mức nhớ tính lại từ lịch trước câu đó. Câu được chèn để ôn ngay có nhật ký riêng và không tăng số lượt độc lập.
+- Kiểm tra nhanh dùng lựa chọn đầu tiên cho đến khi bấm Làm lại. Đề riêng dùng cùng mã lượt khi chọn và khi nộp. Hai loại câu này sử dụng bảng `study_extra_reviews` riêng, không làm tăng độ phủ ngân hàng chính.
+- Trước khi triển khai cần sao lưu cơ sở dữ liệu theo quy trình dự án. Khi ứng dụng khởi tạo, `studySchema` tạo bảng và chỉ mục còn thiếu. Không tự suy diễn lượt cũ từ điểm tổng.
+- Chạy `node tests/review-recording.test.mjs` bằng Node.js 22.15 trở lên để thử các giao dịch trên SQLite tạm.

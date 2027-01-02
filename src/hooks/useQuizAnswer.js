@@ -1,6 +1,7 @@
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { computeAutoExpandedOptionHints, quizAttemptIdentity, resolveQuizChoice } from "@/lib/quizChoiceIdentity";
-import { computeSm2Update, evaluateAutoSm2Quality } from "@/lib/spacedRepetition";
+import { reviewUpdate } from "@/lib/questionStatsUtils";
+import { evaluateAutoSm2Quality } from "@/lib/spacedRepetition";
 import { queueQuizStats } from "@/lib/quizOutbox";
 
 /**
@@ -16,6 +17,7 @@ export function useQuizAnswer({
     setSelectedOptionId, setQuizProgress, setIsAnswered, setExpandedOptionHints, setTotalTimeSpent,
     setQuestionSm2Map, setSessionScore, setCorrectAnswers, setWrongAnswers, setUnattemptedQuestions
 }) {
+  const lastPick = useRef(null);
   return useCallback((optionId) => {
     setPendingClick(null);
     setFocusedOptionIndex(null);
@@ -48,7 +50,10 @@ export function useQuizAnswer({
       return;
     }
 
-    if (isAnswered) return;
+    // Phím tắt và chạm có thể cùng tới trước khi React khóa các phương án.
+    const pickKey = JSON.stringify([activeSessionIdRef.current, currentQuestionIndex, currQ.id]);
+    if (isAnswered || lastPick.current === pickKey) return;
+    lastPick.current = pickKey;
     setSelectedOptionId(optionId);
     setIsAnswered(true);
     // Tự động mở phần giải thích của đáp án đúng (và đáp án sai vừa chọn) mà không ảnh hưởng tín hiệu openedExplanation của Auto-SM-2.
@@ -116,7 +121,9 @@ export function useQuizAnswer({
         sessionHistoryIdRef.current = Date.now().toString();
       }
       const historyRef = `history:${sessionHistoryIdRef.current}`;
+      const answeredAt = new Date().toISOString();
       queueQuizStats({
+          answeredAt,
           username: user.username,
           subject: decodedSubject,
           sourceMode: studyMode || "practice",
@@ -144,6 +151,7 @@ export function useQuizAnswer({
         }
       });
 
+      if (currQ.instantRepeat) return;
       setQuestionStatsMap((prev) => {
         const old = prev[currQ.id] || prev[currQ.question] || {
           countMeet: 0,
@@ -153,10 +161,10 @@ export function useQuizAnswer({
         };
         const nextMeet = Number(old.countMeet || 0) + 1;
         const nextNet = Number(old.countCorrect || 0) + (isCorrect ? 1 : -1);
-        const sm2Updated = computeSm2Update(old, {
+        const sm2Updated = reviewUpdate(old, {
+          id: `${historyRef}:${currentQuestionIndex}:${currQ.id}`, now: answeredAt,
           isCorrect,
           quality: autoSm2.quality,
-          guardSameDay: true,
         });
         const payload = {
           ...old,
@@ -164,7 +172,7 @@ export function useQuizAnswer({
           countMeet: nextMeet,
           appears_count: nextMeet,
           countCorrect: nextNet,
-          recentOutcomes: currQ.instantRepeat ? old.recentOutcomes : [...(old.recentOutcomes || []), isCorrect ? "C" : "W"].slice(-15),
+          recentOutcomes: [...(old.recentOutcomes || []), isCorrect ? "C" : "W"].slice(-15),
           wrong_count: nextNet < 0 ? -nextNet : 0,
           correctAttempts:
             old.correctAttempts !== undefined

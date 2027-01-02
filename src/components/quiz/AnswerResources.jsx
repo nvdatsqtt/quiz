@@ -1,3 +1,4 @@
+import { computeSm2Update, evaluateAutoSm2Quality } from "@/lib/spacedRepetition";
 import RichContent from "@/components/RichContent";
 import QuestionVariantPanel from "@/components/QuestionVariantPanel";
 import { getSiblingQuestions } from "@/lib/questionGroupUtils";
@@ -9,7 +10,7 @@ export default function AnswerResources({
     studyMode, isAnswered, isEditingHint, questions, currentQuestionIndex,
     selectedOptionId, subjectCurriculum, rawQuestions, questionStatsMap, cancelAutoNext,
     setTheoryQuickOpen, theoryQuickOpen, setVariantPanelOpen, variantPanelOpen, openTheoryModal,
-    decodedSubject, recall, user, setQuestionStatsMap, sessionHistoryIdRef, activeSessionIdRef, activeSessionGenerationRef,setRawQuestions
+    decodedSubject, recall, sm2TimingConfig, user, setQuestionStatsMap, sessionHistoryIdRef, activeSessionIdRef, activeSessionGenerationRef,setRawQuestions
 }) {
   return (
     <>
@@ -135,6 +136,11 @@ export default function AnswerResources({
               isAdmin={user?.role === "Admin"}
               onClose={() => setVariantPanelOpen(false)}
               onRecordVariantAttempt={(variantQ, isCorrect, selectedOptionId, attempt) => {
+                const prior = questionStatsMap[variantQ.id];
+                const { quality } = evaluateAutoSm2Quality({
+                  question: variantQ, isCorrect, thinkingSeconds: attempt.thinkingSeconds,
+                  timingConfig: sm2TimingConfig, wasRegressed: !isCorrect && prior?.recentOutcomes?.at(-1) === "C",
+                });
                 // Cập nhật lạc quan thống kê ngay trên client để huy hiệu Đúng/Sai đổi tức thì
                 setQuestionStatsMap((prev) => {
                   const existing = prev[variantQ.id] || {
@@ -150,6 +156,8 @@ export default function AnswerResources({
                     ...prev,
                     [variantQ.id]: {
                       ...existing,
+                      ...computeSm2Update(existing, {isCorrect, quality, guardSameDay:true}),
+                      recentOutcomes: [...(existing.recentOutcomes || []), isCorrect ? "C" : "W"].slice(-15),
                       countMeet: Number(existing.countMeet || 0) + 1,
                       countCorrect: Number(existing.countCorrect || 0) + (isCorrect ? 1 : -1),
                       correctAttempts: nextCorrect,
@@ -164,12 +172,12 @@ export default function AnswerResources({
                       subject: decodedSubject,
                       sourceMode: "variant_panel",
                       // Đặt UUID của lượt làm trước metadata để không va chạm khi source_ref bị giới hạn độ dài.
-                      sourceRef: `variant:${crypto.randomUUID()}:${sessionHistoryIdRef.current}:${currQ.id}`,
+                      sourceRef: `variant:${attempt.run}:${sessionHistoryIdRef.current}:${currQ.id}`,
                       sessionId:activeSessionIdRef.current,sessionGeneration:activeSessionGenerationRef.current,
                       answeredAt: new Date().toISOString(),
                       stats: [
                         {
-                          id: variantQ.id,
+                          id: variantQ.id, quality, thinkingSeconds: attempt.thinkingSeconds, attemptIndex: 0,
                           isAnswered: true,
                           isEncountered: true,
                           isCorrect,

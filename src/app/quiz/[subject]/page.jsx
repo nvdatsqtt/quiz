@@ -1837,7 +1837,7 @@ const Quiz = ({ params }) => {
                 onReason={reason=>{
                   const id=questions[currentQuestionIndex].id;
                   getQuestionSignals(currentQuestionIndex).reason=reason;
-                  setQuestionStatsMap(prev=>({...prev,[id]:{...prev[id],reason}}));
+                  if (!questions[currentQuestionIndex].instantRepeat) setQuestionStatsMap(prev=>({...prev,[id]:{...prev[id],reason}}));
                   queueQuizStats({username:user.username,subject:decodedSubject,sourceMode:"practice",
                     sourceRef:"history:"+sessionHistoryIdRef.current,sessionId:activeSessionIdRef.current,sessionGeneration:activeSessionGenerationRef.current,stats:[{id,attemptIndex:currentQuestionIndex,reason,finalizeOnly:true}]});
                 }}/>}
@@ -1846,7 +1846,7 @@ const Quiz = ({ params }) => {
                 studyMode, isAnswered, isEditingHint, questions, currentQuestionIndex,
                 selectedOptionId, subjectCurriculum, rawQuestions, questionStatsMap, cancelAutoNext,
                 setTheoryQuickOpen, theoryQuickOpen, setVariantPanelOpen, variantPanelOpen, openTheoryModal,
-                decodedSubject, recall, user, setQuestionStatsMap, sessionHistoryIdRef,activeSessionIdRef,activeSessionGenerationRef,setRawQuestions
+                decodedSubject, recall, sm2TimingConfig, user, setQuestionStatsMap, sessionHistoryIdRef,activeSessionIdRef,activeSessionGenerationRef,setRawQuestions
               }} />
             </>
           )}
