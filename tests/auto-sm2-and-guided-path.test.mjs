@@ -10,6 +10,7 @@ import {
   computeGuidedLearningPath,
   makeTopicPracticedKey,
   makeTopicReadKey,
+  resolveRecommendedNextStep,
 } from "../src/lib/learningPath.js";
 
 test("computeDynamicTimeThresholds mở rộng ngưỡng theo dạng bài, độ dài đề và độ khó", () => {
@@ -221,4 +222,44 @@ test("computeGuidedLearningPath khóa tuần tự từng chuyên đề và mở 
   assert.equal(p2.currentStep.currentSubStep, "theory_check");
   assert.equal(p2.completedTopicsCount, 1);
   assert.equal(p2.totalTopicsCount, 2);
+});
+
+test("resolveRecommendedNextStep ưu tiên guidedPath.currentStep và không rơi về roadmapProgress cũ khi đã hoàn tất", () => {
+  const guidedStep = {
+    chapter: "Chương 3: Tầng Giao vận (TCP & UDP)",
+    topic: "TCP: segment, số thứ tự và cờ điều khiển",
+    order: 3,
+    currentSubStep: "theory_check",
+  };
+  const legacyStep = {
+    chapter: "Chương 1: Tổng quan & Phân tầng",
+    topic: "Giao thức và chuẩn hóa",
+  };
+
+  // Khi đang học dở lộ trình: luôn trả về bước hiện tại của guidedPath
+  assert.deepEqual(
+    resolveRecommendedNextStep({
+      guidedPath: { currentStep: guidedStep, isAllCompleted: false },
+      roadmapProgress: { recommendedStep: legacyStep },
+    }),
+    guidedStep
+  );
+
+  // Khi đã hoàn tất toàn bộ lộ trình: trả về null thay vì trỏ ngược về Chương 1
+  assert.equal(
+    resolveRecommendedNextStep({
+      guidedPath: { currentStep: null, isAllCompleted: true },
+      roadmapProgress: { recommendedStep: legacyStep },
+    }),
+    null
+  );
+
+  // Khi không có guidedPath: fallback sang roadmapProgress.recommendedStep
+  assert.deepEqual(
+    resolveRecommendedNextStep({
+      guidedPath: null,
+      roadmapProgress: { recommendedStep: legacyStep },
+    }),
+    legacyStep
+  );
 });

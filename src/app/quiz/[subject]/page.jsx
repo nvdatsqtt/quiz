@@ -74,7 +74,7 @@ import { parseHint } from "@/lib/hintUtils";
 
 import { useChatWidth } from "@/hooks/useChatWidth";
 
-import { buildHierarchicalBreakdown, makeTopicReadKey, resolveSessionScopeAndNextStep } from "@/lib/learningPath";
+import { buildHierarchicalBreakdown, makeTopicReadKey, resolveRecommendedNextStep, resolveSessionScopeAndNextStep } from "@/lib/learningPath";
 
 import { inspectSessionRestore, createQuizSessionSnapshot, singleQuizSessionKey } from "@/lib/quizSessionStorage";
 import { queueQuizStats } from "@/lib/quizOutbox";
@@ -1319,6 +1319,12 @@ const Quiz = ({ params }) => {
     readTopicsMap, quickChecksMap
   });
 
+  // Đồng bộ bước học đề xuất giữa màn hình chọn môn và màn hình kết quả theo lộ trình đề xuất (guidedPath)
+  const recommendedNextStep = useMemo(
+    () => resolveRecommendedNextStep({ guidedPath, roadmapProgress }),
+    [guidedPath, roadmapProgress]
+  );
+
   const sm2SessionSummary = useMemo(() => {
     const summary = { easy: 0, good: 0, hard: 0, again: 0, total: 0 };
     Object.entries(questionSm2Map).forEach(([index,entry]) => {
@@ -1871,8 +1877,8 @@ const Quiz = ({ params }) => {
                 type="button"
                 onClick={() =>
                   openTheoryModal(
-                    roadmapProgress?.recommendedStep?.chapter || "",
-                    roadmapProgress?.recommendedStep?.topic || "",
+                    recommendedNextStep?.chapter || "",
+                    recommendedNextStep?.topic || "",
                     "",
                     { guidedMode: false }
                   )
@@ -2462,7 +2468,7 @@ const Quiz = ({ params }) => {
           sessionScope={sessionScopeInfo.scope}
           nextTheoryStep={sessionScopeInfo.nextTheoryStep}
           isCurriculumEnd={sessionScopeInfo.isCurriculumEnd}
-          recommendedStep={roadmapProgress?.recommendedStep || null}
+          recommendedStep={recommendedNextStep}
           onPracticeChapter={handlePracticeChapter}
           onOpenChapterTheory={subjectCurriculum ? (ch) => openTheoryModal(ch, "", "", { guidedMode: activeSessionMeta.isGuidedSession }) : null}
           onOpenTopicTheory={subjectCurriculum ? (ch, tp) => openTheoryModal(ch, tp, "", { guidedMode: activeSessionMeta.isGuidedSession }) : null}

@@ -54,7 +54,9 @@ export default function NextStudyStep({
                 Chương: {recommendedStep.shortTitle || recommendedStep.chapter}
               </p>
               <p className="text-sm sm:text-base font-black text-slate-900">
-                Chuyên đề: {recommendedStep.topic}
+                {recommendedStep.order
+                  ? `Chuyên đề ${recommendedStep.order}: ${recommendedStep.topic}`
+                  : `Chuyên đề: ${recommendedStep.topic}`}
               </p>
             </>
           ) : (
@@ -86,15 +88,27 @@ export default function NextStudyStep({
             <FaArrowRight className="text-xs" />
           </button>
         ) : !isCurriculumEnd && recommendedStep && onOpenTopicTheory ? (
-          <button
-            type="button"
-            onClick={() => onOpenTopicTheory(recommendedStep.chapter, recommendedStep.topic)}
-            className="min-h-11 px-4 sm:px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black shadow-md inline-flex items-center justify-center gap-2 transition shrink-0"
-          >
-            <FaBookOpen className="text-xs" />
-            <span>Học lý thuyết chuyên đề đề xuất</span>
-            <FaArrowRight className="text-xs" />
-          </button>
+          recommendedStep.currentSubStep === "practice" && onPracticeTopic ? (
+            <button
+              type="button"
+              onClick={() => onPracticeTopic(recommendedStep.chapter, recommendedStep.topic)}
+              className="min-h-11 px-4 sm:px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-black shadow-md inline-flex items-center justify-center gap-2 transition shrink-0"
+            >
+              <FaPlay className="text-xs" />
+              <span>Luyện tập chuyên đề đề xuất</span>
+              <FaArrowRight className="text-xs" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onOpenTopicTheory(recommendedStep.chapter, recommendedStep.topic)}
+              className="min-h-11 px-4 sm:px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black shadow-md inline-flex items-center justify-center gap-2 transition shrink-0"
+            >
+              <FaBookOpen className="text-xs" />
+              <span>Học lý thuyết chuyên đề đề xuất</span>
+              <FaArrowRight className="text-xs" />
+            </button>
+          )
         ) : null}
       </div>
 

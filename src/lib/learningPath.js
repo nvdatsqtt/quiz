@@ -1325,6 +1325,22 @@ export function computeGuidedLearningPath({
 
 
 /**
+ * Chọn bước học đề xuất thống nhất giữa màn hình chọn môn và màn hình kết quả.
+ * Ưu tiên `guidedPath.currentStep` (nguồn sự thật của Lộ trình đề xuất);
+ * khi học viên đã hoàn thành toàn bộ lộ trình (`guidedPath.currentStep === null`),
+ * trả về `null` thay vì rơi về `roadmapProgress.recommendedStep` (tránh trỏ ngược về Chương 1).
+ *
+ * @param {{ guidedPath?: Object|null, roadmapProgress?: Object|null }} params
+ * @returns {Object|null}
+ */
+export function resolveRecommendedNextStep({ guidedPath = null, roadmapProgress = null } = {}) {
+  if (guidedPath) {
+    return guidedPath.currentStep || null;
+  }
+  return roadmapProgress?.recommendedStep || null;
+}
+
+/**
  * @param {Array} questions Câu hỏi cùng chuyên đề, kể cả biến thể.
  * @param {object} stats Kết quả độc lập theo mã câu, không suy từ điểm ròng.
  * @returns {Array} Câu đại diện chưa gặp trước, sau đó là câu sai và câu đúng.
