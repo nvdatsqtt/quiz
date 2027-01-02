@@ -10,6 +10,7 @@ import { NextResponse } from "next/server";
 import client, { initDb } from "@/lib/turso";
 import {
   isDuplicateHistorySubmission,
+  normalizeHistoryPointsSummary,
   resolveHistoryAccessScope,
   resolveHistoryDetail,
   validateNewHistoryItem,
@@ -66,6 +67,31 @@ export async function GET(request) {
       args: [viewer],
     });
     const viewerRow = viewerRes.rows[0] || null;
+
+    // Nhánh summary=1: trả tổng xu tích lũy cá nhân của chính viewer đang đăng nhập (kể cả Admin)
+    if (searchParams.get("summary") === "1") {
+      const summaryAccess = resolveHistoryAccessScope({
+        viewer,
+        viewerRow,
+        recordUsername: viewerRow?.username || viewer,
+      });
+      if (!summaryAccess.allowed) {
+        return NextResponse.json({ error: summaryAccess.error }, { status: summaryAccess.status });
+      }
+      const canonicalViewer = String(viewerRow?.username || viewer);
+      const summaryRes = await client.execute({
+        sql: `SELECT COALESCE(SUM(COALESCE(score, 0)), 0) AS totalPoints,
+                     COUNT(*) AS totalSessions
+              FROM quiz_history
+              WHERE LOWER(username) = LOWER(?)`,
+        args: [canonicalViewer],
+      });
+      const summary = normalizeHistoryPointsSummary(summaryRes.rows[0]);
+      return NextResponse.json({
+        username: canonicalViewer,
+        ...summary,
+      });
+    }
 
     // Nếu truyền id: Lấy chi tiết 1 lượt thi kèm toàn bộ đề thi thực tế
     if (id) {

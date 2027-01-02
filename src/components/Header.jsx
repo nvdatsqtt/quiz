@@ -83,17 +83,17 @@ const Header = () => {
         </Link>
 
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-          {/* Điểm tích lũy dạng pill gọn */}
-          <div
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-amber-200/80 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 tabular-nums"
-            title="Điểm tích lũy"
-          >
-            <FaCoins className="text-amber-500 shrink-0" aria-hidden="true" />
-            <span>{points}</span>
-          </div>
-
           {user && (
             <>
+              {/* Tổng xu tích lũy thực đồng bộ từ quiz_history */}
+              <div
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-amber-200/80 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 tabular-nums"
+                title="Tổng xu tích lũy từ lịch sử làm bài"
+              >
+                <FaCoins className="text-amber-500 shrink-0" aria-hidden="true" />
+                <span>{Number(points || 0).toLocaleString("vi-VN")} xu</span>
+              </div>
+
               <span className="hidden sm:block h-5 w-px bg-slate-200" aria-hidden="true" />
 
               <Link

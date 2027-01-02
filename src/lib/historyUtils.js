@@ -345,3 +345,19 @@ export function resolveHistoryDeleteScope({
     isAdmin,
   };
 }
+
+/**
+ * Chuẩn hóa kết quả tổng hợp điểm/xu cá nhân từ truy vấn SUM(score) trên quiz_history.
+ * Đảm bảo luôn trả số nguyên an toàn >= 0 để giao diện Header không gặp NaN hoặc null.
+ *
+ * @param {Object|null|undefined} row Hàng dữ liệu SQL `{ totalPoints, totalSessions }`.
+ * @returns {{totalPoints: number, totalSessions: number}}
+ */
+export function normalizeHistoryPointsSummary(row = null) {
+  const rawPoints = Number(row?.totalPoints ?? 0);
+  const rawSessions = Number(row?.totalSessions ?? 0);
+  return {
+    totalPoints: Number.isFinite(rawPoints) ? Math.max(0, Math.round(rawPoints)) : 0,
+    totalSessions: Number.isFinite(rawSessions) ? Math.max(0, Math.floor(rawSessions)) : 0,
+  };
+}

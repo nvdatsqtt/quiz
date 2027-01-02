@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useLoading } from "@/context/LoadingContext";
+import { usePoints } from "@/context/PointsContext";
 import {
   FaHistory,
   FaCalendarAlt,
@@ -30,6 +31,7 @@ const getRatingMeta = (itemPercentage) => {
 
 const HistorySection = ({ currentUser, subjectFilter = null, onHistoryDeleted = null }) => {
   const { withLoading } = useLoading();
+  const { refreshPoints } = usePoints();
   const [displayHistory, setDisplayHistory] = useState([]);
   const [uniqueUsers, setUniqueUsers] = useState([]);
   const [userFilter, setUserFilter] = useState("all");
@@ -139,6 +141,7 @@ const HistorySection = ({ currentUser, subjectFilter = null, onHistoryDeleted = 
           const res = await fetch(`/api/history?${params.toString()}`, { method: "DELETE" });
           if (res.ok) {
             await fetchHistory();
+            refreshPoints();
             if (typeof onHistoryDeleted === "function") {
               onHistoryDeleted(record.id);
             }
@@ -176,6 +179,7 @@ const HistorySection = ({ currentUser, subjectFilter = null, onHistoryDeleted = 
           if (res.ok) {
             setPage(1);
             await fetchHistory();
+            refreshPoints();
           } else {
             const err = await res.json().catch(() => ({}));
             errorMessage = err.error || "Gặp lỗi từ máy chủ khi cố gắng xóa sạch lịch sử thi.";

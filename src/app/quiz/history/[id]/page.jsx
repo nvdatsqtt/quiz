@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { useLoading } from '@/context/LoadingContext';
+import { usePoints } from '@/context/PointsContext';
 import RichContent from '@/components/RichContent';
 import QuestionImageGallery from '@/components/QuestionImageGallery';
 import { parseHint } from '@/lib/hintUtils';
@@ -27,6 +28,7 @@ export default function QuizHistoryDetail({ params }) {
   const { id } = params;
   const { user, loading: authLoading } = useAuth();
   const { withLoading } = useLoading();
+  const { refreshPoints } = usePoints();
   const router = useRouter();
 
   const [history, setHistory] = useState(null);
@@ -211,6 +213,7 @@ export default function QuizHistoryDetail({ params }) {
           const res = await fetch(`/api/history?${qs.toString()}`, { method: 'DELETE' });
           if (res.ok) {
             deletedOk = true;
+            refreshPoints();
           } else {
             const err = await res.json().catch(() => ({}));
             errorMessage = err.error || 'Không thể xóa lượt làm bài này.';

@@ -14,6 +14,7 @@ import {
   isVerifiedAdminRow,
   resolveHistoryAccessScope,
   isDuplicateHistorySubmission,
+  normalizeHistoryPointsSummary,
   resolveHistoryDeleteScope,
 } from "../src/lib/historyUtils.js";
 
@@ -308,4 +309,20 @@ test("resolveHistoryDeleteScope: phân quyền xóa từng lượt (chủ sở h
     }).allowed,
     true
   );
+});
+
+test("normalizeHistoryPointsSummary: chuẩn hóa tổng xu và số lượt làm bài an toàn", () => {
+  assert.deepEqual(normalizeHistoryPointsSummary(null), { totalPoints: 0, totalSessions: 0 });
+  assert.deepEqual(normalizeHistoryPointsSummary({ totalPoints: "128", totalSessions: "5" }), {
+    totalPoints: 128,
+    totalSessions: 5,
+  });
+  assert.deepEqual(normalizeHistoryPointsSummary({ totalPoints: -20, totalSessions: -1 }), {
+    totalPoints: 0,
+    totalSessions: 0,
+  });
+  assert.deepEqual(normalizeHistoryPointsSummary({ totalPoints: "invalid", totalSessions: NaN }), {
+    totalPoints: 0,
+    totalSessions: 0,
+  });
 });

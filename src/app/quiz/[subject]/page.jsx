@@ -105,7 +105,9 @@ EditableContent.displayName = "EditableContent";
 
 const Quiz = ({ params }) => {
   const { subject } = params;
-  const { points, setPoints } = usePoints();
+  const { refreshPoints } = usePoints();
+  // Tách riêng điểm lượt làm bài hiện tại khỏi Tổng xu tích lũy trên Header.
+  const [sessionScore, setSessionScore] = useState(0);
   const { user, loading: authLoading } = useAuth();
   const { withLoading } = useLoading();
   const [isSubmittingQuiz, setIsSubmittingQuiz] = useState(false);
@@ -542,7 +544,7 @@ const Quiz = ({ params }) => {
     setUnattemptedQuestions(saved.unattemptedQuestions);
     setTotalTimeSpent(saved.totalTimeSpent);
     setTimePerQuestion(saved.timePerQuestion);
-    setPoints(saved.points);
+    setSessionScore(saved.points);
     setExamTotalDuration(saved.examTotalDuration);
     setExamTimeLeft(
       saved.studyMode === "exam" && saved.examEndsAt
@@ -554,7 +556,7 @@ const Quiz = ({ params }) => {
     setRestoredNotice(true);
     setSessionSyncWarning("");
     return true;
-  }, [rawQuestions, setPoints, setAutoNextEnabled, user?.username, decodedSubject]);
+  }, [rawQuestions, setSessionScore, setAutoNextEnabled, user?.username, decodedSubject]);
 
   // Đồng bộ trực tiếp tiến trình duy nhất (Single Active Session) lên máy chủ.
   useSessionSync({
@@ -563,7 +565,7 @@ const Quiz = ({ params }) => {
     questionSm2Map, sessionHistoryIdRef, selectedQuestionCount, selectedChapters, selectedTopics,
     sourceFilter, qTypeFilter, difficultyFilter, orderMode, cumulativeReview, autoNextEnabled,
     currentQuestionIndex, selectedOptionId, isAnswered, quizProgress, flaggedQuestions,
-    flashcardRevealed, points, correctAnswers, wrongAnswers, unattemptedQuestions, totalTimeSpent,
+    flashcardRevealed, points: sessionScore, correctAnswers, wrongAnswers, unattemptedQuestions, totalTimeSpent,
     timePerQuestion, examTotalDuration, examTimeLeft, sessionWriter,
     onSessionConflict: setSessionSyncWarning,
     onSessionSuperseded: markSessionSuperseded
@@ -588,7 +590,7 @@ const Quiz = ({ params }) => {
   }, [questions, currentQuestionIndex, cancelAutoNext, rawQuestions]);
 
   const { saveResultToHistory, saveQuestionStats, computeSessionStats } = useQuizScoring({
-    user, quizProgress, questions, subject, points, correctAnswers, wrongAnswers, unattemptedQuestions,
+    user, quizProgress, questions, subject, points: sessionScore, correctAnswers, wrongAnswers, unattemptedQuestions,
     totalTimeSpent, activeSessionIdRef, activeSessionTokenRef, activeSessionGenerationRef, syncedAnswersRef, questionSignalsRef, questionSm2MapRef, questionStatsMap,
     studyMode, autoNextEnabled, flaggedQuestions, deepDiveMap, sm2TimingConfig
   });
@@ -617,7 +619,7 @@ const Quiz = ({ params }) => {
       setCorrectAnswers(finalCorrect);
       setWrongAnswers(finalWrong);
       setUnattemptedQuestions(finalUnattempted);
-      setPoints(finalScore);
+      setSessionScore(finalScore);
       setTotalTimeSpent(elapsed);
 
       const historyId = sessionHistoryIdRef.current || Date.now().toString();
@@ -673,6 +675,7 @@ const Quiz = ({ params }) => {
         }
       );
       fetchQuestionStats();
+      refreshPoints();
       clearActiveSavedSession();
       if (
         activeSessionMeta.selectedChapters.length === 1 &&
@@ -698,7 +701,7 @@ const Quiz = ({ params }) => {
       isSubmittingQuizRef.current = false;
       setIsSubmittingQuiz(false);
     }
-  }, [sessionSuperseded.stopped, cancelAutoNext, showResults, computeSessionStats, quizProgress, questions, questionStatsMap, flaggedQuestions, deepDiveMap, sm2TimingConfig, examTotalDuration, examTimeLeft, setPoints, withLoading, saveResultToHistory, saveQuestionStats, fetchQuestionStats, clearActiveSavedSession, markSessionSuperseded, activeSessionMeta.selectedChapters, activeSessionMeta.selectedTopics, markTopicPracticeCompleted]);
+  }, [sessionSuperseded.stopped, cancelAutoNext, showResults, computeSessionStats, quizProgress, questions, questionStatsMap, flaggedQuestions, deepDiveMap, sm2TimingConfig, examTotalDuration, examTimeLeft, withLoading, saveResultToHistory, saveQuestionStats, fetchQuestionStats, refreshPoints, clearActiveSavedSession, markSessionSuperseded, activeSessionMeta.selectedChapters, activeSessionMeta.selectedTopics, markTopicPracticeCompleted]);
 
   // Hủy mọi timer tự chuyển câu ngay khi chuyển sang màn hình kết quả
   useEffect(() => {
@@ -804,7 +807,7 @@ const Quiz = ({ params }) => {
     setCorrectAnswers(stats.correct);
     setWrongAnswers(stats.wrong);
     setUnattemptedQuestions(stats.unattempted);
-    setPoints(stats.score);
+    setSessionScore(stats.score);
 
     const nextQuestion = currentQuestionIndex + 1;
     if (nextQuestion < questions.length) {
@@ -854,6 +857,7 @@ const Quiz = ({ params }) => {
           }
         );
         fetchQuestionStats();
+        refreshPoints();
         clearActiveSavedSession();
         // Đánh dấu hoàn thành Bước 3 của chuyên đề khi kết thúc phiên luyện tập của 1 chuyên đề duy nhất
         if (
@@ -881,7 +885,7 @@ const Quiz = ({ params }) => {
         setIsSubmittingQuiz(false);
       }
     }
-  }, [autoNextCountdown, showResults, cancelAutoNext, studyMode, totalTimeSpent, isAnswered, quizProgress, currentQuestionIndex, timePerQuestion, questions, computeSessionStats, setPoints, withLoading, saveResultToHistory, saveQuestionStats, fetchQuestionStats, submitExamSession, clearActiveSavedSession, markSessionSuperseded, getQuestionSignals, recomputeAutoSm2ForIndex, finalizeQuestionSm2, activeSessionMeta.planId, activeSessionMeta.selectedChapters, activeSessionMeta.selectedTopics, markTopicPracticeCompleted]);
+  }, [autoNextCountdown, showResults, cancelAutoNext, studyMode, totalTimeSpent, isAnswered, quizProgress, currentQuestionIndex, timePerQuestion, questions, computeSessionStats, withLoading, saveResultToHistory, saveQuestionStats, fetchQuestionStats, refreshPoints, submitExamSession, clearActiveSavedSession, markSessionSuperseded, getQuestionSignals, recomputeAutoSm2ForIndex, finalizeQuestionSm2, activeSessionMeta.planId, activeSessionMeta.selectedChapters, activeSessionMeta.selectedTopics, markTopicPracticeCompleted]);
 
   // Luôn giữ tham chiếu tới phiên bản handleNext mới nhất cho timer Auto-Next
   handleNextRef.current = handleNext;
@@ -974,7 +978,7 @@ const Quiz = ({ params }) => {
       alert("Không thể xác minh một số phương án trong phiên. Đã giữ tiến trình, chưa đồng bộ điểm.");
       return;
     }
-    setPoints(stats.score);
+    setSessionScore(stats.score);
     setCorrectAnswers(stats.correct);
     setWrongAnswers(stats.wrong);
     setUnattemptedQuestions(stats.unattempted);
@@ -1052,7 +1056,7 @@ const Quiz = ({ params }) => {
       });
     }
 
-  }, [setPendingClick, studyMode, autoNextEnabled, isAnswered, selectedOptionId, totalTimeSpent, timePerQuestion, questions, currentQuestionIndex, quizProgress, computeSessionStats, setPoints, user?.username, decodedSubject, getQuestionSignals, questionStatsMap, flaggedQuestions, deepDiveMap, sm2TimingConfig, setQuestionStatsMap]);
+  }, [setPendingClick, studyMode, autoNextEnabled, isAnswered, selectedOptionId, totalTimeSpent, timePerQuestion, questions, currentQuestionIndex, quizProgress, computeSessionStats, user?.username, decodedSubject, getQuestionSignals, questionStatsMap, flaggedQuestions, deepDiveMap, sm2TimingConfig, setQuestionStatsMap]);
 
   function finishBurst(quality) {
     setSm2Burst(null);
@@ -1141,7 +1145,7 @@ const Quiz = ({ params }) => {
       setCorrectAnswers(stats.correct);
       setWrongAnswers(stats.wrong);
       setUnattemptedQuestions(stats.unattempted);
-      setPoints(stats.score);
+      setSessionScore(stats.score);
       setTotalTimeSpent(finalTime);
 
       // Đợi lưu lịch sử và thống kê hoàn thành đồng thời để tránh race condition
@@ -1196,6 +1200,7 @@ const Quiz = ({ params }) => {
         }
       );
       fetchQuestionStats();
+      refreshPoints();
       clearActiveSavedSession();
       if (
         activeSessionMeta.selectedChapters.length === 1 &&
@@ -1239,7 +1244,7 @@ const Quiz = ({ params }) => {
     setWrongAnswers(0);
     setUnattemptedQuestions(0);
     setTotalTimeSpent(0);
-    setPoints(0);
+    setSessionScore(0);
     setSelectedOptionId(null);
     setFocusedOptionIndex(null);
     setIsAnswered(false);
@@ -1548,7 +1553,7 @@ const Quiz = ({ params }) => {
       setUnattemptedQuestions(0);
       setTotalTimeSpent(0);
       setTimePerQuestion(0);
-      setPoints(0);
+      setSessionScore(0);
       setQuizProgress({});
       setFlaggedQuestions({});
       setFlashcardRevealed(false);
@@ -1557,7 +1562,7 @@ const Quiz = ({ params }) => {
       setExamTimeLeft(totalSecs);
       setIsConfigured(true);
     },
-    [studyMode, practiceMode, selectedChapters, selectedTopics, sourceFilter, qTypeFilter, difficultyFilter, orderMode, cumulativeReview, autoNextEnabled, subjectCurriculum, user?.username, decodedSubject, setPoints]
+    [studyMode, practiceMode, selectedChapters, selectedTopics, sourceFilter, qTypeFilter, difficultyFilter, orderMode, cumulativeReview, autoNextEnabled, subjectCurriculum, user?.username, decodedSubject]
   );
 
   const { handleStartQuiz, handleQuickStartQuiz } = usePracticeStart({
@@ -2441,7 +2446,7 @@ const Quiz = ({ params }) => {
       })() : (
         <Results sessionId={completedSession.current}
           planView={activeSessionMeta.planId ? launch.view : null}
-          score={points}
+          score={sessionScore}
           totalQuestions={graded.questions.length}
           correctAnswers={correctAnswers}
           wrongAnswers={wrongAnswers}
