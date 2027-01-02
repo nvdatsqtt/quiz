@@ -36,6 +36,7 @@ import ExamMap from "@/components/quiz/ExamMap";
 import { createOptionEditBasis } from "@/lib/questionOptionEditMapping";
 import QuestionEditor from "@/components/quiz/QuestionEditor";
 import HintEditor from "@/components/quiz/HintEditor";
+import Sm2Feedback from "@/components/quiz/Sm2Feedback";
 import Sm2Rating from "@/components/quiz/Sm2Rating";
 import AnswerResources from "@/components/quiz/AnswerResources";
 import QuizNavigation from "@/components/quiz/QuizNavigation";
@@ -201,6 +202,7 @@ const Quiz = ({ params }) => {
   const [totalTimeSpent, setTotalTimeSpent] = useState(0);
   const [timePerQuestion, setTimePerQuestion] = useState(0);
   const [isTimerPaused, setIsTimerPaused] = useState(false);
+  const [sm2Burst, setSm2Burst] = useState(null);
   const [questionSm2Map, setQuestionSm2Map] = useState({}); // { [qIdx]: { quality, label, shortLabel, tone, reason, isManualOverride, syncedQuality, autoQuality, thresholds, adaptiveNote } }
   const [showSm2TimingModal, setShowSm2TimingModal] = useState(false);
   const calibratedQuestionsRef = useRef(new Set());
@@ -251,6 +253,7 @@ const Quiz = ({ params }) => {
     setMobileToolsOpen(false);
     setTheoryQuickOpen(false);
     setFocusedOptionIndex(null);
+    setSm2Burst(null);
   }, [currentQuestionIndex]);
 
   // Đồng bộ chế độ tập trung (auto-hide Header & Footer trang web) qua thuộc tính trên body
@@ -839,12 +842,22 @@ const Quiz = ({ params }) => {
   const handleAnswer = useQuizAnswer({
     questions, currentQuestionIndex, studyMode, quizProgress, isAnswered, selectedOptionId,
     timePerQuestion, totalTimeSpent, getQuestionSignals, questionStatsMap, flaggedQuestions,
-    deepDiveMap, sm2TimingConfig, autoNextEnabled, startAutoNext, computeSessionStats,
+    deepDiveMap, sm2TimingConfig, autoNextEnabled, setSm2Burst, computeSessionStats,
     user, decodedSubject, syncedAnswersRef, sessionHistoryIdRef, activeSessionIdRef,
     activeSessionGenerationRef, setQuestionStatsMap, setPendingClick, setFocusedOptionIndex,
     setSelectedOptionId, setQuizProgress, setIsAnswered, setExpandedOptionHints, setTotalTimeSpent,
     setQuestionSm2Map, setSessionScore, setCorrectAnswers, setWrongAnswers, setUnattemptedQuestions
   });
+
+  // Chỉ bắt đầu đếm sau khi đóng huy hiệu để có đủ thời gian đọc đáp án.
+  function finishBurst(quality) {
+    setSm2Burst(null);
+    if (quality !== sm2Burst.quality) handleManualSm2Override(quality, false, true);
+    if (sm2Burst.advance && autoNextEnabled && !sessionSuperseded.stopped &&
+        !showResults && !isSubmittingQuizRef.current && !hasSubmittedSessionRef.current) {
+      startAutoNext();
+    }
+  }
 
   const handlePrevious = useCallback(() => {
     if (currentQuestionIndex > 0) {
@@ -994,6 +1007,7 @@ const Quiz = ({ params }) => {
   const handleRestartSetup = () => {
     clearActiveSavedSession();
     hasSubmittedSessionRef.current = false;
+    setSm2Burst(null);
     setIsConfigured(false);
     setShowResults(false);
     // Reset all tracking states
@@ -1808,6 +1822,9 @@ const Quiz = ({ params }) => {
                   {...{currentQuestionIndex, markOptionsShown, studyMode, isAnswered, quizProgress, selectedOptionId, pendingClick, focusedOptionIndex, expandedOptionHints, cancelAutoNext, setExpandedOptionHints, confirmOption, setFocusedOptionIndex, handleAnswer, optionPrefixes, handleStartEditHint, user}} />}
 
               {/* Thẻ đánh giá Auto-SM-2 nổi bật & đổi nhanh bằng phím 1–4 sau khi trả lời */}
+              {studyMode === "practice" && isAnswered && sm2Burst && (
+                <Sm2Feedback autoNextEnabled={autoNextEnabled} sm2Burst={sm2Burst} onFinish={finishBurst} />
+              )}
               <Sm2Rating {...{
                 studyMode, isAnswered, isEditingHint, questionSm2Map, currentQuestionIndex, quizProgress,
                 handleManualSm2Override, autoNextCountdown, cancelAutoNext, pauseAutoNext, resumeAutoNext

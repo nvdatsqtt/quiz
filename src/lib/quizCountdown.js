@@ -65,3 +65,25 @@ export function createCountdown(display, advance, clock = {
 
   return { start, cancel, pause, resume, dispose };
 }
+
+/**
+ * Tách thời gian đọc huy hiệu khỏi bộ đếm chuyển câu.
+ * @param {boolean} auto Tự chuyển câu khi trả lời đúng.
+ * @param {Function} now Đồng hồ tăng đơn điệu, tính bằng mili giây.
+ * @returns {object} Thời gian còn lại và các thao tác tạm dừng, tiếp tục, đổi mức.
+ */
+export function burstClock(auto,now=()=>performance.now()){
+  let left=auto?1200:3000;
+  let start=now();
+  const remaining=()=>start===null?left:Math.max(0,left-(now()-start));
+  return {
+    remaining,
+    pause(){left=remaining();start=null;},
+    resume(){if(start===null)start=now();},
+    change(){
+      left=Math.max(1000,remaining());
+      if(start!==null)start=now();
+    },
+    get paused(){return start===null;}
+  };
+}

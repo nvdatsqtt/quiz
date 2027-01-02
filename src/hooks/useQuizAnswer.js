@@ -10,7 +10,7 @@ import { queueQuizStats } from "@/lib/quizOutbox";
 export function useQuizAnswer({
     questions, currentQuestionIndex, studyMode, quizProgress, isAnswered, selectedOptionId,
     timePerQuestion, totalTimeSpent, getQuestionSignals, questionStatsMap, flaggedQuestions,
-    deepDiveMap, sm2TimingConfig, autoNextEnabled, startAutoNext, computeSessionStats,
+    deepDiveMap, sm2TimingConfig, autoNextEnabled, setSm2Burst, computeSessionStats,
     user, decodedSubject, syncedAnswersRef, sessionHistoryIdRef, activeSessionIdRef,
     activeSessionGenerationRef, setQuestionStatsMap, setPendingClick, setFocusedOptionIndex,
     setSelectedOptionId, setQuizProgress, setIsAnswered, setExpandedOptionHints, setTotalTimeSpent,
@@ -102,7 +102,9 @@ export function useQuizAnswer({
       alert("Không thể xác minh một số phương án trong phiên. Đã giữ tiến trình, chưa đồng bộ điểm.");
       return;
     }
-    if (isCorrect && autoNextEnabled && !isAlreadyAnswered) startAutoNext();
+    if (!isAlreadyAnswered) {
+      setSm2Burst({ ...autoSm2, advance: isCorrect && autoNextEnabled });
+    }
     setSessionScore(stats.score);
     setCorrectAnswers(stats.correct);
     setWrongAnswers(stats.wrong);
@@ -184,7 +186,7 @@ export function useQuizAnswer({
   }, [
     questions, currentQuestionIndex, studyMode, quizProgress, isAnswered, selectedOptionId,
     timePerQuestion, totalTimeSpent, getQuestionSignals, questionStatsMap, flaggedQuestions,
-    deepDiveMap, sm2TimingConfig, autoNextEnabled, startAutoNext, computeSessionStats,
+    deepDiveMap, sm2TimingConfig, autoNextEnabled, setSm2Burst, computeSessionStats,
     user, decodedSubject, syncedAnswersRef, sessionHistoryIdRef, activeSessionIdRef,
     activeSessionGenerationRef, setQuestionStatsMap, setPendingClick, setFocusedOptionIndex,
     setSelectedOptionId, setQuizProgress, setIsAnswered, setExpandedOptionHints, setTotalTimeSpent,

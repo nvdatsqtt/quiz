@@ -161,9 +161,13 @@ export default function TheoryStudyModal({
     !showChapterMasterSheet &&
     !isEditingTheory &&
     Boolean(activeTopicData);
+  // Gắn hình theo chuyên đề để cả giáo trình đóng gói và bản tải từ máy chủ cùng hiển thị.
+  const headerImage = activeTopicData?.topic === "TCP: segment, số thứ tự và cờ điều khiển"
+    ? TCP_HEADER_IMAGE : null;
+  const otherImages = (Array.isArray(activeTopicData?.images) ? activeTopicData.images : [])
+    .filter(image => image?.url !== headerImage?.url);
   const hasDiagramOrImages = Boolean(
-    activeTopicData?.diagramKey ||
-      (Array.isArray(activeTopicData?.images) && activeTopicData.images.length > 0)
+    headerImage || activeTopicData?.diagramKey || otherImages.length
   );
   const hasMiniLab = Boolean(activeTopicData && MINI_LAB_TOPICS.has(activeTopicData.topic));
 
@@ -550,11 +554,12 @@ export default function TheoryStudyModal({
                           Bấm vào sơ đồ hoặc hình để phóng to
                         </span>
                       </div>
+                      {headerImage && <QuestionImageGallery images={[headerImage]} placement="question" />}
                       {activeTopicData.diagramKey && (
                         <TheoryDiagram diagramKey={activeTopicData.diagramKey} />
                       )}
-                      {Array.isArray(activeTopicData.images) && activeTopicData.images.length > 0 && (
-                        <QuestionImageGallery images={activeTopicData.images} placement="question" />
+                      {otherImages.length > 0 && (
+                        <QuestionImageGallery images={otherImages} placement="question" />
                       )}
                     </section>
                   )}
@@ -680,3 +685,10 @@ export default function TheoryStudyModal({
     </div>
   );
 }
+
+const TCP_HEADER_IMAGE = {
+  url: "/images/questions/mmt/tcp-header-mmt-6-11.png",
+  placement: "question",
+  alt: "Tiêu đề TCP gồm cổng nguồn và đích, số thứ tự, số xác nhận, HLEN, vùng dự phòng, sáu cờ, cửa sổ, checksum, con trỏ khẩn và tuỳ chọn.",
+  caption: "Hình 6.11. Cấu trúc gói tin TCP (MMT.pdf, tr. 255). HLEN là Data Offset. Tiêu đề dài 20–60 byte, mỗi hàng rộng 32 bit.",
+};
