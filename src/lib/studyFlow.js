@@ -2,6 +2,23 @@ import { learningDay } from "./learningTime.js";
 import { resolveStageSmartTargetCount, topicScore } from "./learningMastery.js";
 
 /**
+ * @param {string} href Địa chỉ của môn đang học.
+ * @param {object} view Kế hoạch và danh sách chuyên đề của buổi ôn.
+ * @param {string} chapter Chương đang đọc.
+ * @param {string} topic Chuyên đề muốn luyện tiếp.
+ * @returns {URL} Địa chỉ lấy lượt mới theo tiến độ vừa lưu.
+ */
+export function nextPlanUrl(href, view, chapter, topic) {
+  const url = new URL(href);
+  const params = url.searchParams;
+  params.set("plan", view.id);
+  for (const key of ["theory", "recap", "topic"]) params.delete(key);
+  const preferred = view.flow?.topics?.find(t => t.chapter === chapter && t.topic === topic);
+  if (preferred?.id != null) params.set("topic", preferred.id);
+  return url;
+}
+
+/**
  * Gom kết quả theo mã chuyên đề, kể cả khi một phiên có nhiều chương.
  * @param {object} plan Phạm vi đã chốt.
  * @param {object} view Tiến độ từng câu trong phạm vi.

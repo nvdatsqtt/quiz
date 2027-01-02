@@ -1,4 +1,5 @@
 "use client";
+import { nextPlanUrl } from "@/lib/studyFlow";
 import { createSingleSessionChannel } from "@/lib/singleSessionChannel";
 
 /**
@@ -1299,6 +1300,16 @@ const Quiz = ({ params }) => {
     },
   });
 
+  const resultPlan = showResults && activeSessionMeta.planId
+    ? (launch.view?.id === activeSessionMeta.planId ? launch.view : { id: activeSessionMeta.planId })
+    : null;
+  const continuePlan = (plan) => plan ? async (chapter, topic) => {
+    const saved = await syncTheoryProgressRemote({ chapter, topic }, true);
+    if (!saved) return false;
+    window.location.assign(nextPlanUrl(window.location.href, plan, chapter, topic));
+    return true;
+  } : null;
+
   const progressSeg = useMemo(
     () => computeProgressSegments({ totalQuestions: questions.length, quizProgress, studyMode }),
     [questions.length, quizProgress, studyMode]
@@ -1499,14 +1510,7 @@ const Quiz = ({ params }) => {
             subject={decodeURIComponent(subject || "")}
           />
           <TheoryStudyModal
-            onContinuePlan={launch.view ? async (chapter,topic) => {
-              const saved=await syncTheoryProgressRemote({chapter,topic},true);
-              if(!saved)return false;
-              const url=new URL(window.location.href);
-              url.searchParams.delete("theory");
-              window.location.assign(url);
-              return true;
-            } : null}
+            onContinuePlan={continuePlan(launch.view)}
             isOpen={theoryModalState.open}
             onClose={() => setTheoryModalState((prev) => ({ ...prev, open: false }))}
             curriculum={subjectCurriculum || []}
@@ -1909,7 +1913,9 @@ const Quiz = ({ params }) => {
           onPracticeChapter={handlePracticeChapter}
           onOpenChapterTheory={subjectCurriculum ? (ch) => openTheoryModal(ch, "", "", { guidedMode: activeSessionMeta.isGuidedSession }) : null}
           onOpenTopicTheory={subjectCurriculum ? (ch, tp) => openTheoryModal(ch, tp, "", { guidedMode: activeSessionMeta.isGuidedSession }) : null}
-          onPracticeTopic={(ch, tp) =>
+          onPracticeTopic={resultPlan
+            ? (ch, tp) => window.location.assign(nextPlanUrl(window.location.href, resultPlan, ch, tp))
+            : (ch, tp) =>
             handleQuickStartQuiz({
               chapters: ch ? [ch] : [],
               topics: tp ? [tp] : [],
@@ -1945,6 +1951,7 @@ const Quiz = ({ params }) => {
       )}
       {subjectCurriculum && (
         <TheoryStudyModal
+          onContinuePlan={continuePlan(resultPlan)}
           isOpen={theoryModalState.open}
           onClose={() => setTheoryModalState((prev) => ({ ...prev, open: false }))}
           curriculum={subjectCurriculum}

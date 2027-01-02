@@ -1,5 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { nextPlanUrl, studyFlow } from "../src/lib/studyFlow.js";
+
+test("Sau lý thuyết giữ buổi ôn, ưu tiên đúng chuyên đề và bỏ chế độ xem lại", () => {
+  const topics = ["A", "B"].map((chapter,id)=>({chapter,id,topic:"TCP"}));
+  const view = {id:"afternoon",flow:{topics}};
+  const href = "https://example.org/quiz/MMT?plan=old&minutes=15&topic=old&theory=1&recap=2";
+  const params = nextPlanUrl(href,view,"B","TCP").searchParams;
+  assert.deepEqual(Object.fromEntries(params),{plan:"afternoon",minutes:"15",topic:"1"});
+  const pool = topics.map(t=>({id:t.chapter,topicId:t.id,correct:false}));
+  const flow = studyFlow({topics,goals:{rep:100}},
+    {pool,pendingTopics:[topics[0]],remaining:{rep:2}},Date.now(),params.get("topic"));
+  assert.equal(flow.items[0].id,"B");
+  assert.equal(nextPlanUrl(href,view,"C","TCP").searchParams.has("topic"),false);
+});
 import { planView, createPlan, adminSchedule, defaultSlots, dateSlots, selectRound } from "../src/lib/studyPlan.js";
 
 const now = Date.parse("2026-12-31T22:00:00+07:00");

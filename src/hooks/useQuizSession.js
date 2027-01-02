@@ -38,7 +38,7 @@ export function useQuizSession({
     if (!canHydrate()) return;
 
     const params = new URLSearchParams(location.search);
-    const planId = params.get("plan");
+    let planId = params.get("plan");
     const theory = params.has("theory");
     if (theory && !curriculum) return;
 
@@ -70,7 +70,7 @@ export function useQuizSession({
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
 
-      const plan = planId
+      const loadPlan = () => planId
         ? fetch(
             "/api/study-plans?" +
               new URLSearchParams({
@@ -85,7 +85,18 @@ export function useQuizSession({
             .catch(() => ({ error: "Chưa tải được kế hoạch học." }))
         : null;
 
-      const [saved, view] = await Promise.all([remote, plan]);
+      let [saved, view] = await Promise.all([remote, loadPlan()]);
+      if (!canHydrate()) return;
+      // Phiên được tiếp quản có thể mở từ trang môn học hoặc từ một lịch khác.
+      const restoredPlan = !theory && saved?.entries?.[0]?.session?.planId;
+      if (restoredPlan && restoredPlan !== planId) {
+        planId = restoredPlan;
+        params.set("plan", planId);
+        for (const key of ["topic", "recap", "minutes"]) params.delete(key);
+        view = await loadPlan();
+        if (!canHydrate()) return;
+        window.history.replaceState(window.history.state, "", location.pathname + "?" + params);
+      }
       if (!canHydrate()) return;
 
       const rawEntries = Array.isArray(saved?.entries) ? saved.entries : [];
