@@ -103,7 +103,7 @@ export default function QuizNavigation({
             type="button"
             onClick={handleNext}
             disabled={isSubmittingQuiz}
-            aria-label={studyMode === "exam" ? (currentQuestionIndex === questions.length - 1 ? "Nộp bài thi" : "Câu tiếp theo") : isAnswered ? (currentQuestionIndex === questions.length - 1 ? "Nộp bài và xem kết quả" : autoNextCountdown !== null ? `Đang chuyển câu tiếp theo (${autoNextCountdown} giây)` : "Câu hỏi tiếp theo") : (currentQuestionIndex === questions.length - 1 ? "Bỏ qua và xem kết quả" : "Bỏ qua và câu tiếp theo")}
+            aria-label={studyMode === "exam" ? (currentQuestionIndex === questions.length - 1 ? "Nộp bài thi" : "Câu tiếp theo") : isAnswered ? (currentQuestionIndex === questions.length - 1 ? "Nộp bài và xem kết quả" : autoNextCountdown !== null ? `Tiếp ngay, tự chuyển sau ${autoNextCountdown} giây` : "Câu hỏi tiếp theo") : (currentQuestionIndex === questions.length - 1 ? "Bỏ qua và xem kết quả" : "Bỏ qua và câu tiếp theo")}
             title={finalQuestion?"Nộp bài":"Câu tiếp theo"}
             className="flex h-11 min-w-0 items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-2 text-sm font-black text-white shadow-md transition hover:from-blue-600 hover:to-indigo-700 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 sm:text-base"
           >

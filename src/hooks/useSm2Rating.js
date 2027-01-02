@@ -10,9 +10,8 @@ export function useSm2Rating({
     timePerQuestion, questionStatsMap, studyMode, autoNextEnabled, flaggedQuestions,
     deepDiveMap, sm2TimingConfig, setQuestionSm2Map, showSm2TimingModal, isConfigured,
     showResults, isAnswered, user, decodedSubject, sessionHistoryIdRef, activeSessionIdRef, activeSessionGenerationRef, setQuestionStatsMap,
-    setSm2Burst, cancelAutoNext, calibratedQuestionsRef, sm2TimingConfigRef, updateSm2TimingConfig,
-    isSubmittingQuizRef, hasSubmittedSessionRef, setAutoNextCountdown, autoNextTimerRef,
-    handleNextRef
+    startAutoNext, cancelAutoNext, calibratedQuestionsRef, sm2TimingConfigRef, updateSm2TimingConfig,
+    isSubmittingQuizRef, hasSubmittedSessionRef
 }) {
   const recomputeAutoSm2ForIndex = useCallback(
     (idx, overrideIsCorrect = null, overrideThinkingSeconds = null) => {
@@ -148,8 +147,7 @@ export function useSm2Rating({
   );
 
   const handleManualSm2Override = useCallback(
-    (quality, guessed = false, fromBurst = false) => {
-      setSm2Burst(null);
+    (quality, guessed = false) => {
       const idx = currentQuestionIndex;
       const currQ = questions[idx];
       const prog = quizProgress[idx];
@@ -251,21 +249,17 @@ export function useSm2Rating({
         });
       }
 
-      if (fromBurst || guessed || !autoNextEnabled) return;
+      if (guessed || !autoNextEnabled) return;
       // Chờ tối thiểu 1.2 giây sau khi tự đánh giá SM-2 để người dùng kịp nhìn rõ trạng thái trước khi tự chuyển câu
       if (isSubmittingQuizRef.current || hasSubmittedSessionRef.current || showResults) {
         return;
       }
-      setAutoNextCountdown(1);
-      autoNextTimerRef.current = setTimeout(() => {
-        if (isSubmittingQuizRef.current || hasSubmittedSessionRef.current) return;
-        handleNextRef.current?.({ fromAutoNext: true });
-      }, 1200);
+      startAutoNext(1200);
     },
     [
-      autoNextTimerRef, calibratedQuestionsRef, handleNextRef, hasSubmittedSessionRef,
-      isSubmittingQuizRef, questionSm2MapRef, sessionHistoryIdRef,activeSessionIdRef,activeSessionGenerationRef,setAutoNextCountdown,
-      setQuestionSm2Map, setQuestionStatsMap, setSm2Burst, sm2TimingConfigRef,
+      startAutoNext, calibratedQuestionsRef, hasSubmittedSessionRef,
+      isSubmittingQuizRef, questionSm2MapRef, sessionHistoryIdRef,activeSessionIdRef,activeSessionGenerationRef,
+      setQuestionSm2Map, setQuestionStatsMap, sm2TimingConfigRef,
       currentQuestionIndex,
       questions,
       quizProgress,

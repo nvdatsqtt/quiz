@@ -7,20 +7,24 @@ export function useRoadmapProgress({
     rawQuestions, sourceFilter, practiceStage, questionStatsMap, subjectCurriculum, selectedChapters,
     readTopicsMap, quickChecksMap
 }) {
-  const availableChapters = useMemo(() => {
-    const sourcePool = filterQuestionsByCriteria(rawQuestions, {
+  const sourcePool = useMemo(() => filterQuestionsByCriteria(rawQuestions, {
       selectedChapters: [],
       selectedTopics: [],
       sourceFilter,
       qTypeFilter: "all",
       difficultyFilter: "all",
       roleFilter: practiceStage === "auto" ? "all" : practiceStage,
-    });
+    }), [rawQuestions, sourceFilter, practiceStage]);
+  const sourceGroups = useMemo(
+    () => practiceStage === "auto" ? indexQuestionGroups(sourcePool).groupsByRootId : null,
+    [sourcePool, practiceStage]
+  );
+
+  const availableChapters = useMemo(() => {
     const map = new Map();
     if (practiceStage === "auto") {
       // Ở chế độ tự động, đếm số nhóm kiến thức duy nhất và số câu đại diện chưa gặp để tránh nhân đôi
-      const { groupsByRootId } = indexQuestionGroups(sourcePool);
-      for (const group of groupsByRootId.values()) {
+      for (const group of sourceGroups.values()) {
         const anchor = group.representative || group.all[0];
         const ch = (anchor?.chapter || "").trim();
         if (!ch) continue;
@@ -54,7 +58,7 @@ export function useRoadmapProgress({
       return list.sort((a, b) => (orderMap.get(a.name) ?? 99) - (orderMap.get(b.name) ?? 99));
     }
     return list.sort((a, b) => a.name.localeCompare(b.name, "vi"));
-  }, [rawQuestions, sourceFilter, practiceStage, questionStatsMap, subjectCurriculum]);
+  }, [sourcePool, sourceGroups, practiceStage, questionStatsMap, subjectCurriculum]);
 
   // Danh sách chuyên đề con (topic) thuộc các chương đang chọn, sắp xếp theo mạch kế thừa
   const availableTopics = useMemo(() => {
@@ -139,5 +143,5 @@ export function useRoadmapProgress({
     });
     return map;
   }, [guidedPath?.flatTopics]);
-  return { availableChapters, availableTopics, roadmapProgress, topicRepCoverageMap, guidedPath, unlockedTopicKeysSet, guidedTopicStatusMap };
+  return { sourcePool, sourceGroups, availableChapters, availableTopics, roadmapProgress, topicRepCoverageMap, guidedPath, unlockedTopicKeysSet, guidedTopicStatusMap };
 }

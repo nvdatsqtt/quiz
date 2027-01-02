@@ -75,10 +75,10 @@ test("applySkipIfUnanswered không ghi đè lại câu đã đánh dấu isSkipp
   assert.equal(result.nextProgress[1].timeSpent, 8);
 });
 
-import {burstClock,stepRating} from "../src/lib/sm2Burst.js";
+import {createCountdown,stepRating} from "../src/lib/quizCountdown.js";
 import {resolveQuizKeyAction} from "../src/lib/quizKeyboardUtils.js";
 
-test("Xoay huy hiệu từng bậc, giữ mã Quên và dừng tại hai đầu",()=>{
+test("Đổi mức nhớ từng bậc, giữ mã Quên và dừng tại hai đầu",()=>{
   assert.equal(stepRating(4,1,4),5);
   assert.equal(stepRating(4,-1,4),3);
   assert.equal(stepRating(3,-1,4),1);
@@ -88,26 +88,46 @@ test("Xoay huy hiệu từng bậc, giữ mã Quên và dừng tại hai đầu"
   assert.equal(stepRating(1,-1,1),1);
 });
 
-test("Huy hiệu giữ thời gian còn lại khi hover và thêm ít nhất một giây sau chỉnh",()=>{
-  let t=0;
-  const auto=burstClock(true,()=>t);
-  const manual=burstClock(false,()=>t);
-  assert.equal(auto.remaining(),1200);
-  assert.equal(manual.remaining(),3000);
-  t=1100;
-  auto.pause();
-  t=2400;
-  assert.equal(auto.remaining(),100);
-  auto.change();
-  manual.change();
-  auto.resume();
-  t=3200;
-  assert.equal(auto.remaining(),200);
-  assert.equal(manual.remaining(),200);
-  auto.change();
-  t=3400;
-  assert.equal(manual.remaining(),0);
-  assert.equal(auto.remaining(),800);
+function timerFixture() {
+  let now = 0, advances = 0, shown;
+  const pending = [];
+  const timer = createCountdown(value => { shown = value; }, () => advances++, {
+    now: () => now,
+    schedule: fn => pending.push(fn),
+    // Cố ý giữ callback cũ để mô phỏng sự kiện đã xếp hàng.
+    clear: () => {},
+  });
+  return { timer, pending, move: ms => { now += ms; }, state: () => [shown, advances] };
+}
+
+test("Bấm Tiếp hủy hạn cũ, không tự nhảy thêm câu", () => {
+  const {timer, pending, state, move} = timerFixture();
+  timer.start();
+  assert.deepEqual(state(), [3, 0]);
+  move(1000);
+  pending.shift()();
+  assert.deepEqual(state(), [2, 0]);
+  timer.cancel();
+  move(3000);
+  pending.shift()();
+  assert.deepEqual(state(), [null, 0]);
+});
+
+test("Giữ thời gian khi rê chuột, đổi mức thay thế hẹn giờ và chỉ chuyển một lần", () => {
+  const {timer, pending, state, move} = timerFixture();
+  timer.start();
+  move(800);
+  timer.pause();
+  move(4000);
+  timer.resume();
+  assert.deepEqual(state(), [3, 0]);
+  timer.start(1200);
+  move(200);
+  pending.splice(0).forEach(fn => fn());
+  assert.deepEqual(state(), [1, 0]);
+  move(1000);
+  pending.shift()();
+  assert.deepEqual(state(), [null, 1]);
 });
 
 test("Chỉ chuyển ngay bằng phím phải khi đếm ngược sau trả lời",()=>{

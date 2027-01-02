@@ -23,6 +23,7 @@ import { usePracticeStart } from "@/hooks/usePracticeStart";
 import ModePicker from "@/components/quiz/ModePicker";
 import { useQuizShortcuts } from "@/hooks/useQuizShortcuts";
 import { useRoadmapProgress } from "@/hooks/useRoadmapProgress";
+import { usePracticeFilters } from "@/hooks/usePracticeFilters";
 import { usePracticePool } from "@/hooks/usePracticePool";
 import GuidedRoadmap from "@/components/quiz/GuidedRoadmap";
 import PracticeFilters from "@/components/quiz/PracticeFilters";
@@ -44,19 +45,17 @@ import { useSessionSync } from "@/hooks/useSessionSync";
 import { useEffect, useState, useRef, useCallback, useMemo, memo } from "react";
 import {StudyShortcuts,Reflect} from "@/components/quiz/StudyShortcuts";
 import {useExamTimer} from "@/hooks/useExamTimer";
-import Sm2Feedback from "@/components/quiz/Sm2Feedback";
+import { useQuizAnswer } from "@/hooks/useQuizAnswer";
+import { useAutoNext } from "@/hooks/useAutoNext";
+import QuizResults from "@/components/quiz/QuizResults";
 import QuizOptions from "@/components/quiz/QuizOptions";
-import {scheduleReview,scoredRound,isQuizBackground} from "@/lib/quizReview";
+import {scheduleReview,isQuizBackground} from "@/lib/quizReview";
 import { readOptionIdentity, shuffleQuestionOptions } from "@/lib/questionOptionIds";
-import { canEditQuizQuestion, computeAutoExpandedOptionHints, quizAttemptIdentity, resolveQuizChoice, resolveQuizProgressCorrectness } from "@/lib/quizChoiceIdentity";
+import { canEditQuizQuestion, computeAutoExpandedOptionHints, resolveQuizProgressCorrectness } from "@/lib/quizChoiceIdentity";
 import { usePoints } from "@/context/PointsContext";
 import { useAuth } from "@/context/AuthContext";
 import { useLoading } from "@/context/LoadingContext";
 
-import dynamic from "next/dynamic";
-const Results = dynamic(() => import("@/components/Results"), {
-  loading: () => <p role="status" className="p-6 text-center">Đang mở kết quả…</p>,
-});
 import Login from "@/components/Login";
 
 import RichContent from "@/components/RichContent";
@@ -69,14 +68,14 @@ import AiTutorDrawer from "@/components/AiTutorDrawer";
 
 import CheatSheetScratchpadDrawer from "@/components/CheatSheetScratchpadDrawer";
 import Sm2TimingSettingsModal from "@/components/Sm2TimingSettingsModal";
-import { computeSm2Update, evaluateAutoSm2Quality } from "@/lib/spacedRepetition";
+import { evaluateAutoSm2Quality } from "@/lib/spacedRepetition";
 import {
 } from "@/lib/sm2AdaptiveTiming";
 import { parseHint } from "@/lib/hintUtils";
 
 import { useChatWidth } from "@/hooks/useChatWidth";
 
-import { buildHierarchicalBreakdown, makeTopicReadKey, resolveRecommendedNextStep, resolveSessionScopeAndNextStep } from "@/lib/learningPath";
+import { resolveRecommendedNextStep } from "@/lib/learningPath";
 
 import { inspectSessionRestore, createQuizSessionSnapshot, singleQuizSessionKey } from "@/lib/quizSessionStorage";
 import { queueQuizStats } from "@/lib/quizOutbox";
@@ -204,11 +203,9 @@ const Quiz = ({ params }) => {
   const [isTimerPaused, setIsTimerPaused] = useState(false);
   const [questionSm2Map, setQuestionSm2Map] = useState({}); // { [qIdx]: { quality, label, shortLabel, tone, reason, isManualOverride, syncedQuality, autoQuality, thresholds, adaptiveNote } }
   const [showSm2TimingModal, setShowSm2TimingModal] = useState(false);
-  // attempt_ui-ux: chỉ phát khi chọn đáp án mới, tránh phát lại khi xem câu cũ.
-  const [sm2Burst, setSm2Burst] = useState(null);
   const calibratedQuestionsRef = useRef(new Set());
   const [unlockedNextTopicInSession, setUnlockedNextTopicInSession] = useState(false);
-  const [autoNextCountdown, setAutoNextCountdown] = useState(null);
+
   const questionSignalsRef = useRef({});
   const questionSm2MapRef = useRef({});
   questionSm2MapRef.current = questionSm2Map;
@@ -254,7 +251,6 @@ const Quiz = ({ params }) => {
     setMobileToolsOpen(false);
     setTheoryQuickOpen(false);
     setFocusedOptionIndex(null);
-    setSm2Burst(null);
   }, [currentQuestionIndex]);
 
   // Đồng bộ chế độ tập trung (auto-hide Header & Footer trang web) qua thuộc tính trên body
@@ -288,9 +284,8 @@ const Quiz = ({ params }) => {
     return () => clearTimeout(timer);
   }, [sessionSyncWarning]);
 
-  const autoNextTimerRef = useRef(null);
   const handleNextRef = useRef(null);
-  const countdownIntervalRef = useRef(null);
+  const { autoNextCountdown, cancelAutoNext, startAutoNext, pauseAutoNext, resumeAutoNext } = useAutoNext(handleNextRef);
 
   // Helper xử lý highlight và phân tách hint đã được đưa về src/lib/hintUtils.js để dùng chung.
 
@@ -324,18 +319,6 @@ const Quiz = ({ params }) => {
     });
   }, [rawQuestions]);
 
-  const cancelAutoNext = useCallback(() => {
-    if (autoNextTimerRef.current) {
-      clearTimeout(autoNextTimerRef.current);
-      autoNextTimerRef.current = null;
-    }
-    if (countdownIntervalRef.current) {
-      clearInterval(countdownIntervalRef.current);
-      countdownIntervalRef.current = null;
-    }
-    setAutoNextCountdown(null);
-  }, []);
-
   const {
     syncTheoryProgressRemote, readTopicsMap, quickChecksMap, handleSaveTheoryOverride, handleResetTheoryOverride,
     decodedSubject, subjectCurriculum, handleToggleReadTopic, handleQuickChecksChange, markTopicPracticeCompleted
@@ -364,9 +347,8 @@ const Quiz = ({ params }) => {
     timePerQuestion, questionStatsMap, studyMode, autoNextEnabled, flaggedQuestions,
     deepDiveMap, sm2TimingConfig, setQuestionSm2Map, showSm2TimingModal, isConfigured,
     showResults, isAnswered, user, decodedSubject, sessionHistoryIdRef, activeSessionIdRef,activeSessionGenerationRef,setQuestionStatsMap,
-    setSm2Burst, cancelAutoNext, calibratedQuestionsRef, sm2TimingConfigRef, updateSm2TimingConfig,
-    isSubmittingQuizRef, hasSubmittedSessionRef, setAutoNextCountdown, autoNextTimerRef,
-    handleNextRef
+    startAutoNext, cancelAutoNext, calibratedQuestionsRef, sm2TimingConfigRef, updateSm2TimingConfig,
+    isSubmittingQuizRef, hasSubmittedSessionRef
   });
 
   const handleTimerPauseChange = useCallback(({ isPaused }) => {
@@ -706,30 +688,14 @@ const Quiz = ({ params }) => {
   useExamTimer(isConfigured && !showResults && studyMode==="exam" && !isTimerPaused && !sessionSuperseded.stopped,
     examTimeLeft,setExamTimeLeft,submitExamSession,isSubmittingQuizRef);
 
-  // Khai báo handleNext trước để handleAnswer có thể sử dụng (đã bọc useCallback)
   const handleNext = useCallback(async (options) => {
     if (isSubmittingQuizRef.current || hasSubmittedSessionRef.current || showResults) return;
     const fromAutoNext = Boolean(options && options.fromAutoNext === true);
 
     // Nếu người dùng đang kéo chuột bôi đen văn bản để copy thì không tự chuyển câu
     const selection = typeof window !== "undefined" ? window.getSelection() : null;
-    if (selection && selection.toString().trim().length > 0) {
-      return;
-    }
-
-    // Nếu đang trong quá trình đếm ngược, việc người dùng chủ động bấm nút sẽ DỪNG đếm ngược
-    // Ngược lại khi timer tự động kích hoạt (fromAutoNext = true), cần chuyển tiếp bình thường
-    if (!fromAutoNext && autoNextCountdown !== null) {
-      cancelAutoNext();
-      if (studyMode === "practice" && isAnswered) {
-        const sig = getQuestionSignals(currentQuestionIndex);
-        sig.canceledAutoNext = true;
-        recomputeAutoSm2ForIndex(currentQuestionIndex);
-      }
-      return;
-    }
-
     cancelAutoNext();
+    if (fromAutoNext && selection?.toString().trim()) return;
 
     if (studyMode === "practice" && isAnswered) {
       const updated = activeSessionMeta.planId ? questions : scheduleReview(questions,quizProgress,currentQuestionIndex,questionSm2MapRef.current[currentQuestionIndex]?.quality);
@@ -865,190 +831,20 @@ const Quiz = ({ params }) => {
         setIsSubmittingQuiz(false);
       }
     }
-  }, [autoNextCountdown, showResults, cancelAutoNext, studyMode, totalTimeSpent, isAnswered, quizProgress, currentQuestionIndex, timePerQuestion, questions, computeSessionStats, withLoading, saveResultToHistory, saveQuestionStats, fetchQuestionStats, refreshPoints, submitExamSession, clearActiveSavedSession, markSessionSuperseded, getQuestionSignals, recomputeAutoSm2ForIndex, finalizeQuestionSm2, activeSessionMeta.planId, activeSessionMeta.selectedChapters, activeSessionMeta.selectedTopics, markTopicPracticeCompleted]);
+  }, [showResults, cancelAutoNext, studyMode, totalTimeSpent, isAnswered, quizProgress, currentQuestionIndex, timePerQuestion, questions, computeSessionStats, withLoading, saveResultToHistory, saveQuestionStats, fetchQuestionStats, refreshPoints, submitExamSession, clearActiveSavedSession, markSessionSuperseded, getQuestionSignals, finalizeQuestionSm2, activeSessionMeta.planId, activeSessionMeta.selectedChapters, activeSessionMeta.selectedTopics, markTopicPracticeCompleted]);
 
   // Luôn giữ tham chiếu tới phiên bản handleNext mới nhất cho timer Auto-Next
   handleNextRef.current = handleNext;
 
-  const handleAnswer = useCallback((optionId) => {
-    setPendingClick(null);
-    setFocusedOptionIndex(null);
-    const currQ = questions[currentQuestionIndex];
-    const choice = resolveQuizChoice(currQ, optionId);
-    if (!choice) {
-      alert("Không thể xác minh phương án này với phiên bản câu hỏi. Tiến trình được giữ nguyên.");
-      return;
-    }
-    const { isCorrect } = choice;
-
-    // Ở chế độ Thi thử bấm giờ: cho phép chọn/đổi đáp án tự do, chưa chấm đúng/sai ngay
-    if (studyMode === "exam") {
-      const prevPicked = quizProgress[currentQuestionIndex]?.selectedOptionId || selectedOptionId;
-      const sig = getQuestionSignals(currentQuestionIndex);
-      if (prevPicked && prevPicked !== optionId) {
-        sig.answerChangeCount = Number(sig.answerChangeCount || 0) + 1;
-      }
-      sig.thinkingSeconds = Math.max(Number(sig.thinkingSeconds || 0), Number(timePerQuestion || 0));
-      setSelectedOptionId(optionId);
-      setQuizProgress((prev) => ({
-        ...prev,
-        [currentQuestionIndex]: {
-          ...choice,
-          isAnswered: true,
-          timeSpent: sig.thinkingSeconds,
-          isSkipped: false,
-        },
-      }));
-      return;
-    }
-
-    if (isAnswered) return;
-    setSelectedOptionId(optionId);
-    setIsAnswered(true);
-    // Tự động mở phần giải thích của đáp án đúng (và đáp án sai vừa chọn) mà không ảnh hưởng tín hiệu openedExplanation của Auto-SM-2.
-    setExpandedOptionHints(computeAutoExpandedOptionHints(currQ, optionId));
-    setTotalTimeSpent(totalTimeSpent + timePerQuestion);
-
-    const sig = getQuestionSignals(currentQuestionIndex);
-    sig.thinkingSeconds = Math.max(0, Number(timePerQuestion || 0));
-
-    // Pha 1 Auto-SM-2: đánh giá sơ bộ ngay khi chọn đáp án
-    const oldStatForEval = questionStatsMap[currQ?.id] || questionStatsMap[currQ?.question] || {};
-    const recentForEval = Array.isArray(oldStatForEval.recentOutcomes) ? oldStatForEval.recentOutcomes : [];
-    const autoSm2 = evaluateAutoSm2Quality({
-      isCorrect,
-      thinkingSeconds: sig.thinkingSeconds,
-      question: currQ,
-      studyMode,
-      openedExplanation: sig.openedExplanation,
-      openedTheory: sig.openedTheory,
-      openedAiTutor: sig.openedAiTutor,
-      canceledAutoNext: sig.canceledAutoNext,
-      autoNextEnabled,
-      answerChangeCount: sig.answerChangeCount,
-      flagged: Boolean(flaggedQuestions[currentQuestionIndex]),
-      markedDeepDive: Boolean(sig.markedDeepDive || deepDiveMap[currQ?.id]),
-      wasRegressed: !isCorrect && recentForEval[recentForEval.length - 1] === "C",
-      timingConfig: sm2TimingConfig,
-    });
-    setSm2Burst({...autoSm2,advance:isCorrect && autoNextEnabled && !quizProgress[currentQuestionIndex]?.isAnswered});
-    setQuestionSm2Map((prev) => ({
-      ...prev,
-      [currentQuestionIndex]: {
-        ...autoSm2,
-        autoQuality: autoSm2.quality,
-        isManualOverride: false,
-        syncedQuality: autoSm2.quality,
-      },
-    }));
-
-    const isAlreadyAnswered = quizProgress[currentQuestionIndex]?.isAnswered;
-    const newProgress = { ...quizProgress };
-    newProgress[currentQuestionIndex] = {
-      ...choice,
-      isAnswered: true,
-      timeSpent: sig.thinkingSeconds,
-      isSkipped: false
-    };
-    setQuizProgress(newProgress);
-
-    const stats = computeSessionStats(newProgress);
-    if (stats.invalid.length) {
-      alert("Không thể xác minh một số phương án trong phiên. Đã giữ tiến trình, chưa đồng bộ điểm.");
-      return;
-    }
-    setSessionScore(stats.score);
-    setCorrectAnswers(stats.correct);
-    setWrongAnswers(stats.wrong);
-    setUnattemptedQuestions(stats.unattempted);
-
-    // Đồng bộ tức thì câu vừa trả lời trong chế độ ôn tập để không mất dữ liệu nếu người dùng thoát giữa chừng
-    if (!isAlreadyAnswered && user?.username && currQ?.id && !syncedAnswersRef.current.has(currentQuestionIndex)) {
-      if (!sessionHistoryIdRef.current) {
-        sessionHistoryIdRef.current = Date.now().toString();
-      }
-      const historyRef = `history:${sessionHistoryIdRef.current}`;
-      queueQuizStats({
-          username: user.username,
-          subject: decodedSubject,
-          sourceMode: studyMode || "practice",
-          sourceRef: historyRef,
-          sessionId: activeSessionIdRef.current,
-          sessionGeneration:activeSessionGenerationRef.current,
-          stats: [
-            {
-              id: currQ.id,
-              question_text: currQ.question,
-              isAnswered: true,
-              isEncountered: true,
-              isCorrect,
-              ...quizAttemptIdentity(currQ, optionId),
-              assisted: Boolean(sig.openedTheory || sig.openedAiTutor),
-              instantRepeat: Boolean(currQ.instantRepeat),
-              attemptIndex: currentQuestionIndex,
-              quality: autoSm2.quality,
-              thinkingSeconds: sig.thinkingSeconds,
-            },
-          ],
-        }).then(saved => {
-        if (saved && historyRef === `history:${sessionHistoryIdRef.current}`) {
-          syncedAnswersRef.current.add(currentQuestionIndex);
-        }
-      });
-
-      setQuestionStatsMap((prev) => {
-        const old = prev[currQ.id] || prev[currQ.question] || {
-          countMeet: 0,
-          countCorrect: 0,
-          appears_count: 0,
-          wrong_count: 0,
-        };
-        const nextMeet = Number(old.countMeet || 0) + 1;
-        const nextNet = Number(old.countCorrect || 0) + (isCorrect ? 1 : -1);
-        const sm2Updated = computeSm2Update(old, {
-          isCorrect,
-          quality: autoSm2.quality,
-          guardSameDay: true,
-        });
-        const payload = {
-          ...old,
-          ...sm2Updated,
-          countMeet: nextMeet,
-          appears_count: nextMeet,
-          countCorrect: nextNet,
-          recentOutcomes: currQ.instantRepeat ? old.recentOutcomes : [...(old.recentOutcomes || []), isCorrect ? "C" : "W"].slice(-15),
-          wrong_count: nextNet < 0 ? -nextNet : 0,
-          correctAttempts:
-            old.correctAttempts !== undefined
-              ? Number(old.correctAttempts) + (isCorrect ? 1 : 0)
-              : undefined,
-          wrongAttempts:
-            old.wrongAttempts !== undefined
-              ? Number(old.wrongAttempts) + (isCorrect ? 0 : 1)
-              : undefined,
-        };
-        return {
-          ...prev,
-          [currQ.id]: payload,
-          ...(currQ.question ? { [currQ.question]: payload } : {}),
-        };
-      });
-    }
-
-  }, [setPendingClick, studyMode, autoNextEnabled, isAnswered, selectedOptionId, totalTimeSpent, timePerQuestion, questions, currentQuestionIndex, quizProgress, computeSessionStats, user?.username, decodedSubject, getQuestionSignals, questionStatsMap, flaggedQuestions, deepDiveMap, sm2TimingConfig, setQuestionStatsMap]);
-
-  function finishBurst(quality) {
-    setSm2Burst(null);
-    if(quality!==sm2Burst.quality)handleManualSm2Override(quality,false,true);
-    if(!sm2Burst.advance || !autoNextEnabled || showResults || isSubmittingQuizRef.current || hasSubmittedSessionRef.current)return;
-    cancelAutoNext();
-    setAutoNextCountdown(3);
-    autoNextTimerRef.current=setTimeout(()=>{
-      if(!isSubmittingQuizRef.current&&!hasSubmittedSessionRef.current)handleNextRef.current?.({fromAutoNext:true});
-    },3000);
-    countdownIntervalRef.current=setInterval(()=>setAutoNextCountdown(prev=>Math.max(0,prev-1)),1000);
-  }
-
+  const handleAnswer = useQuizAnswer({
+    questions, currentQuestionIndex, studyMode, quizProgress, isAnswered, selectedOptionId,
+    timePerQuestion, totalTimeSpent, getQuestionSignals, questionStatsMap, flaggedQuestions,
+    deepDiveMap, sm2TimingConfig, autoNextEnabled, startAutoNext, computeSessionStats,
+    user, decodedSubject, syncedAnswersRef, sessionHistoryIdRef, activeSessionIdRef,
+    activeSessionGenerationRef, setQuestionStatsMap, setPendingClick, setFocusedOptionIndex,
+    setSelectedOptionId, setQuizProgress, setIsAnswered, setExpandedOptionHints, setTotalTimeSpent,
+    setQuestionSm2Map, setSessionScore, setCorrectAnswers, setWrongAnswers, setUnattemptedQuestions
+  });
 
   const handlePrevious = useCallback(() => {
     if (currentQuestionIndex > 0) {
@@ -1273,15 +1069,16 @@ const Quiz = ({ params }) => {
     }
   };
 
-  const graded = useMemo(()=>scoredRound(questions,quizProgress),[questions,quizProgress]);
-  const percentage = graded.questions.length > 0 ? Math.round((correctAnswers / graded.questions.length) * 100) : 0;
-  const averageTimePerQuestion = graded.questions.length > 0 ? (totalTimeSpent / graded.questions.length).toFixed(1) : "0.0";
   const rawQuestionText = questions[currentQuestionIndex]?.question || "";
   const optionPrefixes = ["A", "B", "C", "D", "E", "F"];
 
+  // Trong phiên chỉ cần tính lộ trình khi mở lý thuyết hoặc xem kết quả.
+  const inRound = isConfigured && !showResults;
+  const roadmapBank = inRound && !theoryModalState.open ? EMPTY_BANK : rawQuestions;
+
   // Danh sách các chương khả dụng theo bộ lọc lớp học liệu hiện tại (ẩn chương rỗng khi lọc Đề cương 5 chương)
-  const { availableChapters, availableTopics, roadmapProgress, topicRepCoverageMap, guidedPath, unlockedTopicKeysSet, guidedTopicStatusMap } = useRoadmapProgress({
-    rawQuestions, sourceFilter, practiceStage, questionStatsMap, subjectCurriculum, selectedChapters,
+  const { sourcePool, sourceGroups, availableChapters, availableTopics, roadmapProgress, topicRepCoverageMap, guidedPath, unlockedTopicKeysSet, guidedTopicStatusMap } = useRoadmapProgress({
+    rawQuestions: roadmapBank, sourceFilter, practiceStage, questionStatsMap, subjectCurriculum, selectedChapters,
     readTopicsMap, quickChecksMap
   });
 
@@ -1291,87 +1088,18 @@ const Quiz = ({ params }) => {
     [guidedPath, roadmapProgress]
   );
 
-  const sm2SessionSummary = useMemo(() => {
-    const summary = { easy: 0, good: 0, hard: 0, again: 0, total: 0 };
-    Object.entries(questionSm2Map).forEach(([index,entry]) => {
-      if(questions[index]?.instantRepeat) return;
-      if (!entry || typeof entry.quality !== "number") return;
-      summary.total += 1;
-      if (entry.quality === 5) summary.easy += 1;
-      else if (entry.quality === 4) summary.good += 1;
-      else if (entry.quality === 3) summary.hard += 1;
-      else summary.again += 1;
-    });
-    return summary;
-  }, [questionSm2Map, questions]);
-
   const { availableSourceTiers, availableQTypes, roleCounts, filteredQuestions, wrongQuestionsList, unseenQuestionsList, answeredQuestionsCount, totalFilterUnitsCount, deepDiveQuestionsList, dueTodayQuestionsList } = usePracticePool({
-    rawQuestions, selectedChapters, selectedTopics, sourceFilter, qTypeFilter, difficultyFilter,
+    rawQuestions: inRound ? EMPTY_BANK : rawQuestions,
+    sourcePool: inRound ? EMPTY_BANK : sourcePool, sourceGroups: inRound ? null : sourceGroups,
+    selectedChapters, selectedTopics, qTypeFilter, difficultyFilter,
     practiceStage, questionStatsMap, deepDiveMap
   });
 
-  // Tính toán phân bố độ chính xác phân cấp Chương ⊃ Chuyên đề để truyền sang Results
-  const chapterBreakdown = useMemo(() => {
-    return buildHierarchicalBreakdown(graded.questions, graded.answers, subjectCurriculum);
-  }, [graded, subjectCurriculum]);
-
-  // Xác định phạm vi phiên vừa làm (Ôn Chuyên đề / Ôn toàn Chương / Thi thử) và bước học lý thuyết tiếp theo
-  const sessionScopeInfo = useMemo(() => {
-    return resolveSessionScopeAndNextStep({
-      curriculum: subjectCurriculum,
-      selectedChapters: activeSessionMeta.selectedChapters,
-      selectedTopics: activeSessionMeta.selectedTopics,
-      studyMode: activeSessionMeta.studyMode,
-      practiceMode: activeSessionMeta.practiceMode,
-      questions,
-    });
-  }, [subjectCurriculum, activeSessionMeta, questions]);
-
-  const activeResultTopicCoverage = useMemo(() => {
-    if (sessionScopeInfo?.scope?.type !== "topic") return null;
-    const key = makeTopicReadKey(sessionScopeInfo.scope.chapter, sessionScopeInfo.scope.topic);
-    return topicRepCoverageMap[key] || null;
-  }, [sessionScopeInfo, topicRepCoverageMap]);
-
-  const currentMaxSelectCount = useMemo(() => {
-    if (practiceMode === "wrong") return wrongQuestionsList.length;
-    if (practiceMode === "unseen") return unseenQuestionsList.length;
-    if (practiceMode === "deep_dive") return deepDiveQuestionsList.length;
-    if (practiceMode === "due_today") return dueTodayQuestionsList.length;
-    return totalFilterUnitsCount;
-  }, [practiceMode, wrongQuestionsList.length, unseenQuestionsList.length, deepDiveQuestionsList.length, dueTodayQuestionsList.length, totalFilterUnitsCount]);
-
-  // Tự động đồng bộ lại giới hạn slider khi người dùng thay đổi bộ lọc Chương/Nguồn/Chế độ
-  useEffect(() => {
-    if (currentMaxSelectCount === 0) {
-      setSelectedQuestionCount(0);
-      return;
-    }
-    const minCount = Math.min(5, currentMaxSelectCount);
-    setSelectedQuestionCount((prev) => {
-      if (prev === 0) return Math.min(20, currentMaxSelectCount);
-      if (prev > currentMaxSelectCount) return currentMaxSelectCount;
-      if (prev < minCount) return minCount;
-      return prev;
-    });
-  }, [currentMaxSelectCount]);
-
-  const handleToggleChapter = (chapterName) => {
-    setSelectedTopics([]);
-    setSelectedChapters((prev) =>
-      prev.includes(chapterName)
-        ? prev.filter((c) => c !== chapterName)
-        : [...prev, chapterName]
-    );
-  };
-
-  const handleToggleTopic = (topicName) => {
-    setSelectedTopics((prev) =>
-      prev.includes(topicName)
-        ? prev.filter((t) => t !== topicName)
-        : [...prev, topicName]
-    );
-  };
+  const { currentMaxSelectCount, handleToggleChapter, handleToggleTopic, handleModeChange } = usePracticeFilters({
+    practiceMode, isConfigured, wrongQuestionsList, unseenQuestionsList, deepDiveQuestionsList,
+    dueTodayQuestionsList, totalFilterUnitsCount, setPracticeMode, setSelectedQuestionCount,
+    setSelectedChapters, setSelectedTopics
+  });
 
   // Logic xử lý Shuffle phụ trợ
   const shuffleQuestions = (array, count) => {
@@ -1418,7 +1146,6 @@ const Quiz = ({ params }) => {
       questionSignalsRef.current = {};
       calibratedQuestionsRef.current = new Set();
       setQuestionSm2Map({});
-      setSm2Burst(null);
       setUnlockedNextTopicInSession(false);
       setIsTimerPaused(false);
       setSessionSuperseded({ stopped: false, reason: "" });
@@ -1542,27 +1269,6 @@ const Quiz = ({ params }) => {
     setOrderMode, setSourceFilter, topicPracticeSizePref, setSelectedQuestionCount
   });
 
-
-  // Hàm chuyển đổi chế độ làm bài và điều chỉnh slider tương ứng cho đủ cả 5 chế độ
-  const handleModeChange = (mode) => {
-    setPracticeMode(mode);
-    const poolCount =
-      mode === "wrong"
-        ? wrongQuestionsList.length
-        : mode === "unseen"
-        ? unseenQuestionsList.length
-        : mode === "deep_dive"
-        ? deepDiveQuestionsList.length
-        : mode === "due_today"
-        ? dueTodayQuestionsList.length
-        : totalFilterUnitsCount;
-
-    if (mode === "wrong" || mode === "deep_dive") {
-      setSelectedQuestionCount(poolCount > 10 ? 10 : poolCount >= 5 ? 5 : poolCount);
-    } else {
-      setSelectedQuestionCount(poolCount > 20 ? 20 : poolCount);
-    }
-  };
 
   // --- CÁC RETURN CÓ ĐIỀU KIỆN PHẢI ĐẶT SAU TẤT CẢ CÁC HOOKS ---
 
@@ -2100,12 +1806,11 @@ const Quiz = ({ params }) => {
               {hideChoices ? <button type="button" className="mt-4 min-h-12 w-full rounded-xl bg-blue-700 px-4 font-bold text-white" onClick={()=>setRevealedIndex(currentQuestionIndex)}>Hiện các phương án</button> :
                 <QuizOptions question={questions[currentQuestionIndex]} parsedHintData={currentHints}
                   {...{currentQuestionIndex, markOptionsShown, studyMode, isAnswered, quizProgress, selectedOptionId, pendingClick, focusedOptionIndex, expandedOptionHints, cancelAutoNext, setExpandedOptionHints, confirmOption, setFocusedOptionIndex, handleAnswer, optionPrefixes, handleStartEditHint, user}} />}
-              {studyMode === "practice" && isAnswered && sm2Burst && <Sm2Feedback {...{autoNextEnabled,sm2Burst}} onFinish={finishBurst} />}
 
               {/* Thẻ đánh giá Auto-SM-2 nổi bật & đổi nhanh bằng phím 1–4 sau khi trả lời */}
               <Sm2Rating {...{
                 studyMode, isAnswered, isEditingHint, questionSm2Map, currentQuestionIndex, quizProgress,
-                handleManualSm2Override, autoNextCountdown
+                handleManualSm2Override, autoNextCountdown, cancelAutoNext, pauseAutoNext, resumeAutoNext
               }} />
 
               {studyMode==="practice" && isAnswered && <Reflect key={currentQuestionIndex}
@@ -2172,24 +1877,17 @@ const Quiz = ({ params }) => {
         </div>
         );
       })() : (
-        <Results sessionId={completedSession.current}
+        <QuizResults
+          {...{ questions, quizProgress, questionSm2Map, subjectCurriculum, activeSessionMeta,
+            topicRepCoverageMap, totalTimeSpent }}
+          sessionId={completedSession.current}
           planView={activeSessionMeta.planId ? launch.view : null}
           score={sessionScore}
-          totalQuestions={graded.questions.length}
           correctAnswers={correctAnswers}
           wrongAnswers={wrongAnswers}
           unattemptedQuestions={unattemptedQuestions}
-          percentage={percentage}
-          timeSpent={totalTimeSpent}
-          averageTimePerQuestion={averageTimePerQuestion}
           username={user.username}
           subject={decodeURIComponent(subject || "")}
-          chapterBreakdown={chapterBreakdown}
-          questions={graded.questions}
-          quizProgress={graded.answers}
-          sessionScope={sessionScopeInfo.scope}
-          nextTheoryStep={sessionScopeInfo.nextTheoryStep}
-          isCurriculumEnd={sessionScopeInfo.isCurriculumEnd}
           recommendedStep={recommendedNextStep}
           onPracticeChapter={handlePracticeChapter}
           onOpenChapterTheory={subjectCurriculum ? (ch) => openTheoryModal(ch, "", "", { guidedMode: activeSessionMeta.isGuidedSession }) : null}
@@ -2213,9 +1911,7 @@ const Quiz = ({ params }) => {
           }
           onRestart={handleRestartSetup}
           onHistoryDeleted={() => fetchQuestionStats()}
-          sm2Summary={sm2SessionSummary}
           unlockedNextTopic={unlockedNextTopicInSession}
-          topicCoverage={activeResultTopicCoverage}
           onPracticeRemainingUnseenTopic={(ch, tp, batchCount) =>
             handleQuickStartQuiz({
               chapters: ch ? [ch] : [],
@@ -2324,3 +2020,5 @@ const Quiz = ({ params }) => {
 };
 
 export default Quiz;
+
+const EMPTY_BANK = [];

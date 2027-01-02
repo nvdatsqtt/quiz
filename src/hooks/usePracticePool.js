@@ -6,7 +6,7 @@ import { needsReview } from "@/lib/learningMastery";
 
 /** Lọc câu theo tiêu chí luyện tập, trả về nhóm câu theo trạng thái. */
 export function usePracticePool({
-    rawQuestions, selectedChapters, selectedTopics, sourceFilter, qTypeFilter, difficultyFilter,
+    rawQuestions, sourcePool, sourceGroups, selectedChapters, selectedTopics, qTypeFilter, difficultyFilter,
     practiceStage, questionStatsMap, deepDiveMap
 }) {
   const availableSourceTiers = useMemo(() => {
@@ -38,20 +38,23 @@ export function usePracticePool({
 
   // Lọc câu hỏi theo Giai đoạn (Tự động / Đại diện / Biến thể / Gộp), Chương, Chuyên đề con, Tầng nguồn, Dạng câu hỏi và Độ khó
   const filteredQuestions = useMemo(() => {
-    return filterQuestionsByCriteria(rawQuestions, {
+    if (!selectedChapters.length && !selectedTopics.length && qTypeFilter === "all" && difficultyFilter === "all") {
+      return sourcePool;
+    }
+    return filterQuestionsByCriteria(sourcePool, {
       selectedChapters,
       selectedTopics,
-      sourceFilter,
       qTypeFilter,
       difficultyFilter,
-      roleFilter: practiceStage === "auto" ? "all" : practiceStage,
     });
-  }, [rawQuestions, selectedChapters, selectedTopics, sourceFilter, qTypeFilter, difficultyFilter, practiceStage]);
+  }, [sourcePool, selectedChapters, selectedTopics, qTypeFilter, difficultyFilter]);
 
   // Đếm số nhóm kiến thức duy nhất khi ở chế độ Tự động để thanh Độ phủ và slider không bị phình bởi biến thể
   const filteredGroupsMap = useMemo(() => {
+    if (practiceStage !== "auto") return null;
+    if (filteredQuestions === sourcePool && sourceGroups) return sourceGroups;
     return indexQuestionGroups(filteredQuestions).groupsByRootId;
-  }, [filteredQuestions]);
+  }, [filteredQuestions, sourcePool, sourceGroups, practiceStage]);
 
   const wrongQuestionsList = useMemo(() => {
     return filteredQuestions.filter(q => needsReview(questionStatsMap[q.id] || questionStatsMap[q.question]));
@@ -85,7 +88,7 @@ export function usePracticePool({
 
   const totalFilterUnitsCount = useMemo(() => {
     return practiceStage === "auto" ? filteredGroupsMap.size : filteredQuestions.length;
-  }, [practiceStage, filteredGroupsMap.size, filteredQuestions.length]);
+  }, [practiceStage, filteredGroupsMap, filteredQuestions.length]);
 
   const deepDiveQuestionsList = useMemo(() => {
     return filteredQuestions.filter((q) => Boolean(deepDiveMap[q.id]));

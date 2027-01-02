@@ -1,5 +1,5 @@
 import { optionDisplayText, correctOptionText } from "@/lib/quizChoiceIdentity";
-import {useState} from "react";
+import {useMemo, useState} from "react";
 import {quickRound,transferRound} from "@/lib/quizReview";
 import {needsReview} from "@/lib/learningMastery";
 import RichContent from "@/components/RichContent";
@@ -28,11 +28,11 @@ export function StudyShortcuts({username,subject,bank,stats,start,recall,onRecal
     }catch{setError("Chưa tải được kế hoạch. Hãy thử lại.");}
     finally{setLoading(false);}
   }
-  const [filter,setFilter]=useState("");
-  const weak=bank.filter(q=>needsReview(stats[q.id]) || (stats[q.id]?.lastQuality!=null && stats[q.id].lastQuality<=3));
-  const group=q=>stats[q.id]?.guessed?"Đoán đáp án":stats[q.id]?.reason || "Chưa phân loại";
-  const selected=weak.filter(q=>!filter || group(q)===filter);
-  const variants=transferRound(bank,selected,stats);
+  const [expanded, setExpanded] = useState(false);
+  const weak = useMemo(() => bank.filter(q => {
+    const stat = stats[q.id];
+    return needsReview(stat) || (stat?.lastQuality != null && stat.lastQuality <= 3);
+  }), [bank, stats]);
   return <section className="mb-5 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 sm:p-4 text-slate-800 space-y-3" aria-label="Luyện nhanh theo thời lượng">
     <div className="flex flex-wrap items-center gap-2">
       <span className="mr-auto text-xs font-bold uppercase tracking-wider text-slate-500">Luyện nhanh</span>
@@ -46,22 +46,14 @@ export function StudyShortcuts({username,subject,bank,stats,start,recall,onRecal
         <span>Tự nhớ trước khi hiện đáp án khi luyện</span>
       </label>
     </div>
-    <details className="rounded-xl border border-slate-200/80 bg-white px-3.5">
+    <details onToggle={event => setExpanded(event.currentTarget.open)} className="rounded-xl border border-slate-200/80 bg-white px-3.5">
       <summary className="flex cursor-pointer items-center justify-between gap-2 py-2.5 text-sm font-bold text-slate-800">
         <span>Sổ sai</span>
         <span className="inline-flex items-center rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-rose-700 ring-1 ring-rose-200/70 tabular-nums whitespace-nowrap">
           {weak.length} câu cần củng cố
         </span>
       </summary>
-      <div className="flex flex-wrap gap-2 pb-3 pt-1">
-        <select aria-label="Lọc lý do sai" className={button} value={filter} onChange={e=>setFilter(e.target.value)}>
-          <option value="">Tất cả lý do</option>
-          {[...new Set(weak.map(group))].map(r=><option key={r} value={r}>{r} ({weak.filter(q=>group(q)===r).length})</option>)}
-        </select>
-        {!!variants.length && <button type="button" className={button} onClick={()=>start({practiceMode:"normal",customQuestions:variants})}>Thử {variants.length} biến thể chưa gặp</button>}
-        {!!selected.length && <button type="button" className={button} onClick={()=>start({customQuestions:selected.slice(0,20)})}>Ôn {Math.min(20,selected.length)} câu</button>}
-      </div>
-      <div className="max-h-64 overflow-auto divide-y divide-slate-100">{selected.map(q=><button type="button" key={q.id} onClick={()=>start({customQuestions:[q]})} className="block min-h-11 w-full py-2.5 text-left text-sm hover:bg-slate-50 transition"><strong className="text-amber-800">{group(q)} · </strong>{String(q.question || q.question_text).replace(/<[^>]*>/g,"")}</button>)}</div>
+      {expanded && <ReviewList {...{weak, bank, stats, start}} />}
     </details>
   </section>;
 }
@@ -82,4 +74,45 @@ export function Reflect({question,selectedOptionId,hints,onReason,cancel,reason}
         {explanation(question.correct_option_id)&&<><p className="mt-2 font-bold">Ý cần nhớ</p><RichContent content={explanation(question.correct_option_id)}/></>}
       </details>
   </div>;
+}
+
+/**
+ * @param {object} props Câu yếu, toàn bộ ngân hàng, thống kê và hàm mở lượt luyện.
+ * @returns {JSX.Element} Danh sách theo lý do, giới hạn số nút dựng cùng lúc.
+ */
+function ReviewList({weak, bank, stats, start}) {
+  const [filter, setFilter] = useState("");
+  const [limit, setLimit] = useState(30);
+  const {counts, selected, variants} = useMemo(() => {
+    const counts = new Map();
+    const selected = [];
+    for (const q of weak) {
+      const reason = group(q, stats);
+      counts.set(reason, (counts.get(reason) || 0) + 1);
+      if (!filter || reason === filter) selected.push(q);
+    }
+    return {counts, selected, variants: transferRound(bank, selected, stats)};
+  }, [weak, bank, stats, filter]);
+
+  function group(q, stats) {
+    return stats[q.id]?.guessed ? "Đoán đáp án" : stats[q.id]?.reason || "Chưa phân loại";
+  }
+
+  return <>
+      <div className="flex flex-wrap gap-2 pb-3 pt-1">
+        <select aria-label="Lọc lý do sai" className={button} value={filter} onChange={e=>{setFilter(e.target.value);setLimit(30);}}>
+          <option value="">Tất cả lý do</option>
+          {[...counts].map(([r, count])=><option key={r} value={r}>{r} ({count})</option>)}
+        </select>
+        {!!variants.length && <button type="button" className={button} onClick={()=>start({practiceMode:"normal",customQuestions:variants})}>Thử {variants.length} biến thể chưa gặp</button>}
+        {!!selected.length && <button type="button" className={button} onClick={()=>start({customQuestions:selected.slice(0,20)})}>Ôn {Math.min(20,selected.length)} câu</button>}
+      </div>
+      <div className="max-h-64 overflow-auto divide-y divide-slate-100">{selected.slice(0, limit).map(q=><button type="button" key={q.id} onClick={()=>start({customQuestions:[q]})} className="block min-h-11 w-full py-2.5 text-left text-sm hover:bg-slate-50 transition"><strong className="text-amber-800">{group(q, stats)} · </strong>{String(q.question || q.question_text).replace(/<[^>]*>/g,"")}</button>)}
+        {selected.length > limit && (
+          <button type="button" className={button} onClick={() => setLimit(n => n + 30)}>
+            Xem thêm {Math.min(30, selected.length - limit)} câu
+          </button>
+        )}
+      </div>
+  </>;
 }

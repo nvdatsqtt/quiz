@@ -2,42 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-.sm2-focus {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  pointer-events: auto;
-  display: grid;
-  place-items: center;
-  background: radial-gradient(circle, #0f172a70, #020617b8);
-  backdrop-filter: blur(5px);
-  animation: sm2-fade .14s ease-out both;
-}
-.sm2-burst {
-  background: #be123c;
-  box-shadow: 0 0 0 9px #ffffff26, 0 20px 64px #02061780;
-  animation: sm2-pop .34s ease-out both;
-}
-.sm2-burst[data-tone="emerald"] { background: #047857; }
-.sm2-burst[data-tone="blue"] { background: #1d4ed8; }
-.sm2-burst[data-tone="amber"] { background: #b45309; }
-
-.sm2-burst[data-direction] { animation: sm2-turn .22s ease-out both; }
-.sm2-burst[data-direction="-1"] { --turn: 65deg; }
-@keyframes sm2-turn {
-  from { transform: perspective(450px) rotateY(var(--turn,-65deg)) scale(.9); }
-  to { transform: perspective(450px) rotateY(0); }
-}
-@keyframes sm2-pop {
-  0% { transform: scale(.65); }
-  58% { transform: scale(1.12); }
-  100% { transform: scale(1); }
-}
-@keyframes sm2-fade { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) {
-  .sm2-focus, .sm2-focus .sm2-burst { animation: none; }
-}
-
 :root {
   --background: #f8fafc;
   --foreground: #0f172a;
