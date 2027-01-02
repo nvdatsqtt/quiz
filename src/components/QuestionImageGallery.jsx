@@ -144,9 +144,11 @@ export default function QuestionImageGallery({
               alt={lightboxImg.alt || lightboxImg.caption || 'Hình phóng to'}
               style={{
                 transform: `scale(${zoomScale})`,
-                transformOrigin: 'top center',
+                // Neo vào đầu vùng cuộn để mép trái vẫn truy cập được khi ảnh vượt khung.
+                transformOrigin: 'top left',
+                marginInline: zoomScale > 1 ? 0 : 'auto',
               }}
-              className="h-auto w-auto max-w-full max-h-[75vh] object-contain mx-auto transition-transform duration-150"
+              className="h-auto w-auto max-w-full max-h-[75vh] object-contain transition-transform duration-150"
             />
           </div>
 
